@@ -79,7 +79,7 @@ export class ProcessWatchdog {
 
   /**
    * Recompute the stall threshold from a new audio duration. Used by
-   * WhisperService after stitching: the original audio duration is the
+   * TranscriptionExecutor after stitching: the original audio duration is the
    * upper bound, but ASR runs on the (possibly much shorter) stitched WAV
    * — readjusting prevents 120s+ slack on tiny stitched payloads, where a
    * true stall would otherwise take longer to detect than necessary.

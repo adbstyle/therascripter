@@ -3,7 +3,7 @@ import type { Task, TaskType } from '../../shared/types'
 /**
  * Optional runtime helpers an executor can use to interact with the
  * orchestrating TaskQueueService. Exposes the watchdog threshold setter
- * (used by WhisperService after stitching to retune the stall budget for
+ * (used by TranscriptionExecutor after stitching to retune the stall budget for
  * the typically much shorter stitched audio) and a bare heartbeat for
  * long progress-free phases.
  */

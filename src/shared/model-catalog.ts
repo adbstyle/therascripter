@@ -29,6 +29,15 @@ export interface EmbeddingConfig {
   padMultiple: number
 }
 
+/**
+ * Gebündeltes Programm, das ein ASR-Modell ausführt. Nur für die Gruppe `asr`;
+ * `resolveAsrEngine` (src/main/ml/asr/resolve-engine.ts) bildet den Wert auf
+ * die Laufzeit ab. `crispasr` ist reserviert und noch nicht gebündelt.
+ */
+export type AsrRuntime = 'whisper-cpp' | 'crispasr'
+/** Gilt für ASR-Einträge ohne `runtime` (bis v0.11.x gab es nur whisper.cpp). */
+export const DEFAULT_ASR_RUNTIME: AsrRuntime = 'whisper-cpp'
+
 export interface ModelDefinition {
   id: string
   label: string
@@ -43,6 +52,8 @@ export interface ModelDefinition {
   // Path to check for existence (relative to modelsDir). Used by checkModelsExist().
   checkPath: string
   group?: ModelGroup
+  /** Nur für die Gruppe `asr`: welches gebündelte Programm das Modell lädt. */
+  runtime?: AsrRuntime
   isRequired?: boolean
   /**
    * Pflichtmodell, das die App aber nicht aussperrt (Epic #192, Suche): die
@@ -111,6 +122,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     sizeBytes: 574_041_195,
     sha256: '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2',
     group: 'asr',
+    runtime: 'whisper-cpp',
     isRequired: false,
     description:
       'Unterstützt alle Sprachen (Deutsch, Englisch, Französisch, Italienisch, …). Empfohlen als Standardmodell oder wenn Aufnahmen mehrsprachig geführt werden.',
@@ -128,6 +140,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     sizeBytes: 574_041_195,
     sha256: '15e92e3db0993c52fffa781513eec9253475331c1be808f8fb409285c9d9d030',
     group: 'asr',
+    runtime: 'whisper-cpp',
     isRequired: false,
     description:
       'Auf Hochdeutsch optimiert (Basis: primeline/whisper-large-v3-turbo-german). Präziser bei Standarddeutsch als das multilinguale Modell. Nicht geeignet für starke Schweizerdeutsch-Mundart oder andere Sprachen.',

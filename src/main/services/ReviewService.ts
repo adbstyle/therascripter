@@ -80,7 +80,7 @@ export class ReviewService {
  * Data-source contract:
  *  - `stitchMap` is present iff the session ran through the ADR-007 stitched
  *    pipeline. Pre-ADR-007 sessions and the empty-speech short-circuit branch
- *    of WhisperService both produce a transcript without `stitchMap`.
+ *    of TranscriptionExecutor both produce a transcript without `stitchMap`.
  *  - For empty-speech (Pyannote `speakerCount === 0`) we synthesize
  *    `stitchedDurationSec = 0` so AC9 ("0:00 (0 s)" / 100 % silence) holds
  *    even though the transcript writer skipped the stitch step.

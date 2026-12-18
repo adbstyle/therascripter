@@ -6,7 +6,7 @@ After a recording is stopped, Therascript runs three sequential ML steps to prod
 
 ## Step 1: ASR (Automatic Speech Recognition)
 
-`WhisperService` (`src/main/ml/WhisperService.ts`) invokes `whisper-cli` (whisper.cpp) as a subprocess.
+`TranscriptionExecutor` (`src/main/ml/TranscriptionExecutor.ts`) runs the step: it stitches the speech segments, calls the ASR runtime of the active model, removes filler words and maps the timestamps back. The runtime is chosen by the `runtime` field of the model in `src/shared/model-catalog.ts` (`resolveAsrEngine`). Today there is one: `WhisperCppEngine` (`src/main/ml/asr/WhisperCppEngine.ts`), which invokes `whisper-cli` (whisper.cpp) as a subprocess.
 
 ### Model
 
@@ -243,7 +243,10 @@ Progress is reported at fixed checkpoints: 10% (data loaded), 20% (files parsed)
 
 | File | Role |
 |---|---|
-| `src/main/ml/WhisperService.ts` | ASR executor: spawns whisper-cli, parses JSON output |
+| `src/main/ml/TranscriptionExecutor.ts` | ASR executor: stitching, runtime call, filler removal, timestamp remap |
+| `src/main/ml/asr/AsrEngine.ts` | Interface of an ASR runtime (`transcribe` → words on the stitched timeline) |
+| `src/main/ml/asr/WhisperCppEngine.ts` | whisper.cpp runtime: spawns whisper-cli, parses JSON output |
+| `src/main/ml/asr/resolve-engine.ts` | Maps the catalog field `runtime` to an `AsrEngine`; throws for a runtime the app does not bundle |
 | `src/main/ml/PyannoteSidecar.ts` | Diarization executor: spawns Python sidecar, parses RTTM |
 | `src/main/ml/AlignmentService.ts` | Alignment executor: merges words + speakers, sentence correction |
 | `src/main/ml/token-processing.ts` | Whisper token filtering and BPE sub-token merging |
