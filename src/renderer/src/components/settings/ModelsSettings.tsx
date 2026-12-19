@@ -79,7 +79,14 @@ export default function ModelsSettings(): React.JSX.Element {
         setDownloadingId(null)
       }
     })
-    return unsubscribe
+    // Im Hintergrund geladen oder umgestellt (Nachlader, ASR-Standard)
+    const unsubscribeChanged = window.api.modelCatalog.onChanged?.(() => {
+      reload()
+    })
+    return () => {
+      unsubscribe()
+      unsubscribeChanged?.()
+    }
   }, [toast])
 
   const handleDownload = async (id: string): Promise<void> => {

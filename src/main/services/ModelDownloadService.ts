@@ -4,7 +4,12 @@ import { dirname, join, relative } from 'path'
 import { app, BrowserWindow } from 'electron'
 import { getDataDir } from '../db/connection'
 import { getSettings, type AppSettings } from './SettingsService'
-import { deleteInstalledVersion, setInstalledVersion } from './InstalledVersionsStore'
+import {
+  deleteInstalledVersion,
+  getInstalledVersion,
+  setInstalledVersion
+} from './InstalledVersionsStore'
+import { ASR_DEFAULT_GENERATION, ASR_DEFAULT_SWITCH } from '../../shared/constants/asr-default'
 import {
   downloadFile,
   verifyFileSha256,
@@ -155,6 +160,12 @@ export function getActiveModelPath(group: ModelGroup): string | null {
  *   3. zuletzt die `deferrable`-Pflichtmodelle (Suchmodell, sobald veröffentlicht,
  *      #209 AK 21) — scheitert nur eines davon, öffnet sich die App trotzdem
  *
+ * Ein Pflichtmodell einer Gruppe mit Slot zählt nur, solange die Gruppe kein
+ * installiertes aktives Modell hat: ein neues Pflichtmodell (Cohere in `asr`)
+ * sperrt Bestandsnutzer nicht aus und kostet sie keinen Download hier — der
+ * Nachlader holt es im Hintergrund. Eine Neuinstallation hat kein
+ * installiertes aktives Modell und lädt es mit.
+ *
  * Die Pipeline-Wahl innerhalb der pyannote-Suite (3.1 vs community-1) ist
  * eine Runtime-Konfiguration und beeinflusst den Download nicht — die Suite
  * enthält beide Pipelines.
@@ -177,7 +188,13 @@ export function getModelsToLoadOnFirstLaunch(
     seen.add(activeAsr.id)
     out.push(activeAsr)
   }
-  const required = getRequiredModels()
+  const asrCovered = activeAsr !== null && existsSync(join(getModelsDir(), activeAsr.checkPath))
+  const coveredBySlot = (m: ModelDefinition): boolean => {
+    if (!m.group || !isSlotModelGroup(m.group)) return false
+    if (m.group === 'asr') return asrCovered
+    return getActiveModelId(m.group) !== null
+  }
+  const required = getRequiredModels().filter((m) => !coveredBySlot(m))
   for (const m of [
     ...required.filter((r) => r.deferrable !== true),
     ...required.filter((r) => r.deferrable === true)
@@ -197,7 +214,7 @@ export function getModelsToLoadOnFirstLaunch(
  *
  * `deferrable`-Modelle zählen NICHT (#210 AK 3): ein Bestandsnutzer ohne
  * Suchmodell sieht nie den Ersteinrichtungs-Bildschirm, der
- * SearchModelProvisioner lädt es im Hintergrund nach.
+ * ModelProvisioner lädt es im Hintergrund nach.
  */
 export function checkRequiredAndActiveExist(
   activeAsrId: string | null,
@@ -209,6 +226,17 @@ export function checkRequiredAndActiveExist(
     (m) => m.deferrable !== true
   )
   return toCheck.every((m) => existsSync(join(modelsDir, m.checkPath)))
+}
+
+/**
+ * Liegt ein flaches Modell geprüft da? Die Datei allein genügt nicht: der
+ * Download benennt `.partial` vor der Prüfsumme um, ein Absturz dazwischen
+ * hinterliesse eine ungeprüfte Datei am checkPath. Erst der Versions-Eintrag
+ * mit dem Katalog-Hash (Nachlader, Ersteinrichtung, Update) belegt sie.
+ */
+export function isModelVerified(def: ModelDefinition): boolean {
+  if (!existsSync(join(getModelsDir(), def.checkPath))) return false
+  return getInstalledVersion(def.id)?.sha256 === def.sha256
 }
 
 /**
@@ -357,7 +385,7 @@ export interface ModelInstallOptions {
   signal: { aborted: boolean }
   /**
    * Bricht das Signal auch das Entpacken ab (tar wird beendet)? Nur der
-   * SearchModelProvisioner setzt das — beim Beenden soll kein tar weiterlaufen.
+   * ModelProvisioner setzt das — beim Beenden soll kein tar weiterlaufen.
    * Ersteinrichtung und Einstellungen bleiben, wie sie waren. Ein halb
    * entpacktes Modell heilt sich ohnehin selbst: READY ist der letzte Eintrag
    * im Tarball, ohne READY gilt es als nicht installiert.
@@ -400,7 +428,7 @@ function tryUnlink(path: string): void {
 
 /**
  * Lädt, prüft und entpackt ein Katalog-Modell an seinen Platz — der gemeinsame
- * Kern von Ersteinrichtung, Einstellungen und SearchModelProvisioner. Wirft
+ * Kern von Ersteinrichtung, Einstellungen und ModelProvisioner. Wirft
  * nie; das Ergebnis nennt den Grund eines Fehlschlags. Fasst den globalen
  * Download-Zustand (`isModelDownloadRunning`, WorkGuard) NICHT an — das tun
  * die Aufrufer, die als Arbeit zählen sollen.
@@ -559,7 +587,7 @@ export async function startModelDownload(): Promise<void> {
 
     if (!result.ok) {
       // Ein aufschiebbares Modell (Suche) sperrt die Ersteinrichtung nicht:
-      // die App öffnet sich, der SearchModelProvisioner versucht es weiter
+      // die App öffnet sich, der ModelProvisioner versucht es weiter
       if (model.deferrable === true && result.reason !== 'aborted') {
         console.warn(
           `[first-launch] ${model.id} übersprungen (${result.reason}): ${result.error} — Provisioner übernimmt`
@@ -596,7 +624,7 @@ export function abortModelDownload(): void {
  * Lädt ein einziges optionales Modell herunter (z.B. ASR-Variante oder
  * Summarization-Modell). Pflicht-Modelle (`isRequired`) laufen via
  * startModelDownload auf First-Launch (bzw. das Suchmodell über den
- * SearchModelProvisioner) und werden hier abgewiesen.
+ * ModelProvisioner) und werden hier abgewiesen.
  *
  * Sendet denselben `modelDownload:status`-Channel wie startModelDownload,
  * damit die bestehende UI-Progress-Anzeige wiederverwendbar bleibt.
@@ -921,7 +949,7 @@ export function reconcileActiveModels(): ReadonlyArray<ReconcileRepair> {
   if (settings.get('modelsDownloaded') !== true) return []
 
   // Nur Gruppen mit Slot — das Suchmodell hat keinen, über ihn wacht der
-  // SearchModelProvisioner (fehlt es, wird es nachgeladen, nicht «repariert»)
+  // ModelProvisioner (fehlt es, wird es nachgeladen, nicht «repariert»)
   const groups: readonly SlotModelGroup[] = ['asr', 'diarization', 'ner', 'summarization']
   const repairs: ReconcileRepair[] = []
   let nextActive = { ...settings.get('activeModels') }
@@ -968,8 +996,14 @@ export function reconcileActiveModels(): ReadonlyArray<ReconcileRepair> {
       // slot, the re-download made the model observable again). Net state is
       // unchanged for the user — drop the stale event instead of stacking a
       // misleading "Modell entfernt" + "Standard aktiviert" banner pair.
+      // Eine Umstellung des Standards ist kein Reparatur-Hin-und-Her: geht
+      // das neue Modell später verloren, bleiben beide Meldungen stehen.
       const inverseIdx = events.findIndex(
-        (e) => e.group === r.group && e.fromModelId === r.toModelId && e.toModelId === r.fromModelId
+        (e) =>
+          e.reason !== 'default-changed' &&
+          e.group === r.group &&
+          e.fromModelId === r.toModelId &&
+          e.toModelId === r.fromModelId
       )
       if (inverseIdx >= 0) {
         events = [...events.slice(0, inverseIdx), ...events.slice(inverseIdx + 1)]
@@ -1012,6 +1046,65 @@ export function reconcileActiveModels(): ReadonlyArray<ReconcileRepair> {
   }
 
   return repairs
+}
+
+// ─── Umstellung des ASR-Standards (Cohere Transcribe 2) ───────────────────────
+
+export type AsrDefaultSwitchResult =
+  /** Zähler war schon aktuell — nichts zu tun. */
+  | 'done'
+  /** Umgestellt, Hinweis `default-changed` geschrieben. */
+  | 'switched'
+  /** Anderes Modell gewählt (Fine-Tune, zurückgewechselt): nur Zähler erhöht. */
+  | 'kept'
+  /** Aufnahme oder Verarbeitung läuft — später erneut. */
+  | 'busy'
+  /** Neues Modell noch nicht (geprüft) da — der Nachlader stösst erneut an. */
+  | 'waiting'
+
+/**
+ * Einmalige Umstellung auf den neuen ASR-Standard (`shared/constants/asr-default.ts`).
+ *
+ * Nur von `ASR_DEFAULT_SWITCH.from` aus: wer das Hochdeutsch-Fine-Tune gewählt
+ * hat, bleibt darauf, und wer nach der Umstellung zurückwechselt, wird nie ein
+ * zweites Mal umgestellt (der Zähler steht danach auf der Generation). Nur
+ * wenn das neue Modell geprüft daliegt (`isModelVerified`) und weder Aufnahme
+ * noch Verarbeitung läuft oder wartet — eine laufende Pipeline liest das aktive
+ * Modell beim Start jedes Schritts, eine Sitzung soll nicht mitten in der
+ * Warteschlange die Laufzeit wechseln.
+ *
+ * Muss nach `retireObsoleteModels` und `reconcileActiveModels` laufen, damit
+ * der Slot schon gültig ist.
+ */
+export function applyAsrDefaultSwitch(opts: { isBusy: () => boolean }): AsrDefaultSwitchResult {
+  const settings = getSettings()
+  const generation = settings.get('asrDefaultGeneration') ?? 0
+  if (generation >= ASR_DEFAULT_GENERATION) return 'done'
+
+  const current = settings.get('activeModels').transcription
+  if (current !== ASR_DEFAULT_SWITCH.from) {
+    settings.set('asrDefaultGeneration', ASR_DEFAULT_GENERATION)
+    console.log(`[asr-default] ${current ?? '<null>'} bleibt aktiv — keine Umstellung`)
+    return 'kept'
+  }
+
+  const target = getModelById(ASR_DEFAULT_SWITCH.to)
+  if (!target || !isModelVerified(target)) return 'waiting'
+  if (opts.isBusy()) return 'busy'
+
+  setActiveModel('asr', target.id)
+  settings.set('asrDefaultGeneration', ASR_DEFAULT_GENERATION)
+  settings.set('reconcileEvents', [
+    ...(settings.get('reconcileEvents') ?? []),
+    newReconcileEvent({
+      group: 'asr',
+      fromModelId: current,
+      toModelId: target.id,
+      reason: 'default-changed'
+    })
+  ])
+  console.log(`[asr-default] ${current} → ${target.id}`)
+  return 'switched'
 }
 
 /** Anzeigename für das Banner — auch für IDs, die nur noch in RETIRED_MODELS stehen. */

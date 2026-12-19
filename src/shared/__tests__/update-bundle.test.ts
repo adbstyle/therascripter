@@ -104,6 +104,48 @@ describe('selectBundle — Suchmodell (Epic #192, #210 AK 2)', () => {
   })
 })
 
+describe('selectBundle — flaches Pflichtmodell neben einem anderen (Cohere Transcribe 2)', () => {
+  const cohere = entry({
+    id: 'cohere',
+    relativePath: 'asr/c.gguf',
+    checkPath: 'asr/c.gguf',
+    archive: false,
+    required: true,
+    minAppVersion: '1.1.0'
+  })
+
+  it('kommt mit einer neuen App als neues Modell in den ASR-Ordner neben das alte', () => {
+    const bundle = selectBundle({ app, models: [cohere] }, ctx())
+    expect(bundle?.models).toEqual([
+      expect.objectContaining({
+        id: 'cohere',
+        kind: 'new',
+        relativePath: 'asr/c.gguf',
+        checkPath: 'asr/c.gguf',
+        archive: false
+      })
+    ])
+  })
+
+  it('eine App, die es selbst nachlädt, nimmt es nicht ins Update', () => {
+    const local: LocalLayout[] = [
+      ...LOCAL,
+      {
+        id: 'cohere',
+        relativePath: 'asr/c.gguf',
+        checkPath: 'asr/c.gguf',
+        archive: false,
+        required: true
+      }
+    ]
+    const bundle = selectBundle(
+      { app, models: [cohere] },
+      ctx({ localLayouts: local, selfProvisionedIds: new Set(['cohere']) })
+    )
+    expect(bundle).toEqual({ app, models: [] })
+  })
+})
+
 describe('selectBundle (#167)', () => {
   it('bündelt eine neue App mit den Updates der installierten Modelle', () => {
     const bundle = selectBundle(

@@ -56,4 +56,27 @@ describe('ReconcileEventsBanner', () => {
     expect(screen.getByText(/ein installiertes Modell wurde aktiviert/)).toBeInTheDocument()
     expect(screen.queryByText(/Nachfolger unten herunterladen/)).not.toBeInTheDocument()
   })
+
+  it('explains a changed default without startup wording and offers the way back', () => {
+    render(
+      <ReconcileEventsBanner
+        events={[
+          event({
+            group: 'asr',
+            reason: 'default-changed',
+            fromModelId: 'whisper-large-v3-turbo',
+            fromLabel: 'Whisper Large V3 Turbo',
+            toModelId: 'cohere-transcribe-2',
+            toLabel: 'Cohere Transcribe 2'
+          })
+        ]}
+        onDismiss={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('Cohere Transcribe 2')).toBeInTheDocument()
+    expect(screen.getByText(/Neues Standardmodell aktiviert/)).toBeInTheDocument()
+    expect(screen.getByText(/zurückwechseln/)).toBeInTheDocument()
+    expect(screen.queryByText(/Beim Start der App/)).not.toBeInTheDocument()
+  })
 })

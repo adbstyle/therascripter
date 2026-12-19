@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import { getAppUpdateService } from '../services/app-update-deps'
-import { getSearchModelProvisioner } from '../services/search-model-provisioner-deps'
+import { runAsrDefaultSwitch, startModelProvisioners } from '../services/model-provisioners'
 import { statfsSync } from 'fs'
 import { getDataDir } from '../db/connection'
 import { MINIMUM_DISK_SPACE_BYTES } from '../../shared/constants/disk-space'
@@ -45,8 +45,12 @@ export function registerModelDownloadHandlers(): void {
     await startModelDownload()
     // Vor abgeschlossener Ersteinrichtung stellt das Update nichts bereit (#167)
     getAppUpdateService()?.handleModelsChanged()
-    // Hat nur das Suchmodell gefehlt, übernimmt jetzt der Hintergrund-Download
-    // (vorher hielt er sich zurück — nie doppelt neben der Ersteinrichtung)
-    getSearchModelProvisioner()?.start()
+    // Hat nur ein nachladbares Modell gefehlt, übernimmt jetzt der
+    // Hintergrund-Download (vorher hielt er sich zurück — nie doppelt neben der
+    // Ersteinrichtung)
+    startModelProvisioners()
+    // Eine Neuinstallation steht schon auf der aktuellen Generation; das
+    // ist für Bestandsnutzer, deren Ersteinrichtung das Modell mitbrachte
+    runAsrDefaultSwitch()
   })
 }

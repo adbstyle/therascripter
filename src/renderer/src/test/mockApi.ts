@@ -122,12 +122,14 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       delete: vi.fn().mockResolvedValue([]),
       setActive: vi.fn().mockResolvedValue([]),
       clearActive: vi.fn().mockResolvedValue([]),
-      cancelDownload: vi.fn().mockResolvedValue(undefined)
+      cancelDownload: vi.fn().mockResolvedValue(undefined),
+      onChanged: vi.fn(() => () => {})
     },
     modelReconcile: {
       getEvents: vi.fn().mockResolvedValue([]),
       markSeen: vi.fn().mockResolvedValue([]),
-      dismiss: vi.fn().mockResolvedValue(undefined)
+      dismiss: vi.fn().mockResolvedValue(undefined),
+      onChanged: vi.fn(() => () => {})
     },
     pipeline: {
       getDiarization: vi.fn().mockResolvedValue('pyannote/speaker-diarization-3.1'),

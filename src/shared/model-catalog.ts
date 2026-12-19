@@ -59,9 +59,18 @@ export interface ModelDefinition {
   /**
    * Pflichtmodell, das die App aber nicht aussperrt (Epic #192, Suche): die
    * Ersteinrichtung lädt es mit, `checkRequiredAndActiveExist` ignoriert es,
-   * und fehlt es, lädt der `SearchModelProvisioner` es im Hintergrund nach.
+   * und fehlt es, lädt der `ModelProvisioner` es im Hintergrund nach.
    */
   deferrable?: boolean
+  /**
+   * Fehlt das Modell, lädt es der Nachlader (`ModelProvisioner`) im
+   * Hintergrund — für ein Pflichtmodell einer Gruppe mit Slot (ASR), das
+   * Bestandsnutzer nicht aussperren soll: solange die Gruppe ein installiertes
+   * aktives Modell hat, zählt es nicht für die Ersteinrichtung
+   * (`getModelsToLoadOnFirstLaunch`). Neuinstallationen laden es dort wie jedes
+   * Pflichtmodell. `deferrable` impliziert den Nachlader schon.
+   */
+  backgroundDownload?: boolean
   /**
    * `false`: noch nicht freigegeben — das Artefakt liegt noch nicht auf R2,
    * oder es liegt dort, aber noch keine App-Version soll es anbieten. Der Eintrag steht schon mit
@@ -111,6 +120,17 @@ export const PLACEHOLDER_SHA256 = '0'.repeat(64)
  */
 export function isPublished(m: Pick<ModelDefinition, 'published' | 'sha256'>): boolean {
   return m.published !== false && m.sha256 !== PLACEHOLDER_SHA256
+}
+
+/**
+ * Lädt die App das Modell selbst im Hintergrund nach (`ModelProvisioner`)?
+ * Dann darf ein Update es nie zusätzlich als neues Modell mitbringen
+ * (`selfProvisionedIds` in `selectBundle`) — sonst liefen zwei Downloads.
+ */
+export function isSelfProvisioned(
+  m: Pick<ModelDefinition, 'deferrable' | 'backgroundDownload'>
+): boolean {
+  return m.deferrable === true || m.backgroundDownload === true
 }
 
 // Model definitions — downloads from Cloudflare R2 CDN
@@ -171,6 +191,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     group: 'asr',
     runtime: 'crispasr',
     isRequired: false,
+    backgroundDownload: true,
     published: false,
     description:
       'Spracherkennung von Cohere für Deutsch und Schweizerdeutsch, mit Wort-Zeitstempeln aus dem Modell selbst. Läuft lokal auf der Apple-Silicon-GPU.',

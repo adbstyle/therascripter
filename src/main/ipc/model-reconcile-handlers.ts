@@ -1,4 +1,19 @@
 import { ipcMain } from 'electron'
+import { sendToRenderer } from '../utils/ipc-helpers'
+
+/** Neue Hinweise während das Fenster offen ist (Umstellung des ASR-Standards). */
+export function notifyReconcileEventsChanged(): void {
+  sendToRenderer('modelReconcile:changed')
+}
+
+/**
+ * Installierte Modelle oder aktive Auswahl haben sich im Hintergrund geändert
+ * (Nachlader fertig, Umstellung des ASR-Standards): Einstellungen → Modelle
+ * lädt die Listen neu.
+ */
+export function notifyModelCatalogChanged(): void {
+  sendToRenderer('modelCatalog:changed')
+}
 import {
   dismissReconcileEvents,
   getReconcileEvents,

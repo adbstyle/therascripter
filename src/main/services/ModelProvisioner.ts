@@ -8,20 +8,25 @@ import type { ModelInstallOptions, ModelInstallResult } from './ModelDownloadSer
  * gilt der Download als gescheitert (`failed`) und läuft still alle
  * `LONG_RETRY_MS` weiter.
  */
-export const SEARCH_MODEL_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000] as const
-export const SEARCH_MODEL_LONG_RETRY_MS = 6 * 60 * 60_000
+export const PROVISION_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000] as const
+export const PROVISION_LONG_RETRY_MS = 6 * 60 * 60_000
 /** Während einer Aufnahme oder Verarbeitung: so lange warten und neu prüfen. */
-export const SEARCH_MODEL_BUSY_RECHECK_MS = 60_000
+export const PROVISION_BUSY_RECHECK_MS = 60_000
 
-export interface SearchModelProvisionerDeps {
-  /** Katalogeintrag des Suchmodells (auch unveröffentlicht); null = keine Suche. */
+export interface ModelProvisionerDeps {
+  /** Name im Log («SearchModel», «AsrModel»). */
+  name: string
+  /** Katalogeintrag des Modells (auch unveröffentlicht); null = gibt es nicht. */
   getModel: () => ModelDefinition | null
   isPublished: (def: ModelDefinition) => boolean
-  /** Liegt das Modell vollständig da (READY)? Unabhängig vom Schalter. */
+  /**
+   * Liegt das Modell vollständig und geprüft da (Archiv: READY, flache Datei:
+   * Versions-Eintrag mit dem Katalog-Hash)? Unabhängig vom Schalter.
+   */
   isInstalled: () => boolean
   /**
    * Ersteinrichtung abgeschlossen? Vorher lädt der Ersteinrichtungs-Bildschirm
-   * das Suchmodell mit — der Provisioner lädt nie parallel dazu.
+   * das Modell mit — der Provisioner lädt nie parallel dazu.
    */
   setupComplete: () => boolean
   /**
@@ -30,6 +35,12 @@ export interface SearchModelProvisionerDeps {
    * Update). Ein laufender Download läuft weiter.
    */
   isBusy: () => boolean
+  /**
+   * Lädt gerade ein anderer Nachlader herunter? Dann wartet dieser
+   * (`waiting`/`queued`) und prüft in einer Minute erneut — zwei Downloads
+   * nebeneinander teilten sich nur die Leitung und den Platz.
+   */
+  isOtherDownloadRunning?: () => boolean
   /** Freier Platz im Modellordner; null = unbekannt. */
   freeBytes: () => number | null
   /** Lädt, prüft und entpackt (installCatalogModel). Zählt NICHT als Arbeit im WorkGuard. */
@@ -48,7 +59,9 @@ export interface SearchModelProvisionerDeps {
 }
 
 /**
- * Stellt das Suchmodell bereit (Epic #192, #209 AK 21, #210 AK 2–5/7, PC 1).
+ * Lädt ein Modell im Hintergrund nach (Epic #192 für das Suchmodell, #209 AK 21,
+ * #210 AK 2–5/7, PC 1; seit Cohere Transcribe 2 auch für ASR). Eine Instanz
+ * pro Modell (`model-provisioners.ts`).
  *
  * Pflicht bei der Ersteinrichtung, aber kein Aussperren: fehlt das Modell
  * (Bestandsnutzer nach dem Update, gescheiterter Download in der
@@ -62,7 +75,7 @@ export interface SearchModelProvisionerDeps {
  * Download ab, und der nächste Start setzt am `.partial` fort (bzw. räumt die
  * Reste weg, wenn das Update das Modell schon mitgebracht hat).
  */
-export class SearchModelProvisioner {
+export class ModelProvisioner {
   private state: SearchModelState
   private failures = 0
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -72,7 +85,7 @@ export class SearchModelProvisioner {
   /** Zeitpunkt (ms) des geplanten nächsten Versuchs; null = keiner geplant. */
   private dueAt: number | null = null
 
-  constructor(private readonly deps: SearchModelProvisionerDeps) {
+  constructor(private readonly deps: ModelProvisionerDeps) {
     this.state = this.passiveState()
     deps.subscribeResume?.(() => this.handleResume())
   }
@@ -148,11 +161,16 @@ export class SearchModelProvisioner {
       this.setState({ status: 'waiting', reason: 'setup' })
       return
     }
-    if (this.deps.isBusy()) {
-      this.schedule(SEARCH_MODEL_BUSY_RECHECK_MS)
+    const waitReason = this.deps.isBusy()
+      ? 'busy'
+      : this.deps.isOtherDownloadRunning?.()
+        ? 'queued'
+        : null
+    if (waitReason) {
+      this.schedule(PROVISION_BUSY_RECHECK_MS)
       this.setState({
         status: 'waiting',
-        reason: 'busy',
+        reason: waitReason,
         nextAttemptAt: new Date(this.dueAt!).toISOString()
       })
       return
@@ -192,12 +210,12 @@ export class SearchModelProvisioner {
     }
 
     if (signal.aborted || (!result.ok && result.reason === 'aborted')) {
-      this.deps.log('SearchModel: Download abgebrochen')
+      this.deps.log(`${this.deps.name}: Download abgebrochen`)
       return
     }
     if (result.ok && result.installed) {
       this.failures = 0
-      this.deps.log('SearchModel: bereit')
+      this.deps.log(`${this.deps.name}: bereit`)
       this.setState({ status: 'ready' })
       return
     }
@@ -210,12 +228,10 @@ export class SearchModelProvisioner {
 
   private fail(reason: SearchModelFailureReason, detail: string): void {
     this.failures++
-    this.deps.log(`SearchModel: Versuch ${this.failures} gescheitert (${reason}): ${detail}`)
+    this.deps.log(`${this.deps.name}: Versuch ${this.failures} gescheitert (${reason}): ${detail}`)
     if (this.stopped) return
-    const short = this.failures <= SEARCH_MODEL_RETRY_DELAYS_MS.length
-    const delay = short
-      ? SEARCH_MODEL_RETRY_DELAYS_MS[this.failures - 1]
-      : SEARCH_MODEL_LONG_RETRY_MS
+    const short = this.failures <= PROVISION_RETRY_DELAYS_MS.length
+    const delay = short ? PROVISION_RETRY_DELAYS_MS[this.failures - 1] : PROVISION_LONG_RETRY_MS
     this.schedule(delay)
     this.setState(
       short
@@ -233,7 +249,7 @@ export class SearchModelProvisioner {
       this.deps.removeLeftovers(def)
     } catch (err) {
       this.deps.log(
-        `SearchModel: Reste nicht entfernt: ${err instanceof Error ? err.message : err}`
+        `${this.deps.name}: Reste nicht entfernt: ${err instanceof Error ? err.message : err}`
       )
     }
   }

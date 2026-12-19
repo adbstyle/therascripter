@@ -27,6 +27,7 @@ export const SEARCH_MODEL_UNPUBLISHED_TEXT =
 /** Warum das Suchmodell gerade nicht geladen wird. */
 export const SEARCH_MODEL_WAIT_TEXT: Record<SearchModelWaitReason, string> = {
   busy: 'Wird geladen, sobald die laufende Aufnahme oder Verarbeitung abgeschlossen ist.',
+  queued: 'Wird geladen, sobald das Modell fertig geladen ist, das gerade heruntergeladen wird.',
   setup: 'Wird geladen, sobald die Ersteinrichtung abgeschlossen ist.',
   starting: 'Das Laden beginnt gleich.'
 }

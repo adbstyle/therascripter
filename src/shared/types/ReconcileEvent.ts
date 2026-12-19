@@ -11,6 +11,9 @@ export type ReconcileReason =
   // Active model was removed from the catalog (RETIRED_MODELS); its file was
   // deleted at startup and the slot cleared. The successor must be downloaded.
   | 'model-retired'
+  // One-time switch to a new default (applyAsrDefaultSwitch, asr-default.ts):
+  // the previous model is still installed, the user can switch back.
+  | 'default-changed'
 
 export interface ReconcileEvent {
   /** ULID-ish unique id; generated via crypto.randomUUID(). */

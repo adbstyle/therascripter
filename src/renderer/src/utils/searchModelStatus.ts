@@ -40,8 +40,8 @@ export function describeSearchModel(state: SearchModelState): string {
     case 'ready':
       return 'Liegt auf Ihrem Mac. Die Suche nach Bedeutung ist verfügbar.'
     case 'waiting':
-      return state.reason === 'busy' && state.nextAttemptAt
-        ? `${SEARCH_MODEL_WAIT_TEXT.busy} Nächste Prüfung um ${formatAttemptTime(state.nextAttemptAt)}.`
+      return (state.reason === 'busy' || state.reason === 'queued') && state.nextAttemptAt
+        ? `${SEARCH_MODEL_WAIT_TEXT[state.reason]} Nächste Prüfung um ${formatAttemptTime(state.nextAttemptAt)}.`
         : SEARCH_MODEL_WAIT_TEXT[state.reason]
     case 'downloading':
       return SEARCH_MODEL_PENDING_TEXT

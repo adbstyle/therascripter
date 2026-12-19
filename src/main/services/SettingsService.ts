@@ -1,4 +1,5 @@
 import Store from 'electron-store'
+import { ASR_DEFAULT_GENERATION, ASR_DEFAULT_SWITCH } from '../../shared/constants/asr-default'
 import type { ThemePreference, ViewMode } from '../../shared/types'
 import type { InstalledModelVersion } from '../../shared/types/ModelUpdate'
 import type { PersistedUpdate } from './AppUpdateService'
@@ -56,6 +57,12 @@ export interface AppSettings {
    * erkennen, dass der Key noch fehlt.
    */
   microphoneWasGranted?: boolean
+  /**
+   * Bis zu welcher Generation die einmalige Umstellung des ASR-Standards
+   * erledigt ist (`shared/constants/asr-default.ts`). Bewusst OHNE Default wie
+   * `microphoneWasGranted`: die Migration unten muss «fehlt noch» erkennen.
+   */
+  asrDefaultGeneration?: number
 }
 
 const defaults: AppSettings = {
@@ -227,6 +234,20 @@ export function initSettings(): Store<AppSettings> {
   // Frische Installationen starten mit false — sie fragt die Ersteinrichtung.
   if (store.get('microphoneWasGranted') === undefined) {
     store.set('microphoneWasGranted', store.get('modelsDownloaded') === true)
+  }
+
+  // Umstellung des ASR-Standards: Bestandsnutzer starten bei 0 — die
+  // Umstellung läuft einmal, sobald das neue Modell da ist. Neuinstallationen
+  // starten auf dem aktuellen Stand (kein Hinweis, sie bekommen den Standard
+  // direkt). Als Bestand zählt auch eine abgebrochene Ersteinrichtung einer
+  // älteren Version: electron-store hat deren Standard (Whisper) schon beim
+  // ersten Start in den Slot geschrieben, und der Standard im Code erreicht
+  // einen bestehenden Store nie.
+  if (store.get('asrDefaultGeneration') === undefined) {
+    const existing =
+      store.get('modelsDownloaded') === true ||
+      store.get('activeModels')?.transcription === ASR_DEFAULT_SWITCH.from
+    store.set('asrDefaultGeneration', existing ? 0 : ASR_DEFAULT_GENERATION)
   }
 
   // Issue #164 — der frühere reine Hinweis auf eine neue App-Version ist durch

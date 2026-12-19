@@ -176,15 +176,17 @@ export type SearchModelFailureReason =
   | 'unknown'
 
 /** Warum das fehlende Suchmodell gerade nicht geladen wird. */
-export type SearchModelWaitReason = 'busy' | 'setup' | 'starting'
+export type SearchModelWaitReason = 'busy' | 'queued' | 'setup' | 'starting'
 
 /**
  * Bereitstellung des Suchmodells (#210 AK 2–5, PC 1), geführt vom
- * SearchModelProvisioner im Main-Prozess.
+ * ModelProvisioner im Main-Prozess.
  *
  * - `ready`: liegt vollständig auf dem Mac.
  * - `waiting`: fehlt, wird aber gerade nicht geladen — `busy` (Aufnahme oder
- *   Verarbeitung läuft; neuer Anlauf um `nextAttemptAt`), `setup`
+ *   Verarbeitung läuft; neuer Anlauf um `nextAttemptAt`), `queued` (ein
+ *   anderes Modell wird gerade im Hintergrund geladen; neuer Anlauf um
+ *   `nextAttemptAt`), `setup`
  *   (Ersteinrichtung noch nicht abgeschlossen, sie lädt es selbst) oder
  *   `starting` (der erste Versuch nach dem Start folgt gleich).
  * - `downloading`: Download läuft wirklich; `progress` 0–100.
@@ -201,7 +203,7 @@ export type SearchModelState =
   | {
       status: 'waiting'
       reason: SearchModelWaitReason
-      /** Nur bei 'busy': wann der Dienst wieder prüft (ISO-Zeit). */
+      /** Nur bei 'busy' und 'queued': wann der Dienst wieder prüft (ISO-Zeit). */
       nextAttemptAt?: string
     }
   | { status: 'downloading'; progress: number }

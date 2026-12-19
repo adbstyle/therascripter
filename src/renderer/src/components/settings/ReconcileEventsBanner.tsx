@@ -21,7 +21,9 @@ const REASON_LABEL: Record<ReconcileReason, string> = {
   'default-promoted': 'Vorheriges Modell nicht mehr gefunden — Standard wurde aktiviert',
   'group-cleared': 'Vorheriges Modell nicht mehr gefunden — Schritt wird übersprungen',
   'model-retired':
-    'Vorheriges Modell wird nicht mehr unterstützt und wurde entfernt — Nachfolger unten herunterladen'
+    'Vorheriges Modell wird nicht mehr unterstützt und wurde entfernt — Nachfolger unten herunterladen',
+  'default-changed':
+    'Neues Standardmodell aktiviert — das bisherige bleibt installiert, Sie können unten zurückwechseln'
 }
 
 // Ein ausgemustertes Modell einer Pflichtgruppe wird gleich durch ein
@@ -70,7 +72,7 @@ export default function ReconcileEventsBanner({ events, onDismiss }: Props): Rea
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold text-text-primary">Automatische Anpassung</h3>
           <p className="mt-1 text-sm text-text-secondary">
-            Beim Start der App wurde die aktive Modell-Auswahl angepasst.
+            Die aktive Modell-Auswahl wurde automatisch angepasst.
           </p>
 
           <ul className="mt-3 space-y-2 text-sm">
