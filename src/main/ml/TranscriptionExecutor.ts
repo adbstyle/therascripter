@@ -104,7 +104,8 @@ export class TranscriptionExecutor implements TaskExecutor {
         words: [],
         segments: [],
         metadata: {
-          model: 'whisper-cli',
+          // wie der normale Pfad: das aktive Modell, nicht das Werkzeug
+          model: getSettings().get('activeModels').transcription ?? 'unknown',
           language: 'de',
           duration: audioDurationEstimate
         }

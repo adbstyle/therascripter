@@ -43,14 +43,14 @@ const ccNotice = (attribution: string, license: string, url: string): string =>
 export const SOFTWARE_ACKNOWLEDGMENTS: Acknowledgment[] = [
   {
     name: 'whisper.cpp',
-    description: 'Automatische Spracherkennung (ASR) — wandelt Audiodaten in Text um',
+    description: 'Spracherkennung für die bisherigen Whisper-Modelle (wird entfernt)',
     license: 'MIT',
     notice: WHISPER_CPP
   },
   {
     name: 'CrispASR',
     description:
-      'Spracherkennung (in Vorbereitung) — führt Cohere Transcribe 2 aus, mit ggml und weiteren eingebauten Bibliotheken',
+      'Spracherkennung — führt Cohere Transcribe 2 aus, mit ggml und weiteren eingebauten Bibliotheken',
     license: 'MIT',
     // Ein statisches Programm: die Texte aller eingebauten Bibliotheken
     // (ggml, glint, libopus, RNNoise, WebRTC VAD, nlohmann/json u. a.) stehen
@@ -122,21 +122,21 @@ export const MODEL_ACKNOWLEDGMENTS: Acknowledgment[] = [
   {
     name: 'Whisper Large V3 Turbo',
     catalogIds: ['whisper-large-v3-turbo'],
-    description: 'Spracherkennung (Standardmodell) — © OpenAI',
+    description: 'Spracherkennung (bisheriges Standardmodell, wird entfernt) — © OpenAI',
     license: 'MIT',
     notice: OPENAI_WHISPER
   },
   {
     name: 'Whisper Large V3 Turbo German',
     catalogIds: ['whisper-large-v3-turbo-german'],
-    description: 'Spracherkennung Deutsch — Florian Zimmermeister (primeline)',
+    description: 'Spracherkennung Deutsch (wird entfernt) — Florian Zimmermeister (primeline)',
     license: 'Apache License 2.0',
     notice: APACHE_2_0
   },
   {
     name: 'Cohere Transcribe 2',
     catalogIds: ['cohere-transcribe-2'],
-    description: 'Spracherkennung (in Vorbereitung) — Cohere und Cohere Labs',
+    description: 'Spracherkennung (Standardmodell) — Cohere und Cohere Labs',
     license: 'Apache License 2.0',
     // Weder Original noch GGUF-Repo enthalten eine Lizenzdatei oder ein NOTICE;
     // beide Modellkarten nennen Apache 2.0.

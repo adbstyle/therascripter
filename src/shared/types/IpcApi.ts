@@ -19,6 +19,7 @@ import type { NavCommand, SessionsChangedData } from '../validation/change-event
 import type { DossierApi } from './ipc/DossierApi'
 import type { SessionListItem, SetDocumentDateResult } from './Dossier'
 import type { SearchApi } from './ipc/SearchApi'
+import type { SearchModelState } from './Search'
 import type { RecentApi } from './ipc/RecentApi'
 
 export interface SessionApi {
@@ -313,6 +314,17 @@ export interface ModelCatalogApi {
    * fertig, Umstellung des ASR-Standards). Liefert die Abmeldung.
    */
   onChanged(callback: () => void): () => void
+  /**
+   * Zustand des Nachladers eines Modells mit `backgroundDownload` (Fortschritt,
+   * Wartegrund, Fehler). Liefert die Abmeldung.
+   */
+  onBackgroundState(callback: (payload: BackgroundModelStatePayload) => void): () => void
+}
+
+/** Inhalt von `modelCatalog:backgroundState`. */
+export interface BackgroundModelStatePayload {
+  id: string
+  state: SearchModelState
 }
 
 export interface PipelineApi {

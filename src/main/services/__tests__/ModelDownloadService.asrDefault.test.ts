@@ -60,9 +60,8 @@ import {
 const MODELS_DIR = '/tmp/therascript-test/models'
 const byId = (id: string): ModelDefinition => MODEL_DEFINITIONS.find((m) => m.id === id)!
 const cohere = byId(ASR_DEFAULT_SWITCH.to)
-const whisper = byId(ASR_DEFAULT_SWITCH.from)
+const whisper = byId('whisper-large-v3-turbo')
 const fineTune = byId('whisper-large-v3-turbo-german')
-const original = { published: cohere.published, isRequired: cohere.isRequired }
 
 function freshState(over: Partial<FakeStoreState> = {}): void {
   storeState = {
@@ -98,16 +97,12 @@ const ner = byId('flair-ner-german-large')
 const idle = { isBusy: () => false }
 
 beforeEach(() => {
-  // Für die Tests veröffentlicht und Pflicht — so, wie es PR 6 ausliefert
-  cohere.published = true
-  cohere.isRequired = true
   freshState()
   vi.clearAllMocks()
 })
 
 afterEach(() => {
-  cohere.published = original.published
-  cohere.isRequired = original.isRequired
+  delete cohere.published
 })
 
 describe('neues Pflichtmodell einer Gruppe mit Slot (Ersteinrichtung)', () => {
@@ -123,6 +118,17 @@ describe('neues Pflichtmodell einer Gruppe mit Slot (Ersteinrichtung)', () => {
     const ids = getModelsToLoadOnFirstLaunch(whisper.id).map((m) => m.id)
     expect(ids).toContain(cohere.id)
     expect(checkRequiredAndActiveExist(whisper.id, 'pyannote-suite')).toBe(false)
+  })
+
+  it('Whisper im Slot, aber nicht auf der Platte (Modellordner weg): nur Cohere, kein Whisper', () => {
+    for (const asr of [whisper, fineTune]) {
+      freshState({ modelsDownloaded: true })
+      const ids = getModelsToLoadOnFirstLaunch(asr.id).map((m) => m.id)
+      expect(ids[0]).toBe(cohere.id)
+      expect(ids).not.toContain(asr.id)
+      pretendInstalled(cohere, pyannote, ner)
+      expect(checkRequiredAndActiveExist(asr.id, 'pyannote-suite')).toBe(true)
+    }
   })
 
   it('auch ein installiertes Fine-Tune deckt die Gruppe', () => {
@@ -189,18 +195,32 @@ describe('applyAsrDefaultSwitch', () => {
     expect(storeState.activeModels.transcription).toBe(whisper.id)
   })
 
-  it('das Fine-Tune bleibt aktiv, der Zähler steigt', () => {
+  it('stellt auch vom Hochdeutsch-Fine-Tune um (ADR-011)', () => {
     storeState.activeModels.transcription = fineTune.id
-    pretendInstalled(fineTune, whisper, pyannote, ner)
+    pretendInstalled(fineTune, pyannote, ner)
+    pretendVerified(cohere)
+
+    expect(applyAsrDefaultSwitch(idle)).toBe('switched')
+    expect(storeState.activeModels.transcription).toBe(cohere.id)
+    expect(storeState.asrDefaultGeneration).toBe(ASR_DEFAULT_GENERATION)
+    expect(getReconcileEvents()).toEqual([
+      expect.objectContaining({
+        fromModelId: fineTune.id,
+        toModelId: cohere.id,
+        reason: 'default-changed'
+      })
+    ])
+  })
+
+  it('ein Slot ohne Ausgangsmodell bleibt, nur der Zähler steigt', () => {
+    storeState.activeModels.transcription = cohere.id
+    pretendInstalled(pyannote, ner)
     pretendVerified(cohere)
 
     expect(applyAsrDefaultSwitch(idle)).toBe('kept')
-    expect(storeState.activeModels.transcription).toBe(fineTune.id)
+    expect(storeState.activeModels.transcription).toBe(cohere.id)
     expect(storeState.asrDefaultGeneration).toBe(ASR_DEFAULT_GENERATION)
     expect(getReconcileEvents()).toEqual([])
-    // Wechselt der Nutzer später auf Whisper, wird nicht mehr umgestellt
-    storeState.activeModels.transcription = whisper.id
-    expect(applyAsrDefaultSwitch(idle)).toBe('done')
   })
 
   it('wartet, solange Cohere fehlt oder ungeprüft ist — der Zähler bleibt', () => {

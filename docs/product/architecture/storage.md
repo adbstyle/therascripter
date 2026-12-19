@@ -47,7 +47,7 @@ Tracks every transcription and PDF import session.
 | `type` | TEXT | NOT NULL, CHECK `audio` or `pdf` | Source type of the session |
 | `status` | TEXT | NOT NULL, CHECK enum (see below) | Current processing stage |
 | `audio_path` | TEXT | nullable | Absolute path to the recorded `.wav` file in `~/.therascript/audio/` |
-| `transcript_path` | TEXT | nullable | Absolute path to the Whisper JSON transcript in `~/.therascript/transcripts/` |
+| `transcript_path` | TEXT | nullable | Absolute path to the ASR transcript (`TranscriptData` JSON) in `~/.therascript/transcripts/` |
 | `diarization_path` | TEXT | nullable | Absolute path to the pyannote diarization JSON in `~/.therascript/diarization/` |
 | `anonymized_path` | TEXT | nullable | Absolute path to the TipTap anonymized document JSON in `~/.therascript/anonymized/` |
 | `pdf_path` | TEXT | nullable | Absolute path to the imported PDF in `~/.therascript/pdf/` |
@@ -69,28 +69,24 @@ Index: `idx_sessions_created_at` on `created_at`.
 
 #### Session Status Enum
 
-Status values form a directed state machine. Invalid transitions are rejected in `SessionService`.
+Since migration 012 (Issue #80) the status carries only the lifecycle phase; the current pipeline step comes from the session's tasks (`planned_steps`, `task_queue`). Invalid transitions are rejected in `SessionService` (`VALID_TRANSITIONS`).
 
 | Status | Description |
 |---|---|
 | `recording` | Audio session is actively being recorded |
-| `transcribing` | Whisper ASR subprocess is running |
-| `diarizing` | pyannote.audio diarization + alignment is running |
-| `extracting` | PDF text extraction (pdfjs + optional Vision OCR) is running |
-| `anonymizing` | flair NER + blocklist replacement is running |
-| `review` | Processing complete; anonymized document is ready in the Review Editor |
+| `queued` | Waiting in the task queue |
+| `processing` | A pipeline step (diarization, ASR, alignment, extraction, OCR, pseudonymization) is running or next |
+| `review` | Processing complete; the pseudonymized document is ready in the Review Editor (summarization may still run) |
 | `error` | Processing failed; `error_message` contains details |
 
 Valid transitions:
 
 ```
-recording    → transcribing | error
-transcribing → diarizing    | error
-diarizing    → anonymizing  | error
-extracting   → anonymizing  | error
-anonymizing  → review       | error
-review       → review       | error
-error        → recording | transcribing | diarizing | extracting | anonymizing
+recording  → queued | error
+queued     → processing | error
+processing → processing | review | error
+review     → error
+error      → recording | queued | error
 ```
 
 ---
@@ -185,7 +181,7 @@ Registry of installed ML models, supporting the plugin architecture (NFR-9, NFR-
 | `id` | TEXT | PRIMARY KEY | Model identifier (e.g. `whisper-large-v3-turbo`) |
 | `name` | TEXT | NOT NULL | Human-readable model name |
 | `task` | TEXT | NOT NULL, CHECK enum | ML task this model serves |
-| `runtime` | TEXT | NOT NULL | Runtime used to run the model (e.g. `whisper.cpp`, `pyannote`, `flair`) |
+| `runtime` | TEXT | NOT NULL | Runtime used to run the model (e.g. `crispasr`, `whisper.cpp`, `pyannote`, `flair`) |
 | `path` | TEXT | NOT NULL | Absolute path to the model file or directory |
 | `size_mb` | INTEGER | nullable | Model size in megabytes |
 | `sha256` | TEXT | nullable | SHA-256 hash of the model for integrity verification |
@@ -203,13 +199,14 @@ Stored in `~/Library/Application Support/Therascript/settings.json`.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `activeModels.transcription` | string | `'whisper-large-v3-turbo'` | Active ASR model ID |
-| `activeModels.diarization` | string | `'pyannote-community-1'` | Active diarization model ID |
+| `activeModels.transcription` | string | `'cohere-transcribe-2'` | Active ASR model ID (default since v0.12.0, ADR-011; existing installs keep their stored value until the one-time switch) |
+| `activeModels.diarization` | string | `'pyannote-suite'` | Active diarization model ID |
 | `activeModels.ner` | string | `'flair-ner-german-large'` | Active NER model ID |
 | `activeModels.ocr` | string | `'apple-vision'` | Active OCR model ID |
 | `firstLaunchDone` | boolean | `false` | Whether the first-launch setup screen has been completed |
 | `consentReminderShown` | boolean | `false` | Whether the patient consent reminder has been shown at least once |
 | `modelsDownloaded` | boolean | `false` | Whether all required models have been downloaded |
+| `asrDefaultGeneration` | number | _(none, on purpose)_ | Generation of the ASR default the install is on (ADR-011). Missing → migration: existing install (`modelsDownloaded`) gets 0, a new install the current generation (an aborted first launch with Whisper in the slot gets Cohere in the slot). `applyAsrDefaultSwitch` raises it to 1 after the one-time switch to Cohere Transcribe 2 |
 | `theme` | `'light' \| 'dark' \| 'system'` | `'system'` | UI colour scheme preference |
 | `sidebarOpen` | boolean | `true` | Sidebar of the app shown (Epic #192); toggled via the title-bar button or ⌃⌘S |
 | `installedModelVersions` | `Record<string, InstalledModelVersion>` | `{}` | Map of model ID → `{ version, sha256, installedAt }` for update tracking |
@@ -229,9 +226,9 @@ All application data lives under `~/.therascript/`. Every directory is created a
 ├── data/
 │   └── therascript.db          # SQLite database (WAL mode)
 ├── audio/
-│   └── <session-id>.wav        # Recorded audio files (16 kHz mono WAV)
+│   └── <session-id>.wav        # Recorded audio files (48 kHz mono 16-bit WAV)
 ├── transcripts/
-│   └── <session-id>.json       # Whisper transcript output (words + timestamps)
+│   └── <session-id>.json       # ASR transcript output (TranscriptData: words + timestamps)
 ├── diarization/
 │   └── <session-id>.json       # pyannote speaker diarization segments
 ├── anonymized/
@@ -243,11 +240,15 @@ All application data lives under `~/.therascript/`. Every directory is created a
 ├── recovery/
 │   └── <session-id>.pcm        # In-progress recording buffer (raw PCM); deleted on completion
 ├── models/
-│   ├── asr/                    # Whisper model files (~0.6 GB, Q5_0 quantized GGUF)
+│   ├── asr/                    # ASR models: Cohere Transcribe 2 (~1.52 GB, Q5_K GGUF, default);
+│   │                           #   Whisper Large V3 Turbo (~0.57 GB, Q5_0 GGML) as fallback in v0.12.x
 │   ├── diarization/            # pyannote model files (~0.06 GB)
 │   ├── ner/                    # flair NER model files (~1.1 GB, fp16)
+│   ├── search-embeddinggemma-2-text-v1/  # search model (~0.58 GB unpacked)
 │   └── .update/                # staged model updates (<sha256>/payload) and backups during
 │                               #   the swap (#167) — survives restarts, same volume as models/
+└── cache/
+    └── ggml-metal/<commit>/    # Metal shader cache of crispasr, one folder per build (~1.5 MB)
 ```
 
 The staged app of an update lives outside `~/.therascript/`, in `<userData>/app-update/<version>/` (same volume as the app bundle).

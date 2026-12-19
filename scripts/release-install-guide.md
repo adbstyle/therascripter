@@ -10,7 +10,7 @@
 
 ## 📦 Installationsanleitung
 
-**Systemvoraussetzungen:** Mac mit Apple-Chip (M1 oder neuer), macOS 26 (Tahoe) oder neuer, mindestens 8 GB Arbeitsspeicher, ca. 5 GB freier Speicherplatz (Sprachmodelle ~2.4 GB, dazu der Suchindex, bis ~0.7 GB bei 2'000 Sitzungen). Beim ersten Start lädt Therascript die Sprachmodelle herunter (~2.1 GB), dafür braucht es eine Internetverbindung.
+**Systemvoraussetzungen:** Mac mit Apple-Chip (M1 oder neuer), macOS 26 (Tahoe) oder neuer, mindestens 8 GB Arbeitsspeicher, ca. 6 GB freier Speicherplatz (Sprachmodelle ~3.4 GB, dazu der Suchindex, bis ~0.7 GB bei 2'000 Sitzungen). Beim ersten Start lädt Therascript die Sprachmodelle herunter (~3.0 GB), dafür braucht es eine Internetverbindung.
 
 Ausführliche Anleitung mit Erklärungen: https://adbstyle.github.io/therascripter/installation.html
 
@@ -36,7 +36,7 @@ Mit der Programm-Freigabe erlauben Sie macOS, Therascript zu starten. Erledigen 
 3. Beim Hinweis zu Therascript auf **Dennoch öffnen** klicken.
 4. Mit Ihrem Passwort oder Touch ID bestätigen. Fragt macOS noch einmal nach, erneut **Dennoch öffnen** wählen.
 
-Therascript startet und lädt beim ersten Start die Sprachmodelle herunter (je nach Internetverbindung 5–15 Minuten). Der Fortschritt wird angezeigt.
+Therascript startet und lädt beim ersten Start die Sprachmodelle herunter (je nach Internetverbindung 5–20 Minuten). Der Fortschritt wird angezeigt.
 
 ### Warum die Programm-Freigabe nötig ist
 

@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { sendToRenderer } from '../utils/ipc-helpers'
+import type { SearchModelState } from '../../shared/types/Search'
 
 /** Neue Hinweise während das Fenster offen ist (Umstellung des ASR-Standards). */
 export function notifyReconcileEventsChanged(): void {
@@ -13,6 +14,15 @@ export function notifyReconcileEventsChanged(): void {
  */
 export function notifyModelCatalogChanged(): void {
   sendToRenderer('modelCatalog:changed')
+}
+
+/**
+ * Zustand eines Nachladers (`backgroundDownload`, z. B. Cohere Transcribe 2)
+ * hat sich geändert — die Karte in Einstellungen → Modelle zeigt Fortschritt
+ * und Wartegrund, ohne die Listen neu zu laden.
+ */
+export function notifyBackgroundModelState(id: string, state: SearchModelState): void {
+  sendToRenderer('modelCatalog:backgroundState', { id, state })
 }
 import {
   dismissReconcileEvents,

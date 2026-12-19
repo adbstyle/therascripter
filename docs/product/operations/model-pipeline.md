@@ -4,16 +4,20 @@ This document describes how ML models are built, packaged, and published to Clou
 
 ## Overview
 
-Therascript ships four required ML models that are downloaded on first launch (~2.1 GB total; source of truth for URLs, sizes and hashes: `src/shared/model-catalog.ts`):
+Therascript ships four required ML models that are downloaded on first launch (~3.0 GB total; source of truth for URLs, sizes and hashes: `src/shared/model-catalog.ts`):
 
 | Model | Archive | Size |
 |-------|---------|------|
-| Whisper Large V3 Turbo (Q5_0) | `whisper-ggml-large-v3-turbo-q5_0.bin` | ~0.6 GB |
+| Cohere Transcribe 2 (Q5_K, flat GGUF, `backgroundDownload`; ASR default since v0.12.0, ADR-011) — on R2 since 2026-12-19 | `cohere-transcribe-2-q5_k-v1.gguf` | ~1.52 GB |
 | pyannote suite (3.1 + community-1 + sub-models) | `pyannote-suite.tar.gz` | ~0.06 GB |
 | flair/ner-german-large (fp16, Issue #131) | `flair-ner-german-large-v3.tar.gz` | ~1.0 GB |
 | EmbeddingGemma 2 text encoder (search, Epic #192) — on R2 since 2026-11-15 | `embeddinggemma-2-text-v1.tar.gz` | ~0.43 GB (~0.58 GB extracted) |
 
 The search model is required but `deferrable`: first launch downloads it last, a failure there does not block the app, and installs without it (existing users after the update) get it from the `ModelProvisioner` in the background (`docs/product/features/model-management.md`, «Search model»).
+
+Cohere Transcribe 2 is required with `backgroundDownload`: a new install loads it on first launch; an existing install with an installed Whisper model is not locked out — the `ModelProvisioner` loads it in the background, then `applyAsrDefaultSwitch` switches the ASR slot once (`docs/product/features/model-management.md`, «Background download of a new ASR default»).
+
+Whisper Large V3 Turbo (`whisper-ggml-large-v3-turbo-q5_0.bin`, ~0.57 GB) is no longer required. It stays selectable in v0.12.x and is removed in a later version; the file stays on R2 and is never overwritten.
 
 Older artifacts (`flair-ner-german-large.tar.gz`, `-v2.tar.gz`, `pyannote-models.tar.gz`) stay on R2 because shipped app versions verify first-launch downloads against their built-in hashes.
 
@@ -73,7 +77,8 @@ Options:
 
 Runs `scripts/package-models.sh`. Reads models from `~/.therascript/models/` and writes archives to `r2-upload/`.
 
-- **Whisper**: Copied as a flat `.bin` file (no archiving needed).
+- **Whisper**: Copied as a flat `.bin` file (no archiving needed). Fallback model in v0.12.x; its R2 object exists already, so never upload it again.
+- **Cohere Transcribe 2** is not produced by this script. It is the unchanged mirror of `cstr/cohere-transcribe-2.0-GGUF@22225ef`, uploaded once as a single file with `scripts/upload-r2.sh <file>`. `scripts/setup-crispasr.sh --model` (or `--model-only`) fetches it from R2 for development and the release Mac and checks the sha256 from the catalog.
 - **Pyannote**: The four required HF-cache folders from `~/.therascript/models/diarization/` are archived into `pyannote-suite.tar.gz`.
 - **flair**: A staging copy of `~/.therascript/models/ner/` (without `*-fast.pt` copies and without the fp32 blob) gets a fp16 checkpoint written by `scripts/convert-ner-fp16.py` at the original blob's place, then is archived into `flair-ner-german-large-v3.tar.gz`. The converter re-loads the result and fails unless all parameters come back as fp32.
 
@@ -136,7 +141,7 @@ Model-only republish between releases: `scripts/publish-manifest.sh --from-catal
 
 ## Publishing a new model (`published: false` → live)
 
-Done for the search model `embeddinggemma-2-text`: uploaded and checked on 2026-11-15, `published: false` removed, `release.sh` runs the smoke step with `--require-search`. The steps stay as the guide for future models; the values in step 2 are the search model's, kept as the worked example.
+Done for the search model `embeddinggemma-2-text`: uploaded and checked on 2026-11-15, `published: false` removed, `release.sh` runs the smoke step with `--require-search`. Done for `cohere-transcribe-2` too: uploaded and checked against the CDN on 2026-12-19 (1'517'371'360 bytes, sha256 `f13ebce2…bb41`), `published: false` removed for v0.12.0, `release.sh` runs the smoke step with `--require-asr`. The steps stay as the guide for future models; the values in step 2 are the search model's, kept as the worked example.
 
 A catalog entry can exist with its real hash and size before the artifact is on R2: `published: false` hides it from every runtime access (`isPublished` in `src/shared/model-catalog.ts`). The app does not download it, first launch is unchanged, Settings shows no row (the search model shows «Noch nicht verfügbar»), and `buildManifest` / `manifest-from-catalog.ts` leave it out without aborting. A copy placed by hand at its `checkPath` (or, in development, `THERASCRIPT_SEARCH_MODEL_DIR`) still counts as installed. Currently no catalog entry is in this state.
 
@@ -145,11 +150,11 @@ Steps to publish a model (product owner only — nothing goes to R2 otherwise). 
 1. **Upload** exactly the file whose values are in the catalog: `scripts/upload-r2.sh r2-upload/embeddinggemma-2-text-v1.tar.gz`. Never a full `package-models.sh` run (new gzip timestamps → new hashes for the other artifacts).
 2. **Check the uploaded object**, not the local file, against the catalog (`sizeBytes` `430211881`, `sha256` `49e225895475004c699f08390f822e92a1fa8be4882e03e50d44c50f3badf4f8`):
    `curl -sI https://pub-f6971d643e3a464ba6977c0816c43e50.r2.dev/embeddinggemma-2-text-v1.tar.gz | grep -i content-length` and `curl -s https://pub-f6971d643e3a464ba6977c0816c43e50.r2.dev/embeddinggemma-2-text-v1.tar.gz | shasum -a 256`. If they differ, put the values of the uploaded object into the catalog (model-hash-sync gotcha), never the other way round.
-3. **Flip the switch:** remove `published: false` from the entry in `src/shared/model-catalog.ts` (absent = published). Adjust the tests that pin the switch (`src/shared/__tests__/update-manifest.test.ts`, `unpublished-models.test.ts`, `ModelDownloadService.search.test.ts`), run `npm run typecheck && npm test`. The public texts (README, website, install guide) describe this target state on `epic/192` already, which is why the switch must be flipped **before** `epic/192` is merged into `main` (`docs/product/operations/release.md`, «Integration Branches»); until then texts and app disagree. `FirstLaunchScreen` computes its total from the catalog and shows ~2.1 GB from now on. `release.sh` refuses to release while a required model is `published: false` (`scripts/check-unpublished-models.ts`, override only with `--allow-unpublished-models "<reason>"`).
+3. **Flip the switch:** remove `published: false` from the entry in `src/shared/model-catalog.ts` (absent = published). Adjust the tests that pin the switch (`src/shared/__tests__/update-manifest.test.ts`, `unpublished-models.test.ts`, `ModelDownloadService.search.test.ts`), run `npm run typecheck && npm test`. The public texts (README, website, install guide) describe this target state on `epic/192` already, which is why the switch must be flipped **before** `epic/192` is merged into `main` (`docs/product/operations/release.md`, «Integration Branches»); until then texts and app disagree. `FirstLaunchScreen` computes its total from the catalog (with the search model ~2.1 GB; since Cohere Transcribe 2 replaced Whisper, ~3.0 GB). `release.sh` refuses to release while a required model is `published: false` (`scripts/check-unpublished-models.ts`, override only with `--allow-unpublished-models "<reason>"`).
 4. **Release** with `scripts/release.sh`. Its manifest step now HEAD-checks the artifact and publishes the entry with `required: true` and its layout, so apps from #167 on get it in the same update as `kind: 'new'`; the release's own `ModelProvisioner` loads it in the background for everyone else. `release.sh` runs the smoke step with `--require-search` (done for the search model; see the search-service gotcha in `CLAUDE.md`).
 5. After the release: `curl https://pub-f6971d643e3a464ba6977c0816c43e50.r2.dev/manifest.json | jq '.models[] | select(.id == "embeddinggemma-2-text")'`.
 
-What only becomes testable after step 1: the first-launch download with search model (~2.1 GB), the background download of an existing install after the update, the update path from the previous version (search model as `kind: 'new'`), and the manifest HEAD check.
+What only becomes testable after step 1: the first-launch download with search model (~2.1 GB), the background download of an existing install after the update, the update path from the previous version (search model as `kind: 'new'`), and the manifest HEAD check. For Cohere Transcribe 2 the same holds: first-launch download ~3.0 GB, background download plus one-time switch after the update (checked by the release check, `docs/product/operations/release.md`), and the update path from v0.10.x/v0.11.x (flat file as `kind: 'new'`).
 
 ## torchcodec shim
 

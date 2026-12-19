@@ -213,7 +213,7 @@ Source: `src/main/ipc/model-download-handlers.ts`
 | Channel | Direction | Input Schema | Return Type | Description |
 |---|---|---|---|---|
 | `modelDownload:status` | invoke | _(none)_ | `{ modelsReady: boolean, models: { id, label, sizeBytes }[] }` | Check whether all required models are present and list model definitions |
-| `modelDownload:checkDiskSpace` | invoke | _(none)_ | `{ sufficient: boolean, availableBytes: number, requiredBytes: number }` | Check if 5 GB minimum disk space is available |
+| `modelDownload:checkDiskSpace` | invoke | _(none)_ | `{ sufficient: boolean, availableBytes: number, requiredBytes: number }` | Check if the 6 GB minimum disk space is available (`MINIMUM_DISK_SPACE_BYTES`; 5 GB until v0.11.x) |
 | `modelDownload:start` | invoke | _(none)_ | `void` | Begin downloading all missing models. Progress is reported via the `modelDownload:status` event channel. |
 
 **Event channels (main -> renderer):**
@@ -345,6 +345,7 @@ Source: `src/main/ipc/system-handlers.ts`
 | `search:availabilityChanged` | search (ModelProvisioner, SearchWorker) |
 | `modelReconcile:changed` | model-provisioners (new reconcile event while the window is open, e.g. the ASR default switch) |
 | `modelCatalog:changed` | model-provisioners (a background download finished or the ASR default switched; Settings → Modelle reloads its lists) |
+| `modelCatalog:backgroundState` | model-provisioners — payload `{ id, state }` (`BackgroundModelStatePayload`, `state` is a `SearchModelState`). Sent on every state change of a `backgroundDownload` model's provisioner (e.g. Cohere Transcribe 2): Settings → Modelle shows «Wird geladen», progress, wait reason or failure on that card without reloading the lists. Preload: `modelCatalog.onBackgroundState(cb)`. Catalog entries (`modelCatalog:list`) carry `backgroundDownload` and the current `backgroundState` for the first render. |
 
 ### Tool Health (Issue #168)
 

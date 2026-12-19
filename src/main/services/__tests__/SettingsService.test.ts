@@ -43,7 +43,13 @@ vi.mock('electron-store', () => {
 })
 
 // initSettings reads getModelDefinitions for the known-id sets; let it use
-// the real catalog (deterministic, no env required).
+// the real catalog (deterministic, no env required). Only the disk check is
+// stubbed: which model files exist.
+const installed = new Set<string>()
+vi.mock('../ModelDownloadService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../ModelDownloadService')>()
+  return { ...actual, isModelInstalled: (id: string) => installed.has(id) }
+})
 
 // ─── Import after mocks ───────────────────────────────────────────────────────
 
@@ -170,9 +176,35 @@ describe('initSettings — Umstellung des ASR-Standards', () => {
     expect(storeState.asrDefaultGeneration).toBe(ASR_DEFAULT_GENERATION)
   })
 
-  it('abgebrochene Ersteinrichtung einer älteren Version (Whisper im Slot) zählt als Bestand', () => {
+  it('abgebrochene Ersteinrichtung einer älteren Version (Whisper im Slot) zählt als Neuinstallation', () => {
     freshState({ modelsDownloaded: false })
     initSettings()
+    expect(storeState.activeModels.transcription).toBe('cohere-transcribe-2')
+    expect(storeState.asrDefaultGeneration).toBe(ASR_DEFAULT_GENERATION)
+  })
+
+  it('Bestand behält Whisper im Slot — die Umstellung macht applyAsrDefaultSwitch', () => {
+    freshState({ modelsDownloaded: true })
+    initSettings()
+    expect(storeState.activeModels.transcription).toBe('whisper-large-v3-turbo')
+  })
+
+  it('abgebrochene Ersteinrichtung mit gewähltem Fine-Tune bekommt ebenfalls Cohere', () => {
+    freshState({ modelsDownloaded: false })
+    storeState.activeModels.transcription = 'whisper-large-v3-turbo-german'
+    initSettings()
+    expect(storeState.activeModels.transcription).toBe('cohere-transcribe-2')
+  })
+
+  it('Whisper im Slot UND auf der Platte, aber ohne modelsDownloaded: Bestand, kein Aussperren', () => {
+    freshState({ modelsDownloaded: false })
+    installed.add('whisper-large-v3-turbo')
+    try {
+      initSettings()
+    } finally {
+      installed.clear()
+    }
+    expect(storeState.activeModels.transcription).toBe('whisper-large-v3-turbo')
     expect(storeState.asrDefaultGeneration).toBe(0)
   })
 

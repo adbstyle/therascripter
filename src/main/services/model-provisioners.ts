@@ -5,6 +5,7 @@ import { isPublished, MODEL_DEFINITIONS, type ModelDefinition } from '../../shar
 import type { SearchModelState } from '../../shared/types/Search'
 import { getActiveSessionId } from '../ipc/recording-handlers'
 import {
+  notifyBackgroundModelState,
   notifyModelCatalogChanged,
   notifyReconcileEventsChanged
 } from '../ipc/model-reconcile-handlers'
@@ -30,7 +31,7 @@ import { getAppUpdateService } from './app-update-deps'
  * zwei Downloads nebeneinander.
  */
 const registry: ModelProvisioner[] = []
-let backgroundProvisioners: ModelProvisioner[] = []
+let backgroundProvisioners = new Map<string, ModelProvisioner>()
 let installsRunning = 0
 let switchTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -105,7 +106,7 @@ export function backgroundModelDefinitions(): ModelDefinition[] {
  * neu berechnet (es enthält das Modell sonst womöglich noch).
  */
 export function initBackgroundModelProvisioners(): ModelProvisioner[] {
-  backgroundProvisioners = backgroundModelDefinitions().map((def) => {
+  const created = backgroundModelDefinitions().map((def) => {
     const provisioner = new ModelProvisioner({
       name: `Model ${def.id}`,
       getModel: () => def,
@@ -125,10 +126,17 @@ export function initBackgroundModelProvisioners(): ModelProvisioner[] {
     registerProvisioner(provisioner)
     return provisioner
   })
-  return backgroundProvisioners
+  backgroundProvisioners = new Map(created.map((p, i) => [backgroundModelDefinitions()[i].id, p]))
+  return created
+}
+
+/** Zustand des Nachladers eines `backgroundDownload`-Modells (Einstellungen → Modelle). */
+export function getBackgroundModelState(id: string): SearchModelState | null {
+  return backgroundProvisioners.get(id)?.getState() ?? null
 }
 
 function onBackgroundModelState(def: ModelDefinition, state: SearchModelState): void {
+  notifyBackgroundModelState(def.id, state)
   if (state.status !== 'ready') return
   notifyModelCatalogChanged()
   if (def.group === 'asr') runAsrDefaultSwitch()
@@ -175,7 +183,7 @@ export function runAsrDefaultSwitch(): void {
 /** Nur für Tests. */
 export function resetModelProvisionersForTests(): void {
   registry.length = 0
-  backgroundProvisioners = []
+  backgroundProvisioners = new Map()
   installsRunning = 0
   if (switchTimer) clearTimeout(switchTimer)
   switchTimer = null

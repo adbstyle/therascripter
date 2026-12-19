@@ -274,8 +274,9 @@ fi
 #     liegt nicht im Repository: die Systemstimmen von macOS sind nur für
 #     eigene, nicht-kommerzielle Inhalte freigegeben.
 #     Skip-Regel wie bei der Suche: fehlt das Modell, wird ohne --require-asr
-#     bzw. --asr-model-dir nur gemeldet (der Katalogeintrag ist noch
-#     unveröffentlicht); mit einem der beiden ist es ein Fehler.
+#     bzw. --asr-model-dir nur gemeldet (Dev-Macs, CI); mit einem der beiden
+#     ist es ein Fehler. release.sh setzt --require-asr (Standardmodell seit
+#     ADR-011).
 ASR_SENTENCE='Guten Tag. Heute sprechen wir über den Verlauf der letzten Woche und über die Ziele für die nächsten Sitzungen. Danke, bis zum nächsten Mal.'
 TSX="$REPO_ROOT/node_modules/.bin/tsx"
 asr_missing() {
