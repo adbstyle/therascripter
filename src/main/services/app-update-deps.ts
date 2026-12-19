@@ -14,7 +14,7 @@ import { AppUpdateService, type AppUpdateDeps } from './AppUpdateService'
 import { checkModelsExist, getModelDefinitions, getModelsDir } from './ModelDownloadService'
 import { getInstalledVersion, setInstalledVersion } from './InstalledVersionsStore'
 import { stageModel } from './model-staging'
-import { RETIRED_MODELS } from '../../shared/model-catalog'
+import { RETIRED_MODELS, isSelfProvisioned } from '../../shared/model-catalog'
 import type { AppUpdateState } from '../../shared/types/AppUpdate'
 
 const BUNDLE_ID = 'com.therascript.app'
@@ -185,12 +185,12 @@ export function createAppUpdateDeps(onState: (state: AppUpdateState) => void): A
         required: d.isRequired === true
       })),
     retiredIds: () => new Set(RETIRED_MODELS.map((m) => m.id)),
-    // Das Suchmodell lädt der SearchModelProvisioner (getModelDefinitions
-    // enthält nur veröffentlichte Einträge)
+    // Suchmodell und Cohere Transcribe 2 lädt der ModelProvisioner
+    // (getModelDefinitions enthält nur veröffentlichte Einträge)
     selfProvisionedIds: () =>
       new Set(
         getModelDefinitions()
-          .filter((d) => d.deferrable === true)
+          .filter(isSelfProvisioned)
           .map((d) => d.id)
       ),
     installedSha: (id) => getInstalledVersion(id)?.sha256 ?? null,

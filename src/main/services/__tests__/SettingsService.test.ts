@@ -18,6 +18,7 @@ interface FakeStoreState {
   installedModelVersions: Record<string, unknown>
   modelsDownloaded?: boolean
   microphoneWasGranted?: boolean
+  asrDefaultGeneration?: number
 }
 
 let storeState: FakeStoreState
@@ -47,6 +48,7 @@ vi.mock('electron-store', () => {
 // ─── Import after mocks ───────────────────────────────────────────────────────
 
 import { initSettings, _resetSettingsForTests } from '../SettingsService'
+import { ASR_DEFAULT_GENERATION } from '../../../shared/constants/asr-default'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -151,5 +153,32 @@ describe('initSettings — Mikrofon-Bestandsmigration (Issue #161)', () => {
     freshState({ modelsDownloaded: true, microphoneWasGranted: false })
     initSettings()
     expect(storeState.microphoneWasGranted).toBe(false)
+  })
+})
+
+describe('initSettings — Umstellung des ASR-Standards', () => {
+  it('Bestandsinstallationen starten bei 0 — die Umstellung steht noch aus', () => {
+    freshState({ modelsDownloaded: true })
+    initSettings()
+    expect(storeState.asrDefaultGeneration).toBe(0)
+  })
+
+  it('Neuinstallationen (Slot schon auf dem neuen Standard) starten auf dem aktuellen Stand', () => {
+    freshState({ modelsDownloaded: false })
+    storeState.activeModels.transcription = 'cohere-transcribe-2'
+    initSettings()
+    expect(storeState.asrDefaultGeneration).toBe(ASR_DEFAULT_GENERATION)
+  })
+
+  it('abgebrochene Ersteinrichtung einer älteren Version (Whisper im Slot) zählt als Bestand', () => {
+    freshState({ modelsDownloaded: false })
+    initSettings()
+    expect(storeState.asrDefaultGeneration).toBe(0)
+  })
+
+  it('überschreibt einen gespeicherten Wert nicht', () => {
+    freshState({ modelsDownloaded: true, asrDefaultGeneration: ASR_DEFAULT_GENERATION })
+    initSettings()
+    expect(storeState.asrDefaultGeneration).toBe(ASR_DEFAULT_GENERATION)
   })
 })

@@ -79,11 +79,16 @@ import { registerSearchHandlers } from './ipc/search-handlers'
 import { registerRecentHandlers } from './ipc/recent-handlers'
 import {
   getSearchAvailability,
-  getSearchModelProvisioner,
   initSearchModelProvisioner,
   openSearch,
   sendSearchAvailability
 } from './services/search-model-provisioner-deps'
+import {
+  initBackgroundModelProvisioners,
+  runAsrDefaultSwitch,
+  startModelProvisioners,
+  stopModelProvisioners
+} from './services/model-provisioners'
 import { initSearchIndexService, getSearchIndexService } from './search/SearchIndexService'
 import { createBeforeTaskHook, getSearchRuntime, initSearchRuntime } from './search/searchRuntime'
 import { onSessionsDeleted } from './services/ChangeEvents'
@@ -282,6 +287,9 @@ app.whenReady().then(() => {
   // (ein ausgemustertes Suchmodell ist dann schon weg). Gestartet wird der
   // Hintergrund-Download erst nach dem Fenster, siehe unten.
   const searchModel = initSearchModelProvisioner()
+  // Danach die übrigen Nachlader (Cohere Transcribe 2): das Suchmodell lädt
+  // zuerst, nie zwei Downloads nebeneinander
+  initBackgroundModelProvisioners()
 
   // Issue #202 — ein bestätigtes Löschen, das ein Absturz unterbrochen hat oder
   // das nicht alle Dateien entfernen konnte, hier abschliessen; danach Dateien
@@ -314,6 +322,11 @@ app.whenReady().then(() => {
   if (orphaned > 0) {
     console.log(`Task Queue: ${orphaned} orphaned session(s) marked as error`)
   }
+
+  // Einmalige Umstellung des ASR-Standards (Cohere Transcribe 2): nach der
+  // Recovery, VOR dem Start der Warteschlange — wartet noch eine Sitzung, wird
+  // erst umgestellt, wenn sie fertig ist (Wiederholung jede Minute).
+  runAsrDefaultSwitch()
 
   // Issue #168 — Werkzeuge, die macOS blockiert, erkennen und (bei erteilter
   // Programm-Freigabe) still beheben. Läuft im Hintergrund (~0.1 s, nur die
@@ -489,7 +502,7 @@ app.whenReady().then(() => {
   // Fehlt das Suchmodell (Bestand nach dem Update, gescheiterter Download in
   // der Ersteinrichtung), lädt es der Provisioner im Hintergrund nach — nicht
   // vor abgeschlossener Ersteinrichtung, die lädt es selbst (#210 AK 2/3).
-  searchModel.start()
+  startModelProvisioners()
 
   // Non-blocking: check for model + app updates on startup
   checkForUpdates().catch(() => {
@@ -578,7 +591,7 @@ app.on('before-quit', (event) => {
       stopSearchWorker: () => getSearchRuntime()?.worker.shutdown(3_000) ?? Promise.resolve(),
       // Hintergrund-Download des Suchmodells abbrechen — zählt nicht als
       // Arbeit, ein Update wartet nicht darauf (#210 AK 7)
-      stopSearchModelProvisioner: () => getSearchModelProvisioner()?.stop(),
+      stopModelProvisioners,
       stopSourceFileCleanup,
       shutdownTaskQueue: () => getTaskQueue().shutdown(8_000),
       destroyTray: () => getTray().destroy(),

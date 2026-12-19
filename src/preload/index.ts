@@ -188,7 +188,14 @@ const api: IpcApi = {
       ipcRenderer.invoke('modelCatalog:setActive', { group, id }),
     clearActive: (group: SlotModelGroup) =>
       ipcRenderer.invoke('modelCatalog:clearActive', { group }),
-    cancelDownload: () => ipcRenderer.invoke('modelCatalog:cancelDownload')
+    cancelDownload: () => ipcRenderer.invoke('modelCatalog:cancelDownload'),
+    onChanged: (callback) => {
+      const handler = (): void => callback()
+      ipcRenderer.on('modelCatalog:changed', handler)
+      return () => {
+        ipcRenderer.removeListener('modelCatalog:changed', handler)
+      }
+    }
   },
   pipeline: {
     getDiarization: () => ipcRenderer.invoke('pipeline:getDiarization'),
@@ -199,7 +206,14 @@ const api: IpcApi = {
   modelReconcile: {
     getEvents: () => ipcRenderer.invoke('modelReconcile:getEvents'),
     markSeen: () => ipcRenderer.invoke('modelReconcile:markSeen'),
-    dismiss: () => ipcRenderer.invoke('modelReconcile:dismiss')
+    dismiss: () => ipcRenderer.invoke('modelReconcile:dismiss'),
+    onChanged: (callback) => {
+      const handler = (): void => callback()
+      ipcRenderer.on('modelReconcile:changed', handler)
+      return () => {
+        ipcRenderer.removeListener('modelReconcile:changed', handler)
+      }
+    }
   },
   toolHealth: {
     getState: () => ipcRenderer.invoke('toolHealth:getState'),

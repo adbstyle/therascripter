@@ -89,7 +89,7 @@ describe('runQuitCleanup', () => {
       },
       cleanupRecording: () => order.push('recording'),
       stopSearchIndex: () => order.push('search'),
-      stopSearchModelProvisioner: () => order.push('search-model'),
+      stopModelProvisioners: () => order.push('search-model'),
       stopSourceFileCleanup: () => order.push('cleanup'),
       shutdownTaskQueue: async () => {
         order.push('queue')
@@ -119,7 +119,7 @@ describe('runQuitCleanup', () => {
         await Promise.resolve()
         order.push('worker')
       },
-      stopSearchModelProvisioner: () => order.push('provisioner'),
+      stopModelProvisioners: () => order.push('provisioner'),
       stopSourceFileCleanup: () => order.push('cleanup'),
       shutdownTaskQueue: async () => {
         order.push('queue')
@@ -150,7 +150,7 @@ describe('runQuitCleanup', () => {
       stopSearchIndex: () => {
         throw new Error('nicht initialisiert')
       },
-      stopSearchModelProvisioner: () => {
+      stopModelProvisioners: () => {
         throw new Error('nicht initialisiert')
       },
       stopSourceFileCleanup: vi.fn(),

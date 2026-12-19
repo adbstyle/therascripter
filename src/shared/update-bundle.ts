@@ -37,7 +37,7 @@ export interface SelectContext {
   isOnDisk: (checkPath: string) => boolean
   /**
    * Fehlende Pflichtmodelle, die diese App selbst im Hintergrund nachlädt
-   * (`deferrable`, Suchmodell — SearchModelProvisioner). Sie kommen nie als
+   * (`deferrable`, Suchmodell — ModelProvisioner). Sie kommen nie als
    * `kind: 'new'` mit, sonst liefen zwei Downloads desselben Modells. Eine
    * App, die das Modell noch nicht kennt, lässt das Feld leer und bekommt es
    * im selben Update mit.

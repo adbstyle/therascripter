@@ -218,3 +218,45 @@ describe('Austausch — alles oder nichts', () => {
     }
   )
 })
+
+describe('neue flache Datei in einem Ordner mit Nachbarn (Cohere neben Whisper)', () => {
+  const cohere = model({
+    id: 'cohere',
+    sha256: 'e'.repeat(64),
+    archive: false,
+    relativePath: 'asr/c.gguf',
+    checkPath: 'asr/c.gguf',
+    kind: 'new'
+  })
+  const whisperPath = (): string => join(modelsDir, 'asr', 'a.bin')
+
+  beforeEach(() => {
+    mkdirSync(join(modelsDir, 'asr'))
+    writeFileSync(whisperPath(), 'whisper')
+    staged(cohere)
+  })
+
+  it('legt die Datei neben die bestehende, ohne sie anzufassen', () => {
+    swapModelsIn(modelsDir, [cohere])
+    expect(read(cohere)).toBe('new')
+    expect(readFileSync(whisperPath(), 'utf8')).toBe('whisper')
+    expect(modelsSwappedIn(modelsDir, [cohere])).toBe(true)
+  })
+
+  it('das Zurücktauschen entfernt nur die neue Datei — der Nachbar bleibt', () => {
+    swapModelsIn(modelsDir, [cohere])
+    rollbackModels(modelsDir, [cohere])
+    expect(existsSync(join(modelsDir, 'asr', 'c.gguf'))).toBe(false)
+    expect(readFileSync(whisperPath(), 'utf8')).toBe('whisper')
+    expect(isModelStaged(modelsDir, cohere)).toBe(true)
+  })
+
+  it('scheitert der Tausch, bleibt der Ordner wie vorher', () => {
+    const rename = (): void => {
+      throw new Error('Platte voll')
+    }
+    expect(() => swapModelsIn(modelsDir, [cohere], rename)).toThrow('Platte voll')
+    expect(existsSync(join(modelsDir, 'asr', 'c.gguf'))).toBe(false)
+    expect(readFileSync(whisperPath(), 'utf8')).toBe('whisper')
+  })
+})

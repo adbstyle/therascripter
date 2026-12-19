@@ -185,7 +185,7 @@ if [ ! -f "$SEARCH_DIR/READY" ] || [ ! -f "$SEARCH_DIR/model.safetensors" ]; the
   echo "     curl -fL -o /tmp/embeddinggemma-2-text-v1.tar.gz https://pub-f6971d643e3a464ba6977c0816c43e50.r2.dev/embeddinggemma-2-text-v1.tar.gz"
   echo "     shasum -a 256 /tmp/embeddinggemma-2-text-v1.tar.gz   # Soll: sha256 des Eintrags embeddinggemma-2-text in src/shared/model-catalog.ts"
   echo "     mkdir -p \"$SEARCH_DIR\" && tar -xzf /tmp/embeddinggemma-2-text-v1.tar.gz -C \"$SEARCH_DIR\""
-  echo "   Weg 2: die App mit dem neuen Katalog starten (SearchModelProvisioner lädt es im Hintergrund)."
+  echo "   Weg 2: die App mit dem neuen Katalog starten (ModelProvisioner lädt es im Hintergrund)."
   exit 1
 fi
 

@@ -342,7 +342,9 @@ Source: `src/main/ipc/system-handlers.ts`
 | `recent:changed` | recent (ChangeEvents) |
 | `nav:command` | app menu |
 | `nav:openSettings` | app menu / tray |
-| `search:availabilityChanged` | search (SearchModelProvisioner, SearchWorker) |
+| `search:availabilityChanged` | search (ModelProvisioner, SearchWorker) |
+| `modelReconcile:changed` | model-provisioners (new reconcile event while the window is open, e.g. the ASR default switch) |
+| `modelCatalog:changed` | model-provisioners (a background download finished or the ASR default switched; Settings → Modelle reloads its lists) |
 
 ### Tool Health (Issue #168)
 

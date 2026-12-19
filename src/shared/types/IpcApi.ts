@@ -307,6 +307,12 @@ export interface ModelCatalogApi {
   setActive(group: SlotModelGroup, id: string): Promise<ModelCatalogEntry[]>
   clearActive(group: SlotModelGroup): Promise<ModelCatalogEntry[]>
   cancelDownload(): Promise<void>
+  /**
+   * Installierte Modelle oder aktive Auswahl haben sich im Main-Prozess
+   * geändert, ohne dass die Oberfläche es auslöste (Hintergrund-Download
+   * fertig, Umstellung des ASR-Standards). Liefert die Abmeldung.
+   */
+  onChanged(callback: () => void): () => void
 }
 
 export interface PipelineApi {
@@ -322,6 +328,11 @@ export interface ModelReconcileApi {
   markSeen(): Promise<ReconcileEvent[]>
   /** Permanently dismiss all reconcile events — call from the "Verstanden" button. */
   dismiss(): Promise<void>
+  /**
+   * Main wrote new events while the window is open (e.g. the ASR default
+   * switch after a background download). Returns the unsubscribe function.
+   */
+  onChanged(callback: () => void): () => void
 }
 
 /** #203 — globale Ansicht (pseudonymisiert / Klartext). */

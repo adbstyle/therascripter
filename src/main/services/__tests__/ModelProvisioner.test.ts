@@ -3,12 +3,12 @@ import type { ModelDefinition } from '../../../shared/model-catalog'
 import type { SearchModelState } from '../../../shared/types/Search'
 import type { ModelInstallOptions, ModelInstallResult } from '../ModelDownloadService'
 import {
-  SEARCH_MODEL_BUSY_RECHECK_MS,
-  SEARCH_MODEL_LONG_RETRY_MS,
-  SEARCH_MODEL_RETRY_DELAYS_MS,
-  SearchModelProvisioner,
-  type SearchModelProvisionerDeps
-} from '../SearchModelProvisioner'
+  PROVISION_BUSY_RECHECK_MS,
+  PROVISION_LONG_RETRY_MS,
+  PROVISION_RETRY_DELAYS_MS,
+  ModelProvisioner,
+  type ModelProvisionerDeps
+} from '../ModelProvisioner'
 
 const MIN = 60_000
 const def = {
@@ -26,19 +26,20 @@ const def = {
 } as ModelDefinition
 
 interface Harness {
-  deps: SearchModelProvisionerDeps
+  deps: ModelProvisionerDeps
   states: SearchModelState[]
   installed: { value: boolean }
   install: ReturnType<typeof vi.fn>
   removeLeftovers: ReturnType<typeof vi.fn>
 }
 
-function harness(overrides: Partial<SearchModelProvisionerDeps> = {}): Harness {
+function harness(overrides: Partial<ModelProvisionerDeps> = {}): Harness {
   const states: SearchModelState[] = []
   const installed = { value: false }
   const install = vi.fn()
   const removeLeftovers = vi.fn()
-  const deps: SearchModelProvisionerDeps = {
+  const deps: ModelProvisionerDeps = {
+    name: 'SearchModel',
     getModel: () => def,
     isPublished: () => true,
     isInstalled: () => installed.value,
@@ -51,7 +52,7 @@ function harness(overrides: Partial<SearchModelProvisionerDeps> = {}): Harness {
     now: () => new Date(),
     log: () => {},
     ...overrides
-  }
+  } as ModelProvisionerDeps
   return { deps, states, installed, install, removeLeftovers }
 }
 
@@ -73,10 +74,10 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-describe('SearchModelProvisioner', () => {
+describe('ModelProvisioner', () => {
   it('meldet unpublished und lädt nichts, solange das Modell nicht veröffentlicht ist', async () => {
     const h = harness({ isPublished: () => false })
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     expect(p.getState()).toEqual({ status: 'unpublished' })
     await p.retryNow()
     expect(h.install).not.toHaveBeenCalled()
@@ -86,7 +87,7 @@ describe('SearchModelProvisioner', () => {
   it('liegt das Modell schon da (auch unveröffentlicht), ist es bereit — ohne Download', async () => {
     const h = harness({ isPublished: () => false })
     h.installed.value = true
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     expect(p.getState()).toEqual({ status: 'ready' })
     p.start()
     await vi.runAllTimersAsync()
@@ -96,7 +97,7 @@ describe('SearchModelProvisioner', () => {
   it('lädt nach dem Start im Hintergrund, meldet Fortschritt und dann bereit (#210 AK 2)', async () => {
     const h = harness()
     fakeInstall(h, { ok: true, installed: true }, () => (h.installed.value = true))
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(h.install).toHaveBeenCalledTimes(1)
@@ -111,7 +112,7 @@ describe('SearchModelProvisioner', () => {
     let setup = false
     const h = harness({ setupComplete: () => setup })
     fakeInstall(h, { ok: true, installed: true })
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(10 * MIN)
     expect(h.install).not.toHaveBeenCalled()
@@ -125,7 +126,7 @@ describe('SearchModelProvisioner', () => {
     const h = harness()
     let finish: (r: ModelInstallResult) => void = () => {}
     h.install.mockReturnValue(new Promise((r) => (finish = r)))
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     p.start()
     const retry = p.retryNow()
@@ -141,7 +142,7 @@ describe('SearchModelProvisioner', () => {
     async (reason) => {
       const h = harness()
       fakeInstall(h, fail(reason))
-      const p = new SearchModelProvisioner(h.deps)
+      const p = new ModelProvisioner(h.deps)
       p.start()
       await vi.advanceTimersByTimeAsync(0)
       expect(p.getState()).toEqual({
@@ -151,7 +152,7 @@ describe('SearchModelProvisioner', () => {
       })
 
       const expectedCalls = [2, 3, 4]
-      for (const [i, delay] of SEARCH_MODEL_RETRY_DELAYS_MS.entries()) {
+      for (const [i, delay] of PROVISION_RETRY_DELAYS_MS.entries()) {
         await vi.advanceTimersByTimeAsync(delay - 1)
         expect(h.install).toHaveBeenCalledTimes(expectedCalls[i] - 1)
         await vi.advanceTimersByTimeAsync(1)
@@ -159,9 +160,9 @@ describe('SearchModelProvisioner', () => {
       }
       // Nach dem 4. Fehlschlag: failed, die App versucht es still weiter
       expect(p.getState()).toEqual({ status: 'failed', reason })
-      await vi.advanceTimersByTimeAsync(SEARCH_MODEL_LONG_RETRY_MS)
+      await vi.advanceTimersByTimeAsync(PROVISION_LONG_RETRY_MS)
       expect(h.install).toHaveBeenCalledTimes(5)
-      await vi.advanceTimersByTimeAsync(SEARCH_MODEL_LONG_RETRY_MS)
+      await vi.advanceTimersByTimeAsync(PROVISION_LONG_RETRY_MS)
       expect(h.install).toHaveBeenCalledTimes(6)
       expect(p.getState()).toEqual({ status: 'failed', reason })
     }
@@ -169,7 +170,7 @@ describe('SearchModelProvisioner', () => {
 
   it('zu wenig Platz: kein Download, Grund disk-space', async () => {
     const h = harness({ freeBytes: () => 500e6 })
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(h.install).not.toHaveBeenCalled()
@@ -179,7 +180,7 @@ describe('SearchModelProvisioner', () => {
   it('entpackt, aber ohne READY: Grund extract', async () => {
     const h = harness()
     fakeInstall(h, { ok: true, installed: false })
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(p.getState()).toMatchObject({ status: 'retry-scheduled', reason: 'extract' })
@@ -188,7 +189,7 @@ describe('SearchModelProvisioner', () => {
   it('wirft der Download, gilt der Grund unknown', async () => {
     const h = harness()
     h.install.mockRejectedValue(new Error('kaputt'))
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(p.getState()).toMatchObject({ status: 'retry-scheduled', reason: 'unknown' })
@@ -197,10 +198,10 @@ describe('SearchModelProvisioner', () => {
   it('«Erneut versuchen» lädt sofort und beginnt die Staffel von vorn', async () => {
     const h = harness()
     fakeInstall(h, fail('network'))
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
-    for (const delay of SEARCH_MODEL_RETRY_DELAYS_MS) await vi.advanceTimersByTimeAsync(delay)
+    for (const delay of PROVISION_RETRY_DELAYS_MS) await vi.advanceTimersByTimeAsync(delay)
     expect(p.getState()).toEqual({ status: 'failed', reason: 'network' })
 
     fakeInstall(h, fail('network'))
@@ -213,7 +214,7 @@ describe('SearchModelProvisioner', () => {
     expect(await p.retryNow()).toEqual({ status: 'ready' })
     // Kein alter Timer mehr: es folgt kein weiterer Versuch
     const calls = h.install.mock.calls.length
-    await vi.advanceTimersByTimeAsync(SEARCH_MODEL_LONG_RETRY_MS * 2)
+    await vi.advanceTimersByTimeAsync(PROVISION_LONG_RETRY_MS * 2)
     expect(h.install).toHaveBeenCalledTimes(calls)
   })
 
@@ -225,12 +226,12 @@ describe('SearchModelProvisioner', () => {
       await new Promise((r) => setTimeout(r, 5 * MIN))
       return o.signal.aborted ? fail('aborted', 'Aborted') : fail('network')
     })
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     p.stop()
     expect(signal!.aborted).toBe(true)
-    await vi.advanceTimersByTimeAsync(SEARCH_MODEL_LONG_RETRY_MS * 2)
+    await vi.advanceTimersByTimeAsync(PROVISION_LONG_RETRY_MS * 2)
     expect(h.install).toHaveBeenCalledTimes(1)
     expect(p.getState()).toEqual({ status: 'downloading', progress: 0 })
   })
@@ -238,7 +239,7 @@ describe('SearchModelProvisioner', () => {
   it('bricht beim Beenden auch das Entpacken ab (abortExtraction)', async () => {
     const h = harness()
     fakeInstall(h, { ok: true, installed: true })
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(h.install.mock.calls[0][1]).toMatchObject({ abortExtraction: true })
@@ -247,11 +248,11 @@ describe('SearchModelProvisioner', () => {
   it('stop() während des Wartens löscht den geplanten Versuch', async () => {
     const h = harness()
     fakeInstall(h, fail('network'))
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     p.stop()
-    await vi.advanceTimersByTimeAsync(SEARCH_MODEL_LONG_RETRY_MS * 2)
+    await vi.advanceTimersByTimeAsync(PROVISION_LONG_RETRY_MS * 2)
     expect(h.install).toHaveBeenCalledTimes(1)
   })
 
@@ -259,12 +260,12 @@ describe('SearchModelProvisioner', () => {
     let busy = true
     const h = harness({ isBusy: () => busy })
     fakeInstall(h, { ok: true, installed: true }, () => (h.installed.value = true))
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
-    await vi.advanceTimersByTimeAsync(SEARCH_MODEL_BUSY_RECHECK_MS * 3)
+    await vi.advanceTimersByTimeAsync(PROVISION_BUSY_RECHECK_MS * 3)
     expect(h.install).not.toHaveBeenCalled()
     busy = false
-    await vi.advanceTimersByTimeAsync(SEARCH_MODEL_BUSY_RECHECK_MS)
+    await vi.advanceTimersByTimeAsync(PROVISION_BUSY_RECHECK_MS)
     expect(h.install).toHaveBeenCalledTimes(1)
     expect(p.getState()).toEqual({ status: 'ready' })
   })
@@ -272,7 +273,7 @@ describe('SearchModelProvisioner', () => {
   it('hat das Update das Modell mitgebracht: bereit, kein Download, Reste aufgeräumt', async () => {
     const h = harness()
     h.installed.value = true // nach dem Austausch liegt READY schon da
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(h.install).not.toHaveBeenCalled()
@@ -289,7 +290,7 @@ describe('SearchModelProvisioner', () => {
       h.installed.value = true
       return { ok: true, installed: true }
     })
-    const p = new SearchModelProvisioner(h.deps)
+    const p = new ModelProvisioner(h.deps)
     p.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(h.states).toEqual([
@@ -304,7 +305,7 @@ describe('SearchModelProvisioner', () => {
   describe('Anzeige, solange nichts lädt (Review PR #224)', () => {
     it('vor abgeschlossener Ersteinrichtung: waiting setup, nie downloading', async () => {
       const h = harness({ setupComplete: () => false })
-      const p = new SearchModelProvisioner(h.deps)
+      const p = new ModelProvisioner(h.deps)
       expect(p.getState()).toEqual({ status: 'waiting', reason: 'setup' })
       p.start()
       await vi.advanceTimersByTimeAsync(10 * MIN)
@@ -313,13 +314,13 @@ describe('SearchModelProvisioner', () => {
     })
 
     it('vor dem ersten Versuch: waiting starting statt «Wird geladen 0 %»', () => {
-      const p = new SearchModelProvisioner(harness().deps)
+      const p = new ModelProvisioner(harness().deps)
       expect(p.getState()).toEqual({ status: 'waiting', reason: 'starting' })
     })
 
     it('während Aufnahme/Verarbeitung: waiting busy mit nachgeführter Prüfzeit', async () => {
       const h = harness({ isBusy: () => true })
-      const p = new SearchModelProvisioner(h.deps)
+      const p = new ModelProvisioner(h.deps)
       p.start()
       await vi.advanceTimersByTimeAsync(0)
       expect(p.getState()).toEqual({
@@ -327,14 +328,39 @@ describe('SearchModelProvisioner', () => {
         reason: 'busy',
         nextAttemptAt: '2026-11-14T10:01:00.000Z'
       })
-      await vi.advanceTimersByTimeAsync(SEARCH_MODEL_BUSY_RECHECK_MS)
+      await vi.advanceTimersByTimeAsync(PROVISION_BUSY_RECHECK_MS)
       expect(p.getState()).toMatchObject({ nextAttemptAt: '2026-11-14T10:02:00.000Z' })
       expect(h.states.some((s) => s.status === 'downloading')).toBe(false)
     })
 
+    it('lädt ein anderer Nachlader: waiting queued, danach lädt er selbst', async () => {
+      let other = true
+      const h = harness({ isOtherDownloadRunning: () => other })
+      fakeInstall(h, { ok: true, installed: true } as ModelInstallResult)
+      const p = new ModelProvisioner(h.deps)
+      p.start()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(p.getState()).toEqual({
+        status: 'waiting',
+        reason: 'queued',
+        nextAttemptAt: '2026-11-14T10:01:00.000Z'
+      })
+      expect(h.install).not.toHaveBeenCalled()
+      other = false
+      await vi.advanceTimersByTimeAsync(PROVISION_BUSY_RECHECK_MS)
+      expect(h.install).toHaveBeenCalledTimes(1)
+      expect(p.getState()).toEqual({ status: 'ready' })
+    })
+
+    it('Aufnahme/Verarbeitung geht vor: busy, nicht queued', async () => {
+      const h = harness({ isBusy: () => true, isOtherDownloadRunning: () => true })
+      const p = new ModelProvisioner(h.deps)
+      expect(await p.retryNow()).toMatchObject({ status: 'waiting', reason: 'busy' })
+    })
+
     it('«Erneut versuchen» während laufender Arbeit liefert waiting busy (sichtbar)', async () => {
       const h = harness({ isBusy: () => true })
-      const p = new SearchModelProvisioner(h.deps)
+      const p = new ModelProvisioner(h.deps)
       expect(await p.retryNow()).toMatchObject({ status: 'waiting', reason: 'busy' })
       expect(h.install).not.toHaveBeenCalled()
     })
@@ -345,7 +371,7 @@ describe('SearchModelProvisioner', () => {
       let resume: () => void = () => {}
       const h = harness({ subscribeResume: (l) => (resume = l) })
       fakeInstall(h, fail('network'))
-      const p = new SearchModelProvisioner(h.deps)
+      const p = new ModelProvisioner(h.deps)
       p.start()
       await vi.advanceTimersByTimeAsync(0)
       expect(p.getState()).toMatchObject({ nextAttemptAt: '2026-11-14T10:01:00.000Z' })
@@ -366,7 +392,7 @@ describe('SearchModelProvisioner', () => {
       let resume: () => void = () => {}
       const h = harness({ subscribeResume: (l) => (resume = l) })
       fakeInstall(h, fail('network'))
-      const p = new SearchModelProvisioner(h.deps)
+      const p = new ModelProvisioner(h.deps)
       p.start()
       await vi.advanceTimersByTimeAsync(0)
       resume()

@@ -31,8 +31,12 @@ export function useReconcileEvents(): UseReconcileEvents {
       refresh()
     }
     window.addEventListener(RECONCILE_CHANGED, handler)
+    // Vom Main-Prozess geschrieben, während das Fenster offen ist
+    // (Umstellung des ASR-Standards nach dem Hintergrund-Download)
+    const unsubscribe = window.api.modelReconcile.onChanged?.(handler)
     return () => {
       window.removeEventListener(RECONCILE_CHANGED, handler)
+      unsubscribe?.()
     }
   }, [refresh])
 

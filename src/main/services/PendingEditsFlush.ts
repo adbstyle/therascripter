@@ -86,11 +86,12 @@ export interface QuitCleanupSteps {
    */
   stopSearchWorker?: () => Promise<void>
   /**
-   * Epic #192: Hintergrund-Download des Suchmodells abbrechen. Zählt nicht als
-   * Arbeit (WorkGuard) — beim Beenden und vor einem Update-Austausch endet er
-   * hier; der nächste Start setzt am `.partial` fort.
+   * Epic #192: Hintergrund-Downloads (Suchmodell, Cohere Transcribe 2)
+   * abbrechen. Sie zählen nicht als Arbeit (WorkGuard) — beim Beenden und vor
+   * einem Update-Austausch enden sie hier; der nächste Start setzt am
+   * `.partial` fort.
    */
-  stopSearchModelProvisioner: () => void
+  stopModelProvisioners: () => void
   stopSourceFileCleanup: () => void
   shutdownTaskQueue: () => Promise<void>
   destroyTray: () => void
@@ -126,7 +127,7 @@ export async function runQuitCleanup(steps: QuitCleanupSteps): Promise<void> {
       // Ein hängender Suchprozess darf das Beenden nicht aufhalten
     }
   }
-  run(steps.stopSearchModelProvisioner)
+  run(steps.stopModelProvisioners)
   run(steps.stopSourceFileCleanup)
   try {
     await steps.shutdownTaskQueue()
