@@ -80,7 +80,7 @@ export function computeStitchMap(
  * Ersetzt den früheren ffmpeg-Subprozess (ein -ss/-to/-i-Triplet pro Segment
  * + N-Input-concat-Filtergraph): bei hunderten Segmenten hielt ffmpeg
  * hunderte Demuxer/Decoder offen (EMFILE-Risiko) — für das, was bei
- * garantiert 48 kHz/16-bit/mono PCM (siehe PyannoteSidecar/WhisperService-
+ * garantiert 48 kHz/16-bit/mono PCM (siehe PyannoteSidecar/TranscriptionExecutor-
  * Asserts) reine Byte-Arithmetik ist: Sample-Offset = round(t · 48000),
  * Byte-Offset = 44 + Offset · 2. Entfernt zugleich das 48-MB-ffmpeg-Binary
  * aus dem Bundle.

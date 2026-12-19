@@ -259,7 +259,7 @@ describe('ProcessWatchdog', () => {
     watchdog.stop()
   })
 
-  // ADR-007: WhisperService re-tunes the threshold after stitching, since
+  // ADR-007: TranscriptionExecutor re-tunes the threshold after stitching, since
   // whisper actually runs on the (much shorter) stitched WAV.
   it('setAudioDurationSec retunes the stall threshold mid-flight', () => {
     const onStall = vi.fn()
