@@ -15,6 +15,26 @@ describe('deriveModelStatus', () => {
     expect(deriveModelStatus({ isActive: false, isInstalled: false })).toBe('missing')
   })
 
+  it('returns "background" only while the app is downloading the model itself (Cohere)', () => {
+    const bg = { isActive: false, isInstalled: false, backgroundDownload: true }
+    expect(deriveModelStatus({ ...bg, backgroundState: { status: 'downloading' } })).toBe(
+      'background'
+    )
+    expect(deriveModelStatus(bg)).toBe('background-pending')
+    expect(deriveModelStatus({ ...bg, backgroundState: { status: 'waiting' } })).toBe(
+      'background-pending'
+    )
+    expect(deriveModelStatus({ ...bg, backgroundState: { status: 'failed' } })).toBe(
+      'background-failed'
+    )
+    expect(deriveModelStatus({ ...bg, backgroundState: { status: 'retry-scheduled' } })).toBe(
+      'background-failed'
+    )
+    expect(
+      deriveModelStatus({ isActive: false, isInstalled: true, backgroundDownload: true })
+    ).toBe('installed')
+  })
+
   it('returns "inconsistent" when active but not installed (defense in depth)', () => {
     // Story C's reconciler clears this state at app start; the badge surfaces
     // it for the rare in-session case (e.g. user deletes the file in Finder

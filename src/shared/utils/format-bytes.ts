@@ -5,7 +5,7 @@
  * Speicherplatz-Meldungen — sonst zeigte die App «2.0 GB», wo Finder, README
  * und Website «2.1 GB» sagen.
  *
- * Der Mindestplatz der Ersteinrichtung ist ebenfalls dezimal (5 GB,
+ * Der Mindestplatz der Ersteinrichtung ist ebenfalls dezimal (6 GB,
  * `shared/constants/disk-space.ts`).
  */
 export const BYTES_PER_KB = 1e3

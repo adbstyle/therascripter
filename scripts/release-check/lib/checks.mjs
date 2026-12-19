@@ -28,6 +28,12 @@ import {
   missingInResults,
   skipped
 } from './dossier-search.mjs'
+import {
+  ASR_SWITCH_NAME,
+  ASR_TRANSCRIPT_NAME,
+  evaluateAsrSwitch,
+  evaluateTranscriptModel
+} from './asr-switch.mjs'
 import { launchInstance, waitFor } from './instance.mjs'
 import { SEED_SETTINGS_KEYS } from './seed.mjs'
 import {
@@ -415,6 +421,41 @@ export async function checkSeededRun({ appPath, logFile, expectations, fixtures,
       record('Wartende Sitzung der Vorversion läuft bis zur Zusammenfassung', err.message)
     }
 
+    // ── ADR-011: einmalige Umstellung auf Cohere (nach der wartenden Sitzung —
+    // die Umstellung wartet, solange etwas verarbeitet wird; vor der neuen
+    // Aufnahme, die sonst noch mit Whisper liefe) ───────────────────────────
+    let asrSwitchSkipped = false
+    try {
+      const probe = async () =>
+        evaluateAsrSwitch({
+          seed: expectations.asrSeed,
+          activeId:
+            (await page.eval("window.api.modelCatalog.list('asr')")).find((e) => e.isActive)?.id ??
+            null,
+          events: await page.eval('window.api.modelReconcile.getEvents()'),
+          generation: JSON.parse(readFileSync(settingsPath(SEED_HOME), 'utf8')).asrDefaultGeneration
+        })
+      const first = await probe()
+      if (first.state === 'skipped') {
+        asrSwitchSkipped = true
+        results.push(skipped(ASR_SWITCH_NAME, first.detail))
+      } else {
+        log('Warte auf die Umstellung auf Cohere Transcribe 2 …')
+        // Der Nachlader prüft die Datei aus dem geklonten Modellordner (ohne
+        // Netz), die Umstellung prüft jede Minute erneut, solange etwas läuft
+        const result = await waitFor(
+          async () => {
+            const r = await probe()
+            return r.state === 'waiting' ? null : r
+          },
+          { what: 'Umstellung auf Cohere Transcribe 2', timeoutMs: 240_000, intervalMs: 3000 }
+        )
+        record(ASR_SWITCH_NAME, result.state === 'ok' ? null : result.detail, result.detail)
+      }
+    } catch (err) {
+      record(ASR_SWITCH_NAME, `nicht durchführbar: ${err.message}`)
+    }
+
     // ── Epic #192: Bestand durchsuchbar (nach der wartenden Sitzung: die
     // Vektoren warten, solange eine Verarbeitung ansteht) ────────────────────
     try {
@@ -439,6 +480,21 @@ export async function checkSeededRun({ appPath, logFile, expectations, fixtures,
         null,
         `${audio.anonymizationCount} Platzhalter`
       )
+      if (asrSwitchSkipped) {
+        results.push(skipped(ASR_TRANSCRIPT_NAME, 'Umstellung nicht geprüft'))
+      } else {
+        const [row] = query(
+          SEED_HOME,
+          `SELECT transcript_path FROM sessions WHERE id = '${audioId}'`
+        )
+        if (!row?.transcript_path) record(ASR_TRANSCRIPT_NAME, 'kein Transkript-Pfad')
+        else {
+          record(
+            ASR_TRANSCRIPT_NAME,
+            evaluateTranscriptModel(JSON.parse(readFileSync(row.transcript_path, 'utf8')))
+          )
+        }
+      }
     } catch (err) {
       record('Kurze Aufnahme bis zur Zusammenfassung', err.message)
     }

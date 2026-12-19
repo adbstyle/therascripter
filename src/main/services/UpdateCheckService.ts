@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'fs'
 import { join } from 'path'
 import { get as httpsGet } from 'https'
 import { getSettings } from './SettingsService'
+import { errorText } from '../utils/error-text'
 import { getModelDefinitions, getModelsDir, isModelInstalled } from './ModelDownloadService'
 import { getInstalledVersions, setInstalledVersion } from './InstalledVersionsStore'
 import { verifyFileSha256 } from './DownloadService'
@@ -79,9 +80,7 @@ export async function fetchVerifiedManifest(
   try {
     signature = JSON.parse((await fetchFile(signatureUrl)).toString('utf8'))
   } catch (err) {
-    throw new Error(
-      `Signatur der Update-Beschreibung fehlt: ${err instanceof Error ? err.message : err}`
-    )
+    throw new Error(`Signatur der Update-Beschreibung fehlt: ${errorText(err)}`)
   }
   if (!verifyManifestSignature(bytes, signature, UPDATE_SIGNING_KEYS)) {
     throw new Error('Signatur der Update-Beschreibung ungültig — Updates werden ignoriert')
@@ -113,7 +112,7 @@ async function runCheck(): Promise<void> {
     await healLegacyInstalledHashes(manifest)
     getAppUpdateService()?.handleManifest(manifest)
   } catch (error) {
-    console.log(`UpdateCheckService: Update-Check fehlgeschlagen (ignoriert): ${error}`)
+    console.log(`UpdateCheckService: Update-Check fehlgeschlagen (ignoriert): ${errorText(error)}`)
     // Sonst stünde in Einstellungen → Updates «aktuell», obwohl nichts geprüft wurde
     getAppUpdateService()?.handleCheckFailed()
   }

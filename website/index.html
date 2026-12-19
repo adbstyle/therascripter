@@ -697,7 +697,7 @@
           <li>Mac mit Apple-Chip (M1 oder neuer)</li>
           <li>macOS 26 (Tahoe) oder neuer</li>
           <li>8 GB Arbeitsspeicher (RAM) oder mehr</li>
-          <li>5 GB freier Festplattenspeicher (Sprachmodelle ~2.1 GB Download)</li>
+          <li>6 GB freier Festplattenspeicher (Sprachmodelle ~3.0 GB Download)</li>
         </ul>
       </section>
 
@@ -730,7 +730,9 @@
                 dem Update – oder nur auf Klick, wenn Sie die automatischen Updates ausschalten.
                 Fehlt das Suchmodell (rund 0.43 GB, etwa nach dem Update von einer Version ohne
                 Suche), lädt TheraScript es selbständig im Hintergrund nach, auch wenn die
-                automatischen Updates ausgeschaltet sind.
+                automatischen Updates ausgeschaltet sind. Ebenso das neue Standardmodell der
+                Spracherkennung (rund 1.5 GB), falls es nach dem Update von einer Version mit
+                Whisper noch fehlt.
               </li>
               <li>
                 <strong>Nach neuen Versionen suchen:</strong> bei jedem Start, danach alle 4 Stunden
@@ -835,9 +837,10 @@
         <details>
           <summary>Welche Sprachmodelle nutzt TheraScript?</summary>
           <p>
-            Für die Transkription kommt standardmässig Whisper Large V3 Turbo zum Einsatz – ein
-            multilinguales Modell, das Hochdeutsch sehr gut versteht. Optional lässt sich ein auf
-            Hochdeutsch spezialisiertes Modell aktivieren. Die Gesprächspartner:innen unterscheidet
+            Für die Transkription kommt standardmässig Cohere Transcribe 2 zum Einsatz – ein
+            Spracherkennungsmodell von Cohere, das Hochdeutsch und Schweizerdeutsch in
+            hochdeutschen Text umsetzt. Die bisherigen Whisper-Modelle lassen sich in dieser
+            Version noch wählen und werden danach entfernt. Die Gesprächspartner:innen unterscheidet
             ein Modell von pyannote, für die Pseudonymisierung wird ein deutsches Erkennungsmodell
             von flair verwendet. Die optionale Zusammenfassung erstellt ein Sprachmodell aus Googles
             Gemma-Familie. Alle Modelle laufen lokal.

@@ -6,7 +6,7 @@ Complete guide for setting up a local Therascript development environment from a
 
 | Requirement | Version | Install |
 |---|---|---|
-| macOS | 26+ (Tahoe) | Apple Silicon (M1-M4) required; the bundled `libggml-metal.0.dylib` (whisper.cpp Metal backend) is linked against the macOS-26 SDK — see Issue #97 |
+| macOS | 26+ (Tahoe) | Apple Silicon (M1-M4) required; the bundled Metal backends of whisper.cpp (`libggml-metal.0.dylib`) and llama.cpp (`libggml-metal.so`) are linked against the macOS-26 SDK — see Issue #97. crispasr itself needs only macOS 14 |
 | Node.js | 18+ | `brew install node` |
 | npm | (bundled with Node.js) | |
 | Python | 3.10+ (3.12 recommended) | `brew install python@3.12` |
@@ -38,29 +38,30 @@ npm run postinstall
 
 This runs `SDKROOT=$(xcrun --show-sdk-path) electron-rebuild -f -w better-sqlite3`.
 
-### 3. Install whisper.cpp and download the ASR model
+### 3. Build crispasr and download the ASR model
+
+```bash
+scripts/setup-crispasr.sh --model    # build and download Cohere Transcribe 2 (~1.52 GB)
+scripts/setup-crispasr.sh            # build only
+scripts/setup-crispasr.sh --model-only
+```
+
+Builds `crispasr` (CrispASR v0.8.60, MIT) from a pinned tag and commit as one static binary in `resources/crispasr/bin/` — no Homebrew libraries, only macOS system libraries, `minos 14.0`. Needs `cmake` (`brew install cmake`) and the Command Line Tools; takes about 7 minutes. The source and build live in `.crispasr-build/` (gitignored); `--clean` starts from a fresh clone. `--model` takes path, URL and sha256 from `src/shared/model-catalog.ts`, downloads Cohere Transcribe 2 from R2 to `~/.therascript/models/asr/` and checks the file.
+
+Cohere Transcribe 2 (`cohere-transcribe-2`) is published, required and the ASR default since v0.12.0 (ADR-011). Without the model file, a dev start shows the first-launch screen, or, if a Whisper model is installed and active, loads Cohere in the background and then switches the ASR slot once.
+
+### 3b. Install whisper.cpp (fallback runtime)
 
 ```bash
 scripts/setup-whisper.sh --model
 ```
 
-What this does:
+whisper.cpp is the fallback runtime: the two Whisper models stay selectable in v0.12.x, and `whisper-cli` stays bundled until the next version removes it. What this does:
 - Installs `whisper-cpp` via Homebrew (if not already installed)
-- Copies `whisper-cli` binary to `resources/bin/`
-- Copies required `.dylib` files to `resources/lib/`
-- Downloads the Whisper Large V3 Turbo Q5_0 model (~547 MB) to `~/.therascript/models/asr/`
+- Copies `whisper-cli` to `resources/whisper/bin/` and its `.dylib` files to `resources/whisper/lib/` (rewritten to `@rpath`, see the ggml gotcha in `CLAUDE.md`)
+- With `--model`: downloads Whisper Large V3 Turbo Q5_0 (~574 MB) to `~/.therascript/models/asr/`. The release Mac needs this file for the release check's seed.
 
 Without `--model`, only the binary and libraries are set up.
-
-### 3b. Build crispasr
-
-```bash
-scripts/setup-crispasr.sh            # build only
-scripts/setup-crispasr.sh --model    # build and download Cohere Transcribe 2 (~1.5 GB)
-scripts/setup-crispasr.sh --model-only
-```
-
-Builds `crispasr` (CrispASR, MIT) from a pinned tag and commit as one static binary in `resources/crispasr/bin/` — no Homebrew libraries, only macOS system libraries. Needs `cmake` (`brew install cmake`) and the Command Line Tools; takes about 7 minutes. The source and build live in `.crispasr-build/` (gitignored); `--clean` starts from a fresh clone. The app has the runtime for it (`CrispAsrEngine`) and the catalog entry `cohere-transcribe-2`, still `published: false`: no app version uses it yet. `--model` takes path, URL and sha256 from `src/shared/model-catalog.ts` and checks the file; it downloads even while the entry is unpublished (the file is on R2 since 2026-12-19).
 
 ### 4. Set up HuggingFace authentication
 
@@ -124,13 +125,14 @@ Note: The `dev` script uses `env -u ELECTRON_RUN_AS_NODE` to unset that environm
 
 | Model | Size | Location |
 |---|---|---|
-| Whisper Large V3 Turbo Q5_0 | ~574 MB | `~/.therascript/models/asr/` |
+| Cohere Transcribe 2 (Q5_K GGUF) | ~1.52 GB | `~/.therascript/models/asr/` |
+| Whisper Large V3 Turbo Q5_0 (optional, fallback) | ~574 MB | `~/.therascript/models/asr/` |
 | pyannote diarization | ~60 MB | `~/.therascript/models/diarization/` |
 | flair NER German Large | ~2.2 GB (HF-Original, fp32) | `~/.therascript/models/ner/` |
 | EmbeddingGemma 2 text encoder (search) | ~0.58 GB extracted | `~/.therascript/models/search-embeddinggemma-2-text-v1/` (or `THERASCRIPT_SEARCH_MODEL_DIR`) |
-| **Total** | **~3.4 GB** | |
+| **Total** | **~4.4 GB** without Whisper, **~4.9 GB** with it | |
 
-End users download less (~2.1 GB): the NER artifact ships fp16 (~1.0 GB), see `docs/product/operations/model-pipeline.md`. The search model is on R2 since 2026-11-15 and is downloaded like the others; for local work you can also extract the artifact from `scripts/package-models.sh search` into the folder above, or point `THERASCRIPT_SEARCH_MODEL_DIR` at it (development builds only); either way it counts as installed.
+End users download less (~3.0 GB): the NER artifact ships fp16 (~1.0 GB), see `docs/product/operations/model-pipeline.md`. The search model is on R2 since 2026-11-15 and is downloaded like the others; for local work you can also extract the artifact from `scripts/package-models.sh search` into the folder above, or point `THERASCRIPT_SEARCH_MODEL_DIR` at it (development builds only); either way it counts as installed.
 
 Models are stored in `~/.therascript/models/` and persist across app builds and updates.
 
@@ -159,8 +161,12 @@ Therascript uses a Python sidecar process for diarization (pyannote.audio) and N
 These directories survive `npm run build`, `npm run package`, and git operations (they are gitignored):
 
 - `python_sidecar/venv/` -- Python virtual environment with all dependencies
-- `~/.therascript/models/` -- All downloaded ML models (ASR, diarization, NER)
-- `resources/bin/` and `resources/lib/` -- whisper-cli binary and dylibs, Vision OCR binary
+- `~/.therascript/models/` -- All downloaded ML models (ASR, diarization, NER, search)
+- `resources/crispasr/` -- crispasr binary, `BUILD_INFO`, licenses
+- `.crispasr-build/` -- crispasr source and build tree
+- `resources/whisper/` -- whisper-cli binary and dylibs (fallback)
+- `resources/llama/` -- llama-cli binary, dylibs and ggml plugins (summarization)
+- `resources/bin/vision-ocr` -- Vision OCR binary
 
 No re-setup is needed after pulling new code unless dependencies change.
 

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { SearchModelState } from '../types/Search'
 
 /**
  * Gruppen mit einem Slot in `activeModels` (wählbar, aktivierbar). Die Gruppe
@@ -31,7 +32,14 @@ export const ModelCatalogEntrySchema = z.object({
   /** HuggingFace repo path (e.g. "flair/ner-german-large"). Renderer renders an external link. */
   hfRepo: z.string().optional(),
   isInstalled: z.boolean(),
-  isActive: z.boolean()
+  isActive: z.boolean(),
+  /**
+   * Lädt die App das Modell selbst im Hintergrund nach (Cohere Transcribe 2)?
+   * Dann gibt es auf der Karte keinen Download-Knopf, nur den Zustand.
+   */
+  backgroundDownload: z.boolean().optional(),
+  /** Zustand des Nachladers, solange das Modell nicht geprüft daliegt. */
+  backgroundState: z.custom<SearchModelState>().optional()
 })
 
 export type ModelCatalogEntry = z.infer<typeof ModelCatalogEntrySchema>

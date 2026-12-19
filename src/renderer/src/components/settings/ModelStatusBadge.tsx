@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CircleDot, Download } from 'lucide-react'
+import { AlertTriangle, Check, CircleDot, Clock, Download } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 /**
@@ -13,13 +13,39 @@ import type { LucideIcon } from 'lucide-react'
  *                    (Story C) clears such states at startup; the badge
  *                    surfaces it for the rare in-session case (e.g. user
  *                    deleted the file in Finder while the app is running).
+ * - `background`   — the app loads it itself and is downloading it right now.
+ * - `background-pending` / `background-failed` — the app loads it itself but
+ *                    is waiting (busy, setup, retry later) or failed for now;
+ *                    the card's status line gives the reason.
  */
-export type ModelStatus = 'active' | 'installed' | 'missing' | 'inconsistent'
+export type ModelStatus =
+  | 'active'
+  | 'installed'
+  | 'missing'
+  | 'background'
+  | 'background-pending'
+  | 'background-failed'
+  | 'inconsistent'
 
-export function deriveModelStatus(entry: { isActive: boolean; isInstalled: boolean }): ModelStatus {
+export function deriveModelStatus(entry: {
+  isActive: boolean
+  isInstalled: boolean
+  backgroundDownload?: boolean
+  backgroundState?: { status: string }
+}): ModelStatus {
   if (entry.isActive && !entry.isInstalled) return 'inconsistent'
   if (entry.isActive) return 'active'
   if (entry.isInstalled) return 'installed'
+  // Lädt die App selbst nach (Cohere Transcribe 2) — kein «Nicht installiert»
+  // ohne Knopf, das läse sich wie eine Sackgasse
+  // Nur «Wird geladen», solange wirklich geladen wird — sonst widerspräche
+  // die Plakette der Zeile darunter (z. B. «versucht es in 6 Stunden erneut»)
+  if (entry.backgroundDownload === true) {
+    const status = entry.backgroundState?.status
+    if (status === 'downloading') return 'background'
+    if (status === 'failed' || status === 'retry-scheduled') return 'background-failed'
+    return 'background-pending'
+  }
   return 'missing'
 }
 
@@ -57,6 +83,28 @@ const STYLES: Record<ModelStatus, BadgeStyle> = {
     description: 'Nicht installiert — noch nicht heruntergeladen',
     pillClassName: 'border-border bg-surface-1 text-text-tertiary',
     iconClassName: 'text-text-tertiary'
+  },
+  background: {
+    Icon: Download,
+    label: 'Wird geladen',
+    description: 'Wird im Hintergrund geladen — Therascript lädt das Modell selbst',
+    pillClassName: 'border-border bg-surface-1 text-text-tertiary',
+    iconClassName: 'text-text-tertiary'
+  },
+  'background-pending': {
+    Icon: Clock,
+    label: 'Noch nicht geladen',
+    description: 'Noch nicht geladen — Therascript lädt das Modell selbst, sobald es geht',
+    pillClassName: 'border-border bg-surface-1 text-text-tertiary',
+    iconClassName: 'text-text-tertiary'
+  },
+  'background-failed': {
+    Icon: AlertTriangle,
+    label: 'Noch nicht geladen',
+    description:
+      'Noch nicht geladen — der Download hat nicht geklappt, Therascript versucht es erneut',
+    pillClassName: 'border-warning-border bg-warning-bg text-warning-text',
+    iconClassName: 'text-warning'
   },
   inconsistent: {
     Icon: AlertTriangle,

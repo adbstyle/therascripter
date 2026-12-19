@@ -47,10 +47,11 @@ export default function AboutPage(): React.JSX.Element {
           </p>
           <p>
             Mit dem Internet verbindet sich TheraScript nur, um Sprachmodelle herunterzuladen (bei
-            der Ersteinrichtung, beim Hinzufügen eines Modells und, falls es noch fehlt, das
-            Suchmodell mit rund 0.43&nbsp;GB im Hintergrund, auch wenn die automatischen Updates
-            ausgeschaltet sind), um nach neuen Versionen zu suchen (beim Start und alle 4 Stunden)
-            und um Updates herunterzuladen — neue Versionen samt neuen Fassungen der Sprachmodelle,
+            der Ersteinrichtung, beim Hinzufügen eines Modells und im Hintergrund, auch wenn die
+            automatischen Updates ausgeschaltet sind: das Suchmodell mit rund 0.43&nbsp;GB, falls es
+            noch fehlt, und ebenso das neue Standardmodell der Spracherkennung mit rund
+            1.5&nbsp;GB), um nach neuen Versionen zu suchen (beim Start und alle 4 Stunden) und um
+            Updates herunterzuladen — neue Versionen samt neuen Fassungen der Sprachmodelle,
             automatisch oder auf Klick (siehe Einstellungen → Updates). Dabei sehen die Anbieter
             Cloudflare und GitHub Ihre IP-Adresse, den Zeitpunkt und die abgerufene Datei.
             TheraScript sendet kein Konto, keine Kennung und keine Nutzungsdaten. Nach der

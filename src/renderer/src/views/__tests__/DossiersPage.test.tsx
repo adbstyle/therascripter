@@ -49,6 +49,11 @@ const rowNames = (): string[] =>
     .getAllByRole('button')
     .map((b) => b.querySelector('span')?.textContent ?? '')
 
+// Die Überschrift steht sofort, die Liste erst nach dem asynchronen Laden —
+// vorher fänden synchrone Abfragen nur den Ladezustand
+const rowsLoaded = (): Promise<HTMLElement[]> =>
+  screen.findAllByRole('button', { name: /Bachmann, Lea/ })
+
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
 })
@@ -57,6 +62,7 @@ describe('DossiersPage (#204 AK 12–15)', () => {
   it('zeigt alle Dossiers in der Reihenfolge des Main-Prozesses mit Anzahl und Angaben', async () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Patientendossiers' })).toBeInTheDocument()
+    await rowsLoaded()
     expect(screen.getByText('4')).toBeInTheDocument()
     expect(rowNames()).toEqual(['Bachmann, Lea', 'Meier, Anna', 'Meier, Anna', 'Müller, Jürg'])
     const first = screen.getAllByRole('button', { name: /Bachmann, Lea/ })[0]
@@ -73,7 +79,7 @@ describe('DossiersPage (#204 AK 12–15)', () => {
 
   it('alle Zeilen teilen ein festes Spaltenraster ohne auto-Spalte (Sichtprüfung)', async () => {
     renderPage()
-    await screen.findByRole('heading', { name: 'Patientendossiers' })
+    await rowsLoaded()
     const rows = within(screen.getByRole('list', { name: 'Patientendossiers' })).getAllByRole(
       'button'
     )

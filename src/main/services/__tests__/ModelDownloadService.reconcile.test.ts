@@ -607,7 +607,7 @@ describe('getActiveModelIdBelief vs getActiveModelId', () => {
 
 describe('defaultActiveModelFor', () => {
   it('returns the catalog default for required groups', () => {
-    expect(defaultActiveModelFor('asr')).toBe('whisper-large-v3-turbo')
+    expect(defaultActiveModelFor('asr')).toBe('cohere-transcribe-2')
     expect(defaultActiveModelFor('diarization')).toBe('pyannote-suite')
     expect(defaultActiveModelFor('ner')).toBe('flair-ner-german-large')
   })

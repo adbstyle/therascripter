@@ -83,9 +83,21 @@ export default function ModelsSettings(): React.JSX.Element {
     const unsubscribeChanged = window.api.modelCatalog.onChanged?.(() => {
       reload()
     })
+    // Fortschritt und Wartegrund eines Nachladers — nur die Karte ändert sich
+    const unsubscribeBackground = window.api.modelCatalog.onBackgroundState?.(({ id, state }) => {
+      const patch = (list: ModelCatalogEntry[]): ModelCatalogEntry[] =>
+        list.some((m) => m.id === id)
+          ? list.map((m) => (m.id === id ? { ...m, backgroundState: state } : m))
+          : list
+      setAsrModels(patch)
+      setDiarizationModels(patch)
+      setNerModels(patch)
+      setSummarizationModels(patch)
+    })
     return () => {
       unsubscribe()
       unsubscribeChanged?.()
+      unsubscribeBackground?.()
     }
   }, [toast])
 
@@ -145,7 +157,14 @@ export default function ModelsSettings(): React.JSX.Element {
     }
   }
 
-  const anyBusy = downloadingId !== null
+  // Nie zwei Downloads nebeneinander: auch nicht neben einem Nachlader
+  const backgroundLoading = [
+    ...asrModels,
+    ...diarizationModels,
+    ...nerModels,
+    ...summarizationModels
+  ].some((m) => !m.isInstalled && m.backgroundState?.status === 'downloading')
+  const anyBusy = downloadingId !== null || backgroundLoading
   const sharedActions = {
     onCancelDownload: handleCancelDownload,
     onDelete: (m: ModelCatalogEntry) => setDeleteCandidate(m)

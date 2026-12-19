@@ -1,8 +1,8 @@
 # Model Management
 
-Therascript relies on three ML models plus the search model (Epic #192) that are downloaded on first launch and kept up to date via an R2-hosted manifest. App updates are surfaced separately through a non-blocking hint.
+Therascript relies on four required models — Cohere Transcribe 2 (ASR), pyannote (diarization), flair NER (pseudonymization) and the search model (Epic #192) — that are downloaded on first launch and kept up to date via an R2-hosted manifest. App and model updates are one operation (#167, see [Update Flow](#update-flow--app-and-models-as-one-issues-164-165-167)).
 
-Since v0.5 the ASR model (transcription) is **user-selectable** from a catalog — the default is the multilingual Turbo model; a High-German fine-tune can optionally be installed. A Swiss-German fine-tune was offered until v0.10.0 and retired for its non-commercial license (CC BY-NC 4.0, #185); Swiss German is transcribed by the default model, which normalizes it to High German (`-l de`). See [ASR Model Catalog](#asr-model-catalog) below.
+Since v0.5 the ASR model (transcription) is **user-selectable** from a catalog. Since v0.12.0 the default is Cohere Transcribe 2 (runtime crispasr, [ADR-011](../decisions/011-cohere-transcribe-crispasr.md)), a required model. Whisper Large V3 Turbo and its High-German fine-tune stay selectable for v0.12.x as a way back and are removed in the next version. A Swiss-German fine-tune was offered until v0.10.0 and retired for its non-commercial license (CC BY-NC 4.0, #185); Swiss German comes out as High German (`-l de`) with every model. See [ASR Model Catalog](#asr-model-catalog) below.
 
 ## First Launch Flow
 
@@ -10,11 +10,11 @@ On startup, `App.tsx` calls `modelDownload:status` (which runs `checkModelsExist
 
 ### Disk Space Check
 
-Before the user can start the download, `FirstLaunchScreen` calls `modelDownload:checkDiskSpace`. The handler in `model-download-handlers.ts` uses `statfsSync` against `~/.therascript/` and enforces a **5 GB minimum**, decimal like every size in the app (`MINIMUM_DISK_SPACE_BYTES = 5_000_000_000` in `src/shared/constants/disk-space.ts`; until the epic #192 audit it was 5 GiB). If disk space is insufficient, the screen shows an error with available vs. required space and asks the user to free space and restart.
+Before the user can start the download, `FirstLaunchScreen` calls `modelDownload:checkDiskSpace`. The handler in `model-download-handlers.ts` uses `statfsSync` against `~/.therascript/` and enforces a **6 GB minimum**, decimal like every size in the app (`MINIMUM_DISK_SPACE_BYTES = 6_000_000_000` in `src/shared/constants/disk-space.ts`; 5 GB until v0.11.x, raised for Cohere Transcribe 2; before the epic #192 audit it was 5 GiB). If disk space is insufficient, the screen shows an error with available vs. required space and asks the user to free space and restart.
 
-**Sizes are shown in decimal units** everywhere in the app (`formatBytes` in `src/shared/utils/format-bytes.ts`: 1 GB = 10^9 bytes, like macOS Finder and all public texts) — first launch, Settings → Modelle, Updates, About, provenance and the «mindestens N GB» hints of the updater. The first-launch minimum is decimal too, so the error screen reads «Benötigt: 5.0 GB» like README and website; «Verfügbar» is rounded down to one decimal (`formatBytes(…, { floor: true })`), so a refusal never shows the same value on both lines. Invalid values (negative, NaN, infinite) read «—». The first-launch download of 2'101'189'732 bytes reads «2.1 GB». The update's «5 GB must remain free» (`MIN_FREE_AFTER_DOWNLOAD`) is a separate rule and stays 5 GiB.
+**Sizes are shown in decimal units** everywhere in the app (`formatBytes` in `src/shared/utils/format-bytes.ts`: 1 GB = 10^9 bytes, like macOS Finder and all public texts) — first launch, Settings → Modelle, Updates, About, provenance and the «mindestens N GB» hints of the updater. The first-launch minimum is decimal too, so the error screen reads «Benötigt: 6.0 GB» like README and website; «Verfügbar» is rounded down to one decimal (`formatBytes(…, { floor: true })`), so a refusal never shows the same value on both lines. Invalid values (negative, NaN, infinite) read «—». The first-launch download of 3'044'519'897 bytes (Cohere 1'517'371'360 + pyannote 60'664'796 + NER 1'036'271'860 + search 430'211'881) reads «3.0 GB». The update's «5 GB must remain free» (`MIN_FREE_AFTER_DOWNLOAD`) is a separate rule and stays 5 GiB.
 
-Why 5 GB is still enough with the search model: models download one after another and every archive is deleted right after extraction, so the peak is reached while the last big archive is extracted. Whisper 0.57 GB + pyannote extracted ~0.13 GB + NER 1.04 GB packed + ~1.1 GB extracted ≈ 2.85 GB (NER step), or with NER extracted plus the search archive 0.43 GB and its 0.58 GB extracted ≈ 2.8 GB (search step). Even the sum of everything packed and extracted (~3.8 GB, upper bound) stays below the 5 GB minimum, and afterwards models take ~2.4 GB, leaving room for the search index (up to ~0.7 GB at 2'000 sessions).
+Why 6 GB is enough: models download one after another and every archive is deleted right after extraction, so the peak is reached while the last big archive is extracted. Cohere is a flat file (1.52 GB, nothing to extract). Cohere 1.52 GB + pyannote extracted ~0.13 GB + NER 1.04 GB packed + ~1.1 GB extracted ≈ 3.8 GB (NER step), or with NER extracted plus the search archive 0.43 GB and its 0.58 GB extracted ≈ 3.76 GB (search step). Even the sum of everything packed and extracted (~4.8 GB, upper bound) stays below the 6 GB minimum. Afterwards models take ~3.4 GB, plus the search index (up to ~0.7 GB at 2'000 sessions). Existing users keep Whisper for one version as well (+0.57 GB).
 
 ### Model Definitions
 
@@ -22,14 +22,14 @@ The required models are defined in `MODEL_DEFINITIONS` in `src/shared/model-cata
 
 | ID | Label | Download Size | Archive | Relative Path | Check Path |
 |----|-------|--------------|---------|---------------|------------|
-| `whisper-large-v3-turbo` | Spracherkennung (whisper-large-v3-turbo) | ~574 MB | No (flat `.bin`) | `asr/ggml-large-v3-turbo-q5_0.bin` | `asr/ggml-large-v3-turbo-q5_0.bin` |
+| `cohere-transcribe-2` | Cohere Transcribe 2 (ASR, `backgroundDownload`) | ~1.52 GB | No (flat `.gguf`) | `asr/cohere-transcribe-2-q5_k-v1.gguf` | `asr/cohere-transcribe-2-q5_k-v1.gguf` |
 | `pyannote-suite` | Sprechererkennung (pyannote 3.1 + community-1) | ~61 MB | Yes (`.tar.gz`) | `diarization` | see catalog |
-| `flair-ner-german-large` | Anonymisierung (flair-ner-german-large) | ~1.04 GB (v3, fp16) | Yes (`.tar.gz`) | `ner` | `ner/hf/hub/models--xlm-roberta-large` |
+| `flair-ner-german-large` | Pseudonymisierung (flair-ner-german-large) | ~1.04 GB (v3, fp16) | Yes (`.tar.gz`) | `ner` | `ner/hf/hub/models--xlm-roberta-large` |
 | `embeddinggemma-2-text` | EmbeddingGemma 2 (search, `deferrable`, on R2 since 2026-11-15) | ~430 MB | Yes (`.tar.gz`) | `search-embeddinggemma-2-text-v1` | `search-embeddinggemma-2-text-v1/READY` |
 
 The NER check path deliberately points at the **v2-only** `hf/` tokenizer subtree (not the model payload): v1 installs (≤ 0.8.5, without `hf/`) read as "not installed", so the first-launch gate re-downloads the current tarball, which tar-merges over the existing `ner/`. The bootstrap reconciler shares this definition and clears the `ner` slot on such installs; `startModelDownload()` re-runs the reconciler after a successful download to re-promote the slot in the same session, and inverse repairs (X → null → X) collapse the pending reconcile event so the upgrade shows no "Modell entfernt" banner.
 
-Total download: ~2.1 GB with the search model (combined archive sizes; `FirstLaunchScreen` sums the catalog, so it always shows what it will load; a future model with `published: false` is not counted). On disk afterwards: ~2.4 GB. v2 installs keep counting as installed (same check path) and get v3 offered as a dismissible model update via the manifest. All downloads come from the Cloudflare R2 CDN at `https://pub-f6971d643e3a464ba6977c0816c43e50.r2.dev/`.
+Total download: ~3.0 GB (combined archive sizes; `FirstLaunchScreen` sums the catalog, so it always shows what it will load; a future model with `published: false` is not counted). On disk afterwards: ~3.4 GB (existing users keep Whisper for one version, +0.57 GB). v2 installs keep counting as installed (same check path) and get v3 offered as a dismissible model update via the manifest. All downloads come from the Cloudflare R2 CDN at `https://pub-f6971d643e3a464ba6977c0816c43e50.r2.dev/`.
 
 ### Model Paths
 
@@ -38,7 +38,8 @@ All models live under `~/.therascript/models/`:
 ```
 ~/.therascript/models/
   asr/
-    ggml-large-v3-turbo-q5_0.bin
+    cohere-transcribe-2-q5_k-v1.gguf
+    ggml-large-v3-turbo-q5_0.bin        (existing installs / way back, v0.12.x only)
   diarization/
     models--pyannote--speaker-diarization-3.1/
     ...
@@ -49,7 +50,12 @@ All models live under `~/.therascript/models/`:
       hub/
         models--xlm-roberta-large/
     ...
+  search-embeddinggemma-2-text-v1/
+    READY
+    ...
 ```
+
+crispasr's Metal shader cache lives outside `models/`, in `~/.therascript/cache/ggml-metal/<commit>/`.
 
 The `getModelsDir()` function returns `join(getDataDir(), 'models')` where `getDataDir()` resolves to `~/.therascript/`.
 
@@ -64,7 +70,7 @@ The `getModelsDir()` function returns `join(getDataDir(), 'models')` where `getD
    - **Extract** archives via `extractTarGz()` into the `relativePath` directory.
 4. On completion, `modelsDownloaded` is set to `true` in electron-store and `FirstLaunchScreen` calls `onComplete`.
 
-The search model is loaded last. If only it fails (any reason except an abort), `startModelDownload()` logs it, continues and still sends `complete` — the app opens and the `ModelProvisioner` takes over (`modelDownload:start` kicks it after the download). Download, verification and extraction share one core, `installCatalogModel()`. A `.partial` of full length is verified and taken over (or deleted if too large or wrong), and an HTTP 416 on the range request deletes the `.partial` and retries once without range — otherwise every attempt would fail the same way. The core which returns a reason (`network | disk-space | checksum | extract | unknown | aborted`) instead of throwing.
+The search model is loaded last. If only it fails (any reason except an abort), `startModelDownload()` logs it, continues and still sends `complete` — the app opens and the `ModelProvisioner` takes over (`modelDownload:start` kicks it after the download). Download, verification and extraction share one core, `installCatalogModel()`. A `.partial` of full length is verified and taken over (or deleted if too large or wrong), and an HTTP 416 on the range request deletes the `.partial` and retries once without range — otherwise every attempt would fail the same way. The core returns a reason (`network | server | disk-space | checksum | extract | unknown | aborted`) instead of throwing. Errors of the connection itself start with `Verbindung fehlgeschlagen: ` (`download-errors.ts`) and always count as `network`, also an `EPERM` from a firewall, which would otherwise look like a file error. Node reports a failed connection to a host with IPv4 and IPv6 addresses as an `AggregateError` with an empty message, so every error text goes through `errorText()` (`src/main/utils/error-text.ts`), which names the inner causes. The first-launch screen and Settings show `network` and `server` as a sentence (`downloadFailureText`), the technical text with addresses goes to the log.
 
 ### Progress UI
 
@@ -210,7 +216,7 @@ Setting `autoUpdate` (default `true`, also for existing installations via electr
 | `autoUpdate` | `boolean` | Automatic updates of app and models (download + install), default `true` (#165, #167) |
 | `appUpdate` | `PersistedUpdate \| null` | The selected update: app part (incl. staged path), models with layout, install journal, failure count (#164, #167; the pre-#167 app-only shape is read and migrated) |
 | `startHiddenAfterUpdate` | `boolean` | Start the relaunched app with a hidden window (#164) |
-| `asrDefaultGeneration` | `number` (no default) | Up to which generation the one-time switch of the ASR default is done; existing installs (also an aborted setup with Whisper in the slot) start at 0, new installs at `ASR_DEFAULT_GENERATION` |
+| `asrDefaultGeneration` | `number` (no default) | Up to which generation the one-time switch of the ASR default is done; existing installs (`modelsDownloaded`, or the Whisper model in the slot is on disk) start at 0, all others at `ASR_DEFAULT_GENERATION` (an aborted setup with Whisper in the slot gets Cohere in the slot) |
 
 ## IPC Channels
 
@@ -247,54 +253,66 @@ Setting `autoUpdate` (default `true`, also for existing installations via electr
 
 Since v0.5, the ASR model is user-selectable. `ModelDefinition` has two categorization fields:
 
-- **`group`**: `'asr' | 'diarization' | 'ner'` — drives which helpers apply (`getAsrModels()`, `getRequiredModels()`).
-- **`isRequired`**: required models are downloaded automatically on first launch and cannot be deleted. Only `pyannote-community-1` and `flair-ner-german-large` are required.
+- **`group`**: `'asr' | 'diarization' | 'ner' | 'search' | 'summarization'` — drives which helpers apply (`getAsrModels()`, `getRequiredModels()`).
+- **`isRequired`**: required models are downloaded automatically on first launch and cannot be deleted (`deleteModel` refuses them, the UI shows no delete action). Required are `cohere-transcribe-2`, `pyannote-suite`, `flair-ner-german-large` and `embeddinggemma-2-text`. The Whisper models are optional and deletable in v0.12.x; deleting them removes the way back.
 
 ### First-Launch Scope
 
-`checkModelsExist()` delegates to `checkRequiredAndActiveAsrExist(activeAsrId)`, which requires **only** the required models **plus** the active ASR model (`activeModels.transcription` in electron-store) to be present. Optional ASR alternatives are downloaded on demand via Settings → Models.
+`checkModelsExist()` delegates to `checkRequiredAndActiveAsrExist(activeAsrId)`, which requires **only** the required models **plus** the active ASR model (`activeModels.transcription` in electron-store) to be present. A required model of a slot group blocks first launch only while the group has no installed active model: a new install downloads Cohere there, an existing install with an installed Whisper does not (Cohere then comes in the background). If the slot holds a Whisper model that is not on disk (e.g. the models folder was removed), `getModelsToLoadOnFirstLaunch` replaces it with the default, so first launch never downloads Whisper and Cohere. Optional ASR alternatives are downloaded on demand via Settings → Models.
 
 ### Available ASR Models
 
 | ID | Languages | Size | Use case |
 |---|---|---|---|
-| `whisper-large-v3-turbo` (default) | Multilingual | 574 MB | General-purpose — handles High German, English, and more. |
-| `whisper-large-v3-turbo-german` | High German | 574 MB | Fine-tune for standard German (base: primeline/whisper-large-v3-turbo-german, Apache 2.0). More precise on High German; not suitable for strong Swiss-German dialect or other languages. |
+| `cohere-transcribe-2` (default, required) | German | 1.52 GB | German and Swiss German (output High German), word timestamps from the model; runtime crispasr (ADR-011). |
+| `whisper-large-v3-turbo` | Multilingual | 574 MB | Former default. Fallback for v0.12.x, removed in the next version. |
+| `whisper-large-v3-turbo-german` | High German | 574 MB | Fine-tune for standard German (base: primeline/whisper-large-v3-turbo-german, Apache 2.0). Fallback for v0.12.x, removed in the next version. |
 
-**Retired:** `whisper-large-v3-turbo-swiss` (CC BY-NC 4.0, not usable in paid therapy practices). `retireObsoleteModels()` deletes the file on the first start of the new version and clears the slot. Because ASR is a required group, the reconciler then activates an installed successor (default first) — or, without any installed ASR model, the first-launch screen downloads the default (`getModelsToLoadOnFirstLaunch`) and the reconciler activates it afterwards. Either way the reconciler completes the pending `model-retired` event with the successor instead of adding a `default-promoted`, so the user sees one notice.
+**Retired:** `whisper-large-v3-turbo-swiss` (CC BY-NC 4.0, not usable in paid therapy practices). `retireObsoleteModels()` deletes the file on the first start of the new version and clears the slot. Because ASR is a required group, the reconciler then activates an installed successor (the default, Cohere Transcribe 2, first) — or, without any installed ASR model, the first-launch screen downloads the default (`getModelsToLoadOnFirstLaunch`) and the reconciler activates it afterwards. Either way the reconciler completes the pending `model-retired` event with the successor instead of adding a `default-promoted`, so the user sees one notice.
 
 ### Background download of a new ASR default
 
-Cohere Transcribe 2 (`cohere-transcribe-2`, `runtime: 'crispasr'`) carries `backgroundDownload: true`: a required model of a group **with** slot that must not lock out existing users. Until it is published (`published: false`) none of this is visible at runtime.
+Cohere Transcribe 2 (`cohere-transcribe-2`, `runtime: 'crispasr'`) carries `backgroundDownload: true`: a required model of a group **with** slot that must not lock out existing users. Published and the ASR default since v0.12.0 (ADR-011).
 
 - **First launch only without an installed active model:** `getModelsToLoadOnFirstLaunch` skips a required model of a slot group while that group has an installed active model (ASR: the active model's `checkPath` exists; other groups: `getActiveModelId(group)` is set). Existing users with an installed Whisper therefore never see the first-launch screen because of it; a new install has no ASR model and downloads it there.
 - **Background download:** a `ModelProvisioner` instance per `backgroundDownload` model (`model-provisioners.ts`), same rules as for the search model (no attempt during recording or processing, not work for the WorkGuard, retries, stop on quit). «Installed» means verified: the file at the `checkPath` **and** an `installedModelVersions` entry with the catalog sha256 (`isModelVerified`) — the download renames the `.partial` before the sha check, a crash in between would otherwise leave an unchecked file. A complete file without the entry (placed by `setup-crispasr.sh --model`) is verified by `installCatalogModel` without downloading it again. Leftovers of a flat file are only its `.partial`.
 - **Updates:** `selfProvisionedIds` holds every published model with `deferrable` or `backgroundDownload` (`isSelfProvisioned`), so an app that loads Cohere itself never gets it as `kind: 'new'`; an older app gets it with the new app in the same update. The flat file goes next to the Whisper file in `asr/` (swap and rollback rename only that file). When a provisioner reports `ready`, `handleModelsChanged()` recomputes a prepared update.
-- **One-time switch of the default (`applyAsrDefaultSwitch`, `src/shared/constants/asr-default.ts`):** the counter `asrDefaultGeneration` in electron-store says up to which generation the switch is done (`ASR_DEFAULT_GENERATION`, currently 1). `initSettings` sets it once: an existing install (`modelsDownloaded`, or `whisper-large-v3-turbo` already stored in the slot — electron-store writes the defaults on the first start, so an aborted first launch of an older version still has Whisper there) gets 0, a new install the current generation (no notice — it gets the default directly). The switch runs after the task-queue recovery on start, after a provisioner reports `ready` and after the first-launch download (`runAsrDefaultSwitch` in `model-provisioners.ts`). It only switches from `whisper-large-v3-turbo`; any other active model (the High German fine-tune, a later manual choice) only raises the counter. It waits while Cohere is missing or unverified, and while a recording or processing runs or waits (retry every minute) — the transcription step reads the active model when it starts, a queued session must not change its runtime half-way. After the switch the counter is current: a user who switches back stays on Whisper. The switch writes a reconcile event with reason `default-changed` («Neues Standardmodell aktiviert — das bisherige bleibt installiert, Sie können unten zurückwechseln») and pushes `modelReconcile:changed` and `modelCatalog:changed`, so an open window shows the dot, the banner and the new active model at once (a finished background download also pushes `modelCatalog:changed`, Settings → Modelle reloads its lists). The reconciler never folds a `default-changed` event away as a round trip. A later way back (patch release) raises the generation and swaps `from`/`to`.
+- **One-time switch of the default (`applyAsrDefaultSwitch`, `src/shared/constants/asr-default.ts`):** the counter `asrDefaultGeneration` in electron-store says up to which generation the switch is done (`ASR_DEFAULT_GENERATION`, currently 1). `initSettings` sets it once: an existing install (`modelsDownloaded` true, or the Whisper model in the slot is on disk — settings gone but models kept; rewriting the slot would lock it behind the first-launch screen) gets 0, every other install the current generation (no notice — it gets the default directly). An aborted first launch of an older version (electron-store wrote the old default, so Whisper is in the slot without `modelsDownloaded`) counts as a new install: its slot is rewritten to Cohere. The switch runs after the task-queue recovery on start, after a provisioner reports `ready` and after the first-launch download (`runAsrDefaultSwitch` in `model-provisioners.ts`). It switches from both Whisper models (`ASR_DEFAULT_SWITCH.from`, `isAsrSwitchSource`) — the High-German fine-tune is worse than Cohere on every measured set, so there is no exception for it (ADR-011); any other active model only raises the counter. It waits while Cohere is missing or unverified, and while a recording or processing runs or waits (retry every minute) — the transcription step reads the active model when it starts, a queued session must not change its runtime half-way. After the switch the counter is current: a user who switches back stays on Whisper. The switch writes a reconcile event with reason `default-changed` («Neues Standardmodell aktiviert — das bisherige bleibt installiert, Sie können unten zurückwechseln») and pushes `modelReconcile:changed` and `modelCatalog:changed`, so an open window shows the dot, the banner and the new active model at once (a finished background download also pushes `modelCatalog:changed`, Settings → Modelle reloads its lists). The reconciler never folds a `default-changed` event away as a round trip. A later way back (patch release) raises the generation and swaps `from`/`to`.
 
 ### Settings → Models
 
 The tab in `src/renderer/src/views/Settings.tsx` renders `ModelsSettings.tsx`. The component:
 
-- Lists ASR models in two sections (Installed / Available for Download).
+- Lists the models per group (Spracherkennung, Sprechererkennung, Pseudonymisierung, Suche, Zusammenfassung) as `ModelCard`s, with the `ReconcileEventsBanner` above them (e.g. the `default-changed` notice after the one-time switch).
 - Shows an active badge, language chips, size label, and a descriptive paragraph per model.
-- Offers Download / Delete / Activate / Cancel-download actions.
+- Offers Download / Delete / Activate / Cancel-download actions. Required models are never deletable; `anyBusy` (no second action) also covers a running background download.
+- An uninstalled `backgroundDownload` model (Cohere Transcribe 2) has no download button. Its card shows the provisioner state instead: badge «Wird geladen» while it downloads, otherwise «Noch nicht geladen» (warning style after a failed attempt), a progress bar, the wait reason or the failure text. The catalog entries carry `backgroundDownload` and `backgroundState`; changes arrive via the push channel `modelCatalog:backgroundState` `{id, state}` (preload `modelCatalog.onBackgroundState`) without reloading the lists. For these models `isInstalled` means `isModelVerified`.
 - Uses `ConfirmDialog` + `useToast()` for destructive confirmation and success/error feedback.
-- Displays required models read-only as an info block.
 
 ### IPC Channels
 
 | Channel | Direction | Purpose |
 |---------|-----------|---------|
-| `modelCatalog:listAsr` | handle | Returns all ASR models with `isInstalled`/`isActive` flags |
-| `modelCatalog:download` | handle | Downloads a single ASR model (uses the shared `abortSignal` singleton) |
+| `modelCatalog:list` / `modelCatalog:listAsr` | handle | Returns the models of a group (or all ASR models) with `isInstalled`/`isActive` flags, plus `backgroundDownload`/`backgroundState` for background-loaded models |
+| `modelCatalog:download` | handle | Downloads a single model (uses the shared `abortSignal` singleton; refuses required models: those come with first launch or, for `backgroundDownload`, from the provisioner) |
 | `modelCatalog:delete` | handle | Deletes a model (guards: not required, not active) |
-| `modelCatalog:setActive` | handle | Switches `activeModels.transcription` (guard: installed) |
+| `modelCatalog:setActive` / `modelCatalog:clearActive` | handle | Switches or clears the active model of a slot group (guard: installed; clearing only for optional groups) |
 | `modelCatalog:cancelDownload` | handle | Aborts an in-flight download |
+| `modelCatalog:backgroundState` | send | Pushes `{id, state}` of a background download (provisioner state) |
 
 ### Release Flow for New ASR Models
 
+**crispasr models (default path):**
+
+1. Mirror the GGUF unchanged; record source repo, revision and sha256 (as for `cohere-transcribe-2` in the catalog comment). A new artifact gets a new id and a new file name with a version, never an R2 overwrite.
+2. Upload it with `scripts/upload-r2.sh <file>` and read size and sha256 of the uploaded object from the CDN.
+3. Add an entry to `MODEL_DEFINITIONS` in `src/shared/model-catalog.ts`: `group: 'asr'`, `runtime: 'crispasr'`, `description`, `languages`, plus `sha256` and `sizeBytes` of the uploaded object.
+4. Check it offline with `scripts/smoke-packaged.sh --asr-model-dir <dir>` (check `crispasr e2e`).
+5. Ship an app release — `release.sh` publishes the signed manifest from the catalog (hash sync, see CLAUDE.md "Model hash sync").
+
+**Whisper models (only until the whisper runtime is removed in the version after v0.12.x):**
+
 1. `scripts/convert-hf-whisper.sh <hf-repo> <output-basename>` — converts a HuggingFace Whisper model via `convert-h5-to-ggml.py` and quantizes to `q5_0`. Output: `r2-upload/<basename>.bin`. Prints SHA-256 and size.
-2. Upload the file to R2 (via `aws s3 cp`).
-3. Add an entry to `MODEL_DEFINITIONS` (`ModelDownloadService.ts`): `group: 'asr'`, `isRequired: false`, `description`, `languages`, `accuracyScore`, `speedScore`, plus the correct `sha256` and `sizeBytes`.
-4. Ship an app release — `release.sh` publishes the signed manifest from the catalog (hash sync, see CLAUDE.md "Model hash sync").
+2. Upload the file to R2 (`scripts/upload-r2.sh <file>`).
+3. Add an entry to `MODEL_DEFINITIONS` in `src/shared/model-catalog.ts`: `group: 'asr'`, `runtime: 'whisper-cpp'`, `isRequired: false`, `description`, `languages`, `accuracyScore`, `speedScore`, plus the correct `sha256` and `sizeBytes`.
+4. Ship an app release as above.

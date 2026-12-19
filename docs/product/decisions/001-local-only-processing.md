@@ -21,7 +21,7 @@ Alle Verarbeitung — ASR, Diarization, NER-Anonymisierung und OCR — erfolgt a
 
 ## Konsequenzen
 
-- **Grosse Modell-Downloads:** ~2.1 GB beim Erststart (Whisper 0.6 GB, pyannote 0.06 GB, flair NER 1.0 GB, Suchmodell 0.43 GB seit Epic #192).
+- **Grosse Modell-Downloads:** ~3.0 GB beim Erststart (Cohere Transcribe 2 1.52 GB seit v0.12.0 / ADR-011, pyannote 0.06 GB, flair NER 1.04 GB, Suchmodell 0.43 GB seit Epic #192). Bis v0.11.x waren es ~2.1 GB mit Whisper (0.57 GB) statt Cohere.
 - **Hohe Hardwareanforderungen:** Minimum 8 GB RAM, Apple Silicon (M1+), macOS 26 (Tahoe) oder neuer (in der aktuellen Build, weil die mitgelieferte `libggml-metal.0.dylib` aus dem Homebrew-`whisper-cpp` gegen das macOS-26-SDK gelinkt ist; Senken der Untergrenze ist als Issue #97 erfasst). Ältere Intel-Macs werden nicht unterstützt.
 - **Längere Verarbeitungszeit:** Lokale ML-Inferenz braucht ~21-40 Minuten für eine 60-Minuten-Sitzung (M3 8 GB), statt Sekunden bei Cloud-APIs.
 - **Sequenzielle Pipeline:** Nur ein ML-Modell gleichzeitig geladen (8 GB RAM-Constraint), was die Gesamtdauer erhöht.

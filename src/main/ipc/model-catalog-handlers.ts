@@ -10,8 +10,10 @@ import {
   getModelById,
   getModelsByGroup,
   isModelInstalled,
+  isModelVerified,
   setActiveModel
 } from '../services/ModelDownloadService'
+import { getBackgroundModelState } from '../services/model-provisioners'
 import {
   ClearActiveModelPayloadSchema,
   ListModelsPayloadSchema,
@@ -50,8 +52,16 @@ function buildCatalogEntries(group: SlotModelGroup): ModelCatalogEntry[] {
     accuracyScore: def.accuracyScore,
     speedScore: def.speedScore,
     hfRepo: def.hfRepo,
-    isInstalled: isModelInstalled(def.id),
-    isActive: def.id === activeBeliefId
+    // Nachgeladene flache Dateien erst mit Versions-Eintrag (Prüfsumme) als
+    // installiert — der Download benennt `.partial` vor der Prüfung um
+    isInstalled: def.backgroundDownload === true ? isModelVerified(def) : isModelInstalled(def.id),
+    isActive: def.id === activeBeliefId,
+    ...(def.backgroundDownload === true
+      ? {
+          backgroundDownload: true,
+          backgroundState: getBackgroundModelState(def.id) ?? undefined
+        }
+      : {})
   }))
 }
 

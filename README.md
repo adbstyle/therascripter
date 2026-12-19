@@ -27,8 +27,8 @@ Therascript ist eine Electron-basierte Desktop-App, die Therapiegespräche aufni
 - macOS 26 (Tahoe) oder neuer (die mitgelieferte Metal-GPU-Bibliothek für die Spracherkennung wurde gegen das macOS-26-SDK gebaut; eine niedrigere Untergrenze ist als [Issue #97](https://github.com/adbstyle/therascripter/issues/97) erfasst)
 - Mac mit Apple-Chip (M1 oder neuer)
 - Mindestens 8 GB RAM
-- ~5 GB freier Speicherplatz (App ~1 GB + ML-Modelle ~2.4 GB inkl. Suchmodell; dazu der
-  Suchindex, bis ~0.7 GB bei 2'000 Sitzungen; der Erststart prüft 5 GB für Download und
+- ~6 GB freier Speicherplatz (App ~1 GB + ML-Modelle ~3.4 GB inkl. Suchmodell; dazu der
+  Suchindex, bis ~0.7 GB bei 2'000 Sitzungen; der Erststart prüft 6 GB für Download und
   Entpacken; zusätzlich ~3.3 GB optional für Zusammenfassung)
 
 ## Installation
@@ -38,7 +38,7 @@ Ausführliche Anleitung mit Erklärungen: [adbstyle.github.io/therascripter/inst
 1. [`Therascript.dmg` herunterladen](https://github.com/adbstyle/therascripter/releases/latest/download/Therascript.dmg), doppelklicken und Therascript auf den Ordner **Programme** ziehen.
 2. Therascript im Ordner **Programme** öffnen. macOS meldet, Apple könne nicht überprüfen, ob die App frei von Schadsoftware ist. Auf **Fertig** klicken, nicht auf «In den Papierkorb legen».
 3. Programm-Freigabe erteilen: direkt danach in **Systemeinstellungen → Datenschutz & Sicherheit** ganz nach unten scrollen, beim Hinweis zu Therascript auf **Dennoch öffnen** klicken und mit Passwort oder Touch ID bestätigen. macOS bietet die Freigabe nur kurze Zeit nach dem blockierten Start an. Fehlt der Hinweis, Therascript erneut öffnen (Schritt 2) und gleich danach zurückkehren.
-4. Beim ersten Start lädt Therascript die Sprachmodelle herunter (~2.1 GB inkl. Suchmodell; das Zusammenfassungs-Modell ist optional und kann später nachgeladen werden).
+4. Beim ersten Start lädt Therascript die Sprachmodelle herunter (~3.0 GB inkl. Suchmodell; das Zusammenfassungs-Modell ist optional und kann später nachgeladen werden).
 
 **Warum die Programm-Freigabe?** Apple bestätigt Apps nur gegen eine jährliche Gebühr. Therascript ist kostenlos und quelloffen und verzichtet auf diese Beglaubigung. Die Freigabe gilt für die ganze App samt der eingebauten Werkzeuge für Transkription, Sprechererkennung, Pseudonymisierung, Texterkennung und Zusammenfassung. Niemand bestätigt unabhängig, dass die heruntergeladene Datei vom Projekt stammt: Laden Sie Therascript nur über die Website oder die [Release-Seite](https://github.com/adbstyle/therascripter/releases).
 
@@ -52,7 +52,7 @@ Ausführliche Anleitung mit Erklärungen: [adbstyle.github.io/therascripter/inst
 
 Aufnahmen, Transkripte, PDFs und Zusammenfassungen übermittelt Therascript nie; sie verlassen den Mac nur, wenn man sie selbst kopiert. Mit dem Internet verbindet sich Therascript nur in drei Fällen:
 
-- **Sprachmodelle herunterladen:** bei der Ersteinrichtung, beim Hinzufügen eines Modells in den Einstellungen und mit Updates: neue Fassungen der installierten Modelle und Modelle, die eine neue Version braucht, lädt Therascript automatisch zusammen mit dem Update; nach dem Ausschalten der automatischen Updates (Einstellungen → Updates) nur auf Klick. Fehlt das Suchmodell (~0.43 GB; z. B. nach dem Update von einer Version ohne Suche oder wenn der Download bei der Ersteinrichtung scheiterte), lädt Therascript es selbständig im Hintergrund nach, auch wenn die automatischen Updates ausgeschaltet sind, und versucht es bei einem Fehlschlag später erneut; bis dahin ist nur die Suche nach Bedeutung nicht verfügbar.
+- **Sprachmodelle herunterladen:** bei der Ersteinrichtung, beim Hinzufügen eines Modells in den Einstellungen und mit Updates: neue Fassungen der installierten Modelle und Modelle, die eine neue Version braucht, lädt Therascript automatisch zusammen mit dem Update; nach dem Ausschalten der automatischen Updates (Einstellungen → Updates) nur auf Klick. Fehlt das Suchmodell (~0.43 GB; z. B. nach dem Update von einer Version ohne Suche oder wenn der Download bei der Ersteinrichtung scheiterte), lädt Therascript es selbständig im Hintergrund nach, auch wenn die automatischen Updates ausgeschaltet sind, und versucht es bei einem Fehlschlag später erneut; bis dahin ist nur die Suche nach Bedeutung nicht verfügbar. Ebenso das neue Standardmodell der Spracherkennung (Cohere Transcribe 2, ~1.5 GB), falls es nach dem Update von einer Version mit Whisper noch fehlt; bis es da ist, transkribiert Therascript mit dem bisherigen Modell.
 - **Nach neuen Versionen suchen:** beim Start, danach alle 4 Stunden und auf Klick unter Einstellungen → Updates.
 - **Neue Versionen herunterladen:** automatisch, sobald eine erscheint; nach dem Ausschalten der automatischen Updates (Einstellungen → Updates) nur auf Klick.
 
@@ -76,11 +76,12 @@ Modelle und Versionsliste kommen von Cloudflare R2 (Cloudflare, Inc., USA; Speic
 # Dependencies installieren
 npm install
 
-# whisper.cpp CLI + ASR-Modell installieren
-scripts/setup-whisper.sh --model
+# crispasr aus dem gepinnten Quelltext bauen (braucht cmake, rund 7 min) und das
+# Standardmodell der Spracherkennung laden (Cohere Transcribe 2, ~1.5 GB)
+scripts/setup-crispasr.sh --model
 
-# crispasr aus dem gepinnten Quelltext bauen (braucht cmake, rund 7 min)
-scripts/setup-crispasr.sh
+# whisper.cpp CLI + Whisper-Modell (bisheriger Standard, eine Version lang wählbar)
+scripts/setup-whisper.sh --model
 
 # Python-Sidecar (pyannote.audio) einrichten + Modell laden
 scripts/setup-pyannote.sh --model
@@ -127,8 +128,10 @@ scripts/release.sh      # Versions-Bump → DMG → GitHub-Release (interaktiv)
 
 Streng sequenziell — immer nur ein Modell geladen:
 
-1. **whisper.cpp** (Subprocess) — ASR mit Whisper Large V3 Turbo (Q5_0, Metal GPU)
-2. **Python-Sidecar** — pyannote.audio Diarization + Alignment
+1. **Python-Sidecar** — pyannote.audio Diarization
+2. **crispasr** (Subprocess) — ASR mit Cohere Transcribe 2 (Q5_K, Metal GPU) auf den
+   Sprachabschnitten, danach Alignment; Whisper Large V3 Turbo über whisper.cpp bleibt eine
+   Version lang wählbar
 3. **Python-Sidecar** — flair NER + Regex + Sperrliste → TipTap-Dokument
 4. **llama.cpp** (Subprocess) — Optionale Zusammenfassung (Gemma 4 E2B, Grammatik-constrained)
 
@@ -158,7 +161,7 @@ Streng sequenziell — immer nur ein Modell geladen:
 
 - **Frontend:** React 19, Tailwind CSS v4, TipTap 3 (ProseMirror), lucide-react
 - **Desktop:** Electron 34, electron-vite
-- **ASR:** whisper.cpp (Whisper Large V3 Turbo Q5_0)
+- **ASR:** CrispASR (Cohere Transcribe 2, Q5_K); whisper.cpp (Whisper Large V3 Turbo Q5_0) eine Version lang wählbar
 - **Diarization:** pyannote.audio (`speaker-diarization-3.1`, optional `speaker-diarization-community-1`)
 - **NER:** flair (`ner-german-large`, F1 ~92 %)
 - **Summarization:** llama.cpp (Gemma 4 E2B QAT q4_0, Apache 2.0, GBNF-Grammatik)
@@ -179,7 +182,7 @@ src/
 python_sidecar/     # Python-Sidecar (pyannote + flair, dev venv + standalone build)
 swift_cli/          # Swift Vision OCR Helper
 scripts/            # Setup-, Build- und Release-Skripte
-resources/          # Binaries (whisper-cli, llama-cli, vision-ocr) + Libraries
+resources/          # Binaries (crispasr, whisper-cli, llama-cli, vision-ocr) + Libraries
 tests/              # Vitest-Setup
 docs/               # Produkt- und Plan-Dokumentation
 ```

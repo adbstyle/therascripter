@@ -19,9 +19,11 @@ vi.mock('../TaskQueueService', () => ({
 
 const notifyReconcileEventsChanged = vi.fn()
 const notifyModelCatalogChanged = vi.fn()
+const notifyBackgroundModelState = vi.fn()
 vi.mock('../../ipc/model-reconcile-handlers', () => ({
   notifyReconcileEventsChanged: () => notifyReconcileEventsChanged(),
-  notifyModelCatalogChanged: () => notifyModelCatalogChanged()
+  notifyModelCatalogChanged: () => notifyModelCatalogChanged(),
+  notifyBackgroundModelState: (id: string, state: unknown) => notifyBackgroundModelState(id, state)
 }))
 
 const handleModelsChanged = vi.fn()
@@ -42,6 +44,10 @@ vi.mock('../ModelDownloadService', () => ({
 
 import {
   backgroundModelDefinitions,
+  getBackgroundModelState,
+  initBackgroundModelProvisioners,
+  startModelProvisioners,
+  stopModelProvisioners,
   otherProvisionerDownloading,
   provisionerInstall,
   provisionerLeftovers,
@@ -130,6 +136,23 @@ describe('backgroundModelDefinitions', () => {
     const ids = backgroundModelDefinitions().map((m) => m.id)
     expect(ids).toContain('cohere-transcribe-2')
     expect(ids.every((id) => !id.startsWith('embeddinggemma'))).toBe(true)
+  })
+})
+
+describe('Zustand für Einstellungen → Modelle', () => {
+  it('jeder Zustandswechsel geht ans Fenster, abrufbar pro Modell', async () => {
+    initBackgroundModelProvisioners()
+    expect(getBackgroundModelState('cohere-transcribe-2')).not.toBeNull()
+    expect(getBackgroundModelState('whisper-large-v3-turbo')).toBeNull()
+
+    startModelProvisioners()
+    await vi.waitFor(() =>
+      expect(notifyBackgroundModelState).toHaveBeenCalledWith(
+        'cohere-transcribe-2',
+        expect.objectContaining({ status: expect.any(String) })
+      )
+    )
+    stopModelProvisioners()
   })
 })
 

@@ -18,6 +18,10 @@
  *     Vorversionen bekommen diesen Teil nicht; die Prüfung meldet seinen
  *     Erhalt dann als «nicht geprüft».
  *
+ *   - im ASR-Slot Whisper Turbo und kein Zähler `asrDefaultGeneration`, egal
+ *     was auf dem Release-Mac aktiv ist (asr-switch.mjs): die neue Version
+ *     muss einmal auf Cohere Transcribe 2 umstellen (ADR-011)
+ *
  * Kein «recording»: Eine solche Sitzung löst beim Start einen nativen
  * Wiederherstellungs-Dialog aus, den die Prüfung nicht wegklicken kann.
  *
@@ -31,6 +35,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 import { importPdf, listSessions, startRecording, waitUntilProcessed } from './app-actions.mjs'
+import { asrSeedExpectation, seedAsrSettings } from './asr-switch.mjs'
 import {
   FEATURES_EXPRESSION,
   SEED_DOCUMENT_DATE,
@@ -81,6 +86,7 @@ function seedDir(tag, fixtures) {
     join(here, 'seed.mjs'),
     join(here, 'app-actions.mjs'),
     join(here, 'dossier-search.mjs'),
+    join(here, 'asr-switch.mjs'),
     fixtures.wav,
     fixtures.pdf
   ]) {
@@ -187,6 +193,16 @@ export async function ensureSeed({ tag, appPath, fixtures, logFile, log }) {
   resetHome(SEED_HOME)
   cloneModels(SEED_HOME)
   writeModelSettings(SEED_HOME)
+  writeFileSync(
+    settingsPath(SEED_HOME),
+    JSON.stringify(
+      seedAsrSettings(JSON.parse(readFileSync(settingsPath(SEED_HOME), 'utf8')), (file) =>
+        existsSync(join(dataDir(SEED_HOME), 'models', file))
+      ),
+      null,
+      2
+    )
+  )
 
   warmUpVision({
     appPath,
@@ -287,6 +303,7 @@ export async function ensureSeed({ tag, appPath, fixtures, logFile, log }) {
   expectations.status = status
   expectations.taskCount = query(SEED_HOME, 'SELECT count(*) AS n FROM task_queue')[0].n
   expectations.settings = Object.fromEntries(SEED_SETTINGS_KEYS.map((k) => [k, settings[k]]))
+  expectations.asrSeed = asrSeedExpectation(settings)
   if (expectations.dossierSeed) {
     // Zuordnungen, Dokumentdatum und «Zuletzt» aus der Datenbank nach dem
     // Beenden — auch die abgebrochene Aufnahme legt einen «Zuletzt»-Eintrag an

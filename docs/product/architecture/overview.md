@@ -30,15 +30,15 @@ Therascript is an Electron-based macOS desktop application for on-device transcr
               │                             │                    │
               ▼                             ▼                    ▼
   ┌───────────────────┐       ┌─────────────────────┐  ┌──────────────────┐
-  │  whisper.cpp CLI  │       │   Python Sidecar     │  │  Swift Vision    │
+  │  crispasr CLI     │       │   Python Sidecar     │  │  Swift Vision    │
   │  (ASR subprocess) │       │  (pyannote.audio +   │  │  OCR CLI helper  │
   │                   │       │   flair NER)          │  │  (scanned PDFs)  │
-  │  Whisper Large V3 │       │                      │  │                  │
-  │  Turbo Q5_0       │       │  speaker-diarization  │  │  Apple Vision    │
+  │  Cohere           │       │                      │  │                  │
+  │  Transcribe 2 Q5_K│       │  speaker-diarization  │  │  Apple Vision    │
   │  Metal GPU        │       │  -3.1 + alignment    │  │  Framework       │
   └───────────────────┘       │  flair/ner-german-   │  └──────────────────┘
-                              │  large               │
-                              └─────────────────────┘
+   (whisper.cpp CLI as        │  large               │
+    fallback in v0.12.x)      └─────────────────────┘
 ```
 
 All three subprocess types communicate with the Main Process only. The Renderer Process never has direct access to the filesystem or subprocesses.
@@ -70,7 +70,8 @@ All three subprocess types communicate with the Main Process only. The Renderer 
 | **Main** | `src/main/index.ts` | App lifecycle, window creation, CSP injection, SQLite database, task queue, IPC handler registration, tray, source-file cleanup and completion of interrupted deletions, update checks | None directly — orchestrates subprocess ML executors |
 | **Preload** | `src/preload/index.ts` | Exposes typed `window.api` surface via `contextBridge`; all channels pass through Zod schema validation | None |
 | **Renderer** | `src/renderer/src/main.tsx` | React UI — view navigation, recording controls, review editor, settings | None |
-| **whisper.cpp subprocess** | `resources/bin/whisper-cli` | ASR: audio → raw transcript (RTTM/JSON). Runs Metal GPU acceleration. One instance at a time. | Whisper Large V3 Turbo Q5_0 (~0.6 GB) |
+| **crispasr subprocess** | `resources/crispasr/bin/crispasr` | ASR (default since v0.12.0, ADR-011): speech-only 16-kHz stitch → transcript JSON with word timestamps. Metal GPU, static build, no Homebrew dependency. One instance at a time. | Cohere Transcribe 2 Q5_K (~1.52 GB) |
+| **whisper.cpp subprocess** (fallback) | `resources/whisper/bin/whisper-cli` | ASR for the two Whisper models, which stay selectable in v0.12.x only; removed in the next version. | Whisper Large V3 Turbo Q5_0 (~0.57 GB) |
 | **Python sidecar** | `python_sidecar/` | Speaker diarization (pyannote.audio), alignment, and NER anonymization (flair). Shared across pipeline stages. | pyannote speaker-diarization-3.1 (~0.06 GB) + flair/ner-german-large (~1.1 GB, fp16 on disk) |
 | **Search process** (long-lived) | `python_sidecar/search_service.py serve` | Embeds search queries and transcript sections for the search by meaning (Epic #192). The only long-lived child process: started on demand (opening the search, vector phase), stopped after 5 min idle and **before every task of the queue**; JSON lines over stdin/stdout (`src/main/utils/line-process.ts`, `src/main/search/SearchWorker.ts`). Vectors stay in the Main process (`VectorStore`). | EmbeddingGemma 2 text encoder (~0.54 GB bf16, ~1.6 GiB process) |
 | **Swift Vision OCR CLI** | `resources/bin/vision-ocr` | OCR for scanned PDF pages using Apple Vision Framework. Invoked per page only when pdfjs-dist finds no text. | Apple Vision (OS-provided, no model file) |
@@ -88,20 +89,21 @@ All application data lives under `~/.therascript/`. Directories are created with
 ├── data/
 │   └── therascript.db          # SQLite database (WAL mode): sessions, tasks, blocklist
 ├── audio/                      # Raw microphone recordings (.wav)
-├── transcripts/                # Whisper output (.json)
+├── transcripts/                # ASR output as TranscriptData (.json)
 ├── anonymized/                 # Anonymized TipTap documents (.json)
 ├── diarization/                # Pyannote diarization output (.rttm / .json)
 ├── pdf/                        # Imported PDF files (copied on import)
 ├── extracted/                  # pdfjs-dist / Vision OCR extracted text (.json)
 ├── recovery/                   # Crash recovery snapshots
 └── models/
-    ├── asr/                    # Whisper model (~0.6 GB)
-    │   └── ggml-large-v3-turbo-q5_0.bin
+    ├── asr/                    # ASR models
+    │   ├── cohere-transcribe-2-q5_k-v1.gguf   # default (~1.52 GB)
+    │   └── ggml-large-v3-turbo-q5_0.bin       # Whisper fallback (~0.57 GB, existing installs, v0.12.x only)
     ├── diarization/            # Pyannote model (~0.06 GB, HuggingFace cache format)
     └── ner/                    # flair/ner-german-large (~1.1 GB fp16; v1/v2 installs: 2.2 GB + 1.1 GB fp16 fast copy, 2.1 GB on the CPU path)
 ```
 
-Models persist across app updates. Total disk requirement: ~3.4 GB (app ~1 GB + models ~2.4 GB incl. the search model under `search-embeddinggemma-2-text-v1/`), plus the search index in the database (up to ~0.7 GB at 2'000 sessions). First launch checks for 5 GB free to cover download + extraction (reasoning in `docs/product/features/model-management.md`, «Disk Space Check»).
+Models persist across app updates. Total disk requirement: ~4.4 GB (app ~1 GB + models ~3.4 GB incl. the search model under `search-embeddinggemma-2-text-v1/`), plus the search index in the database (up to ~0.7 GB at 2'000 sessions). Existing installs keep the Whisper model for one more version (+0.57 GB). First launch checks for 6 GB free (5 GB until v0.11.x) to cover download + extraction (reasoning in `docs/product/features/model-management.md`, «Disk Space Check»).
 
 ---
 

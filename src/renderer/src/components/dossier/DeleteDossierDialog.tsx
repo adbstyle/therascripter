@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DialogShell } from '../DialogShell'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useRecordingState } from '../../contexts/recording'
@@ -84,8 +84,12 @@ export function DeleteDossierDialog({
           ? 'load-error'
           : 'gone'
 
-  // Fokus beim Öffnen und bei jedem Wechsel der Ansicht auf den sicheren Knopf
-  useEffect(() => {
+  // Fokus beim Öffnen und bei jedem Wechsel der Ansicht auf den sicheren Knopf.
+  // Im Layout-Effekt, nicht in useEffect: der Fokus wechselt im selben Commit
+  // wie die Ansicht. Ein passiver Effekt liefe erst in einer späteren Aufgabe —
+  // dazwischen stünde der Fokus auf <body> (Screenreader, und so flackerte
+  // der Test «startet auf ‹Abbrechen› (AK 17)» unter CI-Last).
+  useLayoutEffect(() => {
     cancelRef.current?.focus()
   }, [view])
 

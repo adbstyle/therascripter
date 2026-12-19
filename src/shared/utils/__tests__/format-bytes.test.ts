@@ -25,11 +25,12 @@ describe('formatBytes', () => {
     expect(formatBytes(1e9)).toBe('1.0 GB')
   })
 
-  it('Ersteinrichtung: Standard-ASR plus Pflichtmodelle zeigen «2.1 GB» wie README und Website', () => {
-    const total = MODEL_DEFINITIONS.filter(
-      (m) => m.isRequired || m.id === 'whisper-large-v3-turbo'
-    ).reduce((sum, m) => sum + m.sizeBytes, 0)
-    expect(formatBytes(total)).toBe('2.1 GB')
+  it('Ersteinrichtung: Pflichtmodelle (Standard-ASR Cohere inklusive) zeigen «3.0 GB» wie README und Website', () => {
+    const total = MODEL_DEFINITIONS.filter((m) => m.isRequired).reduce(
+      (sum, m) => sum + m.sizeBytes,
+      0
+    )
+    expect(formatBytes(total)).toBe('3.0 GB')
   })
 
   it('Suchmodell «430 MB» — öffentlich «0.43 GB»', () => {
@@ -37,19 +38,19 @@ describe('formatBytes', () => {
     expect(formatBytes(search!.sizeBytes)).toBe('430 MB')
   })
 
-  it('Mindestplatz ist dezimal 5 GB und wird als «5.0 GB» angezeigt (wie README, Website)', () => {
-    expect(MINIMUM_DISK_SPACE_BYTES).toBe(5e9)
-    expect(formatBytes(MINIMUM_DISK_SPACE_BYTES)).toBe('5.0 GB')
+  it('Mindestplatz ist dezimal 6 GB und wird als «6.0 GB» angezeigt (wie README, Website)', () => {
+    expect(MINIMUM_DISK_SPACE_BYTES).toBe(6e9)
+    expect(formatBytes(MINIMUM_DISK_SPACE_BYTES)).toBe('6.0 GB')
   })
 
   it('«Verfügbar» abgerundet: knapp zu wenig Platz zeigt nie denselben Wert wie «Benötigt»', () => {
     const almost = MINIMUM_DISK_SPACE_BYTES - 1
-    expect(formatBytes(almost)).toBe('5.0 GB')
-    expect(formatBytes(almost, { floor: true })).toBe('4.9 GB')
+    expect(formatBytes(almost)).toBe('6.0 GB')
+    expect(formatBytes(almost, { floor: true })).toBe('5.9 GB')
     expect(formatBytes(4_999_999_999_000 / 1000, { floor: true })).toBe('4.9 GB')
     expect(formatBytes(2_160_000_000, { floor: true })).toBe('2.1 GB')
     expect(formatBytes(999_999, { floor: true })).toBe('999 KB')
-    expect(formatBytes(MINIMUM_DISK_SPACE_BYTES, { floor: true })).toBe('5.0 GB')
+    expect(formatBytes(MINIMUM_DISK_SPACE_BYTES, { floor: true })).toBe('6.0 GB')
   })
 
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
