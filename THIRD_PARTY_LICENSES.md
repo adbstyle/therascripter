@@ -32,6 +32,7 @@ Die App lädt alle Modelle vom R2-CDN `https://pub-f6971d643e3a464ba6977c0816c43
 | Whisper Large V3 Turbo | `whisper-ggml-large-v3-turbo-q5_0.bin` | MIT | zulässig unter Bedingungen | zulässig | v0.8.13, main |
 | Whisper Large V3 Turbo (German) | `whisper-ggml-large-v3-turbo-german-q5_0.bin` | Apache-2.0 | zulässig unter Bedingungen | zulässig | v0.8.13, main |
 | Whisper Large V3 Turbo (Swiss-German) | `whisper-ggml-large-v3-turbo-swiss-q5_0.bin` | **CC-BY-NC-4.0** | zulässig unter Bedingungen | **nicht zulässig** | bis v0.10.0, **entfernt** in v0.10.1 (#185) |
+| Cohere Transcribe 2 (Q5_K, GGUF) | `cohere-transcribe-2-q5_k-v1.gguf` | Apache-2.0 | zulässig unter Bedingungen | zulässig | im Katalog mit `published: false`, noch auf keiner Version im Einsatz |
 | pyannote speaker-diarization-3.1 | `pyannote-suite.tar.gz` | MIT | zulässig unter Bedingungen | zulässig | v0.8.13, main |
 | pyannote speaker-diarization-community-1 | `pyannote-suite.tar.gz` | CC-BY-4.0 | zulässig unter Bedingungen | zulässig | v0.8.13, main |
 | pyannote segmentation-3.0 | `pyannote-suite.tar.gz` | MIT | zulässig unter Bedingungen | zulässig | v0.8.13, main |
@@ -83,6 +84,19 @@ Die App lädt alle Modelle vom R2-CDN `https://pub-f6971d643e3a464ba6977c0816c43
 - **Einsatz in Therapiepraxen:** **nicht zulässig** (CC BY-NC 4.0 Abschnitt 2(a)(1) und 1(i)). Die Transkription von Sitzungen in einer entgeltlichen Praxis dient der Erbringung bezahlter Leistungen und ist damit nicht nicht-kommerziell. Ausgenommen wäre allenfalls ein Einsatz ohne Erwerbszweck. Die App bietet das Modell heute ohne Hinweis auf diese Einschränkung an.
 - **Ausgeliefert in:** v0.8.13 bis v0.10.0.
 - **Status:** **Entfernt** (#185). v0.10.1 nimmt das Modell aus dem Katalog und löscht die Datei beim ersten Start; aktiv war es nur noch bis zu diesem Update. Die Datei auf R2 wurde nach dem Release v0.10.1 gelöscht (16. Oktober 2026).
+
+### Cohere Transcribe 2 (Q5_K, GGUF)
+
+- **Quelle:** [cstr/cohere-transcribe-2.0-GGUF](https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF), Revision `22225efed010d41d55c7b6e188111088fab07be4`, Datei `cohere-transcribe-2-q5_k.gguf` (1'517'371'360 Bytes). Die R2-Datei `cohere-transcribe-2-q5_k-v1.gguf` ist dieselbe Datei unter anderem Namen (SHA-256 `f13ebce25f13…`, gleich dem LFS-Objekt).
+- **Lizenz:** Apache-2.0 (`license: apache-2.0` auf beiden Repositories; die Model Card des Originals: «This model is governed by an Apache 2.0 license»). Keines der beiden Repositories enthält eine Lizenzdatei oder ein NOTICE-File.
+- **Nutzungsbedingungen:** Keine über Apache-2.0 hinaus.
+- **Zugangsbedingungen:** Keine (nicht gated, beide Repositories).
+- **Basismodell:** [CohereLabs/cohere-transcribe-2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0), Revision `e7a14c47621a0b2f905fe22e42f601ac0e218201`, entwickelt von Cohere und Cohere Labs.
+- **Konvertierung:** GGUF-Umwandlung und Q5_K-Quantisierung durch `cstr` für CrispASR. TheraScript verändert die Datei nicht.
+- **Geforderte Namensnennung:** Kopie der Apache-2.0-Lizenz (Abschnitt 4(a)). Die Seite «Über» der App zeigt das Modell mit Herkunft und dem vollständigen Lizenztext (`src/renderer/src/constants/acknowledgments.ts`). Die R2-Datei selbst liegt ohne Lizenztext.
+- **Weitergabe über eigenes Hosting:** zulässig unter Bedingungen (Lizenzkopie, in der App erfüllt).
+- **Einsatz in Therapiepraxen:** zulässig (keine Einsatzbeschränkung).
+- **Ausgeliefert in:** noch nicht. Im Katalog mit `published: false`; soll Whisper als Standard der Spracherkennung ablösen und läuft mit CrispASR.
 
 ### pyannote speaker-diarization-3.1
 

@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { MODEL_DEFINITIONS } from '../../../../shared/model-catalog'
-import { MODEL_ACKNOWLEDGMENTS, SOFTWARE_ACKNOWLEDGMENTS } from '../acknowledgments'
+import { MODEL_DEFINITIONS, isPublished } from '../../../../shared/model-catalog'
+import {
+  DISTRIBUTED_MODEL_ACKNOWLEDGMENTS,
+  MODEL_ACKNOWLEDGMENTS,
+  SOFTWARE_ACKNOWLEDGMENTS
+} from '../acknowledgments'
 
 const all = [...SOFTWARE_ACKNOWLEDGMENTS, ...MODEL_ACKNOWLEDGMENTS]
 
@@ -31,6 +35,14 @@ describe('acknowledgments', () => {
   it('links the Creative Commons license for every CC entry', () => {
     for (const a of all.filter((x) => x.license.startsWith('CC'))) {
       expect(a.notice, a.name).toMatch(/https:\/\/creativecommons\.org\/licenses\//)
+    }
+  })
+
+  it('shows only models the app distributes (published) on the About page', () => {
+    const shown = new Set(DISTRIBUTED_MODEL_ACKNOWLEDGMENTS.flatMap((a) => a.catalogIds ?? []))
+    for (const m of MODEL_DEFINITIONS) {
+      if (isPublished(m)) expect(shown, m.id).toContain(m.id)
+      else expect(shown, m.id).not.toContain(m.id)
     }
   })
 })

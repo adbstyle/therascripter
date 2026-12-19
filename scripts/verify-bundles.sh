@@ -25,6 +25,7 @@
 #                                                #   (scripts/smoke-packaged.sh)
 #   ... --smoke --require-search                 # reicht --require-search an den
 #                                                #   Smoke durch (fehlendes Suchmodell = Fehler)
+#   ... --smoke --require-asr                    # ebenso für das Cohere-Modell (crispasr e2e)
 #
 # --app schliesst die Lücke "Staging geprüft, .app geshippt": electron-builder
 # könnte Dateien droppen oder beim Re-Sign beschädigen — geprüft wird, was
@@ -45,6 +46,7 @@ while [ $# -gt 0 ]; do
       APP_PATH="$2"; shift 2 ;;
     --smoke) RUN_SMOKE=true; shift ;;
     --require-search) SMOKE_EXTRA+=(--require-search); shift ;;
+    --require-asr) SMOKE_EXTRA+=(--require-asr); shift ;;
     *) echo "FEHLER: unbekannte Option: $1" >&2; exit 2 ;;
   esac
 done

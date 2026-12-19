@@ -23,6 +23,13 @@
 # Usage:
 #   ./scripts/setup-crispasr.sh            # klonen (falls nötig), bauen, prüfen
 #   ./scripts/setup-crispasr.sh --clean    # Quelle und Build neu anlegen
+#   ./scripts/setup-crispasr.sh --model    # zusätzlich Cohere Transcribe 2 laden
+#   ./scripts/setup-crispasr.sh --model-only  # nur das Modell (ohne Build)
+#
+# Das Modell (~1.5 GB) kommt von R2; Pfad, URL und sha256 liest das Skript aus
+# src/shared/model-catalog.ts (Eintrag mit runtime 'crispasr'), wie
+# setup-llama.sh --model. Es lädt auch, solange der Eintrag `published: false`
+# trägt (die Datei liegt seit 2026-12-19 auf R2).
 #
 # Dauer: rund 7 min auf einem M5 Pro (Metal-Shader werden eingebettet).
 #
@@ -51,14 +58,50 @@ BIN="$OUT_DIR/bin/crispasr"
 LICENSE_SRC="$REPO_ROOT/src/renderer/src/assets/licenses/crispasr.txt"
 
 CLEAN=false
+MODEL=false
+MODEL_ONLY=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --clean) CLEAN=true; shift ;;
+    --model) MODEL=true; shift ;;
+    --model-only) MODEL=true; MODEL_ONLY=true; shift ;;
     *) echo "FEHLER: unbekannte Option: $1" >&2; exit 2 ;;
   esac
 done
 
 die() { echo "FATAL: $*" >&2; exit 1; }
+
+# ── Modell ───────────────────────────────────────────────────────────────────
+# Pfad, URL (R2) und sha256 aus dem Katalog — dieselbe Datei, die die App
+# lädt und gegen die sie verifiziert. Kein zweiter Hash zum Synchronhalten.
+download_model() {
+  local info relpath url sha
+  info="$(cd "$REPO_ROOT" && node_modules/.bin/tsx -e \
+    "import { MODEL_DEFINITIONS } from './src/shared/model-catalog'
+     const m = MODEL_DEFINITIONS.find((d) => d.group === 'asr' && d.runtime === 'crispasr')
+     if (m) console.log(m.relativePath, m.url, m.sha256)")" || info=''
+  read -r relpath url sha <<< "$info" || true
+  [ -n "${sha:-}" ] || die 'Kein crispasr-Modell im Katalog gefunden (npm install gelaufen?)'
+  local file="$HOME/.therascript/models/$relpath"
+  mkdir -p "$(dirname "$file")"
+  if [ ! -f "$file" ]; then
+    echo "==> Lade $(basename "$file")"
+    curl -L --fail -o "$file.part" "$url" || { rm -f "$file.part"; die "Download gescheitert: $url"; }
+    mv "$file.part" "$file"
+  else
+    echo "Modell schon da: $file"
+  fi
+  echo '==> Prüfe SHA-256 gegen model-catalog.ts'
+  if ! echo "$sha  $file" | shasum -a 256 -c -; then
+    rm -f "$file"
+    die "SHA-256 stimmt nicht mit dem Katalog überein — Datei gelöscht: $file"
+  fi
+}
+
+if $MODEL_ONLY; then
+  download_model
+  exit 0
+fi
 
 # ── Werkzeuge ────────────────────────────────────────────────────────────────
 CMAKE="$(command -v cmake || true)"
@@ -258,3 +301,7 @@ sha256="$(shasum -a 256 "$BIN" | awk '{ print $1 }')"
 echo "==> Fertig: $BIN"
 echo "    $(printf '%s\n' "$version_out" | grep -E 'version|git sha' | tr -s ' ' | paste -sd ',' -)"
 echo "    sha256 $sha256"
+
+if $MODEL; then
+  download_model
+fi

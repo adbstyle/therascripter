@@ -4,7 +4,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { formatBytes } from '../utils/formatBytes'
 import AppLogo from './AppLogo'
 import {
-  MODEL_ACKNOWLEDGMENTS,
+  DISTRIBUTED_MODEL_ACKNOWLEDGMENTS,
   SOFTWARE_ACKNOWLEDGMENTS,
   type Acknowledgment
 } from '../constants/acknowledgments'
@@ -200,7 +200,7 @@ export default function AboutPage(): React.JSX.Element {
         <div>
           <h4 className="mb-2 text-sm font-medium text-text-secondary">Acknowledgments</h4>
           <AcknowledgmentList title="Software" items={SOFTWARE_ACKNOWLEDGMENTS} />
-          <AcknowledgmentList title="Modelle" items={MODEL_ACKNOWLEDGMENTS} />
+          <AcknowledgmentList title="Modelle" items={DISTRIBUTED_MODEL_ACKNOWLEDGMENTS} />
         </div>
 
         {/* Uninstall button */}

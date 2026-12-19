@@ -13,6 +13,7 @@ import BETTER_SQLITE3 from '../../../../node_modules/better-sqlite3/LICENSE?raw'
 import ELECTRON from '../../../../node_modules/electron/LICENSE?raw'
 import PDFJS_DIST from '../../../../node_modules/pdfjs-dist/LICENSE?raw'
 import TIPTAP from '../../../../node_modules/@tiptap/core/LICENSE.md?raw'
+import { MODEL_DEFINITIONS, isPublished } from '../../../shared/model-catalog'
 
 /**
  * Lizenzhinweise für das, was TheraScript mitliefert (App-Bundle) oder über
@@ -133,6 +134,19 @@ export const MODEL_ACKNOWLEDGMENTS: Acknowledgment[] = [
     notice: APACHE_2_0
   },
   {
+    name: 'Cohere Transcribe 2',
+    catalogIds: ['cohere-transcribe-2'],
+    description: 'Spracherkennung (in Vorbereitung) — Cohere und Cohere Labs',
+    license: 'Apache License 2.0',
+    // Weder Original noch GGUF-Repo enthalten eine Lizenzdatei oder ein NOTICE;
+    // beide Modellkarten nennen Apache 2.0.
+    notice:
+      'CohereLabs/cohere-transcribe-2.0, https://huggingface.co/CohereLabs/cohere-transcribe-2.0\n' +
+      'GGUF-Umwandlung (Q5_K) für CrispASR: cstr/cohere-transcribe-2.0-GGUF, https://huggingface.co/cstr/cohere-transcribe-2.0-GGUF\n\n' +
+      'Entwickelt von Cohere und Cohere Labs. TheraScript verteilt die Datei unverändert weiter.\n\n' +
+      APACHE_2_0
+  },
+  {
     name: 'pyannote segmentation-3.0',
     catalogIds: ['pyannote-suite'],
     description: 'Sprechererkennung — © CNRS',
@@ -210,3 +224,18 @@ export const MODEL_ACKNOWLEDGMENTS: Acknowledgment[] = [
     notice: APACHE_2_0
   }
 ]
+
+/**
+ * Was die Seite «Über» zeigt: nur Modelle, die die App tatsächlich verteilt.
+ * Ein Katalogeintrag mit `published: false` (noch nicht auf R2) erscheint
+ * erst, wenn er veröffentlicht ist — sonst nennte die Seite ein Modell, das
+ * niemand laden kann, und eine Weitergabe, die nicht stattfindet.
+ */
+export const DISTRIBUTED_MODEL_ACKNOWLEDGMENTS: Acknowledgment[] = MODEL_ACKNOWLEDGMENTS.filter(
+  (a) =>
+    !a.catalogIds ||
+    a.catalogIds.some((id) => {
+      const m = MODEL_DEFINITIONS.find((d) => d.id === id)
+      return m !== undefined && isPublished(m)
+    })
+)
