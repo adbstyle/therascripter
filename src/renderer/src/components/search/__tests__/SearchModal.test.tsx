@@ -203,7 +203,8 @@ describe('Leerzustand: letzte Suchen (#209 AK 27/28)', () => {
     renderHost()
     await openModal()
     const list = await screen.findByRole('listbox', { name: 'Letzte Suchen' })
-    const options = within(list).getAllByRole('option')
+    // Die Liste steht schon leer da, die Einträge kommen mit recentList
+    const options = await within(list).findAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual(['Schlafprobleme', 'Hofer'])
     await userEvent.click(options[1])
     expect(window.api.search.query).toHaveBeenCalledWith(
