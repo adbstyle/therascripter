@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Square } from 'lucide-react'
 import type { Session } from '../../../shared/types'
 import { AUTO_STOP_SECONDS } from '../../../shared/constants/recording'
@@ -41,8 +41,10 @@ export function RecordingSessionCard({
   const displayTitle = title.trim().length > 0 ? title : 'Unbenannte Transkription'
   const stopRef = useRef<HTMLButtonElement>(null)
 
-  // Nach «Aufnahme starten» landet der Fokus hier (Review #225)
-  useEffect(() => {
+  // Nach «Aufnahme starten» landet der Fokus hier (Review #225). Layout-Effekt:
+  // die Karte erscheint erst nach dem Laden der Liste, der Fokus soll im selben
+  // Commit folgen und nicht eine Aufgabe lang auf <body> stehen.
+  useLayoutEffect(() => {
     if (consumeLiveCardFocus()) stopRef.current?.focus()
   }, [])
 

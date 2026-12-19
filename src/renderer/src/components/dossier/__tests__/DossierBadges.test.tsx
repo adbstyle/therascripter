@@ -323,6 +323,9 @@ describe('DossierBadges — focus after the trigger was replaced (Review #223)',
     for (const button of screen.getAllByRole('button', { name: /Zugeordnet/ })) {
       expect(button).toHaveAttribute('aria-expanded', 'true')
     }
+    // Erst sichtbar (und mit Fokus im Suchfeld), wenn die Liste geladen ist —
+    // vorher ginge Escape am Popover vorbei
+    await screen.findByRole('dialog')
     await user.keyboard('{Escape}')
     for (const button of screen.getAllByRole('button', { name: /Zugeordnet/ })) {
       expect(button).toHaveAttribute('aria-expanded', 'false')

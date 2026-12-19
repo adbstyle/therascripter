@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NewDossierDialog } from '../NewDossierDialog'
 import { createMockApi } from '../../../test/mockApi'
@@ -79,8 +79,11 @@ describe('NewDossierDialog (#204 AK 1–8)', () => {
     await user.type(screen.getByLabelText('Dossier-ID'), 'pd-0412')
     await user.click(screen.getByRole('button', { name: 'Anlegen' }))
     const idField = screen.getByLabelText('Dossier-ID')
-    expect(idField).toHaveAccessibleDescription(
-      'Die Dossier-ID «pd-0412» trägt bereits das Patientendossier «Meier, Anna».'
+    // Die Antwort von create kommt asynchron
+    await waitFor(() =>
+      expect(idField).toHaveAccessibleDescription(
+        'Die Dossier-ID «pd-0412» trägt bereits das Patientendossier «Meier, Anna».'
+      )
     )
     expect(idField).toHaveValue('pd-0412')
     expect(onCreated).not.toHaveBeenCalled()

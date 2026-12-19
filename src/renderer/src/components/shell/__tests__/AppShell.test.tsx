@@ -508,9 +508,10 @@ describe('AppShell — Befunde aus dem Review', () => {
     const nav = screen.getByRole('navigation', { name: 'Seitenleiste' })
     expect(within(banner).queryByRole('button', { name: 'Update bereit' })).not.toBeInTheDocument()
     expect(within(banner).getByRole('button', { name: 'Seitenleiste' })).toBeInTheDocument()
-    expect(within(nav).getByRole('button', { name: 'Update bereit' })).toBeInTheDocument()
+    // Der Fuss der Seitenleiste lädt den Update-Stand beim Einblenden neu (asynchron)
+    expect(await within(nav).findByRole('button', { name: 'Update bereit' })).toBeInTheDocument()
     expect(
-      within(nav).getByLabelText('Automatische Anpassung — Hinweis in Modelle')
+      await within(nav).findByLabelText('Automatische Anpassung — Hinweis in Modelle')
     ).toBeInTheDocument()
   })
 
