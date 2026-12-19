@@ -134,8 +134,8 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       onChanged: vi.fn(() => () => {})
     },
     pipeline: {
-      getDiarization: vi.fn().mockResolvedValue('pyannote/speaker-diarization-3.1'),
-      setDiarization: vi.fn().mockResolvedValue('pyannote/speaker-diarization-3.1'),
+      getDiarization: vi.fn().mockResolvedValue('pyannote/speaker-diarization-community-1'),
+      setDiarization: vi.fn().mockResolvedValue('pyannote/speaker-diarization-community-1'),
       listDiarization: vi.fn().mockResolvedValue([])
     },
     appUpdate: {

@@ -34,8 +34,8 @@ Therascript is an Electron-based macOS desktop application for on-device transcr
   │  (ASR subprocess) │       │  (pyannote.audio +   │  │  OCR CLI helper  │
   │                   │       │   flair NER)          │  │  (scanned PDFs)  │
   │  Cohere           │       │                      │  │                  │
-  │  Transcribe 2 Q5_K│       │  speaker-diarization  │  │  Apple Vision    │
-  │  Metal GPU        │       │  -3.1 + alignment    │  │  Framework       │
+  │  Transcribe 2 Q5_K│       │  speaker-diarization │  │  Apple Vision    │
+  │  Metal GPU        │       │  -community-1 + align│  │  Framework       │
   └───────────────────┘       │  flair/ner-german-   │  └──────────────────┘
    (whisper.cpp CLI as        │  large               │
     fallback in v0.12.x)      └─────────────────────┘
@@ -72,7 +72,7 @@ All three subprocess types communicate with the Main Process only. The Renderer 
 | **Renderer** | `src/renderer/src/main.tsx` | React UI — view navigation, recording controls, review editor, settings | None |
 | **crispasr subprocess** | `resources/crispasr/bin/crispasr` | ASR (default since v0.12.0, ADR-011): speech-only 16-kHz stitch → transcript JSON with word timestamps. Metal GPU, static build, no Homebrew dependency. One instance at a time. | Cohere Transcribe 2 Q5_K (~1.52 GB) |
 | **whisper.cpp subprocess** (fallback) | `resources/whisper/bin/whisper-cli` | ASR for the two Whisper models, which stay selectable in v0.12.x only; removed in the next version. | Whisper Large V3 Turbo Q5_0 (~0.57 GB) |
-| **Python sidecar** | `python_sidecar/` | Speaker diarization (pyannote.audio), alignment, and NER anonymization (flair). Shared across pipeline stages. | pyannote speaker-diarization-3.1 (~0.06 GB) + flair/ner-german-large (~1.1 GB, fp16 on disk) |
+| **Python sidecar** | `python_sidecar/` | Speaker diarization (pyannote.audio), alignment, and NER anonymization (flair). Shared across pipeline stages. | pyannote speaker-diarization-community-1 (Standard; 3.1 wählbar, Suite ~0.06 GB) + flair/ner-german-large (~1.1 GB, fp16 on disk) |
 | **Search process** (long-lived) | `python_sidecar/search_service.py serve` | Embeds search queries and transcript sections for the search by meaning (Epic #192). The only long-lived child process: started on demand (opening the search, vector phase), stopped after 5 min idle and **before every task of the queue**; JSON lines over stdin/stdout (`src/main/utils/line-process.ts`, `src/main/search/SearchWorker.ts`). Vectors stay in the Main process (`VectorStore`). | EmbeddingGemma 2 text encoder (~0.54 GB bf16, ~1.6 GiB process) |
 | **Swift Vision OCR CLI** | `resources/bin/vision-ocr` | OCR for scanned PDF pages using Apple Vision Framework. Invoked per page only when pdfjs-dist finds no text. | Apple Vision (OS-provided, no model file) |
 

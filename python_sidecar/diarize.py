@@ -382,7 +382,7 @@ def main() -> None:
     parser.add_argument(
         "--hf-model",
         required=True,
-        help="HuggingFace pipeline identifier, e.g. pyannote/speaker-diarization-3.1",
+        help="HuggingFace pipeline identifier, e.g. pyannote/speaker-diarization-community-1",
     )
     args = parser.parse_args()
 

@@ -77,7 +77,15 @@ export const DiarizationPipelineSchema = z.enum([
 ])
 export type DiarizationPipeline = z.infer<typeof DiarizationPipelineSchema>
 export const DIARIZATION_PIPELINES = DiarizationPipelineSchema.options
-export const DEFAULT_DIARIZATION_PIPELINE: DiarizationPipeline = DIARIZATION_PIPELINES[0]
+/** Standard ab der Version nach v0.12.0: community-1 (DER auf Deutsch besser als 3.1). 3.1 bleibt wählbar. */
+export const DEFAULT_DIARIZATION_PIPELINE: DiarizationPipeline =
+  'pyannote/speaker-diarization-community-1'
+/**
+ * Bis zu dieser Generation ist die einmalige Umstellung des Pipeline-Standards
+ * erledigt (`diarizationDefaultGeneration` in den Einstellungen). Generation 1:
+ * 3.1 → community-1. Wer danach wieder 3.1 wählt, wird nie erneut umgestellt.
+ */
+export const DIARIZATION_DEFAULT_GENERATION = 1
 
 /** Payload für pipeline:setDiarization. */
 export const SetDiarizationPipelinePayloadSchema = z.object({

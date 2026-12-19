@@ -87,7 +87,7 @@ scripts/setup-pyannote.sh --model
 What this does:
 - Creates a Python virtual environment at `python_sidecar/venv/`
 - Installs pyannote.audio, PyTorch, and dependencies from `python_sidecar/requirements.txt`
-- Downloads the pyannote speaker-diarization-3.1 model (~1.5 GB with torch deps) to `~/.therascript/models/diarization/`
+- Downloads the pyannote speaker-diarization-community-1 model, the default (~1.5 GB with torch deps; `--model-3.1` for the 3.1 pipeline, `--all-models` for both) to `~/.therascript/models/diarization/`
 
 The script searches for Python in this order: `python3.12`, `python3.11`, `python3.10`, `python3`.
 

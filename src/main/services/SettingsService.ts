@@ -16,6 +16,7 @@ import {
 import {
   DIARIZATION_PIPELINES,
   DEFAULT_DIARIZATION_PIPELINE,
+  DIARIZATION_DEFAULT_GENERATION,
   type DiarizationPipeline
 } from '../../shared/validation/model-catalog-schemas'
 
@@ -71,6 +72,12 @@ export interface AppSettings {
    * `microphoneWasGranted`: die Migration unten muss «fehlt noch» erkennen.
    */
   asrDefaultGeneration?: number
+  /**
+   * Bis zu welcher Generation die einmalige Umstellung des Diarization-
+   * Standards erledigt ist (`DIARIZATION_DEFAULT_GENERATION`). Bewusst OHNE
+   * Default: die Migration in initSettings() muss «fehlt noch» erkennen.
+   */
+  diarizationDefaultGeneration?: number
 }
 
 const defaults: AppSettings = {
@@ -112,7 +119,8 @@ function inferPipelineFromLegacyId(legacyId: string | undefined): DiarizationPip
   if (legacyId === 'pyannote-speaker-diarization-community-1') {
     return 'pyannote/speaker-diarization-community-1'
   }
-  // Der alte 'pyannote-community-1' Key lud faktisch 3.1 — auf 3.1 mappen.
+  // Der alte 'pyannote-community-1' Key lud faktisch 3.1; heute bekommt er
+  // wie jeder unbekannte Wert den Standard (community-1).
   return DEFAULT_DIARIZATION_PIPELINE
 }
 
@@ -166,6 +174,26 @@ export function initSettings(): Store<AppSettings> {
       ...store.get('activeModels'),
       diarizationPipeline: DEFAULT_DIARIZATION_PIPELINE
     })
+  }
+
+  // Einmalige Umstellung des Pipeline-Standards 3.1 → community-1. Bis v0.12.0
+  // war 3.1 der Standard und electron-store hat ihn bei jedem Nutzer in den
+  // Store geschrieben — ohne diese Migration bliebe der neue Standard für alle
+  // Bestandsnutzer wirkungslos. Ein späteres Zurückwechseln auf 3.1 bleibt
+  // bestehen (die Generation ist dann gesetzt). Kein Download nötig: beide
+  // Pipelines liegen im selben pyannote-suite-Paket.
+  if (store.get('diarizationDefaultGeneration') === undefined) {
+    const activeModels = store.get('activeModels')
+    if (activeModels.diarizationPipeline === 'pyannote/speaker-diarization-3.1') {
+      console.warn(
+        `[settings-migration] activeModels.diarizationPipeline="${activeModels.diarizationPipeline}" → neuer Standard "${DEFAULT_DIARIZATION_PIPELINE}"`
+      )
+      store.set('activeModels', {
+        ...activeModels,
+        diarizationPipeline: DEFAULT_DIARIZATION_PIPELINE
+      })
+    }
+    store.set('diarizationDefaultGeneration', DIARIZATION_DEFAULT_GENERATION)
   }
 
   // Defensiv: unbekannte activeModels.ner-Werte (z. B. ai4privacy/gliner aus
