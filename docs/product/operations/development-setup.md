@@ -55,10 +55,12 @@ Without `--model`, only the binary and libraries are set up.
 ### 3b. Build crispasr
 
 ```bash
-scripts/setup-crispasr.sh
+scripts/setup-crispasr.sh            # build only
+scripts/setup-crispasr.sh --model    # build and download Cohere Transcribe 2 (~1.5 GB)
+scripts/setup-crispasr.sh --model-only
 ```
 
-Builds `crispasr` (CrispASR, MIT) from a pinned tag and commit as one static binary in `resources/crispasr/bin/` — no Homebrew libraries, only macOS system libraries. Needs `cmake` (`brew install cmake`) and the Command Line Tools; takes about 7 minutes. The source and build live in `.crispasr-build/` (gitignored); `--clean` starts from a fresh clone. The app has the runtime for it (`CrispAsrEngine`), but no model in the catalog selects it yet: it will run Cohere Transcribe 2.
+Builds `crispasr` (CrispASR, MIT) from a pinned tag and commit as one static binary in `resources/crispasr/bin/` — no Homebrew libraries, only macOS system libraries. Needs `cmake` (`brew install cmake`) and the Command Line Tools; takes about 7 minutes. The source and build live in `.crispasr-build/` (gitignored); `--clean` starts from a fresh clone. The app has the runtime for it (`CrispAsrEngine`) and the catalog entry `cohere-transcribe-2`, still `published: false`: no app version uses it yet. `--model` takes path, URL and sha256 from `src/shared/model-catalog.ts` and checks the file; it downloads even while the entry is unpublished (the file is on R2 since 2026-12-19).
 
 ### 4. Set up HuggingFace authentication
 

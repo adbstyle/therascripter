@@ -32,7 +32,8 @@ export interface EmbeddingConfig {
 /**
  * Gebündeltes Programm, das ein ASR-Modell ausführt. Nur für die Gruppe `asr`;
  * `resolveAsrEngine` (src/main/ml/asr/resolve-engine.ts) bildet den Wert auf
- * die Laufzeit ab. `crispasr` ist reserviert und noch nicht gebündelt.
+ * die Laufzeit ab. `crispasr` (CrispASR, `scripts/setup-crispasr.sh`) führt
+ * Cohere Transcribe 2 aus.
  */
 export type AsrRuntime = 'whisper-cpp' | 'crispasr'
 /** Gilt für ASR-Einträge ohne `runtime` (bis v0.11.x gab es nur whisper.cpp). */
@@ -62,7 +63,8 @@ export interface ModelDefinition {
    */
   deferrable?: boolean
   /**
-   * `false`: das Artefakt liegt noch nicht auf R2. Der Eintrag steht schon mit
+   * `false`: noch nicht freigegeben — das Artefakt liegt noch nicht auf R2,
+   * oder es liegt dort, aber noch keine App-Version soll es anbieten. Der Eintrag steht schon mit
    * echtem Hash und echter Grösse im Katalog, ist aber für alle
    * Laufzeit-Zugriffe unsichtbar — kein Download, kein Manifest-Eintrag, keine
    * Zeile in den Einstellungen (`isPublished`). Fehlt das Feld, gilt der
@@ -148,6 +150,32 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     accuracyScore: 0.87,
     speedScore: 0.9,
     hfRepo: 'primeline/whisper-large-v3-turbo-german'
+  },
+  {
+    // Cohere Transcribe 2 (Apache 2.0), unverändert gespiegelte GGUF-Umwandlung
+    // von cstr/cohere-transcribe-2.0-GGUF@22225efed010d41d55c7b6e188111088fab07be4
+    // (Datei cohere-transcribe-2-q5_k.gguf, Basis CohereLabs/cohere-transcribe-2.0
+    // @e7a14c47621a0b2f905fe22e42f601ac0e218201) — genau das in Phase 0
+    // gemessene Artefakt. Der Dateiname trägt die Version: ein anderes Artefakt
+    // bekommt neue ID und neuen Namen, nie ein R2-Overwrite.
+    // Liegt seit 2026-12-19 auf R2; Grösse und sha256 sind gegen das
+    // HOCHGELADENE Objekt geprüft (model-hash-sync gotcha). `published: false`,
+    // bis eine App-Version das Modell anbietet.
+    id: 'cohere-transcribe-2',
+    label: 'Cohere Transcribe 2',
+    url: `${R2_CDN}/cohere-transcribe-2-q5_k-v1.gguf`,
+    relativePath: 'asr/cohere-transcribe-2-q5_k-v1.gguf',
+    checkPath: 'asr/cohere-transcribe-2-q5_k-v1.gguf',
+    sizeBytes: 1_517_371_360,
+    sha256: 'f13ebce25f139a2cff7055b185a54238bc63f47f849ca41cedc5592a9761bb41',
+    group: 'asr',
+    runtime: 'crispasr',
+    isRequired: false,
+    published: false,
+    description:
+      'Spracherkennung von Cohere für Deutsch und Schweizerdeutsch, mit Wort-Zeitstempeln aus dem Modell selbst. Läuft lokal auf der Apple-Silicon-GPU.',
+    languages: ['de'],
+    hfRepo: 'CohereLabs/cohere-transcribe-2.0'
   },
   {
     id: 'pyannote-suite',

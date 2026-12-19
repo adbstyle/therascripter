@@ -9,7 +9,7 @@ After a recording is stopped, Therascript runs three sequential ML steps to prod
 `TranscriptionExecutor` (`src/main/ml/TranscriptionExecutor.ts`) runs the step: it stitches the speech segments, calls the ASR runtime of the active model, removes filler words and maps the timestamps back. The runtime is chosen by the `runtime` field of the model in `src/shared/model-catalog.ts` (`resolveAsrEngine`). There are two:
 
 - `WhisperCppEngine` (`src/main/ml/asr/WhisperCppEngine.ts`) invokes `whisper-cli` (whisper.cpp) on a 48-kHz stitch. Every model in the catalog uses it today.
-- `CrispAsrEngine` (`src/main/ml/asr/CrispAsrEngine.ts`) invokes the bundled `crispasr` (CrispASR, backend `cohere_v2`) for Cohere Transcribe 2. No catalog entry selects it yet.
+- `CrispAsrEngine` (`src/main/ml/asr/CrispAsrEngine.ts`) invokes the bundled `crispasr` (CrispASR, backend `cohere_v2`) for Cohere Transcribe 2. Its catalog entry `cohere-transcribe-2` (`asr/cohere-transcribe-2-q5_k-v1.gguf`, the unchanged GGUF of `cstr/cohere-transcribe-2.0-GGUF`) is still `published: false`: the file is on R2 (size and sha256 checked against the uploaded object), but the app neither downloads nor lists it, and no app version uses it.
 
 ### crispasr runtime (prepared, not active)
 
@@ -21,7 +21,7 @@ After a recording is stopped, Therascript runs three sequential ML steps to prod
 - **Metal cache:** `GGML_METAL_PIPELINE_CACHE` points to `~/.therascript/cache/ggml-metal/<commit>` instead of `~/Library/Caches`.
 - **8-GB Macs:** `CRISPASR_COHERE_V2_BATCH=1` (0.4 GB less peak memory, same text and times). Provisional until measured on an 8-GB Mac.
 - **Filler words:** with crispasr the punctuation of a removed filler moves to the previous word, and the word after a removed sentence start is capitalised.
-- **Opt-in test:** `THERASCRIPT_CRISPASR_MODEL=<gguf> [THERASCRIPT_CRISPASR_SPEECH_WAV=<48-kHz wav>] npx vitest run src/main/ml/__tests__/crispasr.integration.test.ts` runs the real program (skipped in `npm test` and CI).
+- **Opt-in test:** `THERASCRIPT_CRISPASR_MODEL=<gguf> [THERASCRIPT_CRISPASR_SPEECH_WAV=<48-kHz wav>] npx vitest run src/main/ml/__tests__/crispasr.integration.test.ts` runs the real program (skipped in `npm test` and CI). `scripts/smoke-packaged.sh --asr-model-dir <dir>` (or `--require-asr` for `~/.therascript/models/asr`) adds the check `crispasr e2e`: model size and sha256 against the catalog, then the program without network on a short German recording made at run time with `say -v Anna` (not committed: macOS voices are licensed for personal, non-commercial content only) with the app's arguments, checked by the app's adapter (`scripts/lib/crispasr-smoke.ts`).
 
 ### Model
 

@@ -24,6 +24,11 @@
 #                                                  #   models/search-embeddinggemma-2-text-v1)
 #   ... --require-search                           # fehlendes Suchmodell ist ein Fehler
 #                                                  #   (siehe «Such-Checks» unten)
+#   ... --asr-model-dir <pfad>                     # crispasr-Check gegen ein anderes
+#                                                  #   Verzeichnis mit der Cohere-GGUF
+#                                                  #   (Default ~/.therascript/models/asr)
+#   ... --require-asr                              # fehlendes Cohere-Modell ist ein
+#                                                  #   Fehler (siehe «crispasr e2e» unten)
 #
 # Exit: 0 wenn alle Checks grün, 1 sonst.
 #
@@ -38,6 +43,9 @@ NER_MODEL_DIR="$HOME/.therascript/models/ner"
 SEARCH_MODEL_DIR="$HOME/.therascript/models/search-embeddinggemma-2-text-v1"
 SEARCH_MODEL_EXPLICIT=false
 REQUIRE_SEARCH=false
+ASR_MODEL_DIR="$HOME/.therascript/models/asr"
+ASR_MODEL_EXPLICIT=false
+REQUIRE_ASR=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --app)
@@ -52,6 +60,13 @@ while [ $# -gt 0 ]; do
       if [ $# -lt 2 ]; then echo "FEHLER: --search-model-dir braucht einen Pfad" >&2; exit 2; fi
       SEARCH_MODEL_DIR="$2"; SEARCH_MODEL_EXPLICIT=true; shift 2 ;;
     --require-search) REQUIRE_SEARCH=true; shift ;;
+    --asr-model-dir)
+      if [ $# -lt 2 ]; then echo "FEHLER: --asr-model-dir braucht einen Pfad" >&2; exit 2; fi
+      # absolut: der Pfad geht an buildCrispAsrArgs (verlangt absolute Pfade)
+      ASR_MODEL_DIR="$(cd "$2" 2>/dev/null && pwd)" \
+        || { echo "FEHLER: --asr-model-dir: kein Verzeichnis: $2" >&2; exit 2; }
+      ASR_MODEL_EXPLICIT=true; shift 2 ;;
+    --require-asr) REQUIRE_ASR=true; shift ;;
     *) echo "FEHLER: unbekannte Option: $1" >&2; exit 2 ;;
   esac
 done
@@ -236,8 +251,7 @@ fi
 # 1b. crispasr: statisches Binary, startet ohne Homebrew. Geprüft wird der
 #     Commit aus dem Pin in setup-crispasr.sh («git sha : fdbbb53c») und das
 #     eingebaute Metal-Backend (zweiter Lauf). --version erreicht keinen
-#     Netz-Code; das Profil ohne Netz zählt erst beim Lauf mit Modell, der mit
-#     dem Katalogeintrag folgt.
+#     Netz-Code; das Profil ohne Netz zählt beim Lauf mit Modell (1c).
 CRISPASR_PIN="$(sed -n "s/^CRISPASR_COMMIT='\(.\{8\}\).*'$/\1/p" "$SCRIPT_DIR/setup-crispasr.sh")"
 if [ -x "$CRISPASR" ] && [ -n "$CRISPASR_PIN" ]; then
   CHECK_PROFILE="$PROFILE_NONET" run_check 'crispasr pin' "git sha *: $CRISPASR_PIN" \
@@ -248,6 +262,81 @@ elif [ -x "$CRISPASR" ]; then
   fail_check 'crispasr' "Pin in $SCRIPT_DIR/setup-crispasr.sh nicht lesbar"
 else
   skip_check 'crispasr' "nicht gefunden: $CRISPASR"
+fi
+
+# 1c. crispasr e2e: das Programm mit Cohere Transcribe 2 auf einer kurzen
+#     deutschen Aufnahme — in der Sandbox OHNE NETZ, mit den Argumenten aus
+#     buildCrispAsrArgs und geprüft vom Adapter der App
+#     (scripts/lib/crispasr-smoke.ts). Verlangt: Exit 0, Metal-Gerät, BENCH-
+#     Zeile (Lebenszeichen der App), Wörter mit steigenden Zeiten. Das Modell
+#     wird vorher gegen Grösse und sha256 des Katalogs geprüft.
+#     Die Aufnahme entsteht bei jedem Lauf mit `say -v Anna` (16 kHz mono) und
+#     liegt nicht im Repository: die Systemstimmen von macOS sind nur für
+#     eigene, nicht-kommerzielle Inhalte freigegeben.
+#     Skip-Regel wie bei der Suche: fehlt das Modell, wird ohne --require-asr
+#     bzw. --asr-model-dir nur gemeldet (der Katalogeintrag ist noch
+#     unveröffentlicht); mit einem der beiden ist es ein Fehler.
+ASR_SENTENCE='Guten Tag. Heute sprechen wir über den Verlauf der letzten Woche und über die Ziele für die nächsten Sitzungen. Danke, bis zum nächsten Mal.'
+TSX="$REPO_ROOT/node_modules/.bin/tsx"
+asr_missing() {
+  if [ "$ASR_MODEL_EXPLICIT" = true ] || [ "$REQUIRE_ASR" = true ]; then
+    fail_check 'crispasr e2e' "$1"
+  else
+    echo "skip [crispasr e2e]: $1 — ohne --require-asr nur gemeldet"
+  fi
+}
+ASR_INFO=''
+if [ -x "$TSX" ]; then
+  ASR_INFO="$(cd "$REPO_ROOT" && "$TSX" scripts/lib/crispasr-smoke.ts info 2>/dev/null || true)"
+fi
+if [ ! -x "$CRISPASR" ]; then
+  asr_missing "crispasr nicht gefunden: $CRISPASR"
+elif [ -z "$ASR_INFO" ]; then
+  asr_missing "Katalogwerte nicht lesbar ($TSX, npm install gelaufen?)"
+else
+  read -r ASR_NAME ASR_SHA ASR_SIZE <<< "$ASR_INFO"
+  ASR_MODEL="$ASR_MODEL_DIR/$ASR_NAME"
+  if [ ! -f "$ASR_MODEL" ]; then
+    asr_missing "kein Cohere-Modell in $ASR_MODEL_DIR ($ASR_NAME)"
+  elif [ "$(stat -f%z "$ASR_MODEL")" != "$ASR_SIZE" ]; then
+    fail_check 'crispasr model' "Grösse von $ASR_MODEL ist nicht $ASR_SIZE (Katalog)"
+  elif [ "$(shasum -a 256 "$ASR_MODEL" | awk '{ print $1 }')" != "$ASR_SHA" ]; then
+    fail_check 'crispasr model' "sha256 von $ASR_MODEL weicht vom Katalog ab"
+  else
+    echo "ok   [crispasr model]"
+    PASS_LIST="$PASS_LIST crispasr-model"
+    ASR_WORK="$(mktemp -d -t therascript-smoke-asr)"
+    ASR_FIXTURE="$ASR_WORK/sprache-16k.wav"
+    if ! say -v Anna -o "$ASR_FIXTURE" --file-format=WAVE --data-format=LEI16@16000 \
+      "$ASR_SENTENCE" 2>/dev/null; then
+      fail_check 'crispasr e2e' 'say -v Anna scheitert (deutsche Stimme Anna unter Systemeinstellungen → Bedienungshilfen → Gesprochene Inhalte laden)'
+      rm -rf "$ASR_WORK"
+    else
+      ASR_FIXTURE_SEC="$(afinfo "$ASR_FIXTURE" | sed -n 's/^estimated duration: \([0-9.]*\) sec$/\1/p')"
+      ASR_ARGS=()
+      if ASR_ARGS_RAW="$(cd "$REPO_ROOT" && "$TSX" scripts/lib/crispasr-smoke.ts args \
+        "$ASR_MODEL" "$ASR_FIXTURE" "$ASR_WORK/out" 4 2>&1)"; then
+        while IFS= read -r arg; do ASR_ARGS+=("$arg"); done <<< "$ASR_ARGS_RAW"
+      fi
+      if [ ${#ASR_ARGS[@]} -lt 2 ]; then
+        fail_check 'crispasr e2e' "Argumente nicht erzeugt: ${ASR_ARGS_RAW:-}"
+      elif CHECK_PROFILE="$PROFILE_NONET" run_check_capture 'crispasr e2e' \
+        'ggml_metal_device_init: GPU name' \
+        env GGML_METAL_PIPELINE_CACHE="$ASR_WORK/metal" CRISPASR_COHERE_V2_BENCH=1 \
+        "$CRISPASR" "${ASR_ARGS[@]}"; then
+        if ! grep -q 'cohere_v2: bench [0-9.]* s audio:' "$LAST_OUTPUT"; then
+          fail_check 'crispasr bench' 'keine BENCH-Zeile (Fortschritt und Lebenszeichen der App)'
+        elif ASR_CHECK="$(cd "$REPO_ROOT" && "$TSX" scripts/lib/crispasr-smoke.ts check \
+          "$ASR_WORK/out.json" "$ASR_FIXTURE_SEC" 2>&1)"; then
+          echo "ok   [crispasr output] ${ASR_CHECK#crispasr output ok: }"
+          PASS_LIST="$PASS_LIST crispasr-output"
+        else
+          fail_check 'crispasr output' "$ASR_CHECK"
+        fi
+      fi
+      rm -rf "$ASR_WORK"
+    fi
+  fi
 fi
 
 # 2. llama-cli: --list-devices erzwingt den Backend-Plugin-dlopen. MTL0 im
