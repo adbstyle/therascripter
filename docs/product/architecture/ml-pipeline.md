@@ -36,15 +36,15 @@ Processing begins after the recording stops. Four tasks are enqueued in order:
 transcription → diarization → alignment → anonymization
 ```
 
-### Step 1 — Transcription (`WhisperService`)
+### Step 1 — Transcription (`TranscriptionExecutor`)
 
-**Source:** `src/main/ml/WhisperService.ts`
+**Source:** `src/main/ml/TranscriptionExecutor.ts` (step), `src/main/ml/asr/WhisperCppEngine.ts` (whisper.cpp runtime, selected by the catalog field `runtime` via `resolveAsrEngine`)
 
 - Spawns `whisper-cli` (whisper.cpp binary) as a subprocess via `nice -n 10`.
 - Flags: `-l de` (German), `-ojf` (JSON output with word-level timestamps), `-pp` (progress reporting), `-t <cpu_count>` (capped at 8 threads).
 - Output is written to `{audioPath}.json` by whisper.cpp; the file is read after the process exits, then deleted.
 - Timeout: 4x estimated audio duration, minimum 60 seconds.
-- Token post-processing in `WhisperService.processOutput()`: special tokens are filtered, sub-tokens are merged, filler words (`filler-removal.ts`) are removed, and words are grouped back into segments.
+- Post-processing: `WhisperCppEngine` filters special tokens and merges sub-tokens into words; `TranscriptionExecutor` then removes filler words (`filler-removal.ts`) and groups the words back into segments.
 - Result: a `TranscriptData` JSON file saved to `~/.therascript/transcripts/{sessionId}.json`.
 
 Session status during this step: `transcribing`.
@@ -107,7 +107,7 @@ Session status after completion: `review`.
 [WAV file]
     |
     v
-[Step 1] WhisperService (whisper.cpp subprocess)
+[Step 1] TranscriptionExecutor (whisper.cpp subprocess)
          Language: de, Model: ggml-large-v3-turbo-q5_0, ~1.8 GB RAM
          Output: TranscriptData (words + timestamps)
     |

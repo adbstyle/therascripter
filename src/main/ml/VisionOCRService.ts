@@ -50,7 +50,7 @@ export function parseVisionOCROutput(stdout: string, pageNumber: number): string
 
 export class VisionOCRService implements TaskExecutor {
   private getBinaryPath(): string {
-    // isPackaged-Split wie in allen anderen Resolvern (WhisperService etc.):
+    // isPackaged-Split wie in allen anderen Resolvern (WhisperCppEngine etc.):
     // Die gepackte App nutzt AUSSCHLIESSLICH das mitgelieferte Binary — ein
     // Dev-Checkout auf demselben Rechner darf es nicht shadowen.
     const binPath = app.isPackaged

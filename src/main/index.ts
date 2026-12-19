@@ -56,7 +56,7 @@ import {
   sweepOrphanedSessionFiles,
   sweepStaleArtifactsAtStartup
 } from './services/StartupCleanupService'
-import { WhisperService } from './ml/WhisperService'
+import { TranscriptionExecutor } from './ml/TranscriptionExecutor'
 import { PyannoteSidecar } from './ml/PyannoteSidecar'
 import { AlignmentService } from './ml/AlignmentService'
 import { AnonymizationService } from './ml/AnonymizationService'
@@ -325,7 +325,7 @@ app.whenReady().then(() => {
   const toolCheckGate = startToolCheck(initToolHealth(), taskQueue)
 
   // Register real ML executors (replacing stubs)
-  taskQueue.registerExecutor('transcription', new WhisperService())
+  taskQueue.registerExecutor('transcription', new TranscriptionExecutor())
   taskQueue.registerExecutor('diarization', new PyannoteSidecar())
   taskQueue.registerExecutor('alignment', new AlignmentService())
   taskQueue.registerExecutor('anonymization', new AnonymizationService())
