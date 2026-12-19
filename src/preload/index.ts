@@ -159,7 +159,9 @@ const api: IpcApi = {
     load: (sessionId) => ipcRenderer.invoke('review:load', { sessionId }),
     save: (sessionId, document, entityMap) =>
       ipcRenderer.invoke('review:save', { sessionId, document, entityMap }),
-    exportClipboard: (text) => ipcRenderer.invoke('review:exportClipboard', { text })
+    exportClipboard: (text) => ipcRenderer.invoke('review:exportClipboard', { text }),
+    exportMarkdownFile: (sessionId, fileName, markdown) =>
+      ipcRenderer.invoke('review:exportMarkdownFile', { sessionId, fileName, markdown })
   },
   system: {
     aboutInfo: () => ipcRenderer.invoke('system:aboutInfo'),

@@ -68,7 +68,8 @@ The header bar contains:
 - **Back button** ("Zurück"): Returns to the session dashboard. Triggers a session list refresh.
 - **Session icon**: Microphone for audio sessions, document icon for PDF sessions.
 - **Session title**: Displayed as a heading.
-- **Copy button** ("Pseudonymisiert kopieren" / "Klartext kopieren"): Exports the document in the chosen view to the system clipboard (see Clipboard Export below); the label names what is copied.
+- **Copy button** (icon only, "Pseudonymisiert kopieren" / "Klartext kopieren" as accessible name and tooltip): Exports the document in the chosen view to the system clipboard (see Clipboard Export below). Both copy buttons take the warning colors of the view toggle in the Klartext view.
+- **Copy-as-file button** (icon only, "Pseudonymisiert als Datei kopieren" / "Klartext als Datei kopieren", #246): Puts the session as a Markdown file on the clipboard (see Markdown File Export below).
 - **Three-dot menu** ("Weitere Optionen"): A dropdown with two actions:
   - **Umbenennen** (Rename): Opens a rename dialog to change the session title.
   - **Löschen** (Delete): Opens a destructive confirmation dialog. Deleting removes the audio file, original text, anonymized text, and placeholder mapping. On confirmation, navigates back to the dashboard.
@@ -122,6 +123,18 @@ The serialization logic (`serializeDocument`) converts the TipTap JSON document 
 - Paragraphs are joined with newlines; only the ends of the whole text are trimmed (blank lines between paragraphs survive).
 
 A toast notification confirms success ("In Zwischenablage kopiert") or reports failure.
+
+## Markdown File Export
+
+Issue #246: the copy-as-file button puts the session on the clipboard as a `.md` **file**, the way Finder's Cmd+C copies a file, so it can be pasted into Claude (desktop app or claude.ai) as an attachment.
+
+- **Content** (`buildSessionMarkdown`, `shared/utils/sessionMarkdown.ts`, pure, unit-tested): `# <title>`, a line «Sitzung vom TT.MM.JJJJ · Ansicht: …» (PDFs: «Dokument vom», document date), one `## Patientendossier` section per assigned dossier, `## Zusammenfassung` (omitted when there is none) and `## Transkript` — paragraphs with `[Person A]:` speakers but **without timestamps**, through the one walker `tiptapToText`. Everything is in the chosen view, read at click time (title and summary resolved like on screen, `resolvePlaceholders`).
+- **Master data:** dossier fields are never pseudonymized. In the pseudonymized view only Diagnosen and Medikation go into the file and the dossiers are numbered («Patientendossier 1/2»); in Klartext every filled field (ID, birth date, diagnoses, medication, note) under the dossier's name.
+- **File name:** the title as shown (`sessionMarkdownFileName`: no `/ : \`, no control characters, no leading dot, max. 200 UTF-8 bytes, fallback «Transkription ohne Titel»).
+- **Main process** (`review:exportMarkdownFile`, `exportMarkdownFileToClipboard` in `ipc/review-handlers.ts`): validates the name (`ReviewExportMarkdownFileSchema`, a plain `.md` name of at most 255 UTF-8 bytes), empties `~/.therascript/export/`, writes the file (mode 0600), then `clipboard.clear()` + `writeBuffer('public.file-url', <file URL>)`. No text flavor on purpose: a target that pastes text would otherwise get the text instead of the file (or both). Only the latest export exists; it is removed on the next export, on app start, when its session is deleted (`onSessionsDeleted`) and with the uninstall (the folder is under `~/.therascript`, excluded from Spotlight).
+- Chromium receives the file through `clipboardData.files` (name, type `text/markdown`, content); verified with a sandboxed BrowserWindow. Finder pastes a copy.
+
+Toasts: «Datei in Zwischenablage kopiert» / «Kopieren fehlgeschlagen».
 
 ### Copy and paste inside the editor
 
@@ -182,5 +195,6 @@ The `ReviewService` class handles loading and saving:
 - **Load** (`review:load`): Reads the anonymized TipTap JSON document from the filesystem path stored in the session record. Only sessions in `review` status can be loaded. Returns the document, entity map, session type, and title.
 - **Save** (`review:save`): Writes the TipTap JSON document back to disk (pretty-printed) and updates the entity map in the database.
 - **Export to clipboard** (`review:exportClipboard`): Writes the provided plain text string to the system clipboard.
+- **Export Markdown file** (`review:exportMarkdownFile`, #246): Writes `{fileName, markdown}` to `~/.therascript/export/` and puts only that file on the clipboard.
 
-All IPC arguments are validated with Zod schemas (`ReviewLoadSchema`, `ReviewSaveSchema`, `ReviewExportClipboardSchema`).
+All IPC arguments are validated with Zod schemas (`ReviewLoadSchema`, `ReviewSaveSchema`, `ReviewExportClipboardSchema`, `ReviewExportMarkdownFileSchema`).

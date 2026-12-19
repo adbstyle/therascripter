@@ -100,7 +100,8 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
     review: {
       load: vi.fn(),
       save: vi.fn().mockResolvedValue(undefined),
-      exportClipboard: vi.fn().mockResolvedValue(undefined)
+      exportClipboard: vi.fn().mockResolvedValue(undefined),
+      exportMarkdownFile: vi.fn().mockResolvedValue(undefined)
     },
     system: {
       aboutInfo: vi.fn().mockResolvedValue({ version: '0.10.1' }),

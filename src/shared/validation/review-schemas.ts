@@ -33,6 +33,23 @@ export const ReviewExportClipboardSchema = z.object({
   text: z.string()
 })
 
+/**
+ * Issue #246 — Markdown-Datei einer Sitzung in die Zwischenablage. Der Name ist
+ * ein reiner Dateiname (kein Pfad, nicht versteckt, Endung .md), damit die
+ * Datei nur im Export-Ordner entstehen kann.
+ */
+export const ReviewExportMarkdownFileSchema = z.object({
+  sessionId: z.string().min(1),
+  fileName: z
+    .string()
+    .min(4)
+    .regex(/^[^/\\:.][^/\\:]*\.md$/, 'Ungültiger Dateiname')
+    // APFS begrenzt Namen auf 255 UTF-8-Bytes, nicht Zeichen
+    .refine((name) => new TextEncoder().encode(name).length <= 255, 'Dateiname zu lang'),
+  markdown: z.string().max(20_000_000)
+})
+
 export type ReviewLoadInput = z.infer<typeof ReviewLoadSchema>
 export type ReviewSaveInput = z.infer<typeof ReviewSaveSchema>
 export type ReviewExportClipboardInput = z.infer<typeof ReviewExportClipboardSchema>
+export type ReviewExportMarkdownFileInput = z.infer<typeof ReviewExportMarkdownFileSchema>

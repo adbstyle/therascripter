@@ -159,6 +159,11 @@ export default function AboutPage(): React.JSX.Element {
             Kopierter Text verlässt Therascript über die Zwischenablage Ihres Macs. Andere Apps
             können ihn dort lesen, und macOS kann ihn an Ihre anderen Apple-Geräte weitergeben.
           </p>
+          <p className="mt-1 text-sm text-text-secondary">
+            «Als Datei kopieren» legt die Sitzung als Markdown-Datei in die Zwischenablage, etwa zum
+            Einfügen in Claude. Für sie gilt dasselbe. Therascript behält nur die zuletzt kopierte
+            Datei im Ordner ~/.therascript/export.
+          </p>
         </div>
 
         {/* Daten info box */}
