@@ -196,7 +196,9 @@ export async function ensureSeed({ tag, appPath, fixtures, logFile, log }) {
   writeFileSync(
     settingsPath(SEED_HOME),
     JSON.stringify(
-      seedAsrSettings(JSON.parse(readFileSync(settingsPath(SEED_HOME), 'utf8'))),
+      seedAsrSettings(JSON.parse(readFileSync(settingsPath(SEED_HOME), 'utf8')), (file) =>
+        existsSync(join(dataDir(SEED_HOME), 'models', file))
+      ),
       null,
       2
     )

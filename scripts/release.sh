@@ -88,9 +88,9 @@ Vorbedingung ist nicht übersteuerbar.
 
 Vorbedingung: Der Release-Mac braucht unter ~/.therascript/models/asr/ das
 Standardmodell der Spracherkennung (Cohere Transcribe 2, Grösse und sha256
-gleich dem Katalog; scripts/setup-crispasr.sh --model-only) und die Datei des
-bisherigen Standards ggml-large-v3-turbo-q5_0.bin (die Release-Prüfung setzt
-sie in den Seed der Vorversion und prüft die einmalige Umstellung). Der
+gleich dem Katalog; scripts/setup-crispasr.sh --model-only) und eines der
+beiden Whisper-Modelle (die Release-Prüfung setzt es in den Seed der Vorversion
+und prüft die einmalige Umstellung). Der
 Smoke-Schritt läuft mit --require-asr. Nicht übersteuerbar.
 EOF
 }
@@ -214,10 +214,10 @@ if [ "$(stat -f%z "$ASR_DIR/$ASR_NAME")" != "$ASR_SIZE" ] \
   echo "   Neu laden: rm \"$ASR_DIR/$ASR_NAME\" && scripts/setup-crispasr.sh --model-only"
   exit 1
 fi
-WHISPER_SEED_FILE="$ASR_DIR/ggml-large-v3-turbo-q5_0.bin"
-if [ ! -f "$WHISPER_SEED_FILE" ]; then
-  echo "❌ Bisheriger Standard fehlt: $WHISPER_SEED_FILE"
-  echo "   Die Release-Prüfung setzt ihn in den Seed der Vorversion (einmalige Umstellung)."
+if [ ! -f "$ASR_DIR/ggml-large-v3-turbo-q5_0.bin" ] \
+  && [ ! -f "$ASR_DIR/ggml-large-v3-turbo-german-q5_0.bin" ]; then
+  echo "❌ Kein Whisper-Modell unter $ASR_DIR"
+  echo "   Die Release-Prüfung setzt eines in den Seed der Vorversion (einmalige Umstellung)."
   echo "   Laden: scripts/setup-whisper.sh --model"
   exit 1
 fi

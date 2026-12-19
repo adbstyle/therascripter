@@ -4,29 +4,41 @@
  * src/shared/__tests__/release-check-asr-switch.test.ts. Die Werte gleichen
  * `ASR_DEFAULT_SWITCH` in src/shared/constants/asr-default.ts (der Test prüft es).
  *
- * Der Seed der Vorversion bekommt Whisper Turbo in den Slot und keinen Zähler
- * `asrDefaultGeneration` — egal, was auf dem Release-Mac aktiv ist. Die neue
+ * Der Seed der Vorversion bekommt ein Whisper-Modell in den Slot (das aktive,
+ * sonst das erste auf der Platte) und keinen Zähler `asrDefaultGeneration`. Die neue
  * Version muss dann einmal umstellen: Cohere aktiv, genau ein Hinweis
  * `default-changed`, Zähler 1, und die Testaufnahme läuft mit Cohere.
  */
 
-export const ASR_SEED_MODEL = 'whisper-large-v3-turbo'
 export const ASR_SWITCH_SOURCES = ['whisper-large-v3-turbo', 'whisper-large-v3-turbo-german']
 export const ASR_SWITCH_TARGET = 'cohere-transcribe-2'
 export const ASR_SWITCH_GENERATION = 1
-/** checkPath der beiden Dateien im Modellordner (der Test vergleicht mit dem Katalog). */
+/** checkPath im Modellordner (der Test vergleicht mit dem Katalog). */
 export const ASR_MODEL_FILES = {
-  [ASR_SEED_MODEL]: 'asr/ggml-large-v3-turbo-q5_0.bin',
+  'whisper-large-v3-turbo': 'asr/ggml-large-v3-turbo-q5_0.bin',
+  'whisper-large-v3-turbo-german': 'asr/ggml-large-v3-turbo-german-q5_0.bin',
   [ASR_SWITCH_TARGET]: 'asr/cohere-transcribe-2-q5_k-v1.gguf'
+}
+
+/**
+ * Whisper-Modell für den Seed: das aktive, wenn es eines ist und auf der
+ * Platte liegt, sonst das erste vorhandene; null, wenn keines da ist.
+ */
+export function pickSeedAsrModel(activeId, isOnDisk) {
+  if (ASR_SWITCH_SOURCES.includes(activeId) && isOnDisk(ASR_MODEL_FILES[activeId])) return activeId
+  return ASR_SWITCH_SOURCES.find((id) => isOnDisk(ASR_MODEL_FILES[id])) ?? null
 }
 export const ASR_SWITCH_NAME = 'Einmalige Umstellung auf Cohere Transcribe 2'
 export const ASR_TRANSCRIPT_NAME = 'Testaufnahme mit Cohere Transcribe 2 transkribiert'
 
 /** Einstellungen des Seeds vor dem Start der Vorversion: Whisper im Slot, kein Zähler. */
-export function seedAsrSettings(settings) {
+export function seedAsrSettings(settings, isOnDisk) {
+  const seedModel = pickSeedAsrModel(settings.activeModels?.transcription, isOnDisk)
+  if (!seedModel)
+    throw new Error('Kein Whisper-Modell im Modellordner für den Seed (Precondition 2)')
   const next = {
     ...settings,
-    activeModels: { ...settings.activeModels, transcription: ASR_SEED_MODEL }
+    activeModels: { ...settings.activeModels, transcription: seedModel }
   }
   delete next.asrDefaultGeneration
   return next

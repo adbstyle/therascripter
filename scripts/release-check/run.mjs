@@ -32,7 +32,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'fs'
 import { dirname, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
 import { homedir } from 'os'
-import { ASR_MODEL_FILES } from './lib/asr-switch.mjs'
+import { ASR_MODEL_FILES, ASR_SWITCH_SOURCES, ASR_SWITCH_TARGET } from './lib/asr-switch.mjs'
 import { checkFreshStart, checkSeededRun } from './lib/checks.mjs'
 import { marker, summarize } from './lib/dossier-search.mjs'
 import { ensureSeed } from './lib/seed.mjs'
@@ -86,9 +86,12 @@ await step('Voraussetzungen', async () => {
     if (!existsSync(file)) throw new Error(`Testdaten fehlen: ${file}`)
   }
   // Seed mit Whisper im Slot, Umstellung auf Cohere ohne Netz (asr-switch.mjs)
-  for (const file of Object.values(ASR_MODEL_FILES)) {
-    const path = join(homedir(), '.therascript', 'models', file)
-    if (!existsSync(path)) throw new Error(`Modell fehlt auf dem Release-Mac: ${path}`)
+  const modelPath = (id) => join(homedir(), '.therascript', 'models', ASR_MODEL_FILES[id])
+  if (!existsSync(modelPath(ASR_SWITCH_TARGET))) {
+    throw new Error(`Modell fehlt auf dem Release-Mac: ${modelPath(ASR_SWITCH_TARGET)}`)
+  }
+  if (!ASR_SWITCH_SOURCES.some((id) => existsSync(modelPath(id)))) {
+    throw new Error('Kein Whisper-Modell auf dem Release-Mac (für den Seed der Vorversion)')
   }
   const version = execFileSync(
     'plutil',

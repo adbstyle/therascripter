@@ -30,7 +30,6 @@ describe('Werte wie in der App', () => {
     expect(m.ASR_SWITCH_SOURCES).toEqual([...ASR_DEFAULT_SWITCH.from])
     expect(m.ASR_SWITCH_TARGET).toBe(ASR_DEFAULT_SWITCH.to)
     expect(m.ASR_SWITCH_GENERATION).toBe(ASR_DEFAULT_GENERATION)
-    expect(ASR_DEFAULT_SWITCH.from).toContain(m.ASR_SEED_MODEL)
     for (const [id, file] of Object.entries(m.ASR_MODEL_FILES)) {
       expect(MODEL_DEFINITIONS.find((d) => d.id === id)?.checkPath).toBe(file)
     }
@@ -38,16 +37,42 @@ describe('Werte wie in der App', () => {
 })
 
 describe('seedAsrSettings', () => {
-  it('setzt Whisper in den Slot und entfernt den Zähler, sonst bleibt alles', () => {
-    const out = m.seedAsrSettings({
-      activeModels: { transcription: 'whisper-large-v3-turbo-german', ner: 'n' },
-      asrDefaultGeneration: 1,
-      modelsDownloaded: true
-    })
+  const onDisk =
+    (...files: string[]) =>
+    (file: string): boolean =>
+      files.includes(file)
+  const TURBO = 'asr/ggml-large-v3-turbo-q5_0.bin'
+  const GERMAN = 'asr/ggml-large-v3-turbo-german-q5_0.bin'
+
+  it('behält ein aktives Whisper auf der Platte und entfernt den Zähler, sonst bleibt alles', () => {
+    const out = m.seedAsrSettings(
+      {
+        activeModels: { transcription: 'whisper-large-v3-turbo-german', ner: 'n' },
+        asrDefaultGeneration: 1,
+        modelsDownloaded: true
+      },
+      onDisk(GERMAN)
+    )
     expect(out).toEqual({
-      activeModels: { transcription: 'whisper-large-v3-turbo', ner: 'n' },
+      activeModels: { transcription: 'whisper-large-v3-turbo-german', ner: 'n' },
       modelsDownloaded: true
     })
+  })
+
+  it('nimmt sonst das erste Whisper auf der Platte', () => {
+    const settings = { activeModels: { transcription: 'cohere-transcribe-2' } }
+    expect(m.seedAsrSettings(settings, onDisk(GERMAN)).activeModels.transcription).toBe(
+      'whisper-large-v3-turbo-german'
+    )
+    expect(m.seedAsrSettings(settings, onDisk(TURBO, GERMAN)).activeModels.transcription).toBe(
+      'whisper-large-v3-turbo'
+    )
+  })
+
+  it('ohne Whisper auf der Platte: Fehler statt eines Seeds, der nichts prüft', () => {
+    expect(() =>
+      m.seedAsrSettings({ activeModels: { transcription: 'whisper-large-v3-turbo' } }, onDisk())
+    ).toThrow(/Kein Whisper-Modell/)
   })
 })
 
