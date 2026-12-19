@@ -20,6 +20,8 @@ import {
   extractTarGz,
   type DownloadProgress
 } from './DownloadService'
+import { SEARCH_MODEL_FAILURE_TEXT } from '../../shared/search-model-texts'
+import { CONNECTION_ERROR_PREFIX } from './download-errors'
 import {
   isSlotModelGroup,
   type ModelGroup,
@@ -417,9 +419,25 @@ const LOCAL_FILE_ERROR = /EACCES|EPERM|EROFS|EISDIR|nicht finalisiert/i
 /** Antwort des Servers mit Fehlerstatus (downloadFile meldet «HTTP <Status>»). */
 const HTTP_STATUS = /^HTTP \d{3}\b/
 
+/**
+ * Text für Ersteinrichtung und Einstellungen: Verbindungs- und Serverfehler
+ * als verständlicher Satz (die technische Meldung — Adressen, Fehlercodes —
+ * geht ins Log), sonst die Meldung selbst, nie leer.
+ */
+export function downloadFailureText(result: {
+  reason: ModelInstallFailureReason
+  error: string
+}): string {
+  if (result.reason === 'network' || result.reason === 'server') {
+    return SEARCH_MODEL_FAILURE_TEXT[result.reason]
+  }
+  return result.error.length > 0 ? result.error : SEARCH_MODEL_FAILURE_TEXT.unknown
+}
+
 /** Ordnet die Fehlermeldung von downloadFile einem Grund zu. */
 export function classifyDownloadError(error: string): ModelInstallFailureReason {
   if (error === 'Aborted') return 'aborted'
+  if (error.startsWith(CONNECTION_ERROR_PREFIX)) return 'network'
   if (HTTP_STATUS.test(error)) return 'server'
   if (DISK_FULL.test(error)) return 'disk-space'
   if (LOCAL_FILE_ERROR.test(error)) return 'unknown'
@@ -611,7 +629,8 @@ export async function startModelDownload(): Promise<void> {
         overallDownloaded += model.sizeBytes
         continue
       }
-      sendProgress({ state: 'error', error: result.error, modelId: model.id })
+      console.warn(`[first-launch] ${model.id} gescheitert (${result.reason}): ${result.error}`)
+      sendProgress({ state: 'error', error: downloadFailureText(result), modelId: model.id })
       abortSignal = null
       return
     }
@@ -695,7 +714,8 @@ export async function downloadSingleModel(id: string): Promise<void> {
   // (einmal via modelDownload:status-Subscription, einmal via IPC-Catch in ModelsSettings).
   if (!result.ok) {
     abortSignal = null
-    throw new Error(result.error)
+    console.warn(`[model-download] ${def.id} gescheitert (${result.reason}): ${result.error}`)
+    throw new Error(downloadFailureText(result))
   }
 
   // Auto-activate optional models with empty slots — only when checkPath is

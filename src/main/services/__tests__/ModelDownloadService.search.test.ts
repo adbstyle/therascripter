@@ -58,10 +58,12 @@ vi.mock('../DownloadService', () => ({
 }))
 
 import { MODEL_DEFINITIONS } from '../../../shared/model-catalog'
+import { SEARCH_MODEL_FAILURE_TEXT } from '../../../shared/search-model-texts'
 import {
   checkModelsExist,
   checkRequiredAndActiveExist,
   classifyDownloadError,
+  downloadFailureText,
   deleteModel,
   downloadSingleModel,
   getActiveModelIdBelief,
@@ -236,7 +238,7 @@ describe('Ersteinrichtung mit Suchmodell', () => {
     await startModelDownload()
     expect(sent.at(-1)).toEqual([
       'modelDownload:status',
-      { state: 'error', error: 'HTTP 503', modelId: 'flair-ner-german-large' }
+      { state: 'error', error: SEARCH_MODEL_FAILURE_TEXT.server, modelId: 'flair-ner-german-large' }
     ])
     expect(store.modelsDownloaded).toBe(false)
   })
@@ -287,9 +289,23 @@ describe('installCatalogModel', () => {
     ['Connection timeout', 'network'],
     ['ENOSPC: no space left on device, write', 'disk-space'],
     ['Datei konnte nicht finalisiert werden: EACCES', 'unknown'],
-    ['Aborted', 'aborted']
+    ['Aborted', 'aborted'],
+    // Verbindung von einer Firewall verweigert: EPERM, aber kein Dateifehler
+    ['Verbindung fehlgeschlagen: connect EPERM 104.18.54.45:443', 'network'],
+    ['Verbindung fehlgeschlagen: connect ECONNREFUSED ::1:443 (und 1 weitere)', 'network']
   ])('ordnet «%s» dem Grund %s zu', (error, reason) => {
     expect(classifyDownloadError(error)).toBe(reason)
+  })
+
+  it('zeigt Verbindungs- und Serverfehler als Satz, sonst die Meldung, nie leer', () => {
+    expect(
+      downloadFailureText({ reason: 'network', error: 'Verbindung fehlgeschlagen: x' })
+    ).toMatch(/keine Verbindung zum Download-Server/)
+    expect(downloadFailureText({ reason: 'server', error: 'HTTP 503' })).toMatch(/Download-Server/)
+    expect(downloadFailureText({ reason: 'checksum', error: 'Prüfsumme falsch' })).toBe(
+      'Prüfsumme falsch'
+    )
+    expect(downloadFailureText({ reason: 'unknown', error: '' })).toMatch(/unerwarteter Fehler/)
   })
 
   it('falsche Prüfsumme: Datei weg, Grund checksum', async () => {

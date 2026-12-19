@@ -2,6 +2,7 @@ import type { ModelDefinition } from '../../shared/model-catalog'
 import type { SearchModelFailureReason, SearchModelState } from '../../shared/types/Search'
 import { modelStagingBytes } from '../../shared/update-bundle'
 import type { ModelInstallOptions, ModelInstallResult } from './ModelDownloadService'
+import { errorText } from '../utils/error-text'
 
 /**
  * Wartezeiten nach dem 1., 2. und 3. gescheiterten Versuch (#210 PC 1). Danach
@@ -203,7 +204,7 @@ export class ModelProvisioner {
       result = {
         ok: false,
         reason: 'unknown',
-        error: err instanceof Error ? err.message : `${err}`
+        error: errorText(err)
       }
     } finally {
       this.signal = null
@@ -248,9 +249,7 @@ export class ModelProvisioner {
     try {
       this.deps.removeLeftovers(def)
     } catch (err) {
-      this.deps.log(
-        `${this.deps.name}: Reste nicht entfernt: ${err instanceof Error ? err.message : err}`
-      )
+      this.deps.log(`${this.deps.name}: Reste nicht entfernt: ${errorText(err)}`)
     }
   }
 
