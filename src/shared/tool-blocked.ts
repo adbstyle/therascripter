@@ -1,18 +1,18 @@
 /**
  * Blockierte Werkzeuge (Issue #168). macOS beendet ein eingebautes Werkzeug
- * (whisper-cli, Python, llama-cli, vision-ocr) beim Start, wenn eine seiner
+ * (whisper-cli bzw. crispasr, Python, llama-cli, vision-ocr) beim Start, wenn eine seiner
  * Programmdateien die Programm-Freigabe nicht trägt. Geteilt zwischen
  * Main-Prozess (Erkennen, Meldungen) und Oberfläche (Banner, Sitzungskarte).
  */
 
 /** Eingebaute Werkzeuge — eine Liste für Prüfung, Meldungen und IPC-Schema. */
-export const BLOCKED_TOOLS = ['whisper', 'python', 'llama', 'ocr'] as const
+export const BLOCKED_TOOLS = ['asr', 'python', 'llama', 'ocr'] as const
 
 export type BlockedTool = (typeof BLOCKED_TOOLS)[number]
 
 /** Was ohne das Werkzeug nicht geht (AK 5) — Sie-Form, ohne Fachbegriffe. */
 export const TOOL_FEATURES: Record<BlockedTool, string> = {
-  whisper: 'Transkription',
+  asr: 'Transkription',
   python: 'Sprechererkennung, Pseudonymisierung und Suche',
   llama: 'Zusammenfassung',
   ocr: 'Texterkennung in gescannten PDFs'

@@ -58,7 +58,7 @@ export class TranscriptionExecutor implements TaskExecutor {
 
     if (!existsSync(modelPath)) {
       throw new Error(
-        `Whisper-Modell nicht gefunden: ${modelPath}. Bitte laden Sie das Modell herunter.`
+        `Transkriptions-Modell nicht gefunden: ${modelPath}. Bitte laden Sie das Modell herunter.`
       )
     }
 
@@ -127,13 +127,15 @@ export class TranscriptionExecutor implements TaskExecutor {
         session.audioPath,
         diarization.speakers,
         audioDurationEstimate,
-        signal
+        signal,
+        undefined,
+        engine.inputSampleRate
       )
 
-      // Calculate timeout based on the STITCHED duration (ASR input).
-      // 4x as safety margin, min 60s.
+      // Timeout from the STITCHED duration (ASR input); the engine decides
+      // the factor and floor (Laufzeit-spezifisch).
       const stitchedDurationSec = stitched.stitchMap.stitchedDurationSec
-      const timeoutMs = Math.max(stitchedDurationSec * 4 * 1000, 60_000)
+      const timeoutMs = engine.timeoutMs(stitchedDurationSec)
 
       // Retune the watchdog to the stitched duration. The orchestrator
       // initially configured the threshold from the original audio length,
@@ -147,12 +149,14 @@ export class TranscriptionExecutor implements TaskExecutor {
         modelPath,
         wavPath: stitched.wavPath,
         timeoutMs,
+        durationSec: stitchedDurationSec,
         onProgress,
-        signal
+        signal,
+        liveness: runtime
       })
 
       // Apply filler removal — operates in stitched timeline
-      const stitchedTranscript = buildStitchedTranscript(words)
+      const stitchedTranscript = buildStitchedTranscript(words, engine.carryFillerPunctuation)
 
       // Remap all timestamps back to original audio's wall-clock timeline
       const transcript = remapTranscript(
@@ -178,8 +182,11 @@ export class TranscriptionExecutor implements TaskExecutor {
 
 // Wörter der Laufzeit → Transkript auf der Zeitachse der gestitchten Datei:
 // remove fillers → rebuild segments.
-function buildStitchedTranscript(words: TranscriptWord[]): TranscriptData {
-  const cleanedWords = removeFillerWords(words)
+function buildStitchedTranscript(
+  words: TranscriptWord[],
+  carryPunctuation: boolean
+): TranscriptData {
+  const cleanedWords = removeFillerWords(words, { carryPunctuation })
   const segments = rebuildSegments(cleanedWords)
 
   const duration = cleanedWords.length > 0 ? cleanedWords[cleanedWords.length - 1].end : 0

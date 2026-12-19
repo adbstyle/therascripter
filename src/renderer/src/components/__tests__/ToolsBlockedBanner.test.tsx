@@ -5,7 +5,7 @@ import ToolsBlockedBanner from '../ToolsBlockedBanner'
 
 const state = {
   status: 'blocked' as const,
-  tools: ['whisper' as const, 'llama' as const],
+  tools: ['asr' as const, 'llama' as const],
   bundlePath: '/Applications/Therascript.app'
 }
 

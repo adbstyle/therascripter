@@ -14,6 +14,13 @@ export interface ExecutorRuntime {
    */
   setAudioDurationSec(audioDurationSec: number): void
   /**
+   * Setzt die Stall-Schwelle direkt (Millisekunden). Für Laufzeiten, deren
+   * Lebenszeichen sich nicht aus der Audiodauer ableiten lassen — crispasr
+   * schweigt beim Modell-Load und beim Metal-Start und meldet sich erst
+   * während der Inferenz. Gilt bis zum nächsten Aufruf.
+   */
+  setStallThresholdMs(thresholdMs: number): void
+  /**
    * Reines Lebenszeichen: setzt die Stall-Uhr des Watchdogs zurück, ohne
    * den Fortschrittswert zu verändern. Für Subprozesse, die in einer
    * Phase ohne feingranularen Fortschritt stecken (NER-Modell-Load:

@@ -130,7 +130,7 @@ describe('ToolHealthService (#168)', () => {
     const lib = addFile('whisper/lib/libwhisper.dylib', UNAPPROVED, false)
     const service = new ToolHealthService(deps())
     await service.check()
-    expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['whisper'] })
+    expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['asr'] })
     expect(files.get(lib)?.quarantine).toBe(UNAPPROVED)
     expect(calls).not.toContain('chmod u+w')
   })
@@ -140,7 +140,7 @@ describe('ToolHealthService (#168)', () => {
     addFile('crispasr/bin/crispasr', UNAPPROVED)
     const service = new ToolHealthService(deps())
     await service.check()
-    expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['whisper'] })
+    expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['asr'] })
   })
 
   it('meldet, was sich nicht beheben lässt, mit den betroffenen Werkzeugen (AK 2, AK 5)', async () => {
@@ -182,11 +182,9 @@ describe('throwIfToolBlocked — Fehler unterwegs (#168 PC 1)', () => {
   it('lässt andere Gründe durch (kein SIGKILL, eigener Timeout/Abbruch)', async () => {
     setToolHealthService(new ToolHealthService(deps()))
     await expect(
-      throwIfToolBlocked('whisper', { exitSignal: null, timedOut: false, aborted: false })
+      throwIfToolBlocked('asr', { exitSignal: null, timedOut: false, aborted: false })
     ).resolves.toBeUndefined()
-    await expect(
-      throwIfToolBlocked('whisper', { ...killed, timedOut: true })
-    ).resolves.toBeUndefined()
+    await expect(throwIfToolBlocked('asr', { ...killed, timedOut: true })).resolves.toBeUndefined()
   })
 
   it('ein SIGKILL ohne Blockade (z. B. Speichermangel) bleibt ein normaler Fehler', async () => {
@@ -197,7 +195,7 @@ describe('throwIfToolBlocked — Fehler unterwegs (#168 PC 1)', () => {
   it('meldet eine behobene Blockade verständlich — ein erneuter Versuch genügt', async () => {
     addFile('whisper/lib/libggml.0.dylib', UNAPPROVED, false)
     setToolHealthService(new ToolHealthService(deps()))
-    const err = await throwIfToolBlocked('whisper', killed).catch((e) => e)
+    const err = await throwIfToolBlocked('asr', killed).catch((e) => e)
     expect(err).toBeInstanceOf(ToolBlockedError)
     expect(err.repaired).toBe(true)
     expect(isToolBlockedMessage(err.message)).toBe(true)
@@ -219,7 +217,7 @@ describe('throwIfToolBlocked — Fehler unterwegs (#168 PC 1)', () => {
 describe('ToolHealthService — Ablauf (#168 Review)', () => {
   it('prüft nach einem Abbruch ohne Blockade nur einmal', async () => {
     const service = new ToolHealthService(deps())
-    await service.recheck('whisper')
+    await service.recheck('asr')
     expect(calls.filter((c) => c.startsWith('find'))).toHaveLength(1)
   })
 
@@ -239,7 +237,7 @@ describe('ToolHealthService — Ablauf (#168 Review)', () => {
     )
     addFile('llama/lib/libggml.0.dylib', UNAPPROVED, false)
     mainMark = UNAPPROVED
-    await Promise.all([service.check(), service.recheck('whisper'), service.recheck('llama')])
+    await Promise.all([service.check(), service.recheck('asr'), service.recheck('llama')])
     expect(overlapped).toBe(false)
     expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['llama'] })
   })

@@ -58,7 +58,7 @@ Without `--model`, only the binary and libraries are set up.
 scripts/setup-crispasr.sh
 ```
 
-Builds `crispasr` (CrispASR, MIT) from a pinned tag and commit as one static binary in `resources/crispasr/bin/` — no Homebrew libraries, only macOS system libraries. Needs `cmake` (`brew install cmake`) and the Command Line Tools; takes about 7 minutes. The source and build live in `.crispasr-build/` (gitignored); `--clean` starts from a fresh clone. The app does not call `crispasr` yet: it will run Cohere Transcribe 2.
+Builds `crispasr` (CrispASR, MIT) from a pinned tag and commit as one static binary in `resources/crispasr/bin/` — no Homebrew libraries, only macOS system libraries. Needs `cmake` (`brew install cmake`) and the Command Line Tools; takes about 7 minutes. The source and build live in `.crispasr-build/` (gitignored); `--clean` starts from a fresh clone. The app has the runtime for it (`CrispAsrEngine`), but no model in the catalog selects it yet: it will run Cohere Transcribe 2.
 
 ### 4. Set up HuggingFace authentication
 

@@ -91,6 +91,12 @@ export class ProcessWatchdog {
     this.stallThresholdMs = this.computeThreshold(this.taskType, audioDurationSec)
   }
 
+  /** Stall-Schwelle direkt setzen (siehe ExecutorRuntime.setStallThresholdMs). */
+  setStallThresholdMs(thresholdMs: number): void {
+    if (this.skip) return
+    this.stallThresholdMs = thresholdMs
+  }
+
   stop(): void {
     if (this.timer) {
       clearInterval(this.timer)

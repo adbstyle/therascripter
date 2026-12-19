@@ -287,6 +287,30 @@ describe('ProcessWatchdog', () => {
     watchdog.stop()
   })
 
+  it('setStallThresholdMs setzt die Schwelle direkt (crispasr: Load-Phase ohne Lebenszeichen)', () => {
+    const onStall = vi.fn()
+    const watchdog = new ProcessWatchdog({
+      taskType: 'transcription',
+      audioDurationSec: 60,
+      onStall
+    })
+    watchdog.start()
+    watchdog.setStallThresholdMs(900_000)
+
+    vi.advanceTimersByTime(885_000)
+    expect(onStall).not.toHaveBeenCalled()
+
+    // Heartbeat setzt die Uhr zurück, danach eine engere Schwelle
+    watchdog.heartbeat()
+    watchdog.setStallThresholdMs(180_000)
+    vi.advanceTimersByTime(165_000)
+    expect(onStall).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(30_000)
+    expect(onStall).toHaveBeenCalledOnce()
+
+    watchdog.stop()
+  })
+
   it('setAudioDurationSec is a no-op for in-process tasks', () => {
     const onStall = vi.fn()
     const watchdog = new ProcessWatchdog({

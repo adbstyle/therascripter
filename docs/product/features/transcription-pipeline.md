@@ -6,7 +6,22 @@ After a recording is stopped, Therascript runs three sequential ML steps to prod
 
 ## Step 1: ASR (Automatic Speech Recognition)
 
-`TranscriptionExecutor` (`src/main/ml/TranscriptionExecutor.ts`) runs the step: it stitches the speech segments, calls the ASR runtime of the active model, removes filler words and maps the timestamps back. The runtime is chosen by the `runtime` field of the model in `src/shared/model-catalog.ts` (`resolveAsrEngine`). Today there is one: `WhisperCppEngine` (`src/main/ml/asr/WhisperCppEngine.ts`), which invokes `whisper-cli` (whisper.cpp) as a subprocess.
+`TranscriptionExecutor` (`src/main/ml/TranscriptionExecutor.ts`) runs the step: it stitches the speech segments, calls the ASR runtime of the active model, removes filler words and maps the timestamps back. The runtime is chosen by the `runtime` field of the model in `src/shared/model-catalog.ts` (`resolveAsrEngine`). There are two:
+
+- `WhisperCppEngine` (`src/main/ml/asr/WhisperCppEngine.ts`) invokes `whisper-cli` (whisper.cpp) on a 48-kHz stitch. Every model in the catalog uses it today.
+- `CrispAsrEngine` (`src/main/ml/asr/CrispAsrEngine.ts`) invokes the bundled `crispasr` (CrispASR, backend `cohere_v2`) for Cohere Transcribe 2. No catalog entry selects it yet.
+
+### crispasr runtime (prepared, not active)
+
+- **16-kHz stitch.** `crispasr` holds the whole input at its own sample rate in memory (48 kHz costs 1.4–1.5 GB per hour extra). The stitch therefore decimates by 3 while copying (`pcm-decimate.ts`: linear-phase FIR, 275 taps, pass band to 7 kHz, about 90 dB from 8 kHz, no time shift). The filter runs across the seams as over one continuous stream; the StitchMap is in seconds and stays valid.
+- **Arguments** (`crispasr-args.ts`): absolute model path, `--backend cohere_v2`, `-l de`, `--transcript-mode verbatim`, `-ojf -of <stem>`, `-np`. Never `-m auto`, `--hf-repo` or another `auto` option: the program contains download code.
+- **Output** (`crispasr-output.ts`): exactly one `transcription[]` entry; empty text is silence, no entry is an error (unsupported language exits 0). Text from `text`, times from `words[].offsets` (ms). Words without a time get times between their neighbours; more than 2 % untimed characters is an error. Logs never contain transcript text.
+- **Success and errors:** exit 0 alone is not enough — no JSON, an empty `transcription[]`, `graph alloc failed` or `compute failed` are errors. Exit 10/13: model missing or damaged, 2/20: audio unreadable, signal: probably out of memory, SIGKILL first goes through `throwIfToolBlocked('asr')`. stdout always carries the transcript and is discarded; the JSON is deleted on every path.
+- **Liveness:** `CRISPASR_COHERE_V2_BENCH=1` makes the program write one line per internal chunk; their seconds give the progress. Until the first line (model load, Metal start) the stall threshold sits above the timeout (`max(4 × duration, 10 min)`), after it 180 s.
+- **Metal cache:** `GGML_METAL_PIPELINE_CACHE` points to `~/.therascript/cache/ggml-metal/<commit>` instead of `~/Library/Caches`.
+- **8-GB Macs:** `CRISPASR_COHERE_V2_BATCH=1` (0.4 GB less peak memory, same text and times). Provisional until measured on an 8-GB Mac.
+- **Filler words:** with crispasr the punctuation of a removed filler moves to the previous word, and the word after a removed sentence start is capitalised.
+- **Opt-in test:** `THERASCRIPT_CRISPASR_MODEL=<gguf> [THERASCRIPT_CRISPASR_SPEECH_WAV=<48-kHz wav>] npx vitest run src/main/ml/__tests__/crispasr.integration.test.ts` runs the real program (skipped in `npm test` and CI).
 
 ### Model
 
@@ -246,6 +261,10 @@ Progress is reported at fixed checkpoints: 10% (data loaded), 20% (files parsed)
 | `src/main/ml/TranscriptionExecutor.ts` | ASR executor: stitching, runtime call, filler removal, timestamp remap |
 | `src/main/ml/asr/AsrEngine.ts` | Interface of an ASR runtime (`transcribe` → words on the stitched timeline) |
 | `src/main/ml/asr/WhisperCppEngine.ts` | whisper.cpp runtime: spawns whisper-cli, parses JSON output |
+| `src/main/ml/asr/CrispAsrEngine.ts` | crispasr runtime (Cohere Transcribe 2): spawns crispasr, checks success, progress from BENCH lines |
+| `src/main/ml/asr/crispasr-args.ts` | crispasr argument list (never a download option) |
+| `src/main/ml/asr/crispasr-output.ts` | Zod schema and adapter for `crispasr -ojf` |
+| `src/main/services/pcm-decimate.ts` | 48 → 16 kHz decimation for the crispasr stitch |
 | `src/main/ml/asr/resolve-engine.ts` | Maps the catalog field `runtime` to an `AsrEngine`; throws for a runtime the app does not bundle |
 | `src/main/ml/PyannoteSidecar.ts` | Diarization executor: spawns Python sidecar, parses RTTM |
 | `src/main/ml/AlignmentService.ts` | Alignment executor: merges words + speakers, sentence correction |
