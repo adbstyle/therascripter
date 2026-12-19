@@ -11,13 +11,17 @@
  *   3. Epic #192: Dossier-Teil des Seeds erhalten (ab einer Vorversion mit
  *      Patientendossiers), Bestand ohne Zutun durchsuchbar (exakt; nach
  *      Bedeutung nur mit installiertem Suchmodell)
+ *   ADR-011: der Seed hat Whisper im Slot; die neue Version stellt einmal auf
+ *      Cohere Transcribe 2 um (genau ein Hinweis), die Testaufnahme läuft
+ *      damit (ab einer Vorversion, die selbst umstellt: «nicht geprüft»)
  *   4. Eine neue Aufnahme und ein PDF (Text- und eingescannte Seite) laufen
  *      bis zur Zusammenfassung; mit dem PDF ein Dossier anlegen, zuordnen,
  *      im Verlauf sehen und samt Sitzung löschen — danach nichts auffindbar
  *
  * Läuft isoliert (eigenes Home, Sandbox gegen die echten Daten, kein
  * Internet), siehe lib/instance.mjs. Braucht die Modelle des Release-Macs
- * inklusive Zusammenfassungsmodell und `gh` mit Zugriff auf die Releases.
+ * inklusive Zusammenfassungsmodell, Whisper Turbo und Cohere Transcribe 2,
+ * und `gh` mit Zugriff auf die Releases.
  *
  * Usage: node scripts/release-check/run.mjs --app dist/mac-arm64/Therascript.app [--prev-tag vX.Y.Z]
  * Exit 0 = alle Prüfungen grün, 1 = mindestens eine rot oder nicht durchführbar.
@@ -27,6 +31,8 @@ import { execFileSync } from 'child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'fs'
 import { dirname, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
+import { homedir } from 'os'
+import { ASR_MODEL_FILES } from './lib/asr-switch.mjs'
 import { checkFreshStart, checkSeededRun } from './lib/checks.mjs'
 import { marker, summarize } from './lib/dossier-search.mjs'
 import { ensureSeed } from './lib/seed.mjs'
@@ -78,6 +84,11 @@ await step('Voraussetzungen', async () => {
   if (!existsSync(appPath)) throw new Error(`App nicht gefunden: ${appPath}`)
   for (const file of [fixtures.wav, fixtures.pdf]) {
     if (!existsSync(file)) throw new Error(`Testdaten fehlen: ${file}`)
+  }
+  // Seed mit Whisper im Slot, Umstellung auf Cohere ohne Netz (asr-switch.mjs)
+  for (const file of Object.values(ASR_MODEL_FILES)) {
+    const path = join(homedir(), '.therascript', 'models', file)
+    if (!existsSync(path)) throw new Error(`Modell fehlt auf dem Release-Mac: ${path}`)
   }
   const version = execFileSync(
     'plutil',

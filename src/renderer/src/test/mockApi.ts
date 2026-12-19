@@ -123,7 +123,8 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       setActive: vi.fn().mockResolvedValue([]),
       clearActive: vi.fn().mockResolvedValue([]),
       cancelDownload: vi.fn().mockResolvedValue(undefined),
-      onChanged: vi.fn(() => () => {})
+      onChanged: vi.fn(() => () => {}),
+      onBackgroundState: vi.fn(() => () => {})
     },
     modelReconcile: {
       getEvents: vi.fn().mockResolvedValue([]),

@@ -6,7 +6,8 @@ Therascript processes audio recordings and PDF documents through a strictly sequ
 
 | Phase | Model / Tool | Peak RAM |
 |---|---|---|
-| ASR (transcription) | Whisper Large V3 Turbo Q5_0 | ~1.8 GB |
+| ASR (transcription) | Cohere Transcribe 2 Q5_K (crispasr) | ~1.9–2.8 GB (process incl. GPU memory, 16-kHz stitch; ~0.4 GB less with `CRISPASR_COHERE_V2_BATCH=1` on ≤ 8-GB Macs) |
+| ASR fallback (v0.12.x only) | Whisper Large V3 Turbo Q5_0 (whisper.cpp) | ~0.9–1.5 GB |
 | Diarization | pyannote speaker-diarization-community-1 | ~0.2 GB |
 | Alignment | In-process (no model) | < 50 MB |
 | NER / Anonymization | flair/ner-german-large | ~3.5 GB on 8-GB Macs, ~4.8 GB above (process incl. GPU memory, fp16 on MPS) |
@@ -19,37 +20,27 @@ Models are never loaded simultaneously. Each subprocess exits before the next ta
 
 | Model | File on disk | Quantization | Benchmark | Language |
 |---|---|---|---|---|
-| Whisper Large V3 Turbo | `~/.therascript/models/asr/ggml-large-v3-turbo-q5_0.bin` | Q5_0 (GGML), ~0.6 GB | WER see ADR-003 | German (de) |
+| Cohere Transcribe 2 (default) | `~/.therascript/models/asr/cohere-transcribe-2-q5_k-v1.gguf` | Q5_K (GGUF), ~1.52 GB | WER see ADR-011 | German (de) |
+| Whisper Large V3 Turbo (fallback, v0.12.x only) | `~/.therascript/models/asr/ggml-large-v3-turbo-q5_0.bin` | Q5_0 (GGML), ~0.57 GB | WER see ADR-011 | German (de) |
 | pyannote speaker-diarization-community-1 | `~/.therascript/models/diarization/` | none (fp32) | DER 8.3% on German | Language-agnostic |
 | flair/ner-german-large | `~/.therascript/models/ner/` | fp16 on disk (artifact v3) and at inference on MPS; fp32 only on the CPU path | F1 ~92% | German |
 | Apple Vision OCR | system framework (no download) | n/a | n/a | Multilingual |
 
-All model directories are created at startup by `initDatabase()`. Total download size on first launch is approximately 2.1 GB (Whisper 0.6 GB + pyannote 0.06 GB + flair NER 1.0 GB + search model 0.43 GB; source of truth: `src/shared/model-catalog.ts`). The search model lives in `models/search-embeddinggemma-2-text-v1/` (top level: the manifest only allows archives in their own folder directly under `models/`) and is created on its first download.
+All model directories are created at startup by `initDatabase()`. Total download size on first launch is approximately 3.0 GB (Cohere Transcribe 2 1.52 GB + pyannote 0.06 GB + flair NER 1.04 GB + search model 0.43 GB; source of truth: `src/shared/model-catalog.ts`). The search model lives in `models/search-embeddinggemma-2-text-v1/` (top level: the manifest only allows archives in their own folder directly under `models/`) and is created on its first download.
 
 ---
 
 ## Audio Pipeline
 
-Processing begins after the recording stops. Four tasks are enqueued in order:
+Processing begins after the recording stops. Five tasks are enqueued in order (`AUDIO_PIPELINE`, `src/shared/constants/pipeline.ts`, ADR-007):
 
 ```
-transcription → diarization → alignment → anonymization
+diarization → transcription → alignment → anonymization → summarization
 ```
 
-### Step 1 — Transcription (`TranscriptionExecutor`)
+Summarization is optional and skips itself when no model is installed (see `features/summarization.md`).
 
-**Source:** `src/main/ml/TranscriptionExecutor.ts` (step), `src/main/ml/asr/WhisperCppEngine.ts` (whisper.cpp runtime, selected by the catalog field `runtime` via `resolveAsrEngine`; `CrispAsrEngine.ts` is the prepared crispasr runtime for Cohere Transcribe 2, see `features/transcription-pipeline.md`)
-
-- Spawns `whisper-cli` (whisper.cpp binary) as a subprocess via `nice -n 10`.
-- Flags: `-l de` (German), `-ojf` (JSON output with word-level timestamps), `-pp` (progress reporting), `-t <cpu_count>` (capped at 8 threads).
-- Output is written to `{audioPath}.json` by whisper.cpp; the file is read after the process exits, then deleted.
-- Timeout: 4x estimated audio duration, minimum 60 seconds.
-- Post-processing: `WhisperCppEngine` filters special tokens and merges sub-tokens into words; `TranscriptionExecutor` then removes filler words (`filler-removal.ts`) and groups the words back into segments.
-- Result: a `TranscriptData` JSON file saved to `~/.therascript/transcripts/{sessionId}.json`.
-
-Session status during this step: `transcribing`.
-
-### Step 2 — Diarization (`PyannoteSidecar`)
+### Step 1 — Diarization (`PyannoteSidecar`)
 
 **Source:** `src/main/ml/PyannoteSidecar.ts`
 
@@ -62,13 +53,25 @@ Session status during this step: `transcribing`.
 - Post-processing: segments shorter than 0.5 seconds are discarded as segmentation noise; segments are sorted by start time.
 - Result: a `DiarizationData` JSON file saved to `~/.therascript/diarizations/{sessionId}.json`.
 
-Session status during this step: `diarizing`.
+Session status during this step: `processing`.
+
+### Step 2 — Transcription (`TranscriptionExecutor`)
+
+**Source:** `src/main/ml/TranscriptionExecutor.ts` (step), `src/main/ml/asr/CrispAsrEngine.ts` (crispasr runtime, default since v0.12.0, ADR-011) and `src/main/ml/asr/WhisperCppEngine.ts` (whisper.cpp runtime, fallback for one version). The catalog field `runtime` of the active model picks the runtime (`resolveAsrEngine`); details in `features/transcription-pipeline.md`.
+
+- `AudioStitchService` first stitches the speech segments from step 1 (±200 ms padding) into one WAV (ADR-007): 16 kHz for crispasr, 48 kHz for whisper.cpp. The ASR runs once on that file, via `nice -n 10`; its timestamps are mapped back to the original timeline through the `StitchMap`.
+- **crispasr (Cohere Transcribe 2):** args `--backend cohere_v2 -l de --transcript-mode verbatim --require-word-timestamps -ojf -of <stem> -t <threads> -np`, always with an explicit model path. JSON goes to `<stem>.json` and is deleted on every path. Timeout: 4x audio duration, minimum 600 s. Progress and liveness come from the `CRISPASR_COHERE_V2_BENCH` lines on stderr. On Macs with ≤ 8 GB RAM it runs with `CRISPASR_COHERE_V2_BATCH=1`. The adapter reads `text` and `words[]`.
+- **whisper-cli (fallback, Whisper models only):** flags `-l de`, `-ojf`, `-pp`, `-mc 0`, `-t <threads>` (max 8). JSON goes to `{audioPath}.json`. Timeout: 4x audio duration, minimum 60 s. `WhisperCppEngine` filters special tokens and merges sub-tokens into words.
+- `TranscriptionExecutor` then removes filler words (`filler-removal.ts`) and groups the words back into segments. `metadata.model` holds the id of the active model, also for the empty transcript when step 1 found no speech.
+- Result: a `TranscriptData` JSON file saved to `~/.therascript/transcripts/{sessionId}.json`.
+
+Session status during this step: `processing`.
 
 ### Step 3 — Alignment (`AlignmentService`)
 
 **Source:** `src/main/ml/AlignmentService.ts`
 
-This step runs entirely in-process — no subprocess, no ML model. It merges the Whisper word-timestamps with the pyannote speaker segments.
+This step runs entirely in-process — no subprocess, no ML model. It merges the ASR word timestamps with the pyannote speaker segments.
 
 - Loads the `TranscriptData` and `DiarizationData` JSON files produced by steps 1–2.
 - Each word is assigned to the speaker segment with the greatest temporal overlap (`findBestOverlapSegment`). Words that fall in gaps between speaker segments are assigned to the nearest segment boundary.
@@ -77,7 +80,7 @@ This step runs entirely in-process — no subprocess, no ML model. It merges the
 - For single-speaker transcripts, speaker labels are stripped entirely.
 - The updated `TranscriptData` (with `speaker` fields on every word and segment) overwrites the transcript file in place.
 
-Session status during this step: `diarizing` (alignment is part of the diarization phase from the UI perspective).
+Session status during this step: `processing`.
 
 ### Step 4 — Anonymization (`AnonymizationService`)
 
@@ -107,14 +110,15 @@ Session status after completion: `review`.
 [WAV file]
     |
     v
-[Step 1] TranscriptionExecutor (whisper.cpp subprocess)
-         Language: de, Model: ggml-large-v3-turbo-q5_0, ~1.8 GB RAM
-         Output: TranscriptData (words + timestamps)
-    |
-    v
-[Step 2] PyannoteSidecar (Python subprocess: diarize.py)
+[Step 1] PyannoteSidecar (Python subprocess: diarize.py)
          Model: pyannote-community-1, ~0.2 GB RAM
          Output: DiarizationData (speaker segments, RTTM)
+    |
+    v
+[Step 2] TranscriptionExecutor (crispasr subprocess on the speech-only stitch)
+         Language: de, Model: cohere-transcribe-2 (Q5_K), ~1.9–2.8 GB
+         (fallback: whisper-cli with a Whisper model)
+         Output: TranscriptData (words + timestamps)
     |
     v
 [Step 3] AlignmentService (in-process, no model)
@@ -135,17 +139,17 @@ Session status after completion: `review`.
 
 ## PDF Pipeline
 
-PDF sessions enqueue three tasks:
+PDF sessions enqueue four tasks (`PDF_PIPELINE`):
 
 ```
-extraction → ocr → anonymization
+extraction → ocr → anonymization → summarization
 ```
 
 ### Step 1 — Text Extraction (`extraction` task)
 
 Uses `pdfjs-dist` in the main process to extract text page by page. Each page is classified as `text` (machine-readable) or `scanned` (image-only, below a character-count threshold). The result is an `ExtractionResult` JSON file stored at `~/.therascript/extracted/{sessionId}.json`.
 
-Session status during this step: `extracting`.
+Session status during this step: `processing`.
 
 ### Step 2 — OCR (`VisionOCRService`)
 
@@ -158,7 +162,7 @@ Session status during this step: `extracting`.
 - Output: JSON with `text`, `confidence`, `language`, `pageNumber`. Unparsable output fails the page (`parseVisionOCROutput`), it is never taken as page text.
 - OCR results are merged back into the `ExtractionResult` pages array, then `buildPDFTranscript()` writes a unified `TranscriptData` file.
 
-Session status during this step: `extracting`.
+Session status during this step: `processing`.
 
 ### Step 3 — Anonymization
 
@@ -211,24 +215,15 @@ Session status after completion: `review`.
 ### Pipeline Definitions
 
 ```typescript
-const AUDIO_PIPELINE: TaskType[] = ['transcription', 'diarization', 'alignment', 'anonymization']
-const PDF_PIPELINE: TaskType[] = ['extraction', 'ocr', 'anonymization']
+const AUDIO_PIPELINE: TaskType[] = ['diarization', 'transcription', 'alignment', 'anonymization', 'summarization']
+const PDF_PIPELINE: TaskType[] = ['extraction', 'ocr', 'anonymization', 'summarization']
 ```
 
 Tasks are written to SQLite on creation. `enqueuePipeline()` inserts all tasks for a session, then calls `scheduleNext()` if the queue is not already processing.
 
 ### Session Status Progression
 
-The session status displayed in the UI is updated after each task completes. The mapping from completed task to next session status:
-
-| Completed task | Session status while next task runs |
-|---|---|
-| `transcription` | `diarizing` |
-| `diarization` | `diarizing` (alignment follows) |
-| `alignment` | `anonymizing` |
-| `extraction` | `extracting` (OCR follows) |
-| `ocr` | `anonymizing` |
-| `anonymization` | `review` (terminal) |
+Since migration 012 (Issue #80) a session has only five statuses: `recording`, `queued`, `processing`, `review`, `error`. The current step is not a status: the renderer reads it from the session's tasks (`tasks[]`, `planned_steps`). A session is `processing` from its first task until anonymization completes, then `review`; summarization runs after that in the background and never sets `error`.
 
 ### Progress Reporting
 
@@ -243,7 +238,7 @@ Each executor calls `onProgress(0.0–1.0)` as it runs. `TaskQueueService` write
 When any subprocess exits with a non-zero code, the executor collects error lines from stderr (lines containing `error`, `Error`, or `failed`) and throws with a German-language error string. `TaskQueueService.handleTaskFailure()` then:
 
 1. Marks the task as `failed` in SQLite with the error message.
-2. Sets the session status to `error` with the error message **without absolute paths** (`stripAbsolutePaths`, `src/main/utils/userFacingError.ts`): messages such as «Audiodatei nicht gefunden: /Users/<name>/.therascript/…» or «whisper-cli binary nicht gefunden: …» can also occur in the packaged app (missing recording or model file, damaged installation); the path would show the user name on the card. Paths under the home directory (also via `/Volumes/<volume>/Users/…`, `userData` and `~/.therascript` lie below it) are replaced completely, even with spaces in directory names; other absolute paths, quoted paths and the empty quotes they leave are removed too. The full message stays in the log and in the task row (`tasks.error`). The renderer never receives a path: `rowToSession` filters `error_message` again when reading (messages stored before the filter existed), and `task:getSessionTasks` delivers `Task.error` filtered.
+2. Sets the session status to `error` with the error message **without absolute paths** (`stripAbsolutePaths`, `src/main/utils/userFacingError.ts`): messages such as «Audiodatei nicht gefunden: /Users/<name>/.therascript/…» or «crispasr nicht gefunden: …» can also occur in the packaged app (missing recording or model file, damaged installation); the path would show the user name on the card. Paths under the home directory (also via `/Volumes/<volume>/Users/…`, `userData` and `~/.therascript` lie below it) are replaced completely, even with spaces in directory names; other absolute paths, quoted paths and the empty quotes they leave are removed too. The full message stays in the log and in the task row (`tasks.error`). The renderer never receives a path: `rowToSession` filters `error_message` again when reading (messages stored before the filter existed), and `task:getSessionTasks` delivers `Task.error` filtered.
 3. Emits `task:error` (same message without paths) to the renderer, which displays the error in the session card.
 
 The queue does not continue to the next task for that session once any task fails.
@@ -252,8 +247,8 @@ The queue does not continue to the next task for that session once any task fail
 
 | Task | Timeout strategy |
 |---|---|
-| Transcription | 4x estimated audio duration, min 60 s |
-| Diarization | 4x estimated audio duration, min 120 s |
+| Transcription | 4x estimated audio duration, min 600 s (crispasr) or 60 s (whisper-cli) |
+| Diarization | 4x estimated audio duration, min 600 s |
 | NER | Fixed 900 s (15 minutes) |
 | OCR (per page) | Fixed 120 s per page (Vision cold start on macOS 27: 25–35 s) |
 

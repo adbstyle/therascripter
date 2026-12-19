@@ -125,8 +125,8 @@ describe('Suchmodell — Schalter «noch nicht veröffentlicht»', () => {
     expect(getModelById(SEARCH_ID)).toBeNull()
     expect(getModelsByGroup('search')).toEqual([])
     expect(getRequiredModels().map((m) => m.id)).not.toContain(SEARCH_ID)
-    expect(getModelsToLoadOnFirstLaunch('whisper-large-v3-turbo').map((m) => m.id)).toEqual([
-      'whisper-large-v3-turbo',
+    expect(getModelsToLoadOnFirstLaunch('cohere-transcribe-2').map((m) => m.id)).toEqual([
+      'cohere-transcribe-2',
       'pyannote-suite',
       'flair-ner-german-large'
     ])
@@ -135,8 +135,8 @@ describe('Suchmodell — Schalter «noch nicht veröffentlicht»', () => {
   it('veröffentlicht — die Ersteinrichtung lädt es mit, als letztes (#209 AK 21)', () => {
     search.published = true
     expect(getModelById(SEARCH_ID)?.group).toBe('search')
-    expect(getModelsToLoadOnFirstLaunch('whisper-large-v3-turbo').map((m) => m.id)).toEqual([
-      'whisper-large-v3-turbo',
+    expect(getModelsToLoadOnFirstLaunch('cohere-transcribe-2').map((m) => m.id)).toEqual([
+      'cohere-transcribe-2',
       'pyannote-suite',
       'flair-ner-german-large',
       SEARCH_ID

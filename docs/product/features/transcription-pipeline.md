@@ -2,103 +2,9 @@
 
 ## Overview
 
-After a recording is stopped, Therascript runs three sequential ML steps to produce a speaker-attributed transcript: ASR (speech-to-text), diarization (who spoke when), and alignment (merging both). Each step runs as a separate task in the task queue, strictly one at a time to stay within the 8 GB RAM budget.
+After a recording is stopped, Therascript runs three sequential steps to produce a speaker-attributed transcript: diarization (who spoke when), ASR (speech-to-text, on a stitch of the speech segments diarization found) and alignment (merging both). This order holds since ADR-007. Each step runs as a separate task in the task queue, strictly one at a time to stay within the 8 GB RAM budget.
 
-## Step 1: ASR (Automatic Speech Recognition)
-
-`TranscriptionExecutor` (`src/main/ml/TranscriptionExecutor.ts`) runs the step: it stitches the speech segments, calls the ASR runtime of the active model, removes filler words and maps the timestamps back. The runtime is chosen by the `runtime` field of the model in `src/shared/model-catalog.ts` (`resolveAsrEngine`). There are two:
-
-- `WhisperCppEngine` (`src/main/ml/asr/WhisperCppEngine.ts`) invokes `whisper-cli` (whisper.cpp) on a 48-kHz stitch. Every model in the catalog uses it today.
-- `CrispAsrEngine` (`src/main/ml/asr/CrispAsrEngine.ts`) invokes the bundled `crispasr` (CrispASR, backend `cohere_v2`) for Cohere Transcribe 2. Its catalog entry `cohere-transcribe-2` (`asr/cohere-transcribe-2-q5_k-v1.gguf`, the unchanged GGUF of `cstr/cohere-transcribe-2.0-GGUF`) is still `published: false`: the file is on R2 (size and sha256 checked against the uploaded object), but the app neither downloads nor lists it, and no app version uses it.
-
-### crispasr runtime (prepared, not active)
-
-- **16-kHz stitch.** `crispasr` holds the whole input at its own sample rate in memory (48 kHz costs 1.4–1.5 GB per hour extra). The stitch therefore decimates by 3 while copying (`pcm-decimate.ts`: linear-phase FIR, 275 taps, pass band to 7 kHz, about 90 dB from 8 kHz, no time shift). The filter runs across the seams as over one continuous stream; the StitchMap is in seconds and stays valid.
-- **Arguments** (`crispasr-args.ts`): absolute model path, `--backend cohere_v2`, `-l de`, `--transcript-mode verbatim`, `-ojf -of <stem>`, `-np`. Never `-m auto`, `--hf-repo` or another `auto` option: the program contains download code.
-- **Output** (`crispasr-output.ts`): exactly one `transcription[]` entry; empty text is silence, no entry is an error (unsupported language exits 0). Text from `text`, times from `words[].offsets` (ms). Words without a time get times between their neighbours; more than 2 % untimed characters is an error. Logs never contain transcript text.
-- **Success and errors:** exit 0 alone is not enough — no JSON, an empty `transcription[]`, `graph alloc failed` or `compute failed` are errors. Exit 10/13: model missing or damaged, 2/20: audio unreadable, signal: probably out of memory, SIGKILL first goes through `throwIfToolBlocked('asr')`. stdout always carries the transcript and is discarded; the JSON is deleted on every path.
-- **Liveness:** `CRISPASR_COHERE_V2_BENCH=1` makes the program write one line per internal chunk; their seconds give the progress. Until the first line (model load, Metal start) the stall threshold sits above the timeout (`max(4 × duration, 10 min)`), after it 180 s.
-- **Metal cache:** `GGML_METAL_PIPELINE_CACHE` points to `~/.therascript/cache/ggml-metal/<commit>` instead of `~/Library/Caches`.
-- **8-GB Macs:** `CRISPASR_COHERE_V2_BATCH=1` (0.4 GB less peak memory, same text and times). Provisional until measured on an 8-GB Mac.
-- **Filler words:** with crispasr the punctuation of a removed filler moves to the previous word, and the word after a removed sentence start is capitalised.
-- **Opt-in test:** `THERASCRIPT_CRISPASR_MODEL=<gguf> [THERASCRIPT_CRISPASR_SPEECH_WAV=<48-kHz wav>] npx vitest run src/main/ml/__tests__/crispasr.integration.test.ts` runs the real program (skipped in `npm test` and CI). `scripts/smoke-packaged.sh --asr-model-dir <dir>` (or `--require-asr` for `~/.therascript/models/asr`) adds the check `crispasr e2e`: model size and sha256 against the catalog, then the program without network on a short German recording made at run time with `say -v Anna` (not committed: macOS voices are licensed for personal, non-commercial content only) with the app's arguments, checked by the app's adapter (`scripts/lib/crispasr-smoke.ts`).
-
-### Model
-
-| Property | Value |
-|---|---|
-| Model | Whisper Large V3 Turbo |
-| Quantization | Q5_0 (GGML) |
-| File | `ggml-large-v3-turbo-q5_0.bin` |
-| Path | `~/.therascript/models/asr/ggml-large-v3-turbo-q5_0.bin` |
-| Acceleration | Metal GPU (Apple Silicon) |
-
-### Binary resolution
-
-- **Production**: `<app resources>/bin/whisper-cli`
-- **Development**: `<project root>/resources/bin/whisper-cli`
-
-### Invocation
-
-The subprocess is spawned via `nice -n 10` (QoS priority, NFR-23) with these arguments:
-
-| Flag | Purpose |
-|---|---|
-| `-m <path>` | Path to the GGML model file |
-| `-f <path>` | Input audio file (48 kHz 16-bit mono WAV) |
-| `-l de` | Language forced to German |
-| `-pp` | Print progress to stderr |
-| `-ojf` | Output full JSON (word-level timestamps) to `<audioPath>.json` |
-| `-t <n>` | Thread count (`min(8, cpu count)`) |
-
-stdout is deliberately ignored (piped to `/dev/null`). whisper.cpp writes its JSON output to a file (`-ojf`), not stdout -- reading stdout would cause a deadlock when the pipe buffer fills.
-
-### Swiss German handling
-
-The `-l de` flag forces Whisper to interpret all input as German. When processing Swiss-German dialect (Schweizerdeutsch), Whisper normalizes the speech to standard German (Hochdeutsch) in the output text. There is no separate Swiss-German language code -- the `de` language constraint is sufficient because the Whisper Large V3 model has been trained on diverse German-language data including dialect speech.
-
-### Output format
-
-whisper.cpp writes a JSON file with the structure:
-
-```json
-{
-  "transcription": [
-    {
-      "timestamps": { "from": "00:00:00,000", "to": "00:00:05,000" },
-      "offsets": { "from": 0, "to": 5000 },
-      "text": " Guten Tag, bitte nehmen Sie Platz.",
-      "tokens": [
-        { "text": " Guten", "id": 42, "p": 0.98, "offsets": { "from": 0, "to": 800 } },
-        { "text": " Tag", "id": 43, "p": 0.95, "offsets": { "from": 800, "to": 1200 } }
-      ]
-    }
-  ]
-}
-```
-
-### Post-processing pipeline
-
-After parsing the JSON, the output goes through four processing steps:
-
-1. **Filter special tokens** (`token-processing.ts`) -- Removes whisper internal control tokens matching the pattern `[_..._]` (e.g., `[_BEG_]`, `[_TT_500]`, `[_EOT_]`, `[_SOT_]`, `[_NOSPEECH_]`).
-2. **Merge BPE sub-tokens** (`token-processing.ts`) -- Whisper uses BPE tokenization where tokens starting with a space begin a new word and tokens without a leading space continue the previous word. This step reassembles sub-tokens into complete words with correct start/end timestamps (offsets converted from milliseconds to seconds).
-3. **Remove filler words** (`filler-removal.ts`) -- Strips hesitation fillers: `äh`, `ähm`, `ah`, `ahm`, `uh`, `uhm`, `hm`, `hmm`, `mhm`, `mh` (and case variants). Per Decision #33, only pure filler sounds are removed; real filler words like "also" or "quasi" are kept.
-4. **Rebuild segments** (`filler-removal.ts`) -- Groups the cleaned words into sentence-level segments, splitting on `.`, `!`, or `?` punctuation.
-
-### Saved output
-
-The result is written as a `TranscriptData` JSON file at `~/.therascript/transcripts/<sessionId>.json`:
-
-```typescript
-interface TranscriptData {
-  words: { text: string; start: number; end: number }[]
-  segments: { text: string; start: number; end: number }[]
-  metadata: { model: string; language: string; duration: number }
-}
-```
-
-## Step 2: Diarization (Speaker Identification)
+## Step 1: Diarization (Speaker Identification)
 
 `PyannoteSidecar` (`src/main/ml/PyannoteSidecar.ts`) runs the pyannote.audio pipeline via a Python sidecar process.
 
@@ -160,6 +66,116 @@ interface DiarizationData {
 }
 ```
 
+## Step 2: ASR (Automatic Speech Recognition)
+
+`TranscriptionExecutor` (`src/main/ml/TranscriptionExecutor.ts`) runs the step: it stitches the speech segments from diarization, calls the ASR runtime of the active model, removes filler words and maps the timestamps back. The runtime is chosen by the `runtime` field of the model in `src/shared/model-catalog.ts` (`resolveAsrEngine`). There are two:
+
+- `CrispAsrEngine` (`src/main/ml/asr/CrispAsrEngine.ts`) invokes the bundled `crispasr` (CrispASR v0.8.60, backend `cohere_v2`) for Cohere Transcribe 2 on a 16-kHz stitch. Its catalog entry `cohere-transcribe-2` (`asr/cohere-transcribe-2-q5_k-v1.gguf`, the unchanged GGUF of `cstr/cohere-transcribe-2.0-GGUF`) is published, required and the ASR default since v0.12.0 ([ADR-011](../decisions/011-cohere-transcribe-crispasr.md)). New installs download it on first launch; existing users get it in the background and are switched once (see [model-management.md](model-management.md) «Background download of a new ASR default»).
+- `WhisperCppEngine` (`src/main/ml/asr/WhisperCppEngine.ts`) invokes `whisper-cli` (whisper.cpp) on a 48-kHz stitch. It serves only the two Whisper models, which stay selectable in v0.12.x as a way back; the runtime is removed in the next version.
+
+### Model
+
+| Property | Default | Fallback (v0.12.x only) |
+|---|---|---|
+| Model | Cohere Transcribe 2 (2B) | Whisper Large V3 Turbo, or its High-German fine-tune |
+| Quantization | Q5_K (GGUF) | Q5_0 (GGML) |
+| File | `asr/cohere-transcribe-2-q5_k-v1.gguf` (~1.52 GB) | `asr/ggml-large-v3-turbo-q5_0.bin`, `asr/ggml-large-v3-turbo-german-q5_0.bin` (~0.57 GB each) |
+| Runtime | crispasr | whisper-cli |
+| Acceleration | Metal GPU (Apple Silicon) | Metal GPU (Apple Silicon) |
+
+Files live under `~/.therascript/models/`.
+
+### Binary resolution
+
+| Runtime | Production | Development |
+|---|---|---|
+| crispasr | `<app resources>/crispasr/bin/crispasr` | `<project root>/resources/crispasr/bin/crispasr` (`scripts/setup-crispasr.sh`) |
+| whisper-cli | `<app resources>/whisper/bin/whisper-cli` | `<project root>/resources/whisper/bin/whisper-cli` (`scripts/setup-whisper.sh`) |
+
+### crispasr runtime (default)
+
+- **16-kHz stitch.** `crispasr` holds the whole input at its own sample rate in memory (48 kHz costs 1.4–1.5 GB per hour extra). The stitch therefore decimates by 3 while copying (`pcm-decimate.ts`: linear-phase FIR, 275 taps, pass band to 7 kHz, about 90 dB from 8 kHz, no time shift). The filter runs across the seams as over one continuous stream; the StitchMap is in seconds and stays valid.
+- **Arguments** (`crispasr-args.ts`): absolute model path, `--backend cohere_v2`, `-l de`, `--transcript-mode verbatim`, `-ojf -of <stem>`, `-np`. Never `-m auto`, `--hf-repo` or another `auto` option: the program contains download code.
+- **Output** (`crispasr-output.ts`): exactly one `transcription[]` entry; empty text is silence, no entry is an error (unsupported language exits 0). Text from `text`, times from `words[].offsets` (ms). Words without a time get times between their neighbours; more than 2 % untimed characters is an error. Logs never contain transcript text.
+- **Success and errors:** exit 0 alone is not enough — no JSON, an empty `transcription[]`, `graph alloc failed` or `compute failed` are errors. Exit 10/13: model missing or damaged, 2/20: audio unreadable, signal: probably out of memory, SIGKILL first goes through `throwIfToolBlocked('asr')`. stdout always carries the transcript and is discarded; the JSON is deleted on every path.
+- **Liveness:** `CRISPASR_COHERE_V2_BENCH=1` makes the program write one line per internal chunk; their seconds give the progress. Until the first line (model load, Metal start) the stall threshold sits above the timeout (`max(4 × duration, 10 min)`), after it 180 s.
+- **Metal cache:** `GGML_METAL_PIPELINE_CACHE` points to `~/.therascript/cache/ggml-metal/<commit>` instead of `~/Library/Caches`.
+- **8-GB Macs:** `CRISPASR_COHERE_V2_BATCH=1` (0.4 GB less peak memory, same text and times). Provisional until measured on an 8-GB Mac; that run is still open, and v0.12.0 is not released without it.
+- **Language:** fixed `-l de`; Swiss German comes out as High German, as with Whisper.
+- **Filler words:** with crispasr the punctuation of a removed filler moves to the previous word, and the word after a removed sentence start is capitalised.
+- **Opt-in test:** `THERASCRIPT_CRISPASR_MODEL=<gguf> [THERASCRIPT_CRISPASR_SPEECH_WAV=<48-kHz wav>] npx vitest run src/main/ml/__tests__/crispasr.integration.test.ts` runs the real program (skipped in `npm test` and CI). `scripts/smoke-packaged.sh --asr-model-dir <dir>` (or `--require-asr` for `~/.therascript/models/asr`) adds the check `crispasr e2e`: model size and sha256 against the catalog, then the program without network on a short German recording made at run time with `say -v Anna` (not committed: macOS voices are licensed for personal, non-commercial content only) with the app's arguments, checked by the app's adapter (`scripts/lib/crispasr-smoke.ts`).
+
+### Whisper runtime (fallback, v0.12.x only)
+
+#### Invocation
+
+The subprocess is spawned via `nice -n 10` (QoS priority, NFR-23) with these arguments:
+
+| Flag | Purpose |
+|---|---|
+| `-m <path>` | Path to the GGML model file |
+| `-f <path>` | Input audio file (the 48-kHz 16-bit mono stitch) |
+| `-l de` | Language forced to German |
+| `-mc 0` | No text context across 30-s windows (ADR-006/007; Whisper only, crispasr has no such switch) |
+| `-pp` | Print progress to stderr |
+| `-ojf` | Output full JSON (word-level timestamps) to `<audioPath>.json` |
+| `-t <n>` | Thread count (`min(8, cpu count)`) |
+
+stdout is deliberately ignored (piped to `/dev/null`). whisper.cpp writes its JSON output to a file (`-ojf`), not stdout -- reading stdout would cause a deadlock when the pipe buffer fills.
+
+#### Swiss German handling
+
+The `-l de` flag forces Whisper to interpret all input as German; Swiss-German dialect comes out as standard German (Hochdeutsch). There is no separate Swiss-German language code.
+
+#### Output format
+
+whisper.cpp writes a JSON file with the structure:
+
+```json
+{
+  "transcription": [
+    {
+      "timestamps": { "from": "00:00:00,000", "to": "00:00:05,000" },
+      "offsets": { "from": 0, "to": 5000 },
+      "text": " Guten Tag, bitte nehmen Sie Platz.",
+      "tokens": [
+        { "text": " Guten", "id": 42, "p": 0.98, "offsets": { "from": 0, "to": 800 } },
+        { "text": " Tag", "id": 43, "p": 0.95, "offsets": { "from": 800, "to": 1200 } }
+      ]
+    }
+  ]
+}
+```
+
+#### Token processing
+
+After parsing the JSON, two Whisper-only steps run (`token-processing.ts`):
+
+1. **Filter special tokens** -- Removes whisper internal control tokens matching the pattern `[_..._]` (e.g., `[_BEG_]`, `[_TT_500]`, `[_EOT_]`, `[_SOT_]`, `[_NOSPEECH_]`).
+2. **Merge BPE sub-tokens** -- Whisper uses BPE tokenization where tokens starting with a space begin a new word and tokens without a leading space continue the previous word. This step reassembles sub-tokens into complete words with correct start/end timestamps (offsets converted from milliseconds to seconds).
+
+crispasr needs neither: its adapter reads `text` plus `words[].offsets` (see above).
+
+### Post-processing
+
+For both runtimes:
+
+1. **Remove filler words** (`filler-removal.ts`) -- Strips hesitation fillers: `äh`, `ähm`, `ah`, `ahm`, `uh`, `uhm`, `hm`, `hmm`, `mhm`, `mh` (and case variants). Per Decision #33, only pure filler sounds are removed; real filler words like "also" or "quasi" are kept.
+2. **Rebuild segments** (`filler-removal.ts`) -- Groups the cleaned words into sentence-level segments, splitting on `.`, `!`, or `?` punctuation.
+3. **Remap timestamps** (`timestamp-remap.ts`) -- From the stitched timeline back to the original recording via the StitchMap (ADR-007).
+
+### Saved output
+
+The result is written as a `TranscriptData` JSON file at `~/.therascript/transcripts/<sessionId>.json`. `metadata.model` is the id of the active ASR model (e.g. `cohere-transcribe-2`), also on the empty-speech path (no speech found: empty transcript, no ASR run):
+
+```typescript
+interface TranscriptData {
+  words: { text: string; start: number; end: number }[]
+  segments: { text: string; start: number; end: number }[]
+  metadata: { model: string; language: string; duration: number }
+}
+```
+
 ## Step 3: Alignment (Speaker Attribution)
 
 `AlignmentService` (`src/main/ml/AlignmentService.ts`) merges the transcript words with the speaker segments. This is a pure TypeScript computation -- no external process is spawned.
@@ -216,20 +232,29 @@ Both ASR and diarization use a dynamic timeout based on audio duration:
 
 | Step | Formula | Minimum |
 |---|---|---|
-| ASR (whisper) | 4x estimated audio duration | 60 seconds |
-| Diarization (pyannote) | 4x estimated audio duration | 120 seconds |
+| ASR (crispasr) | 4x duration of the stitched speech WAV | 600 seconds |
+| ASR (whisper) | 4x duration of the stitched speech WAV | 60 seconds |
+| Diarization (pyannote) | 4x estimated duration of the original recording | 600 seconds |
 
-Audio duration is estimated from the WAV file size: `(fileSize - 44) / (48000 * 2)` (48 kHz, 16-bit mono). On timeout, the process receives `SIGTERM`.
+Diarization estimates the duration from the size of the original recording: `(fileSize - 44) / (48000 * 2)` (48 kHz, 16-bit mono). ASR uses the length of the stitched WAV it actually gets (`stitchMap.stitchedDurationSec`, passed to `engine.timeoutMs`), independent of its sample rate. On timeout, the process receives `SIGTERM`, then `SIGKILL` after 5 s (`runSubprocess`).
 
 ### Failure modes
 
 | Failure | Behavior |
 |---|---|
-| Binary not found (whisper-cli or Python) | Task fails with descriptive error naming the missing binary and setup script |
-| Model file missing | Task fails with error indicating the expected model path |
+| Binary not found (crispasr, whisper-cli or Python) | Task fails with descriptive error naming the missing binary (crispasr: «crispasr nicht gefunden: <path>. Bitte prüfen Sie die Installation.») |
+| Model file missing | Task fails with «Transkriptions-Modell nicht gefunden: <path>. Bitte laden Sie das Modell herunter.» |
 | Audio file missing | Task fails before spawning the subprocess |
 | Process exits with non-zero code | Error lines from stderr are extracted (filtered for "error"/"failed" keywords) and included in the error message |
 | JSON output not produced (whisper) | Task fails with "whisper-cli hat keine JSON-Ausgabe erzeugt" |
+| crispasr exit 10/13 | «Das Transkriptions-Modell fehlt oder ist beschädigt. Bitte laden Sie es unter Einstellungen → Modelle neu herunter.» |
+| crispasr exit 2/20 | «Die Spracherkennung konnte die Audiodatei nicht lesen.» |
+| crispasr other exit code | «Die Spracherkennung ist mit Exit-Code N abgebrochen.» |
+| crispasr ended by SIGKILL | First `throwIfToolBlocked('asr')` (blocked by macOS → tool-blocked message); otherwise «Die Spracherkennung wurde vom System beendet, vermutlich wegen zu wenig Arbeitsspeicher.» Other signals: «Die Spracherkennung ist abgestürzt (SIGNAL).» |
+| crispasr exit 0 with `graph alloc failed` / `compute failed` | «Die Spracherkennung meldete einen Rechenfehler, vermutlich wegen zu wenig Grafikspeicher.» |
+| crispasr wrote no JSON / unreadable JSON | «Die Spracherkennung hat kein Ergebnis geschrieben.» / «Das Ergebnis der Spracherkennung konnte nicht gelesen werden.» |
+| crispasr JSON with unexpected shape or no `transcription[]` entry | «Die Ausgabe der Spracherkennung hat ein unerwartetes Format.» / «Die Spracherkennung hat kein Ergebnis geliefert.» |
+| crispasr: more than 2 % of the characters without word times | «Der Spracherkennung fehlen die Wort-Zeiten für N % des Texts.» |
 | Transcript has no words (alignment) | Task fails with "Transkript enthaelt keine Woerter" |
 | Missing transcript or diarization file (alignment) | Task fails with descriptive error before alignment begins |
 | ENOENT on pyannote spawn | Dev: suggests installing Python 3.10+; Production: reports binary not executable |
@@ -244,7 +269,9 @@ Each step reports progress back to the UI via the `onProgress` callback:
 
 ### ASR progress
 
-whisper.cpp emits progress lines to stderr in the format `whisper_print_progress_callback: progress = 42%`. The regex `/progress\s*=\s*(\d+)%/` extracts the percentage, which is divided by 100 and passed to `onProgress`.
+crispasr (default): with `CRISPASR_COHERE_V2_BENCH=1` the program writes one line per internal chunk to stderr; the summed seconds divided by the stitch duration give the progress, and every stderr line counts as a heartbeat for the watchdog.
+
+whisper.cpp (fallback) emits progress lines to stderr in the format `whisper_print_progress_callback: progress = 42%`. The regex `/progress\s*=\s*(\d+)%/` extracts the percentage, which is divided by 100 and passed to `onProgress`.
 
 ### Diarization progress
 
@@ -260,7 +287,7 @@ Progress is reported at fixed checkpoints: 10% (data loaded), 20% (files parsed)
 |---|---|
 | `src/main/ml/TranscriptionExecutor.ts` | ASR executor: stitching, runtime call, filler removal, timestamp remap |
 | `src/main/ml/asr/AsrEngine.ts` | Interface of an ASR runtime (`transcribe` → words on the stitched timeline) |
-| `src/main/ml/asr/WhisperCppEngine.ts` | whisper.cpp runtime: spawns whisper-cli, parses JSON output |
+| `src/main/ml/asr/WhisperCppEngine.ts` | whisper.cpp runtime (fallback, removed in the version after v0.12.x): spawns whisper-cli, parses JSON output |
 | `src/main/ml/asr/CrispAsrEngine.ts` | crispasr runtime (Cohere Transcribe 2): spawns crispasr, checks success, progress from BENCH lines |
 | `src/main/ml/asr/crispasr-args.ts` | crispasr argument list (never a download option) |
 | `src/main/ml/asr/crispasr-output.ts` | Zod schema and adapter for `crispasr -ojf` |
@@ -268,7 +295,7 @@ Progress is reported at fixed checkpoints: 10% (data loaded), 20% (files parsed)
 | `src/main/ml/asr/resolve-engine.ts` | Maps the catalog field `runtime` to an `AsrEngine`; throws for a runtime the app does not bundle |
 | `src/main/ml/PyannoteSidecar.ts` | Diarization executor: spawns Python sidecar, parses RTTM |
 | `src/main/ml/AlignmentService.ts` | Alignment executor: merges words + speakers, sentence correction |
-| `src/main/ml/token-processing.ts` | Whisper token filtering and BPE sub-token merging |
+| `src/main/ml/token-processing.ts` | Whisper token filtering and BPE sub-token merging (fallback runtime only) |
 | `src/main/ml/filler-removal.ts` | Filler word removal and segment rebuilding |
 | `src/main/ml/resolve-python.ts` | Python sidecar binary resolution (dev vs. production) |
 | `src/shared/types/Transcript.ts` | TranscriptData, TranscriptWord, TranscriptSegment types |

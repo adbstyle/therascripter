@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Baut das Programm `crispasr` (CrispASR, MIT) aus einem fest gepinnten Stand
-# als statisches, Homebrew-freies Binary für das App-Bundle. Es führt künftig
-# Cohere Transcribe 2 aus; die App ruft es in diesem Stand noch nicht auf.
+# als statisches, Homebrew-freies Binary für das App-Bundle. Es führt
+# Cohere Transcribe 2 aus, das Standardmodell der Spracherkennung (ADR-011).
 #
 # Ergebnis:
 #   resources/crispasr/bin/crispasr     statisch (nur /System und /usr/lib),
@@ -28,8 +28,8 @@
 #
 # Das Modell (~1.5 GB) kommt von R2; Pfad, URL und sha256 liest das Skript aus
 # src/shared/model-catalog.ts (Eintrag mit runtime 'crispasr'), wie
-# setup-llama.sh --model. Es lädt auch, solange der Eintrag `published: false`
-# trägt (die Datei liegt seit 2026-12-19 auf R2).
+# setup-llama.sh --model. Es ist das Standardmodell der Spracherkennung
+# (ADR-011); release.sh verlangt es auf dem Release-Mac (--model-only).
 #
 # Dauer: rund 7 min auf einem M5 Pro (Metal-Shader werden eingebettet).
 #

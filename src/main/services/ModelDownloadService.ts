@@ -9,7 +9,11 @@ import {
   getInstalledVersion,
   setInstalledVersion
 } from './InstalledVersionsStore'
-import { ASR_DEFAULT_GENERATION, ASR_DEFAULT_SWITCH } from '../../shared/constants/asr-default'
+import {
+  ASR_DEFAULT_GENERATION,
+  ASR_DEFAULT_SWITCH,
+  isAsrSwitchSource
+} from '../../shared/constants/asr-default'
 import {
   downloadFile,
   verifyFileSha256,
@@ -182,8 +186,20 @@ export function getModelsToLoadOnFirstLaunch(
   // Ohne gültiges aktives ASR-Modell (Slot leer oder ID nicht mehr im Katalog,
   // z. B. nach dem Ausmustern des einzigen installierten Modells) den Standard
   // laden — sonst hätte die App nach dem Ersteinrichtungs-Bildschirm gar keins.
+  //
+  // Ein Ausgangsmodell der ASR-Umstellung (Whisper), das nicht auf der Platte
+  // liegt (Modellordner weg), lädt die Ersteinrichtung nicht nach: sie lädt den
+  // neuen Standard, den der Slot danach ohnehin bekäme — sonst lüde sie Whisper
+  // (~0.57 GB) zusätzlich zu Cohere. Den Slot setzt danach der Reconciler.
+  const requestedAsr = activeAsrId ? getModelById(activeAsrId) : null
   const activeAsr =
-    (activeAsrId ? getModelById(activeAsrId) : null) ?? getModelById(REQUIRED_GROUP_DEFAULTS.asr)
+    requestedAsr &&
+    !(
+      isAsrSwitchSource(requestedAsr.id) &&
+      !existsSync(join(getModelsDir(), requestedAsr.checkPath))
+    )
+      ? requestedAsr
+      : getModelById(REQUIRED_GROUP_DEFAULTS.asr)
   if (activeAsr && activeAsr.group === 'asr' && !seen.has(activeAsr.id)) {
     seen.add(activeAsr.id)
     out.push(activeAsr)
@@ -636,7 +652,9 @@ export async function downloadSingleModel(id: string): Promise<void> {
   }
   if (def.isRequired) {
     throw new Error(
-      `Download: "${def.label}" ist ein Pflicht-Modell — wird über First-Launch geladen`
+      def.backgroundDownload === true
+        ? `Download: "${def.label}" lädt Therascript selbst im Hintergrund`
+        : `Download: "${def.label}" ist ein Pflicht-Modell — wird über First-Launch geladen`
     )
   }
   if (abortSignal && !abortSignal.aborted) {
@@ -881,7 +899,7 @@ const REQUIRED_GROUPS_FOR_RECONCILE: ReadonlySet<SlotModelGroup> = new Set([
  * weil ihr initialer aktiver Slot per Invariante `null` ist (siehe `defaultActiveModelFor`).
  */
 const REQUIRED_GROUP_DEFAULTS: Record<'asr' | 'diarization' | 'ner', string> = {
-  asr: 'whisper-large-v3-turbo',
+  asr: ASR_DEFAULT_SWITCH.to,
   diarization: 'pyannote-suite',
   ner: 'flair-ner-german-large'
 }
@@ -1055,7 +1073,7 @@ export type AsrDefaultSwitchResult =
   | 'done'
   /** Umgestellt, Hinweis `default-changed` geschrieben. */
   | 'switched'
-  /** Anderes Modell gewählt (Fine-Tune, zurückgewechselt): nur Zähler erhöht. */
+  /** Kein Ausgangsmodell im Slot (schon Cohere, leer): nur Zähler erhöht. */
   | 'kept'
   /** Aufnahme oder Verarbeitung läuft — später erneut. */
   | 'busy'
@@ -1065,8 +1083,8 @@ export type AsrDefaultSwitchResult =
 /**
  * Einmalige Umstellung auf den neuen ASR-Standard (`shared/constants/asr-default.ts`).
  *
- * Nur von `ASR_DEFAULT_SWITCH.from` aus: wer das Hochdeutsch-Fine-Tune gewählt
- * hat, bleibt darauf, und wer nach der Umstellung zurückwechselt, wird nie ein
+ * Nur von einem Modell in `ASR_DEFAULT_SWITCH.from` aus (beide Whisper-Modelle,
+ * ADR-011), und wer nach der Umstellung zurückwechselt, wird nie ein
  * zweites Mal umgestellt (der Zähler steht danach auf der Generation). Nur
  * wenn das neue Modell geprüft daliegt (`isModelVerified`) und weder Aufnahme
  * noch Verarbeitung läuft oder wartet — eine laufende Pipeline liest das aktive
@@ -1082,7 +1100,7 @@ export function applyAsrDefaultSwitch(opts: { isBusy: () => boolean }): AsrDefau
   if (generation >= ASR_DEFAULT_GENERATION) return 'done'
 
   const current = settings.get('activeModels').transcription
-  if (current !== ASR_DEFAULT_SWITCH.from) {
+  if (current === null || !isAsrSwitchSource(current)) {
     settings.set('asrDefaultGeneration', ASR_DEFAULT_GENERATION)
     console.log(`[asr-default] ${current ?? '<null>'} bleibt aktiv — keine Umstellung`)
     return 'kept'

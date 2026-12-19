@@ -69,9 +69,10 @@ describe('ModelDownloadService catalog helpers', () => {
     expect(asrs.every((m) => m.group === 'asr')).toBe(true)
   })
 
-  it('getRequiredModels returns pyannote-suite, flair and the search model', () => {
+  it('getRequiredModels returns Cohere, pyannote-suite, flair and the search model', () => {
     const required = getRequiredModels()
     expect(required.map((m) => m.id).sort()).toEqual([
+      'cohere-transcribe-2',
       'embeddinggemma-2-text',
       'flair-ner-german-large',
       'pyannote-suite'
@@ -85,9 +86,9 @@ describe('ModelDownloadService catalog helpers', () => {
   })
 
   it('getModelsToLoadOnFirstLaunch returns ASR + required models in pipeline order', () => {
-    const loaded = getModelsToLoadOnFirstLaunch('whisper-large-v3-turbo')
+    const loaded = getModelsToLoadOnFirstLaunch('cohere-transcribe-2')
     expect(loaded.map((m) => m.id)).toEqual([
-      'whisper-large-v3-turbo',
+      'cohere-transcribe-2',
       'pyannote-suite',
       'flair-ner-german-large',
       'embeddinggemma-2-text'
@@ -99,7 +100,7 @@ describe('ModelDownloadService catalog helpers', () => {
     // sonst endete der Ersteinrichtungs-Bildschirm ohne Transkriptions-Modell.
     for (const id of ['nonexistent', 'whisper-large-v3-turbo-swiss']) {
       expect(getModelsToLoadOnFirstLaunch(id).map((m) => m.id)).toEqual([
-        'whisper-large-v3-turbo',
+        'cohere-transcribe-2',
         'pyannote-suite',
         'flair-ner-german-large',
         'embeddinggemma-2-text'
@@ -109,7 +110,7 @@ describe('ModelDownloadService catalog helpers', () => {
 
   it('getModelsToLoadOnFirstLaunch loads the default ASR when no ASR slot is set', () => {
     expect(getModelsToLoadOnFirstLaunch(null).map((m) => m.id)).toEqual([
-      'whisper-large-v3-turbo',
+      'cohere-transcribe-2',
       'pyannote-suite',
       'flair-ner-german-large',
       'embeddinggemma-2-text'

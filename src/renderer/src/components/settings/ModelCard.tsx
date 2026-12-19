@@ -4,6 +4,7 @@ import type { ModelCatalogEntry } from '../../../../shared/validation/model-cata
 import { formatBytes } from '../../utils/formatBytes'
 import ModelStatusBadge, { deriveModelStatus } from './ModelStatusBadge'
 import { formatModelLanguage as formatLanguage } from '../../utils/modelLanguage'
+import { describeBackgroundModel } from '../../utils/backgroundModelStatus'
 
 interface Props {
   model: ModelCatalogEntry
@@ -64,9 +65,13 @@ export default function ModelCard({
     tone?: 'danger'
   }
 
+  // Lädt die App selbst im Hintergrund nach: kein Download-Knopf, nur der Zustand
+  const loadsInBackground = model.backgroundDownload === true && !model.isInstalled
+  const backgroundState = loadsInBackground ? model.backgroundState : undefined
+
   // Primary action — also fires on card click via stretched button.
   let primaryAction: IconAction | null = null
-  if (!downloading && !model.isInstalled) {
+  if (!downloading && !model.isInstalled && !loadsInBackground) {
     primaryAction = {
       id: 'download',
       Icon: Download,
@@ -93,7 +98,7 @@ export default function ModelCard({
       label: 'Download abbrechen',
       handler: onCancelDownload
     })
-  } else if (model.isInstalled && !model.isActive && deletable) {
+  } else if (model.isInstalled && !model.isActive && deletable && !model.isRequired) {
     secondaryActions.push({
       id: 'delete',
       Icon: Trash2,
@@ -151,7 +156,7 @@ export default function ModelCard({
                 <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               </a>
             )}
-            <ModelStatusBadge status={deriveModelStatus(model)} />
+            <ModelStatusBadge status={deriveModelStatus({ ...model, backgroundState })} />
           </div>
 
           {showChips && (
@@ -192,6 +197,31 @@ export default function ModelCard({
           </div>
         )}
       </div>
+
+      {loadsInBackground && (
+        <div className="mt-3">
+          {backgroundState?.status === 'downloading' && (
+            <div
+              className="h-1 w-full overflow-hidden rounded-full bg-surface-2"
+              role="progressbar"
+              aria-label={`${model.label} wird geladen`}
+              aria-valuenow={backgroundState.progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="h-full bg-primary transition-all"
+                style={{ width: `${backgroundState.progress}%` }}
+              />
+            </div>
+          )}
+          <p className="mt-1 text-xs text-text-tertiary">
+            {backgroundState
+              ? describeBackgroundModel(backgroundState)
+              : 'Therascript lädt das Modell im Hintergrund.'}
+          </p>
+        </div>
+      )}
 
       {downloading && progress !== undefined && (
         <div className="mt-3">

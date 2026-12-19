@@ -174,6 +174,8 @@ describe('retireObsoleteModels', () => {
   const SWISS = '/tmp/therascript-test/models/asr/ggml-large-v3-turbo-swiss-q5_0.bin'
   const DEFAULT_ASR = '/tmp/therascript-test/models/asr/ggml-large-v3-turbo-q5_0.bin'
   const GERMAN_ASR = '/tmp/therascript-test/models/asr/ggml-large-v3-turbo-german-q5_0.bin'
+  // Standard seit ADR-011
+  const COHERE_ASR = '/tmp/therascript-test/models/asr/cohere-transcribe-2-q5_k-v1.gguf'
   const withSwissActive = (): FakeStoreState => {
     const s = state(null)
     return {
@@ -234,17 +236,17 @@ describe('retireObsoleteModels', () => {
     // Boot: kein ASR-Modell → Ersteinrichtung nötig, sie lädt den Standard.
     expect(storeState.activeModels.transcription).toBeNull()
     expect(checkRequiredAndActiveExist(null, 'pyannote-suite')).toBe(false)
-    expect(getModelsToLoadOnFirstLaunch(null).map((m) => m.id)).toContain('whisper-large-v3-turbo')
+    expect(getModelsToLoadOnFirstLaunch(null).map((m) => m.id)).toContain('cohere-transcribe-2')
 
     // Nach dem Download (startModelDownload ruft den Reconciler erneut):
-    files.add(DEFAULT_ASR)
+    files.add(COHERE_ASR)
     reconcileActiveModels()
 
-    expect(storeState.activeModels.transcription).toBe('whisper-large-v3-turbo')
+    expect(storeState.activeModels.transcription).toBe('cohere-transcribe-2')
     expect(storeState.reconcileEvents).toEqual([
       expect.objectContaining({
         fromModelId: 'whisper-large-v3-turbo-swiss',
-        toModelId: 'whisper-large-v3-turbo',
+        toModelId: 'cohere-transcribe-2',
         reason: 'model-retired',
         status: 'pending'
       })
@@ -252,12 +254,12 @@ describe('retireObsoleteModels', () => {
   })
 
   it('does not treat an unknown active ASR id as ready while the default is missing', () => {
-    files.delete(DEFAULT_ASR)
+    files.delete(COHERE_ASR)
     expect(checkRequiredAndActiveExist('whisper-large-v3-turbo-swiss', 'pyannote-suite')).toBe(
       false
     )
 
-    files.add(DEFAULT_ASR)
+    files.add(COHERE_ASR)
     expect(checkRequiredAndActiveExist('whisper-large-v3-turbo-swiss', 'pyannote-suite')).toBe(true)
   })
 })

@@ -1,10 +1,18 @@
 import Store from 'electron-store'
-import { ASR_DEFAULT_GENERATION, ASR_DEFAULT_SWITCH } from '../../shared/constants/asr-default'
+import {
+  ASR_DEFAULT_GENERATION,
+  ASR_DEFAULT_SWITCH,
+  isAsrSwitchSource
+} from '../../shared/constants/asr-default'
 import type { ThemePreference, ViewMode } from '../../shared/types'
 import type { InstalledModelVersion } from '../../shared/types/ModelUpdate'
 import type { PersistedUpdate } from './AppUpdateService'
 import type { ReconcileEvent } from '../../shared/types/ReconcileEvent'
-import { getModelDefinitions, defaultActiveModelFor } from './ModelDownloadService'
+import {
+  getModelDefinitions,
+  defaultActiveModelFor,
+  isModelInstalled
+} from './ModelDownloadService'
 import {
   DIARIZATION_PIPELINES,
   DEFAULT_DIARIZATION_PIPELINE,
@@ -67,7 +75,8 @@ export interface AppSettings {
 
 const defaults: AppSettings = {
   activeModels: {
-    transcription: 'whisper-large-v3-turbo',
+    // ADR-011: Cohere Transcribe 2 (= ASR_DEFAULT_SWITCH.to)
+    transcription: 'cohere-transcribe-2',
     diarization: 'pyannote-suite',
     diarizationPipeline: DEFAULT_DIARIZATION_PIPELINE,
     ner: 'flair-ner-german-large',
@@ -239,14 +248,27 @@ export function initSettings(): Store<AppSettings> {
   // Umstellung des ASR-Standards: Bestandsnutzer starten bei 0 — die
   // Umstellung läuft einmal, sobald das neue Modell da ist. Neuinstallationen
   // starten auf dem aktuellen Stand (kein Hinweis, sie bekommen den Standard
-  // direkt). Als Bestand zählt auch eine abgebrochene Ersteinrichtung einer
-  // älteren Version: electron-store hat deren Standard (Whisper) schon beim
+  // direkt). Eine abgebrochene Ersteinrichtung einer älteren Version zählt als
+  // Neuinstallation: electron-store hat deren Standard (Whisper) schon beim
   // ersten Start in den Slot geschrieben, und der Standard im Code erreicht
-  // einen bestehenden Store nie.
+  // einen bestehenden Store nie — ohne Korrektur lüde die Ersteinrichtung
+  // Whisper UND das neue Pflichtmodell.
+  // Bestand heisst auch: das Whisper im Slot liegt auf der Platte, obwohl
+  // `modelsDownloaded` fehlt (Einstellungen weg, Modellordner noch da — die
+  // alte Version öffnete dann ohne Ersteinrichtung). Ein Umschreiben auf
+  // Cohere sperrte diese Installation hinter dem Ersteinrichtungs-Bildschirm
+  // aus, bis 1.5 GB geladen sind (ADR-011: kein Aussperren).
   if (store.get('asrDefaultGeneration') === undefined) {
+    const activeModels = store.get('activeModels')
+    const slotted = activeModels?.transcription
     const existing =
       store.get('modelsDownloaded') === true ||
-      store.get('activeModels')?.transcription === ASR_DEFAULT_SWITCH.from
+      (isAsrSwitchSource(slotted) && slotted != null && isModelInstalled(slotted))
+    if (!existing) {
+      if (isAsrSwitchSource(slotted)) {
+        store.set('activeModels', { ...activeModels, transcription: ASR_DEFAULT_SWITCH.to })
+      }
+    }
     store.set('asrDefaultGeneration', existing ? 0 : ASR_DEFAULT_GENERATION)
   }
 

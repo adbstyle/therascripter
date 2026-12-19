@@ -85,6 +85,13 @@ Vorbedingung: Der Release-Mac braucht das Suchmodell unter
 model.safetensors). Das Skript prüft es vor Bump und Build und nennt bei
 Fehlen den Weg; der Smoke-Schritt läuft mit --require-search. Diese
 Vorbedingung ist nicht übersteuerbar.
+
+Vorbedingung: Der Release-Mac braucht unter ~/.therascript/models/asr/ das
+Standardmodell der Spracherkennung (Cohere Transcribe 2, Grösse und sha256
+gleich dem Katalog; scripts/setup-crispasr.sh --model-only) und die Datei des
+bisherigen Standards ggml-large-v3-turbo-q5_0.bin (die Release-Prüfung setzt
+sie in den Seed der Vorversion und prüft die einmalige Umstellung). Der
+Smoke-Schritt läuft mit --require-asr. Nicht übersteuerbar.
 EOF
 }
 
@@ -186,6 +193,32 @@ if [ ! -f "$SEARCH_DIR/READY" ] || [ ! -f "$SEARCH_DIR/model.safetensors" ]; the
   echo "     shasum -a 256 /tmp/embeddinggemma-2-text-v1.tar.gz   # Soll: sha256 des Eintrags embeddinggemma-2-text in src/shared/model-catalog.ts"
   echo "     mkdir -p \"$SEARCH_DIR\" && tar -xzf /tmp/embeddinggemma-2-text-v1.tar.gz -C \"$SEARCH_DIR\""
   echo "   Weg 2: die App mit dem neuen Katalog starten (ModelProvisioner lädt es im Hintergrund)."
+  exit 1
+fi
+
+# Standardmodell der Spracherkennung (Cohere, smoke-packaged.sh --require-asr)
+# und der bisherige Standard (Whisper, für den Seed der Vorversion der
+# Release-Prüfung): vor Bump und Build. Prüfsumme gegen den Katalog — eine
+# abweichende Datei liesse den Smoke grün, das Update aber bei allen scheitern.
+# Nur lesend.
+ASR_DIR="$HOME/.therascript/models/asr"
+read -r ASR_NAME ASR_SHA ASR_SIZE < <(cd "$ROOT_DIR" && npx --no-install tsx scripts/lib/crispasr-smoke.ts info)
+if [ -z "${ASR_NAME:-}" ] || [ ! -f "$ASR_DIR/$ASR_NAME" ]; then
+  echo "❌ Standardmodell der Spracherkennung fehlt: $ASR_DIR/${ASR_NAME:-<unbekannt>}"
+  echo "   Laden (Pfad, URL und sha256 aus dem Katalog): scripts/setup-crispasr.sh --model-only"
+  exit 1
+fi
+if [ "$(stat -f%z "$ASR_DIR/$ASR_NAME")" != "$ASR_SIZE" ] \
+  || [ "$(shasum -a 256 "$ASR_DIR/$ASR_NAME" | cut -d' ' -f1)" != "$ASR_SHA" ]; then
+  echo "❌ $ASR_DIR/$ASR_NAME passt nicht zum Katalog (Grösse oder sha256)."
+  echo "   Neu laden: rm \"$ASR_DIR/$ASR_NAME\" && scripts/setup-crispasr.sh --model-only"
+  exit 1
+fi
+WHISPER_SEED_FILE="$ASR_DIR/ggml-large-v3-turbo-q5_0.bin"
+if [ ! -f "$WHISPER_SEED_FILE" ]; then
+  echo "❌ Bisheriger Standard fehlt: $WHISPER_SEED_FILE"
+  echo "   Die Release-Prüfung setzt ihn in den Seed der Vorversion (einmalige Umstellung)."
+  echo "   Laden: scripts/setup-whisper.sh --model"
   exit 1
 fi
 
@@ -329,7 +362,7 @@ echo "  DMG: $DMG_PATH"
 
 echo ""
 echo "→ Verifiziere Bundles + Runtime-Smoke …"
-if ! "$ROOT_DIR/scripts/verify-bundles.sh" --app "$ROOT_DIR/dist/mac-arm64/Therascript.app" --smoke --require-search; then
+if ! "$ROOT_DIR/scripts/verify-bundles.sh" --app "$ROOT_DIR/dist/mac-arm64/Therascript.app" --smoke --require-search --require-asr; then
   echo ""
   echo "❌ Verifikation fehlgeschlagen — Release abgebrochen."
   echo "   Nichts wurde gepusht. Fix committen (Version-Commit ggf. amenden) und erneut starten."

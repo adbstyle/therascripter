@@ -34,7 +34,7 @@ The selected option is highlighted with a primary-colored border and background.
 
 ### Modelle (Models)
 
-Placeholder tab — not yet implemented. Displays the text "Modell-Verwaltung — noch nicht implementiert" centered in the content area.
+Renders `ModelsSettings.tsx`: one section per model group with a card per model (install, activate, delete, download progress), the search model card (`SearchModelCard.tsx`) and, above them, the `ReconcileEventsBanner` for model changes the app made on its own — among them the `default-changed` notice after the one-time switch to Cohere Transcribe 2. Required models cannot be deleted. A model the app loads in the background (`backgroundDownload`) has no download button; its card shows the loader's state instead. Details: [model-management.md](model-management.md) «Settings → Models».
 
 ### Über (About)
 
@@ -49,7 +49,7 @@ Renders the `<AboutPage />` component. Sections displayed top to bottom:
 7. **System info** — macOS version, chip, RAM (GB), FileVault status (active / not active / unknown).
 8. **Copy notice** (Issue #203) — Info box «Kopieren»: copying always yields the chosen view (pseudonymized: pseudonymized items as placeholders like `[PERSON 1]`, anything the pseudonymization missed stays; Klartext: the originals in place of the placeholders), and copied text leaves the app via the Mac's clipboard (other apps, Universal Clipboard). Same core statements as README («Kopieren und Zwischenablage»), website FAQ `#faq-kopieren` and `impressum.html#app-datenschutz` — keep them in sync.
 9. **Data retention notice** — Info box «Daten»: the text of sessions and PDF documents stays until the user deletes it; recordings and original PDFs are deleted 24 hours after successful processing and kept until deleted if processing failed; content with a retention obligation belongs in the practice's legally authoritative software (#202). Same core statements as README, website (`#datenschutz`, FAQ «Wie lange bewahrt TheraScript meine Sitzungen auf?») and `impressum.html#app-datenschutz` — keep them in sync.
-10. **Acknowledgments** — Lists key open-source dependencies: Whisper.cpp, pyannote.audio, flair, TipTap, Electron, pdfjs-dist, better-sqlite3.
+10. **Acknowledgments** — Lists key open-source dependencies (`SOFTWARE_ACKNOWLEDGMENTS` in `src/renderer/src/constants/acknowledgments.ts`: whisper.cpp, CrispASR, pyannote.audio, flair, llama.cpp, Python, TipTap, Electron, pdfjs-dist, better-sqlite3 and more) and the distributed models (`DISTRIBUTED_MODEL_ACKNOWLEDGMENTS`, among them Cohere Transcribe 2, both Whisper models, the pyannote models, flair NER, EmbeddingGemma 2 and Gemma 4 E2B).
 11. **Uninstall** — "Therascript vollständig entfernen" button shows a `ConfirmDialog` listing what will be deleted (ML models, sessions, audio files, blocklist, settings). On confirm, calls `window.api.system.uninstall()`.
 
 The about info is fetched once on mount via `window.api.system.aboutInfo()` which returns an `AboutInfo` object containing `version`, `dataDir`, `storageModelsBytes`, `storageSessionsBytes`, `osVersion`, `chip`, `totalMemoryGB`, and `fileVaultActive`.
@@ -90,8 +90,8 @@ All settings are persisted via `electron-store` in `SettingsService.ts`. The sto
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `activeModels.transcription` | `string` | `'whisper-large-v3-turbo'` | Active ASR model identifier |
-| `activeModels.diarization` | `string` | `'pyannote-community-1'` | Active diarization model identifier |
+| `activeModels.transcription` | `string` | `'cohere-transcribe-2'` | Active ASR model identifier (ADR-011; until v0.11.x `'whisper-large-v3-turbo'`). Existing installs keep their stored value until the one-time switch, see `asrDefaultGeneration` |
+| `activeModels.diarization` | `string` | `'pyannote-suite'` | Active diarization model identifier |
 | `activeModels.ner` | `string` | `'flair-ner-german-large'` | Active NER model identifier |
 | `activeModels.ocr` | `string` | `'apple-vision'` | Active OCR model identifier |
 | `firstLaunchDone` | `boolean` | `false` | Whether first-launch flow has completed |
@@ -103,6 +103,7 @@ All settings are persisted via `electron-store` in `SettingsService.ts`. The sto
 | `autoUpdate` | `boolean` | `true` | Automatic updates of app and models (#165, #167) |
 | `appUpdate` | `PersistedUpdate \| null` | `null` | Selected update (app part, models, install journal) — see model-management.md |
 | `startHiddenAfterUpdate` | `boolean` | `false` | Relaunch after an update with a hidden window (#164) |
+| `asrDefaultGeneration` | `number` | none (on purpose) | Up to which generation the one-time switch of the ASR default is done; set once at start (existing install 0, new install current), see model-management.md «Background download of a new ASR default» |
 
 ## Key Source Files
 

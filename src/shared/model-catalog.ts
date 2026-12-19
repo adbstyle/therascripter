@@ -147,7 +147,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     runtime: 'whisper-cpp',
     isRequired: false,
     description:
-      'Unterstützt alle Sprachen (Deutsch, Englisch, Französisch, Italienisch, …). Empfohlen als Standardmodell oder wenn Aufnahmen mehrsprachig geführt werden.',
+      'Bisheriges Standardmodell, unterstützt alle Sprachen (Deutsch, Englisch, Französisch, Italienisch, …). Bleibt für eine Version als Ausweichmöglichkeit erhalten und wird danach entfernt.',
     languages: ['multi'],
     accuracyScore: 0.8,
     speedScore: 0.9,
@@ -165,7 +165,7 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     runtime: 'whisper-cpp',
     isRequired: false,
     description:
-      'Auf Hochdeutsch optimiert (Basis: primeline/whisper-large-v3-turbo-german). Präziser bei Standarddeutsch als das multilinguale Modell. Nicht geeignet für starke Schweizerdeutsch-Mundart oder andere Sprachen.',
+      'Auf Hochdeutsch optimiert (Basis: primeline/whisper-large-v3-turbo-german). Präziser bei Standarddeutsch als das multilinguale Whisper-Modell. Nicht geeignet für starke Schweizerdeutsch-Mundart oder andere Sprachen. Wird mit einer der nächsten Versionen entfernt.',
     languages: ['de'],
     accuracyScore: 0.87,
     speedScore: 0.9,
@@ -179,8 +179,10 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     // gemessene Artefakt. Der Dateiname trägt die Version: ein anderes Artefakt
     // bekommt neue ID und neuen Namen, nie ein R2-Overwrite.
     // Liegt seit 2026-12-19 auf R2; Grösse und sha256 sind gegen das
-    // HOCHGELADENE Objekt geprüft (model-hash-sync gotcha). `published: false`,
-    // bis eine App-Version das Modell anbietet.
+    // HOCHGELADENE Objekt geprüft (model-hash-sync gotcha). Pflicht und
+    // Standard (ADR-011); Bestandsnutzer mit installiertem Whisper lädt der
+    // Nachlader im Hintergrund (`backgroundDownload`), danach stellt
+    // `applyAsrDefaultSwitch` einmal um.
     id: 'cohere-transcribe-2',
     label: 'Cohere Transcribe 2',
     url: `${R2_CDN}/cohere-transcribe-2-q5_k-v1.gguf`,
@@ -190,9 +192,8 @@ export const MODEL_DEFINITIONS: ModelDefinition[] = [
     sha256: 'f13ebce25f139a2cff7055b185a54238bc63f47f849ca41cedc5592a9761bb41',
     group: 'asr',
     runtime: 'crispasr',
-    isRequired: false,
+    isRequired: true,
     backgroundDownload: true,
-    published: false,
     description:
       'Spracherkennung von Cohere für Deutsch und Schweizerdeutsch, mit Wort-Zeitstempeln aus dem Modell selbst. Läuft lokal auf der Apple-Silicon-GPU.',
     languages: ['de'],

@@ -6,9 +6,11 @@
 **Revidiert:** 2026-04-28 — Hard-Reject + manueller Retry verworfen, Pipeline läuft jetzt immer durch und zeigt nur eine nicht-blockierende Quality-Warning (Folge-PR `fix/68-quality-warning-no-rejection`).
 **Revidiert:** 2026-04-28 — CLI-Flag von `-nc` auf `-mc 0` korrigiert. Das ursprünglich dokumentierte `--no-context` / `-nc` wurde von whisper.cpp upstream entfernt; aktuelle Versionen erkennen es nicht mehr und exit'en mit `error: unknown argument: -nc` (aber Exit Code 0 — siehe Folge-PR).
 **Superseded:** 2026-04-29 — Pipeline-Inversion (ADR-007 / Issue #78) löst das Problem strukturell: Whisper sieht nach der Inversion gar keine Stille mehr (nur Pyannote-Speech-Segmente) und kann darauf keine Halluzinationen mehr produzieren. Layered-Detector (`whisper-quality.ts`, `QualityWarningBanner`, `quality_flag`-Spalte) entfernt; `-mc 0` bleibt als Defense-in-Depth.
+**Nachtrag 2026-12 (ADR-011):** `-mc 0` gilt nur noch für die Whisper-Laufzeit (`WhisperCppEngine`, Rückweg in v0.12.x). crispasr/Cohere hat keinen entsprechenden Schalter; Schutz vor Stille-Halluzinationen bleibt das Stitching nach ADR-007. Mit der Entfernung von Whisper entfällt `-mc 0` ganz.
 
 > **2026-04-29 — Hinweis:** Diese Entscheidung wurde durch ADR-007 (Pipeline-Inversion) abgelöst.
-> `-mc 0` bleibt als Defense-in-Depth aktiv, der Output-Detector (`computeRepetitionRatio`,
+> `-mc 0` bleibt als Defense-in-Depth aktiv, solange ein Whisper-Modell aktiv ist (nicht für den
+> Standard Cohere Transcribe 2 über crispasr, ADR-011), der Output-Detector (`computeRepetitionRatio`,
 > `quality_flag`-Spalte, `QualityWarningBanner`) wurde entfernt — die strukturelle
 > Lösung der Inversion macht ihn überflüssig.
 
@@ -65,7 +67,7 @@ VAD (`--vad`) wird **nicht** in dieser Iteration aktiviert. VAD trimmt Stille; i
 - **Repetition-Detection kann False-Positives erzeugen** bei legitimen Wiederholungen (Mantra-artige Phrasen in CBT, "Ja, ja, ja"-Reflektionen). Schwellwerte müssen empirisch getunt werden — Initial-Wert konservativ (0.3 / 0.7), Follow-up-Tuning anhand realer Sessions.
 - **Migration-Pfad nötig.** Bestehende Sessions auf Repetition-Ratio scannen; Userinnen müssen über betroffene Sessions informiert und ein Re-Run-Pfad angeboten werden (eigenes Issue, nicht Scope dieses ADR).
 - **Regression-Test-Asset offen.** Ein scriptbares langes WAV mit Trailing-Silence in `tests/fixtures/` wäre wünschenswert, um End-to-End zu verifizieren, dass `qualityFlag` korrekt persistiert wird. Da die Pipeline in der revidierten Variante nie hart abbricht, ist die Coverage-Lücke nicht mehr Pipeline-blockierend — bleibt offen für ADR-007 oder einen gezielten Folge-PR.
-- **Plugin-Architektur (NFR-9/10) bleibt unberührt.** `-mc 0` ist ein generischer whisper.cpp-Flag; die Output-Detection ist modell-agnostisch und gilt auch für zukünftige ASR-Plugins (mlx-whisper etc.).
+- **Plugin-Architektur (NFR-9/10) bleibt unberührt.** `-mc 0` ist ein generischer whisper.cpp-Flag; die Output-Detection ist modell-agnostisch und gilt auch für zukünftige ASR-Plugins (mlx-whisper etc.). *Nachtrag 2026-12:* Die erste Laufzeit ohne Whisper (crispasr, ADR-011) hat kein Gegenstück zu `-mc 0`.
 - **Telemetry-Datenpunkt.** Logging der Repetition-Ratio pro Session schafft eine Baseline für zukünftige ASR-Modell-Vergleiche (NFR-9).
 - **Kein eigener Retry-Mechanismus für quality-flagged Sessions.** Wir hatten in der ersten Implementierung einen separaten `transcription_quality_failed`-Status mit gated Retry-Button vorgesehen. Verworfen, weil:
   1. Auf gleicher Pipeline-Version ist der Retry deterministisch — gleiche Eingabe, gleicher Loop, gleiches Resultat. Zero Mehrwert.

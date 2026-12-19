@@ -29,10 +29,10 @@ Die App lädt alle Modelle vom R2-CDN `https://pub-f6971d643e3a464ba6977c0816c43
 
 | Modell | R2-Datei | Lizenz | Weitergabe über R2 | Einsatz in Therapiepraxen | Versionen |
 | --- | --- | --- | --- | --- | --- |
-| Whisper Large V3 Turbo | `whisper-ggml-large-v3-turbo-q5_0.bin` | MIT | zulässig unter Bedingungen | zulässig | v0.8.13, main |
-| Whisper Large V3 Turbo (German) | `whisper-ggml-large-v3-turbo-german-q5_0.bin` | Apache-2.0 | zulässig unter Bedingungen | zulässig | v0.8.13, main |
+| Whisper Large V3 Turbo | `whisper-ggml-large-v3-turbo-q5_0.bin` | MIT | zulässig unter Bedingungen | zulässig | v0.8.13, main (ab v0.12.0 nur noch wählbar, Entfernung geplant) |
+| Whisper Large V3 Turbo (German) | `whisper-ggml-large-v3-turbo-german-q5_0.bin` | Apache-2.0 | zulässig unter Bedingungen | zulässig | v0.8.13, main (Entfernung geplant) |
 | Whisper Large V3 Turbo (Swiss-German) | `whisper-ggml-large-v3-turbo-swiss-q5_0.bin` | **CC-BY-NC-4.0** | zulässig unter Bedingungen | **nicht zulässig** | bis v0.10.0, **entfernt** in v0.10.1 (#185) |
-| Cohere Transcribe 2 (Q5_K, GGUF) | `cohere-transcribe-2-q5_k-v1.gguf` | Apache-2.0 | zulässig unter Bedingungen | zulässig | im Katalog mit `published: false`, noch auf keiner Version im Einsatz |
+| Cohere Transcribe 2 (Q5_K, GGUF) | `cohere-transcribe-2-q5_k-v1.gguf` | Apache-2.0 | zulässig unter Bedingungen | zulässig | ab v0.12.0 (Standardmodell, Pflicht) |
 | pyannote speaker-diarization-3.1 | `pyannote-suite.tar.gz` | MIT | zulässig unter Bedingungen | zulässig | v0.8.13, main |
 | pyannote speaker-diarization-community-1 | `pyannote-suite.tar.gz` | CC-BY-4.0 | zulässig unter Bedingungen | zulässig | v0.8.13, main |
 | pyannote segmentation-3.0 | `pyannote-suite.tar.gz` | MIT | zulässig unter Bedingungen | zulässig | v0.8.13, main |
@@ -96,7 +96,7 @@ Die App lädt alle Modelle vom R2-CDN `https://pub-f6971d643e3a464ba6977c0816c43
 - **Geforderte Namensnennung:** Kopie der Apache-2.0-Lizenz (Abschnitt 4(a)). Die Seite «Über» der App zeigt das Modell mit Herkunft und dem vollständigen Lizenztext (`src/renderer/src/constants/acknowledgments.ts`). Die R2-Datei selbst liegt ohne Lizenztext.
 - **Weitergabe über eigenes Hosting:** zulässig unter Bedingungen (Lizenzkopie, in der App erfüllt).
 - **Einsatz in Therapiepraxen:** zulässig (keine Einsatzbeschränkung).
-- **Ausgeliefert in:** noch nicht. Im Katalog mit `published: false`; soll Whisper als Standard der Spracherkennung ablösen und läuft mit CrispASR.
+- **Ausgeliefert in:** ab v0.12.0, Standardmodell der Spracherkennung (Pflicht), läuft mit CrispASR.
 
 ### pyannote speaker-diarization-3.1
 
@@ -235,7 +235,7 @@ Laut `electron-builder.yml` enthält `Therascript.app` Folgendes:
 - **`app.asar`:** gebündelter Code (`out/`) und die Produktions-`node_modules`.
 - **`whisper/`:** whisper.cpp mit libggml.
 - **`llama/`:** llama.cpp mit ggml-Plugins, OpenSSL und libomp.
-- **`crispasr/`:** CrispASR als ein statisches Programm (`bin/crispasr`), dazu `BUILD_INFO` und `LICENSES.txt` mit den Lizenztexten aller eingebauten Bibliotheken. Aus dem Quelltext gebaut (`scripts/setup-crispasr.sh`); die App ruft es noch nicht auf.
+- **`crispasr/`:** CrispASR als ein statisches Programm (`bin/crispasr`), dazu `BUILD_INFO` und `LICENSES.txt` mit den Lizenztexten aller eingebauten Bibliotheken. Aus dem Quelltext gebaut (`scripts/setup-crispasr.sh`); führt das Standardmodell der Spracherkennung aus.
 - **`bin/vision-ocr`:** eigener Swift-Code.
 - **`icons/`:** eigene Icons.
 - **`ml_sidecar/`:** Python-Standalone und eigene Skripte.

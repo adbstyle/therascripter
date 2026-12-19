@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Lädt drei SRF-«Input»-Folgen als realistische Test-Audios (Schweizer Hochdeutsch,
-# mehrere Sprecher, 28–45 min) nach tests/fixtures/podcast-audio/ und legt neben
+# Lädt drei SRF-«Input»-Folgen als realistische Test-Audios (Schweizerdeutsch,
+# Mundart, mehrere Sprecher, 28–45 min) nach tests/fixtures/podcast-audio/ und legt neben
 # jedes MP3 eine WAV im Aufnahmeformat der App (48 kHz, mono, 16-bit PCM).
 # Gitignored: urheberrechtlich geschützt (SRF), MP3 + WAV ~680 MB — nie committen.
 #

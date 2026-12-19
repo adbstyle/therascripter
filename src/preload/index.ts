@@ -17,6 +17,7 @@ import {
   QueuePositionsDataSchema
 } from '../shared/validation/task-schemas'
 import type { AppUpdateState } from '../shared/types/AppUpdate'
+import type { BackgroundModelStatePayload } from '../shared/types/IpcApi'
 import type {
   SlotModelGroup,
   DiarizationPipeline
@@ -194,6 +195,14 @@ const api: IpcApi = {
       ipcRenderer.on('modelCatalog:changed', handler)
       return () => {
         ipcRenderer.removeListener('modelCatalog:changed', handler)
+      }
+    },
+    onBackgroundState: (callback) => {
+      const handler = (_event: unknown, payload: BackgroundModelStatePayload): void =>
+        callback(payload)
+      ipcRenderer.on('modelCatalog:backgroundState', handler)
+      return () => {
+        ipcRenderer.removeListener('modelCatalog:backgroundState', handler)
       }
     }
   },
