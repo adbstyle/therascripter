@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ClipboardCopy, FileText, Mic, PanelRight, Trash2 } from 'lucide-react'
+import { ClipboardCopy, FileDown, FileText, Mic, PanelRight, Trash2 } from 'lucide-react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import { EditorState, NodeSelection } from '@tiptap/pm/state'
 import type { EditorProps } from '@tiptap/pm/view'
@@ -40,6 +40,11 @@ import {
   reconcileEntityMapWithDoc
 } from '../utils/editorCommands'
 import { serializeDocument } from '../../../shared/utils/serializeDocument'
+import {
+  buildSessionMarkdown,
+  sessionMarkdownFileName
+} from '../../../shared/utils/sessionMarkdown'
+import { importDayIso } from '../utils/sessionDates'
 import { formatPlaceholderToken } from '../../../shared/utils/formatPlaceholderToken'
 import { serializeClipboardText } from '../utils/clipboardText'
 import { useAnonymizationOverview } from '../hooks/useAnonymizationOverview'
@@ -754,6 +759,63 @@ function ReviewEditor({
     }
   }, [editor, sessionType, toast])
 
+  /**
+   * #246 — die Sitzung als Markdown-Datei in die Zwischenablage, in der gewählten
+   * Ansicht. Zusammenfassung und Dossiers werden beim Klick frisch gelesen
+   * (die Zusammenfassung kann nach dem Öffnen nachkommen).
+   */
+  const handleExportMarkdownFile = useCallback(async () => {
+    if (!editor) return
+    const mode = getViewMode()
+    const plain = mode === 'plain'
+    try {
+      const [summary, refs] = await Promise.all([
+        window.api.summary.get(sessionId),
+        window.api.dossiers.listForSession(sessionId)
+      ])
+      const dossiersFull = (
+        await Promise.all(refs.map((ref) => window.api.dossiers.get(ref.id)))
+      ).filter((d) => d !== null)
+      const title = plain
+        ? resolvePlaceholders(sessionTitle, entityMap, titleSnapshot)
+        : sessionTitle
+      const summaryText =
+        summary && summary.text
+          ? plain
+            ? resolvePlaceholders(summary.text, entityMap, summary.textSnapshot)
+            : summary.text
+          : null
+      const day = sessionType === 'pdf' && documentDate ? documentDate : importDayIso(createdAt)
+      const markdown = buildSessionMarkdown({
+        title,
+        sessionType,
+        day,
+        viewMode: mode,
+        summary: summaryText,
+        transcript: editor.getJSON(),
+        dossiers: dossiersFull
+      })
+      await window.api.review.exportMarkdownFile(
+        sessionId,
+        sessionMarkdownFileName(title),
+        markdown
+      )
+      toast.success('Datei in Zwischenablage kopiert')
+    } catch {
+      toast.error('Kopieren fehlgeschlagen')
+    }
+  }, [
+    editor,
+    sessionId,
+    sessionTitle,
+    titleSnapshot,
+    entityMap,
+    sessionType,
+    documentDate,
+    createdAt,
+    toast
+  ])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -960,6 +1022,15 @@ function ReviewEditor({
   // is unchanged since the title was written (AK 4, AK 5) — against the live
   // EntityMap, so an unsaved chip change counts immediately.
   const copyLabel = isPlain ? 'Klartext kopieren' : 'Pseudonymisiert kopieren'
+  const copyDetail = isPlain ? 'mit den Originalnamen' : 'mit Platzhaltern'
+  const copyButtonClass = `flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+    isPlain
+      ? 'border-warning-border bg-warning-bg text-warning-text hover:bg-warning-bg/70'
+      : 'border-border-strong bg-surface-0 text-text-secondary hover:bg-surface-1'
+  }`
+  const fileCopyLabel = isPlain
+    ? 'Klartext als Datei kopieren'
+    : 'Pseudonymisiert als Datei kopieren'
   const displayTitle = isPlain
     ? resolvePlaceholders(sessionTitle, entityMap, titleSnapshot)
     : sessionTitle
@@ -1022,25 +1093,24 @@ function ReviewEditor({
             />
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {/* Schmaler Kopf: nur das Symbol. Die Ansicht bleibt erkennbar — Name im
-              Tooltip und Screenreader, in Klartext zusätzlich der Farbakzent des
+            {/* Beide Kopier-Knöpfe nur als Symbol. Die Ansicht bleibt erkennbar — Name
+              im Tooltip und Screenreader, in Klartext zusätzlich der Farbakzent des
               Umschalters (Warnfarbe). */}
             <button
-              className={`flex h-9 w-9 items-center justify-center gap-1.5 rounded-lg border text-sm font-semibold transition-colors @min-[40rem]:w-auto @min-[40rem]:px-4 ${
-                isPlain
-                  ? 'border-warning-border bg-warning-bg text-warning-text hover:bg-warning-bg/70 @min-[40rem]:border-border-strong @min-[40rem]:bg-surface-0 @min-[40rem]:text-text-secondary @min-[40rem]:hover:bg-surface-1'
-                  : 'border-border-strong bg-surface-0 text-text-secondary hover:bg-surface-1'
-              }`}
+              className={copyButtonClass}
               onClick={handleExportClipboard}
               aria-label={copyLabel}
-              title={`${copyLabel} — ${
-                isPlain
-                  ? 'kopiert den Text mit den Originalnamen'
-                  : 'kopiert den Text mit Platzhaltern'
-              }`}
+              title={`${copyLabel} — kopiert den Text ${copyDetail}`}
             >
               <ClipboardCopy className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-              <span className="hidden @min-[40rem]:inline">{copyLabel}</span>
+            </button>
+            <button
+              className={copyButtonClass}
+              onClick={handleExportMarkdownFile}
+              aria-label={fileCopyLabel}
+              title={`${fileCopyLabel} — kopiert den Text als Markdown-Datei ${copyDetail}`}
+            >
+              <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
             </button>
             <button
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:border-error-border hover:bg-error-bg hover:text-error-text"

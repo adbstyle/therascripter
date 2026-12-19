@@ -172,6 +172,8 @@ export interface ReviewApi {
   load(sessionId: string): Promise<ReviewData>
   save(sessionId: string, document: TipTapDocument, entityMap: EntityMap): Promise<void>
   exportClipboard(text: string): Promise<void>
+  /** #246 — legt `markdown` als Datei `fileName` in die Zwischenablage (nur die Datei, kein Text). */
+  exportMarkdownFile(sessionId: string, fileName: string, markdown: string): Promise<void>
 }
 
 export interface AboutInfo {
