@@ -52,7 +52,7 @@ Cohere Nano wurde mitgemessen und verworfen: auf Mundart schlechter als Whisper.
 ## Folgen
 
 - Bessere Transkripte auf Hochdeutsch und Mundart, rund dreimal schnellerer ASR-Schritt.
-- Mehr Speicher: 1.9–2.8 GB Spitze statt 0.9–1.5 GB, und ~0.9 GB mehr Download. Auf Macs mit ≤ 8 GB RAM läuft crispasr mit `CRISPASR_COHERE_V2_BATCH=1` (rund 0.4 GB weniger). **Ein Lauf auf einem 8-GB-Mac steht aus; ohne ihn wird die Version nicht freigegeben.**
+- Mehr Speicher: 1.9–2.8 GB Spitze statt 0.9–1.5 GB, und ~0.9 GB mehr Download. Auf Macs mit ≤ 8 GB RAM läuft crispasr mit `CRISPASR_COHERE_V2_BATCH=1` (rund 0.4 GB weniger). **v0.12.0 ist am 2026-12-19 vor einem Lauf auf einem 8-GB-Mac erschienen (Entscheid des Herausgebers); die Messung dort steht noch aus.** Vorlauf auf dem 64-GB-Release-Mac: 45 min und 2 h erreichten «review», crispasr-Spitze 2.4 bzw. 2.8 GB.
 - Exit 0 ist kein Erfolg: `CrispAsrEngine` verlangt eine JSON-Datei mit genau einem Eintrag in `transcription[]`; leerer Text ist Stille. Fortschritt und Herzschlag kommen aus den `CRISPASR_COHERE_V2_BENCH`-Zeilen.
 - `-mc 0` (ADR-006/007) gilt nur noch für die Whisper-Laufzeit; crispasr hat keinen entsprechenden Schalter. Schutz vor Stille-Halluzinationen bleibt das Stitching (ADR-007).
 - macOS-Mindestversion bleibt 26: `crispasr` selbst braucht nur 14.0, die Whisper- und llama-Bundles linken aber gegen das macOS-26-SDK (#97).
