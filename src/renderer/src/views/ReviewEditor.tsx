@@ -1022,6 +1022,7 @@ function ReviewEditor({
   // is unchanged since the title was written (AK 4, AK 5) — against the live
   // EntityMap, so an unsaved chip change counts immediately.
   const copyLabel = isPlain ? 'Klartext kopieren' : 'Pseudonymisiert kopieren'
+  const copyDetail = isPlain ? 'mit den Originalnamen' : 'mit Platzhaltern'
   const copyButtonClass = `flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
     isPlain
       ? 'border-warning-border bg-warning-bg text-warning-text hover:bg-warning-bg/70'
@@ -1099,11 +1100,7 @@ function ReviewEditor({
               className={copyButtonClass}
               onClick={handleExportClipboard}
               aria-label={copyLabel}
-              title={`${copyLabel} — ${
-                isPlain
-                  ? 'kopiert den Text mit den Originalnamen'
-                  : 'kopiert den Text mit Platzhaltern'
-              }`}
+              title={`${copyLabel} — kopiert den Text ${copyDetail}`}
             >
               <ClipboardCopy className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
             </button>
@@ -1111,7 +1108,7 @@ function ReviewEditor({
               className={copyButtonClass}
               onClick={handleExportMarkdownFile}
               aria-label={fileCopyLabel}
-              title={`${fileCopyLabel} — Markdown-Datei mit Titel, Zusammenfassung, Stammdaten und Transkript, zum Einfügen in Claude`}
+              title={`${fileCopyLabel} — kopiert den Text als Markdown-Datei ${copyDetail}`}
             >
               <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
             </button>

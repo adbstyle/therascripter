@@ -160,9 +160,9 @@ export default function AboutPage(): React.JSX.Element {
             können ihn dort lesen, und macOS kann ihn an Ihre anderen Apple-Geräte weitergeben.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
-            «Als Datei kopieren» legt die Sitzung als Markdown-Datei in die Zwischenablage, etwa zum
-            Einfügen in Claude. Für sie gilt dasselbe. Therascript behält nur die zuletzt kopierte
-            Datei im Ordner ~/.therascript/export.
+            «Als Datei kopieren» legt den Text als Markdown-Datei in die Zwischenablage. Für sie
+            gilt dasselbe. Therascript behält nur die zuletzt kopierte Datei im Ordner
+            ~/.therascript/export.
           </p>
         </div>
 
