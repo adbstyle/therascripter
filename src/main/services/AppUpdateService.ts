@@ -33,6 +33,7 @@ import {
 } from './model-staging'
 import type { BusyReason } from './WorkGuard'
 import { ceilGigabytes } from '../../shared/utils/format-bytes'
+import { errorText } from '../utils/error-text'
 
 /**
  * Updates in der App (Issues #164, #165, #167, ADR-009). App und Modelle sind
@@ -724,7 +725,7 @@ export class AppUpdateService {
       this.emit()
     } catch (err) {
       if (abort.signal.aborted) return
-      const reason = err instanceof Error ? err.message : String(err)
+      const reason = errorText(err)
       this.deps.log(
         `AppUpdate: Download/Bereitstellen von ${describe(bundle)} gescheitert: ${reason}`
       )
@@ -821,9 +822,7 @@ export class AppUpdateService {
     try {
       this.deps.stopBackgroundWork?.()
     } catch (err) {
-      this.deps.log(
-        `AppUpdate: Hintergrundarbeit nicht angehalten: ${err instanceof Error ? err.message : err}`
-      )
+      this.deps.log(`AppUpdate: Hintergrundarbeit nicht angehalten: ${errorText(err)}`)
     }
     this.deps.quitApp()
   }
@@ -915,9 +914,7 @@ export class AppUpdateService {
           }
         }
       } catch (err) {
-        this.deps.log(
-          `AppUpdate: Austausch gescheitert: ${err instanceof Error ? err.message : err}`
-        )
+        this.deps.log(`AppUpdate: Austausch gescheitert: ${errorText(err)}`)
       }
     }
     // Auch nach einem gescheiterten Austausch neu starten — die Nutzer:in hat

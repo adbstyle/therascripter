@@ -159,7 +159,7 @@ async function download(
 ): Promise<{ success: boolean; error?: string; sha256?: string }> {
   const result = await downloadFile(url, target, (p) => onProgress(p.percent), abortSignal)
   // Ein vollständiges .partial beantwortet der Server mit 416 — neu laden
-  if (!result.success && result.error?.includes('416')) {
+  if (!result.success && /^HTTP 416\b/.test(result.error ?? '')) {
     rmSync(`${target}.partial`, { force: true })
     return downloadFile(url, target, (p) => onProgress(p.percent), abortSignal)
   }

@@ -10,6 +10,8 @@ import {
 } from 'fs'
 import { get as httpsGet } from 'https'
 import { get as httpGet, type IncomingMessage } from 'http'
+import { errorText } from '../utils/error-text'
+import { CONNECTION_ERROR_PREFIX } from './download-errors'
 
 export interface DownloadProgress {
   downloadedBytes: number
@@ -169,12 +171,15 @@ export function downloadFile(
 
       fileStream.on('error', (err) => {
         response.destroy()
-        settle({ success: false, error: err.message })
+        settle({ success: false, error: errorText(err) })
       })
     })
 
+    // Fehler der Verbindung selbst (auch EPERM einer Firewall) — der feste
+    // Anfang hält sie bei classifyDownloadError als «network» auseinander von
+    // EPERM/EACCES beim Schreiben der Datei
     request.on('error', (err) => {
-      settle({ success: false, error: err.message })
+      settle({ success: false, error: `${CONNECTION_ERROR_PREFIX}${errorText(err)}` })
     })
 
     request.setTimeout(30000, () => {

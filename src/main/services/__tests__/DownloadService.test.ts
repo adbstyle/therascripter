@@ -124,6 +124,22 @@ describe('DownloadService', () => {
     expect(result.error).toContain('404')
   })
 
+  it('reports a refused connection with the connection prefix and a non-empty reason', async () => {
+    // localhost löst auf ::1 und 127.0.0.1 auf — beide abgelehnt ergibt in
+    // Node einen AggregateError mit leerer message
+    const port = Number(new URL(baseUrl).port)
+    await new Promise((resolve) => server.close(resolve))
+    server = createServer()
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const result = await downloadFile(
+      `http://localhost:${port}/f.bin`,
+      join(dir, 'f.bin'),
+      () => {}
+    )
+    expect(result.success).toBe(false)
+    expect(result.error).toMatch(/^Verbindung fehlgeschlagen: .*ECONNREFUSED/)
+  })
+
   it('resolves with failure instead of throwing when the final rename fails', async () => {
     server.on('request', (_req, res) => {
       res.writeHead(200, { 'content-length': String(PAYLOAD.length) })
