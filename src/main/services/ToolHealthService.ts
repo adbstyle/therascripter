@@ -32,9 +32,9 @@ const CHUNK = 200
 
 /** Ordner unter Contents/Resources, deren Programmdateien das Werkzeug lädt. */
 const TOOL_DIRS: Record<BlockedTool, string[]> = {
-  // crispasr führt künftig die Transkription aus und zählt deshalb hierzu
-  // (Meldung «Transkription»). Der Schlüssel wird mit der Anbindung zu «asr».
-  whisper: ['whisper', 'crispasr'],
+  // Beide Transkriptions-Programme (whisper-cli und crispasr), eine Meldung
+  // «Transkription». Welches läuft, entscheidet das aktive Modell.
+  asr: ['whisper', 'crispasr'],
   python: ['ml_sidecar'],
   llama: ['llama'],
   ocr: ['bin']

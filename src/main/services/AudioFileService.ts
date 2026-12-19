@@ -227,9 +227,9 @@ export class AudioFileService {
   }
 }
 
-function createWavHeader(dataSize: number): Buffer {
+function createWavHeader(dataSize: number, sampleRate: number = SAMPLE_RATE): Buffer {
   const header = Buffer.alloc(WAV_HEADER_SIZE)
-  const byteRate = SAMPLE_RATE * NUM_CHANNELS * (BITS_PER_SAMPLE / 8)
+  const byteRate = sampleRate * NUM_CHANNELS * (BITS_PER_SAMPLE / 8)
   const blockAlign = NUM_CHANNELS * (BITS_PER_SAMPLE / 8)
 
   // RIFF chunk descriptor
@@ -242,7 +242,7 @@ function createWavHeader(dataSize: number): Buffer {
   header.writeUInt32LE(16, 16) // Subchunk1Size (PCM)
   header.writeUInt16LE(1, 20) // AudioFormat (1 = PCM)
   header.writeUInt16LE(NUM_CHANNELS, 22)
-  header.writeUInt32LE(SAMPLE_RATE, 24)
+  header.writeUInt32LE(sampleRate, 24)
   header.writeUInt32LE(byteRate, 28)
   header.writeUInt16LE(blockAlign, 32)
   header.writeUInt16LE(BITS_PER_SAMPLE, 34)

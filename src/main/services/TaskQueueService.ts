@@ -657,6 +657,9 @@ export class TaskQueueService {
       setAudioDurationSec: (sec: number): void => {
         watchdog.setAudioDurationSec(sec)
       },
+      setStallThresholdMs: (ms: number): void => {
+        watchdog.setStallThresholdMs(ms)
+      },
       // Lebenszeichen ohne Fortschritt: kein repository.update, kein
       // task:progress-Event — der Renderer soll nicht bei jedem Herzschlag
       // eines still ladenden Modells neu rendern.

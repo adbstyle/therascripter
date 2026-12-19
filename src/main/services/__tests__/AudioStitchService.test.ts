@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { computeStitchMap, stitchPcmSegments } from '../AudioStitchService'
+import { Decimator3 } from '../pcm-decimate'
 import { createWavHeader } from '../AudioFileService'
 import type { SpeakerSegment } from '../../../shared/types'
 
@@ -177,5 +178,69 @@ describe('stitchPcmSegments', () => {
       0
     )
     expect(content.length).toBe(44 + expectedBytes)
+  })
+})
+
+describe('stitchPcmSegments mit 16 kHz (crispasr)', () => {
+  let dir: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'stitch16-test-'))
+  })
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('schreibt einen 16-kHz-Header und gleich viele Sekunden', async () => {
+    const src = join(dir, 'src.wav')
+    makeIndexedWav(src, 2)
+    const map = computeStitchMap(
+      [
+        { label: 'A', start: 0.5, end: 0.75 },
+        { label: 'B', start: 1.5, end: 1.75 }
+      ],
+      0,
+      2
+    )
+    const out = join(dir, 'out16.wav')
+    await stitchPcmSegments(src, map, out, undefined, 16000)
+
+    const content = readFileSync(out)
+    const samples = 0.5 * 16000
+    expect(content.readUInt32LE(24)).toBe(16000) // SampleRate
+    expect(content.readUInt32LE(28)).toBe(32000) // ByteRate
+    expect(content.readUInt32LE(40)).toBe(samples * BYTES_PER_SAMPLE)
+    expect(content.length).toBe(44 + samples * BYTES_PER_SAMPLE)
+  })
+
+  it('ergibt dasselbe wie der 48-kHz-Stitch, nachträglich dezimiert (Filter läuft über die Nähte)', async () => {
+    const src = join(dir, 'src.wav')
+    makeIndexedWav(src, 30) // > 1 MiB: mehrere Lese-Blöcke
+    const map = computeStitchMap(
+      [
+        { label: 'A', start: 1.1, end: 9.7 },
+        { label: 'B', start: 12.3, end: 29.9 }
+      ],
+      0.2,
+      30
+    )
+    const out48 = join(dir, 'out48.wav')
+    const out16 = join(dir, 'out16.wav')
+    await stitchPcmSegments(src, map, out48)
+    await stitchPcmSegments(src, map, out16, undefined, 16000)
+
+    const pcm48 = readFileSync(out48).subarray(44)
+    const samples48 = new Int16Array(
+      pcm48.buffer.slice(pcm48.byteOffset, pcm48.byteOffset + pcm48.length)
+    )
+    const d = new Decimator3()
+    const a = d.push(samples48)
+    const b = d.flush()
+    const expected = Buffer.concat([
+      Buffer.from(a.buffer, a.byteOffset, a.byteLength),
+      Buffer.from(b.buffer, b.byteOffset, b.byteLength)
+    ])
+    expect(readFileSync(out16).subarray(44).equals(expected)).toBe(true)
   })
 })

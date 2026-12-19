@@ -11,6 +11,8 @@ import {
 } from '../../../shared/model-catalog'
 import { resolveAsrEngine } from '../asr/resolve-engine'
 import { WhisperCppEngine, whisperOutputToWords } from '../asr/WhisperCppEngine'
+import { CrispAsrEngine } from '../asr/CrispAsrEngine'
+import type { AsrRuntime } from '../../../shared/model-catalog'
 
 describe('resolveAsrEngine', () => {
   const asrModels = MODEL_DEFINITIONS.filter((m) => m.group === 'asr')
@@ -48,10 +50,32 @@ describe('resolveAsrEngine', () => {
     expect(resolveAsrEngine({ id: retiredAsr!.id }).runtime).toBe('whisper-cpp')
   })
 
+  it('gives crispasr models to crispasr, with 16-kHz input and kept filler punctuation', () => {
+    const engine = resolveAsrEngine({ id: 'cohere-transcribe-2', runtime: 'crispasr' })
+    expect(engine).toBeInstanceOf(CrispAsrEngine)
+    expect(engine.binaryPath()).toBe('/app/resources/crispasr/bin/crispasr')
+    expect(engine.inputSampleRate).toBe(16000)
+    expect(engine.carryFillerPunctuation).toBe(true)
+  })
+
+  it('keeps whisper-cli at 48 kHz, its filler filter and its timeout', () => {
+    const engine = resolveAsrEngine({ id: 'whisper-large-v3-turbo', runtime: 'whisper-cpp' })
+    expect(engine.inputSampleRate).toBe(48000)
+    expect(engine.carryFillerPunctuation).toBe(false)
+    expect(engine.timeoutMs(10)).toBe(60_000)
+    expect(engine.timeoutMs(600)).toBe(2_400_000)
+  })
+
+  it('gives crispasr at least 10 min (model load plus cold Metal start)', () => {
+    const engine = new CrispAsrEngine()
+    expect(engine.timeoutMs(10)).toBe(600_000)
+    expect(engine.timeoutMs(3600)).toBe(14_400_000)
+  })
+
   it('throws for a runtime this app does not bundle instead of using whisper-cli', () => {
-    expect(() => resolveAsrEngine({ id: 'cohere-transcribe-2', runtime: 'crispasr' })).toThrow(
-      /cohere-transcribe-2.*crispasr/
-    )
+    expect(() =>
+      resolveAsrEngine({ id: 'future-model', runtime: 'future-runtime' as AsrRuntime })
+    ).toThrow(/future-model.*future-runtime/)
   })
 })
 

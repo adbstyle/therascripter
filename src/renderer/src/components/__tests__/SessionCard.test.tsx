@@ -450,7 +450,7 @@ describe('SessionCard — von macOS blockiertes Werkzeug (#168)', () => {
         session={makeSession({
           status: 'error',
           retryCount: 3,
-          errorMessage: toolBlockedMessage('whisper', false)
+          errorMessage: toolBlockedMessage('asr', false)
         })}
         onDelete={vi.fn()}
         onRetry={onRetry}

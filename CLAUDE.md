@@ -29,7 +29,7 @@ scripts/release.sh                # Version bump → DMG build → GitHub releas
 npm run dmg:background             # build/dmg-background.svg → build/dmg-background{,@2x}.png (Kurzanleitung im DMG-Fenster; PNGs committen)
 scripts/setup-whisper.sh          # Install whisper-cli via Homebrew → resources/whisper/{bin,lib}/
 scripts/setup-whisper.sh --model  # Also download ASR model (~547 MB)
-scripts/setup-crispasr.sh         # Build crispasr (CrispASR v0.8.60, pinned tag + commit) statically from source → resources/crispasr/{bin/crispasr,BUILD_INFO,LICENSES.txt}; needs cmake + Command Line Tools, ~7 min; --clean for a fresh clone. Not yet called by the app (Cohere Transcribe 2, upcoming)
+scripts/setup-crispasr.sh         # Build crispasr (CrispASR v0.8.60, pinned tag + commit) statically from source → resources/crispasr/{bin/crispasr,BUILD_INFO,LICENSES.txt}; needs cmake + Command Line Tools, ~7 min; --clean for a fresh clone. The runtime `CrispAsrEngine` exists, but no catalog entry selects it yet (Cohere Transcribe 2, upcoming). Opt-in test against the real program: `THERASCRIPT_CRISPASR_MODEL=<gguf> npx vitest run src/main/ml/__tests__/crispasr.integration.test.ts`
 scripts/setup-pyannote.sh                # Create Python venv with pyannote.audio → python_sidecar/venv/
 scripts/setup-pyannote.sh --model        # Also download speaker-diarization-3.1
 scripts/setup-pyannote.sh --model-community  # Also download speaker-diarization-community-1 (gated — requires HF terms-accept)

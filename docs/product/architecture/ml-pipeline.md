@@ -38,7 +38,7 @@ transcription → diarization → alignment → anonymization
 
 ### Step 1 — Transcription (`TranscriptionExecutor`)
 
-**Source:** `src/main/ml/TranscriptionExecutor.ts` (step), `src/main/ml/asr/WhisperCppEngine.ts` (whisper.cpp runtime, selected by the catalog field `runtime` via `resolveAsrEngine`)
+**Source:** `src/main/ml/TranscriptionExecutor.ts` (step), `src/main/ml/asr/WhisperCppEngine.ts` (whisper.cpp runtime, selected by the catalog field `runtime` via `resolveAsrEngine`; `CrispAsrEngine.ts` is the prepared crispasr runtime for Cohere Transcribe 2, see `features/transcription-pipeline.md`)
 
 - Spawns `whisper-cli` (whisper.cpp binary) as a subprocess via `nice -n 10`.
 - Flags: `-l de` (German), `-ojf` (JSON output with word-level timestamps), `-pp` (progress reporting), `-t <cpu_count>` (capped at 8 threads).

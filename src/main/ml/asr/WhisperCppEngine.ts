@@ -75,6 +75,13 @@ export function whisperOutputToWords(output: WhisperJsonOutput): TranscriptWord[
 
 export class WhisperCppEngine implements AsrEngine {
   readonly runtime = 'whisper-cpp' as const
+  readonly inputSampleRate = 48000 as const
+  readonly carryFillerPunctuation = false
+
+  // 4× die gestitchte Dauer, mindestens 60 s (unverändert seit ADR-007)
+  timeoutMs(durationSec: number): number {
+    return Math.max(durationSec * 4 * 1000, 60_000)
+  }
 
   binaryPath(): string {
     if (app.isPackaged) {
@@ -148,7 +155,7 @@ export class WhisperCppEngine implements AsrEngine {
 
       if (result.code !== 0) {
         // Von macOS blockiert? Dann eine verständliche Meldung statt «Exit Code null» (#168)
-        await throwIfToolBlocked('whisper', result)
+        await throwIfToolBlocked('asr', result)
         throw new Error(
           `whisper-cli Fehler (Exit Code ${result.code}): ${stderrSummary || '(keine stderr-Ausgabe)'}`
         )

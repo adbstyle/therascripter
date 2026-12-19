@@ -100,3 +100,76 @@ describe('rebuildSegments', () => {
     ])
   })
 })
+
+describe('removeFillerWords mit carryPunctuation (crispasr)', () => {
+  const texts = (input: string[]): string[] =>
+    removeFillerWords(
+      input.map((t, i) => word(t, i, i + 0.5)),
+      { carryPunctuation: true }
+    ).map((w) => w.text)
+
+  it('hängt das Satzende eines Füllworts ans Vorwort', () => {
+    expect(texts(['Ich', 'weiss', 'nicht', 'äh.', 'Dann'])).toEqual([
+      'Ich',
+      'weiss',
+      'nicht.',
+      'Dann'
+    ])
+  })
+
+  it('setzt kein Komma des Einschubs ans Vorwort', () => {
+    expect(texts(['Ich', 'habe', 'äh,', 'ein', 'Problem'])).toEqual([
+      'Ich',
+      'habe',
+      'ein',
+      'Problem'
+    ])
+    expect(texts(['gut,', 'äh,', 'ich'])).toEqual(['gut,', 'ich'])
+  })
+
+  it('Auslassungspunkte sind kein Satzende', () => {
+    expect(texts(['Ich', 'habe', 'äh...', 'keine', 'Ahnung'])).toEqual([
+      'Ich',
+      'habe',
+      'keine',
+      'Ahnung'
+    ])
+    expect(texts(['nicht...', 'äh', 'ja'])).toEqual(['nicht...', 'ja'])
+    expect(texts(['so', 'äh…', 'dann'])).toEqual(['so', 'dann'])
+  })
+
+  it('schreibt hinter öffnenden Anführungszeichen gross', () => {
+    expect(texts(['Gut.', 'Äh,', '„ich', 'gehe“'])).toEqual(['Gut.', '„Ich', 'gehe“'])
+  })
+
+  it('behält ein Satzende am Vorwort', () => {
+    expect(texts(['Gut?', 'äh.', 'dann'])).toEqual(['Gut?', 'Dann'])
+  })
+
+  it('ersetzt ein Komma am Vorwort durch ein Satzende', () => {
+    expect(texts(['ja,', 'ähm.', 'Gut'])).toEqual(['ja.', 'Gut'])
+  })
+
+  it('schreibt nach einem entfernten Satzanfang gross', () => {
+    expect(texts(['Gut.', 'Äh,', 'ich', 'gehe'])).toEqual(['Gut.', 'Ich', 'gehe'])
+    expect(texts(['Äh,', 'überhaupt', 'nicht'])).toEqual(['Überhaupt', 'nicht'])
+    expect(texts(['Gut.', 'Äh', 'hm,', 'ich'])).toEqual(['Gut.', 'Ich'])
+  })
+
+  it('schreibt nach einem Füllwort mit Satzende gross', () => {
+    expect(texts(['gut', 'äh.', 'dann'])).toEqual(['gut.', 'Dann'])
+  })
+
+  it('lässt Zeiten und Sprecher der Wörter unverändert', () => {
+    const out = removeFillerWords(
+      [word('nicht', 1, 1.5), word('äh.', 2, 2.2), { ...word('dann', 3, 3.4), speaker: 'A' }],
+      { carryPunctuation: true }
+    )
+    expect(out).toEqual([word('nicht.', 1, 1.5), { ...word('Dann', 3, 3.4), speaker: 'A' }])
+  })
+
+  it('ohne Option bleibt das Verhalten für whisper-cli gleich', () => {
+    const input = [word('nicht', 0, 1), word('äh.', 1, 2), word('dann', 2, 3)]
+    expect(removeFillerWords(input).map((w) => w.text)).toEqual(['nicht', 'dann'])
+  })
+})
