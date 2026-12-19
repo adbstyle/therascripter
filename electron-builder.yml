@@ -27,6 +27,12 @@ extraResources:
     to: llama
     filter:
       - '**/*'
+  # CrispASR (Cohere Transcribe 2): ein statisches Binary ohne eigene
+  # Bibliotheken (scripts/setup-crispasr.sh), dazu BUILD_INFO und Lizenzen.
+  - from: resources/crispasr
+    to: crispasr
+    filter:
+      - '**/*'
   - from: resources/bin/vision-ocr
     to: bin/vision-ocr
   - from: resources/icons

@@ -71,6 +71,7 @@ if [ "$MODE" = "app" ]; then
     exit 2
   fi
   WHISPER_CLI="$RES/whisper/bin/whisper-cli"
+  CRISPASR="$RES/crispasr/bin/crispasr"
   LLAMA_CLI="$RES/llama/bin/llama-cli"
   SIDECAR_PY="$RES/ml_sidecar/standalone/bin/python3"
   NER_SCRIPT="$RES/ml_sidecar/ner_service.py"
@@ -80,6 +81,7 @@ if [ "$MODE" = "app" ]; then
   echo "Smoke-Target: $TARGET"
 else
   WHISPER_CLI="$REPO_ROOT/resources/whisper/bin/whisper-cli"
+  CRISPASR="$REPO_ROOT/resources/crispasr/bin/crispasr"
   LLAMA_CLI="$REPO_ROOT/resources/llama/bin/llama-cli"
   SIDECAR_PY="$REPO_ROOT/python_sidecar/standalone/bin/python3"
   NER_SCRIPT="$REPO_ROOT/python_sidecar/ner_service.py"
@@ -106,10 +108,16 @@ cat > "$PROFILE" <<EOF
 (deny file-write* (subpath "$HOME/.cache/torch"))
 EOF
 
+# Zusätzlich ohne Netz: für Werkzeuge, die Download-Code enthalten (crispasr,
+# siehe scripts/setup-crispasr.sh). Ein Netzzugriff endet dort als Fehler.
+PROFILE_NONET="$(mktemp -t therascript-smoke-nonet)"
+{ cat "$PROFILE"; echo '(deny network*)'; } > "$PROFILE_NONET"
+
 CLEAN_TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)"
 
 # Führt einen Check in Sandbox + launchd-ähnlicher Minimal-Env aus.
 # run_check <name> <erwartetes-grep-pattern-oder-leer> <cmd...>
+# CHECK_PROFILE=<profil> vor dem Aufruf wählt ein anderes Sandbox-Profil.
 PASS_LIST=""
 FAIL_LIST=""
 FAIL=0
@@ -118,7 +126,7 @@ run_check() {
   local pattern="$1"; shift
   local output rc
   set +e
-  output=$(sandbox-exec -f "$PROFILE" env -i \
+  output=$(sandbox-exec -f "${CHECK_PROFILE:-$PROFILE}" env -i \
     HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/zsh \
     TMPDIR="$CLEAN_TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
     __CF_USER_TEXT_ENCODING="$(id -u):0:0" PYTHONDONTWRITEBYTECODE=1 \
@@ -143,6 +151,8 @@ run_check() {
 
 # Output des letzten run_check, für Checks die mehr als ein grep brauchen.
 LAST_OUTPUT="$(mktemp -t therascript-smoke-out)"
+# Auch bei Abbruch aufräumen; PROFILE ist der mktemp-Name plus «.sb».
+trap 'rm -f "$PROFILE" "${PROFILE%.sb}" "$PROFILE_NONET" "$LAST_OUTPUT"' EXIT
 
 # Wie run_check, legt den Output zusätzlich in $LAST_OUTPUT ab.
 run_check_capture() {
@@ -150,7 +160,7 @@ run_check_capture() {
   local pattern="$1"; shift
   local output rc
   set +e
-  output=$(sandbox-exec -f "$PROFILE" env -i \
+  output=$(sandbox-exec -f "${CHECK_PROFILE:-$PROFILE}" env -i \
     HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/zsh \
     TMPDIR="$CLEAN_TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
     __CF_USER_TEXT_ENCODING="$(id -u):0:0" PYTHONDONTWRITEBYTECODE=1 \
@@ -221,6 +231,23 @@ if [ -x "$WHISPER_CLI" ]; then
   run_check 'whisper-cli' '' "$WHISPER_CLI" --help
 else
   skip_check 'whisper-cli' "nicht gefunden: $WHISPER_CLI"
+fi
+
+# 1b. crispasr: statisches Binary, startet ohne Homebrew. Geprüft wird der
+#     Commit aus dem Pin in setup-crispasr.sh («git sha : fdbbb53c») und das
+#     eingebaute Metal-Backend (zweiter Lauf). --version erreicht keinen
+#     Netz-Code; das Profil ohne Netz zählt erst beim Lauf mit Modell, der mit
+#     dem Katalogeintrag folgt.
+CRISPASR_PIN="$(sed -n "s/^CRISPASR_COMMIT='\(.\{8\}\).*'$/\1/p" "$SCRIPT_DIR/setup-crispasr.sh")"
+if [ -x "$CRISPASR" ] && [ -n "$CRISPASR_PIN" ]; then
+  CHECK_PROFILE="$PROFILE_NONET" run_check 'crispasr pin' "git sha *: $CRISPASR_PIN" \
+    "$CRISPASR" --version
+  CHECK_PROFILE="$PROFILE_NONET" run_check 'crispasr metal' 'ggml backends.*metal' \
+    "$CRISPASR" --version
+elif [ -x "$CRISPASR" ]; then
+  fail_check 'crispasr' "Pin in $SCRIPT_DIR/setup-crispasr.sh nicht lesbar"
+else
+  skip_check 'crispasr' "nicht gefunden: $CRISPASR"
 fi
 
 # 2. llama-cli: --list-devices erzwingt den Backend-Plugin-dlopen. MTL0 im
@@ -832,7 +859,7 @@ else
   skip_check 'vision-ocr' "nicht gefunden: $VISION_OCR"
 fi
 
-rm -f "$PROFILE" "$LAST_OUTPUT"
+rm -f "$PROFILE" "$PROFILE_NONET" "$LAST_OUTPUT"
 
 echo ""
 if [ $FAIL -ne 0 ]; then

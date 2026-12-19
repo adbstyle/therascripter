@@ -2,7 +2,8 @@
 #
 # Pre-Release-Verifikation über alle Bundle-Bausteine:
 #   1. whisper/llama-Bundles self-contained (keine /opt/homebrew-Refs,
-#      keine Dylib-Duplikate, alle @rpath-Refs auflösbar)
+#      keine Dylib-Duplikate, alle @rpath-Refs auflösbar); crispasr statisch
+#      (nur System-Bibliotheken, arm64, minos 14.0, BUILD_INFO gleich Pin)
 #   2. Python-Sidecar geprunt (kein __pycache__/torch-include/pip) und ohne
 #      absolute LC_LOAD-Refs auf /opt/homebrew oder /Users
 #   3. vision-ocr ohne /opt/homebrew-Refs
@@ -107,6 +108,7 @@ if [ -n "$APP_PATH" ]; then
   LLAMA_BIN="$RES/llama/bin/llama-cli"
   LLAMA_BIN_DIR="$RES/llama/bin"
   LLAMA_LIB="$RES/llama/lib"
+  CRISPASR_DIR="$RES/crispasr"
   SIDECAR="$RES/ml_sidecar/standalone"
   SIDECAR_SCRIPTS="$RES/ml_sidecar"
   VISION_OCR="$RES/bin/vision-ocr"
@@ -118,6 +120,7 @@ else
   LLAMA_BIN="$REPO_ROOT/resources/llama/bin/llama-cli"
   LLAMA_BIN_DIR="$REPO_ROOT/resources/llama/bin"
   LLAMA_LIB="$REPO_ROOT/resources/llama/lib"
+  CRISPASR_DIR="$REPO_ROOT/resources/crispasr"
   SIDECAR="$REPO_ROOT/python_sidecar/standalone"
   SIDECAR_SCRIPTS="$REPO_ROOT/python_sidecar"
   VISION_OCR="$REPO_ROOT/resources/bin/vision-ocr"
@@ -205,6 +208,83 @@ missing_bundle() {
     echo "skip [$label]: $path not built"
   fi
 }
+
+echo ""
+echo "=== crispasr bundle ==="
+# Statisches Binary aus scripts/setup-crispasr.sh: keine eigenen Bibliotheken,
+# kein ggml-Plugin-dlopen. Geprüft wird, dass es so geblieben ist und dass es
+# genau der gepinnte Stand ist (ein anderer Stand ist ungemessen).
+CRISPASR_BIN="$CRISPASR_DIR/bin/crispasr"
+CRISPASR_INFO="$CRISPASR_DIR/BUILD_INFO"
+if [ -f "$CRISPASR_BIN" ]; then
+  check_file_present 'crispasr BUILD_INFO'   "$CRISPASR_INFO"
+  check_file_present 'crispasr LICENSES.txt' "$CRISPASR_DIR/LICENSES.txt"
+  # Gleicher Text wie auf der Seite «Über» — setup-crispasr.sh kopiert ihn nur
+  # beim Bauen; eine spätere Änderung am Repo-Text käme sonst nie ins Paket.
+  if [ -f "$CRISPASR_DIR/LICENSES.txt" ] && ! cmp -s "$CRISPASR_DIR/LICENSES.txt" \
+    "$REPO_ROOT/src/renderer/src/assets/licenses/crispasr.txt"; then
+    echo "FAIL [crispasr]: LICENSES.txt weicht von src/renderer/src/assets/licenses/crispasr.txt ab — scripts/setup-crispasr.sh neu laufen lassen" >&2
+    FAIL=1
+  fi
+
+  # Nur macOS-eigene Bibliotheken — strenger als check_no_homebrew_refs:
+  # auch /usr/local oder ein Build-Pfad unter /Users fehlt beim Endnutzer.
+  foreign=$(otool -L "$CRISPASR_BIN" 2>/dev/null | tail -n +2 | awk '{ print $1 }' \
+    | grep -vE '^(/System/Library/|/usr/lib/)' || true)
+  if [ -n "$foreign" ]; then
+    echo "FAIL [crispasr]: lädt Bibliotheken ausserhalb von macOS:" >&2
+    echo "$foreign" >&2
+    FAIL=1
+  else
+    echo "ok   [crispasr]: nur System-Bibliotheken"
+  fi
+
+  rpath_count=$(otool -l "$CRISPASR_BIN" 2>/dev/null | grep -c 'cmd LC_RPATH' || true)
+  if [ "$rpath_count" != '0' ]; then
+    echo "FAIL [crispasr]: $rpath_count LC_RPATH-Einträge (statisches Binary braucht keinen)" >&2
+    FAIL=1
+  else
+    echo "ok   [crispasr]: kein LC_RPATH"
+  fi
+
+  archs=$(lipo -archs "$CRISPASR_BIN" 2>/dev/null || true)
+  minos=$(vtool -show-build "$CRISPASR_BIN" 2>/dev/null | awk '$1 == "minos" { print $2 }' || true)
+  if [ "$archs" != 'arm64' ] || [ "$minos" != '14.0' ]; then
+    echo "FAIL [crispasr]: Architektur '$archs' / minos '$minos' (erwartet arm64 / 14.0)" >&2
+    FAIL=1
+  else
+    echo "ok   [crispasr]: arm64, minos 14.0"
+  fi
+
+  if ! codesign --verify --strict "$CRISPASR_BIN" 2>/dev/null; then
+    echo "FAIL [crispasr]: Signatur ungültig" >&2
+    FAIL=1
+  else
+    echo "ok   [crispasr]: Signatur gültig"
+  fi
+
+  # Pin aus setup-crispasr.sh gegen BUILD_INFO, sha256 gegen das Binary.
+  # afterPack.js signiert die Werkzeuge unter Resources nicht neu — die
+  # Prüfsumme gilt deshalb auch in der gepackten App.
+  pin_tag=$(sed -n "s/^CRISPASR_TAG='\(.*\)'$/\1/p" "$SCRIPT_DIR/setup-crispasr.sh")
+  pin_commit=$(sed -n "s/^CRISPASR_COMMIT='\(.*\)'$/\1/p" "$SCRIPT_DIR/setup-crispasr.sh")
+  info_value() { sed -n "s/^$1=//p" "$CRISPASR_INFO" 2>/dev/null | head -1; }
+  if [ -z "$pin_tag" ] || [ -z "$pin_commit" ]; then
+    echo "FAIL [crispasr]: Pin in scripts/setup-crispasr.sh nicht lesbar" >&2
+    FAIL=1
+  elif [ "$(info_value crispasr_tag)" != "$pin_tag" ] \
+    || [ "$(info_value crispasr_commit)" != "$pin_commit" ]; then
+    echo "FAIL [crispasr]: BUILD_INFO ($(info_value crispasr_tag) $(info_value crispasr_commit)) passt nicht zum Pin ($pin_tag $pin_commit) — scripts/setup-crispasr.sh neu laufen lassen" >&2
+    FAIL=1
+  elif [ "$(info_value sha256)" != "$(shasum -a 256 "$CRISPASR_BIN" | awk '{ print $1 }')" ]; then
+    echo "FAIL [crispasr]: sha256 des Binaries weicht von BUILD_INFO ab (verändert nach dem Build?)" >&2
+    FAIL=1
+  else
+    echo "ok   [crispasr]: BUILD_INFO gleich Pin $pin_tag, sha256 stimmt"
+  fi
+else
+  missing_bundle 'crispasr' "$CRISPASR_BIN"
+fi
 
 echo ""
 echo "=== vision-ocr ==="

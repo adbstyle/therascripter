@@ -43,6 +43,8 @@ resources/bin/
 resources/lib/
 resources/whisper/
 resources/llama/
+resources/crispasr/
+.crispasr-build/
 
 # Python sidecar virtual environment, standalone build, and cache
 python_sidecar/venv/

@@ -84,12 +84,15 @@ function addFile(rel: string, quarantine: string | null, writable = true): strin
 
 beforeEach(() => {
   resources = mkdtempSync(join(tmpdir(), 'tool-health-'))
-  for (const dir of ['whisper', 'llama', 'bin', 'ml_sidecar']) mkdirSync(join(resources, dir))
+  for (const dir of ['whisper', 'crispasr', 'llama', 'bin', 'ml_sidecar']) {
+    mkdirSync(join(resources, dir))
+  }
   files = new Map()
   mainMark = APPROVED
   calls = []
   // Nach «Dennoch öffnen»: alles freigegeben …
   addFile('whisper/bin/whisper-cli', APPROVED)
+  addFile('crispasr/bin/crispasr', APPROVED)
   addFile('llama/bin/llama-cli', APPROVED)
   addFile('bin/vision-ocr', APPROVED)
   addFile('ml_sidecar/standalone/bin/python3', APPROVED)
@@ -130,6 +133,14 @@ describe('ToolHealthService (#168)', () => {
     expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['whisper'] })
     expect(files.get(lib)?.quarantine).toBe(UNAPPROVED)
     expect(calls).not.toContain('chmod u+w')
+  })
+
+  it('zählt crispasr zur Transkription', async () => {
+    mainMark = UNAPPROVED
+    addFile('crispasr/bin/crispasr', UNAPPROVED)
+    const service = new ToolHealthService(deps())
+    await service.check()
+    expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['whisper'] })
   })
 
   it('meldet, was sich nicht beheben lässt, mit den betroffenen Werkzeugen (AK 2, AK 5)', async () => {
