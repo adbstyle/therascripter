@@ -79,6 +79,9 @@ npm install
 # whisper.cpp CLI + ASR-Modell installieren
 scripts/setup-whisper.sh --model
 
+# crispasr aus dem gepinnten Quelltext bauen (braucht cmake, rund 7 min)
+scripts/setup-crispasr.sh
+
 # Python-Sidecar (pyannote.audio) einrichten + Modell laden
 scripts/setup-pyannote.sh --model
 

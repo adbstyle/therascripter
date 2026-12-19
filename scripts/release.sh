@@ -189,6 +189,19 @@ if [ ! -f "$SEARCH_DIR/READY" ] || [ ! -f "$SEARCH_DIR/model.safetensors" ]; the
   exit 1
 fi
 
+# crispasr-Bundle (scripts/setup-crispasr.sh) vor Bump und Build: es ist nicht
+# eingecheckt, und ein Stand ausser dem Pin ist ungemessen. verify-bundles.sh
+# prüft dasselbe nach dem Packen noch einmal (samt sha256), dann aber erst
+# nach dem Build. Nur lesend.
+CRISPASR_INFO="$ROOT_DIR/resources/crispasr/BUILD_INFO"
+PIN_COMMIT="$(sed -n "s/^CRISPASR_COMMIT='\(.*\)'$/\1/p" "$ROOT_DIR/scripts/setup-crispasr.sh")"
+if [ ! -x "$ROOT_DIR/resources/crispasr/bin/crispasr" ] || [ ! -f "$CRISPASR_INFO" ] \
+  || [ -z "$PIN_COMMIT" ] || ! grep -qx "crispasr_commit=$PIN_COMMIT" "$CRISPASR_INFO"; then
+  echo "❌ crispasr-Bundle fehlt oder passt nicht zum Pin in scripts/setup-crispasr.sh."
+  echo "   Neu bauen: scripts/setup-crispasr.sh"
+  exit 1
+fi
+
 if [ ! -f "$INSTALL_GUIDE_FILE" ]; then
   echo "❌ Installationsanleitung fehlt: $INSTALL_GUIDE_FILE"
   exit 1

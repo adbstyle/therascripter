@@ -1,4 +1,5 @@
 import APACHE_2_0 from '../assets/licenses/apache-2.0.txt?raw'
+import CRISPASR from '../assets/licenses/crispasr.txt?raw'
 import FAIRSEQ_XLM_ROBERTA from '../assets/licenses/fairseq-xlm-roberta.txt?raw'
 import FLAIR from '../assets/licenses/flair.txt?raw'
 import LLAMA_CPP from '../assets/licenses/llama-cpp.txt?raw'
@@ -44,6 +45,16 @@ export const SOFTWARE_ACKNOWLEDGMENTS: Acknowledgment[] = [
     description: 'Automatische Spracherkennung (ASR) — wandelt Audiodaten in Text um',
     license: 'MIT',
     notice: WHISPER_CPP
+  },
+  {
+    name: 'CrispASR',
+    description:
+      'Spracherkennung (in Vorbereitung) — führt Cohere Transcribe 2 aus, mit ggml und weiteren eingebauten Bibliotheken',
+    license: 'MIT',
+    // Ein statisches Programm: die Texte aller eingebauten Bibliotheken
+    // (ggml, glint, libopus, RNNoise, WebRTC VAD, nlohmann/json u. a.) stehen
+    // in derselben Datei, sie liegt auch im App-Paket (crispasr/LICENSES.txt).
+    notice: CRISPASR
   },
   {
     name: 'pyannote.audio',

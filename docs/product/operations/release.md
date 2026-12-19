@@ -190,6 +190,6 @@ Gatekeeper cannot be tested from a developer shell (quarantined binaries run the
 
 - `gh` CLI must be installed and authenticated (`gh auth login`)
 - Node.js and npm dependencies installed (`npm install`)
-- For the full pipeline: whisper.cpp built (`scripts/setup-whisper.sh`), Python sidecar built (`npm run sidecar:build`), Vision OCR helper built (`scripts/setup-vision-ocr.sh`)
+- For the full pipeline: whisper.cpp built (`scripts/setup-whisper.sh`), crispasr built from the pinned source (`scripts/setup-crispasr.sh`; `release.sh` aborts before the bump if `resources/crispasr/BUILD_INFO` does not match the pin), Python sidecar built (`npm run sidecar:build`), Vision OCR helper built (`scripts/setup-vision-ocr.sh`)
 - Git working tree should be clean before running the release script
 - R2 credentials in `.env` if the manifest update step should succeed
