@@ -46,6 +46,13 @@ function setup(
   return { onClose, onDeleted, user: userEvent.setup() }
 }
 
+// Wartet auf die Bestätigung mit geladener Vorschau. `findByRole('dialog')`
+// allein träfe schon die Ansicht «Wird geladen …» (Name ohne «?») — die
+// Abfragen danach liefen dann gegen den Ladezustand.
+function confirmDialog(): Promise<HTMLElement> {
+  return screen.findByRole('dialog', { name: /^Patientendossier .+ löschen\?$/ })
+}
+
 beforeEach(() => {
   rec.recording = false
   rec.stop.mockReset()
@@ -105,7 +112,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
         })
       )
     })
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await confirmDialog()
     expect(
       within(dialog).getByText('6 Sitzungen und 2 PDF-Dokumente samt Text und Zusammenfassung')
     ).toBeInTheDocument()
@@ -207,7 +214,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
         })
       )
     })
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await confirmDialog()
     const items = within(dialog)
       .getAllByRole('listitem')
       .map((li) => li.textContent)
@@ -226,7 +233,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
         .fn()
         .mockResolvedValue(makeDeletePreview({ exclusive: { sessions: 1, pdfs: 0 } }))
     })
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await confirmDialog()
     expect(within(dialog).queryByText(/Suche/)).not.toBeInTheDocument()
   })
 

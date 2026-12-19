@@ -1,4 +1,12 @@
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import type { KeyboardEvent } from 'react'
 import { Search } from 'lucide-react'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
@@ -70,8 +78,9 @@ export function AssignDossiersPopover({
   const ready = !(dossiers.loading && dossiers.data.length === 0)
 
   // Fokus in die Suche, sobald das Popover sichtbar ist (verborgene Elemente
-  // nehmen keinen Fokus)
-  useEffect(() => {
+  // nehmen keinen Fokus). Layout-Effekt: im selben Commit, in dem es sichtbar
+  // wird — ein passiver Effekt liesse den Fokus bis zur nächsten Aufgabe auf <body>.
+  useLayoutEffect(() => {
     if (ready) inputRef.current?.focus()
   }, [ready])
 
