@@ -347,3 +347,107 @@ describe('Suche (#209 AK 12, #211)', () => {
     expect(keys(state.back)).toEqual(['sessions'])
   })
 })
+
+describe('Dossier-Sicht einer Sitzung', () => {
+  const inView = (id: string, dossierId: string): Route => ({
+    kind: 'session',
+    sessionId: id,
+    dossierId
+  })
+  const focus = { kind: 'title' } as const
+
+  it('gehört nicht zum Schlüssel der Seite', () => {
+    expect(routeKey(inView('a', 'd1'))).toBe(routeKey(session('a')))
+    expect(sameRoute(inView('a', 'd1'), inView('a', 'd2'))).toBe(true)
+  })
+
+  it('übersteht das Auflösen der Fundstelle', () => {
+    const start = run(
+      initialNavState(),
+      go({ kind: 'session', sessionId: 'a', dossierId: 'd1', focus })
+    )
+    const state = navReducer(start, { type: 'consumeFocus', entryId: start.current.id })
+    expect(state.current.route).toEqual(inView('a', 'd1'))
+  })
+
+  it('bleibt bei einem Treffer derselben Sitzung ohne eigene Sicht', () => {
+    const start = run(initialNavState(), go(inView('a', 'd1')))
+    const state = navReducer(start, go({ kind: 'session', sessionId: 'a', focus }))
+    expect(state.current).toEqual({
+      id: start.current.id,
+      route: { kind: 'session', sessionId: 'a', dossierId: 'd1', focus }
+    })
+  })
+
+  it('weicht der Sicht, die ein Treffer derselben Sitzung mitbringt', () => {
+    const state = run(
+      initialNavState(),
+      go(inView('a', 'd1')),
+      go({ kind: 'session', sessionId: 'a', dossierId: 'd2', focus })
+    )
+    expect(state.current.route).toEqual({
+      kind: 'session',
+      sessionId: 'a',
+      dossierId: 'd2',
+      focus
+    })
+  })
+
+  it('geht nicht auf eine andere Sitzung über', () => {
+    const state = run(initialNavState(), go(inView('a', 'd1')), go(session('b')))
+    expect(state.current.route).toEqual(session('b'))
+  })
+
+  it('setSessionDossier ändert nur den genannten Eintrag und legt keinen neuen an', () => {
+    const start = run(
+      initialNavState(),
+      go(inView('a', 'd1')),
+      go(settings()),
+      go({ kind: 'session', sessionId: 'a', dossierId: 'd1', focus })
+    )
+    const state = navReducer(start, {
+      type: 'setSessionDossier',
+      entryId: start.current.id,
+      dossierId: 'd2'
+    })
+    expect(state).toEqual({
+      ...start,
+      current: {
+        ...start.current,
+        route: { kind: 'session', sessionId: 'a', dossierId: 'd2', focus }
+      }
+    })
+  })
+
+  it('setSessionDossier lässt alles stehen, wenn der Eintrag nicht passt', () => {
+    const onSession = run(initialNavState(), go(inView('a', 'd1')))
+    const { id } = onSession.current
+    expect(
+      navReducer(onSession, { type: 'setSessionDossier', entryId: id + 9, dossierId: 'd2' })
+    ).toBe(onSession)
+    expect(navReducer(onSession, { type: 'setSessionDossier', entryId: id, dossierId: 'd1' })).toBe(
+      onSession
+    )
+    const onList = initialNavState()
+    expect(
+      navReducer(onList, {
+        type: 'setSessionDossier',
+        entryId: onList.current.id,
+        dossierId: 'd2'
+      })
+    ).toBe(onList)
+  })
+
+  it('bleibt nach dem Umschalten über ‹ und › erhalten', () => {
+    let state = run(initialNavState(), go(inView('a', 'd1')))
+    state = run(
+      state,
+      { type: 'setSessionDossier', entryId: state.current.id, dossierId: 'd2' },
+      { type: 'back' },
+      { type: 'forward' }
+    )
+    expect(state.current.route).toEqual(inView('a', 'd2'))
+    state = run(state, go(settings()), { type: 'back' })
+    expect(state.current.route).toEqual(inView('a', 'd2'))
+  })
+})

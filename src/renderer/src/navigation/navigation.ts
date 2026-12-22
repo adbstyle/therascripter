@@ -30,6 +30,8 @@ export interface Navigation {
   consumeOverlay: (entryId: number) => void
   /** Fundstelle (`focus`) eines Eintrags verwerfen, nachdem der Editor sie aufgelöst hat. */
   consumeFocus: (entryId: number) => void
+  /** Sicht der offenen Sitzung auf ein anderes Patientendossier umschalten, ohne neuen Eintrag. */
+  setSessionDossier: (entryId: number, dossierId: string) => void
 }
 
 /** Ein modaler Dialog ist offen — Menübefehle wechseln dann nicht die Seite. */

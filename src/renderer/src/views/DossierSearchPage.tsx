@@ -72,15 +72,23 @@ export default function DossierSearchPage({
     (option: SearchOption) => {
       search.update({ activeKey: option.key, interacted: true })
       if (option.kind === 'document') {
-        navigate({ kind: 'session', sessionId: option.doc.sessionId }, { anchorId: option.key })
+        navigate(
+          { kind: 'session', sessionId: option.doc.sessionId, dossierId },
+          { anchorId: option.key }
+        )
       } else if (option.kind === 'hit') {
         navigate(
-          { kind: 'session', sessionId: option.doc.sessionId, focus: hitRouteFocus(option.hit) },
+          {
+            kind: 'session',
+            sessionId: option.doc.sessionId,
+            dossierId,
+            focus: hitRouteFocus(option.hit)
+          },
           { anchorId: option.key }
         )
       }
     },
-    [navigate, search]
+    [navigate, search, dossierId]
   )
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {

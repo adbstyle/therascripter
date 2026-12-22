@@ -109,9 +109,27 @@ describe('Suche im Patientendossier (#211)', () => {
     expect(JSON.parse(screen.getByTestId('route').textContent!)).toMatchObject({
       kind: 'session',
       sessionId: 's1',
+      dossierId: 'd1',
       focus: { kind: 'hit' }
     })
     expect(window.api.search.recentRemember).not.toHaveBeenCalled()
+  })
+
+  it('öffnet auch das Dokument selbst aus der Sicht dieses Dossiers', async () => {
+    renderWithProviders(
+      <>
+        <RouteProbe />
+        <RouteView />
+      </>,
+      { route: { kind: 'dossierSearch', dossierId: 'd1' } }
+    )
+    await search('Brändli')
+    await userEvent.click(screen.getAllByRole('option')[0])
+    expect(JSON.parse(screen.getByTestId('route').textContent!)).toEqual({
+      kind: 'session',
+      sessionId: 's1',
+      dossierId: 'd1'
+    })
   })
 
   it('zeigt nach dem Schliessen der Sitzung dieselbe Anfrage und dieselben Treffer (AK 4)', async () => {

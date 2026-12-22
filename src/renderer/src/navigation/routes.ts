@@ -29,7 +29,11 @@ export type Route =
   | { kind: 'dossier'; dossierId: string }
   /** Suche nur in diesem Patientendossier (#211). */
   | { kind: 'dossierSearch'; dossierId: string }
-  | { kind: 'session'; sessionId: string; focus?: SessionFocus }
+  /**
+   * `dossierId`: Patientendossier, aus dessen Sicht die Sitzung ihre Sprecher
+   * benennt; fehlt es, wählt der Editor die Sicht selbst.
+   */
+  | { kind: 'session'; sessionId: string; dossierId?: string; focus?: SessionFocus }
   | { kind: 'settings'; subpage: SubPage | null }
 
 export type RouteKind = Route['kind']
@@ -38,8 +42,9 @@ export type RouteKind = Route['kind']
 export const HOME_ROUTE: Route = { kind: 'sessions' }
 
 /**
- * Eindeutiger Schlüssel der Seite. `focus` gehört bewusst nicht dazu: ein
- * Sprung an eine andere Stelle derselben Sitzung ist keine neue Seite.
+ * Eindeutiger Schlüssel der Seite. `focus` und `dossierId` einer Sitzung
+ * gehören bewusst nicht dazu: ein Sprung an eine andere Stelle oder die Sicht
+ * eines anderen Dossiers ist keine neue Seite.
  */
 export function routeKey(route: Route): string {
   switch (route.kind) {
