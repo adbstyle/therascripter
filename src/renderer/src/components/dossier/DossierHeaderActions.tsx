@@ -7,7 +7,7 @@ import { useToast } from '../../hooks/useToast'
 import { useRecordingState } from '../../contexts/recording'
 import { useWorkspaceActions } from '../../contexts/workspaceActions'
 import { flushPendingEdits } from '../../services/pendingEdits'
-import { discardDossierDraft } from '../../stores/dossierDrafts'
+import { discardDossierDraft, hasUnsavedDossierChanges } from '../../stores/dossierDrafts'
 import { copyButtonClass, copyDetail, fileCopyLabel } from '../../utils/copyButton'
 import { useViewMode } from '../../viewMode/useViewMode'
 import { getViewMode } from '../../viewMode/viewModeStore'
@@ -70,6 +70,11 @@ export function DossierHeaderActions({
     try {
       // Eben getippte Stammdaten sind bis zu 500 ms lang noch nicht gespeichert
       await flushPendingEdits()
+      // Abgelehnt oder gescheitert: die Datei enthielte den alten Stand, nicht den sichtbaren
+      if (hasUnsavedDossierChanges(dossierId)) {
+        toast.error('Kopieren fehlgeschlagen: Stammdaten sind nicht gespeichert')
+        return
+      }
       await window.api.dossiers.exportMarkdownFile(dossierId, mode)
       toast.success('Datei in Zwischenablage kopiert')
     } catch {

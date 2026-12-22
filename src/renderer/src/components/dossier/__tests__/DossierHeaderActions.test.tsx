@@ -5,6 +5,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { createMockApi } from '../../../test/mockApi'
 import { makeDossier } from '../../../test/dossierFixtures'
 import { setViewMode } from '../../../viewMode/viewModeStore'
+import { resetDossierDrafts } from '../../../stores/dossierDrafts'
 import { registerPendingEditsFlusher } from '../../../services/pendingEdits'
 import type { ViewMode } from '../../../../../shared/types/ViewMode'
 
@@ -32,6 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => setViewMode('pseudonymized'))
+  resetDossierDrafts()
 })
 
 describe('DossierHeaderActions — als Datei kopieren (#247)', () => {
@@ -59,6 +61,24 @@ describe('DossierHeaderActions — als Datei kopieren (#247)', () => {
     saved()
     await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1))
     unregister()
+  })
+
+  it('exportiert nicht, solange sichtbare Stammdaten nicht gespeichert werden konnten', async () => {
+    const update = vi.fn().mockRejectedValueOnce(new Error('disk full'))
+    window.api.dossiers.update = update
+    const button = await open('pseudonymized', PSEUDO)
+    fireEvent.change(await screen.findByLabelText('Medikation'), { target: { value: 'Neu 10 mg' } })
+    fireEvent.click(button)
+    expect(
+      await screen.findByText('Kopieren fehlgeschlagen: Stammdaten sind nicht gespeichert')
+    ).toBeInTheDocument()
+    expect(exportFile).not.toHaveBeenCalled()
+
+    update.mockResolvedValue({ ok: true, dossier: makeDossier(), duplicates: [] })
+    fireEvent.change(screen.getByLabelText('Medikation'), { target: { value: 'Neu 20 mg' } })
+    fireEvent.click(button)
+    await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1))
+    expect(update).toHaveBeenLastCalledWith('d1', { medication: 'Neu 20 mg' })
   })
 
   it('meldet einen Fehlschlag', async () => {
