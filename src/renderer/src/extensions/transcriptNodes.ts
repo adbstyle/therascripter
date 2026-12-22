@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { clipboardNodeText } from '../utils/clipboardText'
 import { chipClipboardPlugin } from './chipClipboard'
+import { speakerNamesPlugin } from './speakerClipboard'
 import { viewModeClipboardPlugin } from './viewModeClipboard'
 
 /**
@@ -73,6 +74,10 @@ export const SpeakerLabelNode = Node.create({
       mergeAttributes({ 'data-type': 'speakerLabel' }, HTMLAttributes),
       clipboardNodeText(node)
     ]
+  },
+
+  addProseMirrorPlugins() {
+    return [speakerNamesPlugin()]
   }
 })
 
