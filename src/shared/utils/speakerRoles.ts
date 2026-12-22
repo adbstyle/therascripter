@@ -36,14 +36,14 @@ const PLACEHOLDER_TYPES: Record<PlaceholderType, true> = {
   SONSTIGES: true
 }
 
-/** Anzeigeform einer eingegebenen Rolle. */
+/** Anzeigeform einer eingegebenen Rolle; Leerzeichen jeder Art und Anzahl zählen als eines. */
 export function cleanRole(role: string): string {
-  return cleanDossierText(role)
+  return cleanDossierText(role).replace(/\p{Zs}+/gu, ' ')
 }
 
 /**
- * Vergleichsschlüssel für Rollen: Gross-/Kleinschreibung und Leerzeichen am Rand
- * unterscheiden nicht. Anders als bei Dossiernamen ohne Umlaut-Regel.
+ * Vergleichsschlüssel für Rollen: Gross-/Kleinschreibung, Leerzeichen am Rand
+ * und die Art der Leerzeichen dazwischen unterscheiden nicht. Anders als bei Dossiernamen ohne Umlaut-Regel.
  */
 export function normalizeRole(role: string): string {
   return cleanRole(role).toLocaleLowerCase('de-CH')
@@ -52,13 +52,16 @@ export function normalizeRole(role: string): string {
 /** Rollen, die wie ein Platzhalter hiessen: «[Person 1]» wäre doppeldeutig. */
 const RESERVED_ROLES = new Set(Object.keys(PLACEHOLDER_TYPES).map(normalizeRole))
 
-/** Zeilentrenner, die hasControlChars nicht kennt. */
-const EXTRA_LINE_BREAKS = /[\u0085\u2028\u2029]/
+/**
+ * Zeilentrenner, die hasControlChars nicht kennt, und Formatzeichen (z. B.
+ * weiches Trennzeichen): mit ihnen sähen zwei verschiedene Rollen gleich aus.
+ */
+const EXTRA_INVALID_CHARS = /[\u0085\u2028\u2029\p{Cf}]/u
 
 export function roleProblem(role: string): RoleProblem | null {
   const cleaned = cleanRole(role)
   if (cleaned.length === 0) return 'empty'
-  if (hasControlChars(cleaned) || EXTRA_LINE_BREAKS.test(cleaned) || /[[\]]/.test(cleaned)) {
+  if (hasControlChars(cleaned) || EXTRA_INVALID_CHARS.test(cleaned) || /[[\]]/.test(cleaned)) {
     return 'invalid-chars'
   }
   if (cleaned.length > MAX_ROLE_LENGTH) return 'too-long'

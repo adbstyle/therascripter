@@ -10,7 +10,8 @@ vi.mock('../ChangeEvents', () => ({
   },
   notifyDossiersChanged: () => {
     events.dossiers++
-  }
+  },
+  notifyExportOutdated: () => {}
 }))
 
 import { DossierPeopleService } from '../DossierPeopleService'
@@ -101,6 +102,13 @@ describe('DossierPeopleService', () => {
       const p = add('Mutter')
       expect(name(expectOk(service.changeRole(p.id, 'stiefvater')))).toBe('Stiefvater 3')
     })
+
+    it('counts a role with other spaces as the same role', () => {
+      expect(name(add('Co Therapeut'))).toBe('Co Therapeut 1')
+      expect(name(add('Co  Therapeut'))).toBe('Co Therapeut 2')
+      expect(name(add('Co\u00A0Therapeut'))).toBe('Co Therapeut 3')
+      expect(service.customRoles()).toEqual(['Co Therapeut'])
+    })
   })
 
   describe('customRoles', () => {
@@ -143,7 +151,7 @@ describe('DossierPeopleService', () => {
     const p = add('Mutter')
     events.sessions = 0
     events.dossiers = 0
-    for (const role of ['[x]', '  ', 'Person', 'x'.repeat(41)]) {
+    for (const role of ['[x]', '  ', 'Person', 'x'.repeat(41), 'Klient:in\u00AD']) {
       expect(service.add(dossierId, role)).toEqual({ ok: false, reason: 'invalid-role' })
       expect(service.changeRole(p.id, role)).toEqual({ ok: false, reason: 'invalid-role' })
     }

@@ -9,7 +9,7 @@ import {
 
 const PROBLEM_TEXTS: Record<Exclude<RoleProblem, 'empty'>, string> = {
   'too-long': `Höchstens ${MAX_ROLE_LENGTH} Zeichen.`,
-  'invalid-chars': 'Eckige Klammern und Zeilenumbrüche sind nicht erlaubt.',
+  'invalid-chars': 'Eckige Klammern, Zeilenumbrüche und unsichtbare Zeichen sind nicht erlaubt.',
   reserved: 'Diese Bezeichnung ist für Platzhalter reserviert.'
 }
 

@@ -56,6 +56,12 @@ describe('cleanRole', () => {
   it('removes invisible characters and surrounding spaces', () => {
     expect(cleanRole('  Stiefvater\u200B ')).toBe('Stiefvater')
   })
+
+  it('collapses spaces of any kind between words', () => {
+    for (const role of ['Co  Therapeut', 'Co\u00A0Therapeut', 'Co \u200B\u2009\u3000Therapeut']) {
+      expect(cleanRole(role)).toBe('Co Therapeut')
+    }
+  })
 })
 
 describe('roleProblem', () => {
@@ -83,6 +89,12 @@ describe('roleProblem', () => {
       '[Mutter]',
       'Mutter]'
     ]) {
+      expect(roleProblem(role)).toBe('invalid-chars')
+    }
+  })
+
+  it('rejects invisible format characters that would tell two equal names apart', () => {
+    for (const role of ['Mutter\u00AD', 'Mut\u202Eter', 'Klient:in\u2060', '\u00AD']) {
       expect(roleProblem(role)).toBe('invalid-chars')
     }
   })
