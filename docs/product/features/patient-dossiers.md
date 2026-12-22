@@ -103,7 +103,7 @@ Each dossier of a session has its own assignment: in a couple session B can be �
 
 ### On the dossier page
 
-`components/dossier/DossierPeople.tsx`, below the master data: role, number and number of sessions («Keine Sitzungen» without any), «Person hinzufügen», change role and remove (not for Klient:in 1). Changes apply to all sessions at once. Removing a person who is assigned somewhere asks first and names the number of sessions; the speakers are then called «Person A» again. The assignment in the editor is described in [review-editor.md](review-editor.md#speakers-257).
+`components/dossier/DossierPeople.tsx`, below the master data: role, number and number of sessions («Keine Sitzungen» without any), «Person hinzufügen», change role and remove (not for Klient:in 1). Changes apply to all sessions at once. Removing a person who is assigned somewhere asks first and names the number of sessions; the speakers are then called «Person A» again. After a change the buttons do nothing until the list has reloaded, and the second click of a double click never removes anyone. The assignment in the editor is described in [review-editor.md](review-editor.md#speakers-257).
 
 ### Deleting
 
