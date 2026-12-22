@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildDossierMarkdown,
-  dossierMarkdownFileName,
   PLACEHOLDER_SCOPE_NOTE,
   type DossierMarkdownEntry
 } from '../dossierMarkdown'
@@ -110,18 +109,5 @@ Dokument vom 01.12.2026
   it('a dossier without finished entries still has its master data', () => {
     const md = buildDossierMarkdown({ dossier: RUTH, viewMode: 'pseudonymized', entries: [] })
     expect(md.endsWith('**Medikation:**\nSertralin 50 mg\n')).toBe(true)
-  })
-})
-
-describe('dossierMarkdownFileName', () => {
-  it('names the patient only in the plain view', () => {
-    expect(dossierMarkdownFileName(RUTH, 'plain')).toBe('Gerber, Ruth.md')
-    expect(dossierMarkdownFileName(RUTH, 'pseudonymized')).toBe('Patientendossier.md')
-  })
-
-  it('removes path separators', () => {
-    expect(dossierMarkdownFileName({ firstName: 'A/B', lastName: '..x' }, 'plain')).toBe(
-      'x, A-B.md'
-    )
   })
 })

@@ -128,7 +128,7 @@ describe('dossier:exportMarkdownFile', () => {
   it('plain view: resolved titles, summaries and originals', async () => {
     entry('Erste', '2026-11-10T10:00:00.000Z')
     const { name, markdown } = await run('plain')
-    expect(name).toBe('Gerber, Ruth.md')
+    expect(name).toBe('Patientendossier.md')
     expect(markdown).toContain('## Erste (Ruth)')
     expect(markdown).toContain('Ruth schläft besser.')
     expect(markdown).toContain('Text von Erste Ruth')

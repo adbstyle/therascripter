@@ -798,7 +798,7 @@ function ReviewEditor({
       })
       await window.api.review.exportMarkdownFile(
         sessionId,
-        sessionMarkdownFileName(title),
+        sessionMarkdownFileName({ sessionType, createdAt, documentDate }),
         markdown
       )
       toast.success('Datei in Zwischenablage kopiert')

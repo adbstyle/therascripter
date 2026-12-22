@@ -10,7 +10,7 @@
 import type { SessionType } from '../types'
 import type { Dossier } from '../types/Dossier'
 import type { ViewMode } from '../types/ViewMode'
-import { formatSwissDate } from './calendar-date'
+import { formatSwissDate, localTodayIso } from './calendar-date'
 import { tiptapToText } from './tiptapToText'
 
 export type MarkdownDossier = Pick<
@@ -34,9 +34,6 @@ export interface SessionMarkdownInput {
 }
 
 export const UNTITLED_SESSION = 'Transkription ohne Titel'
-
-/** Längster Dateiname ohne Endung in UTF-8-Bytes — APFS erlaubt 255 pro Name. */
-const MAX_FILE_STEM_BYTES = 200
 
 export function displayTitle(title: string): string {
   const trimmed = title.trim()
@@ -110,31 +107,23 @@ export function buildSessionMarkdown(input: SessionMarkdownInput): string {
 }
 
 /**
- * Dateiname aus dem angezeigten Titel. Entfernt, was macOS oder Finder im
- * Namen nicht verträgt («/» und «:» sind Pfadtrenner, Steuerzeichen), und
- * einen führenden Punkt, der die Datei verstecken würde.
+ * Dateiname aus Art und Zeitpunkt, z. B. «Sitzung 22.12.2026 14.30.md» — in
+ * beiden Ansichten nie aus dem Titel: der kann Klarnamen enthalten, und ein
+ * Dateiname ist auch ohne Öffnen der Datei sichtbar. Ein PDF mit Dokumentdatum
+ * trägt nur dieses (die Importzeit gehörte zu einem anderen Tag). Uhrzeit mit
+ * Punkt: «:» ist auf macOS ein Pfadtrenner.
  */
-export function sessionMarkdownFileName(title: string): string {
-  return markdownFileName(title, UNTITLED_SESSION)
-}
-
-/** Wie `sessionMarkdownFileName`, mit eigenem Namen für den leeren Fall. */
-export function markdownFileName(name: string, fallback: string): string {
-  const stem = name
-    .replace(/[/:\\]/g, '-')
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^[.\s]+/, '')
-    .trim()
-  const encoder = new TextEncoder()
-  let cut = ''
-  let bytes = 0
-  for (const char of stem) {
-    bytes += encoder.encode(char).length
-    if (bytes > MAX_FILE_STEM_BYTES) break
-    cut += char
+export function sessionMarkdownFileName(session: {
+  sessionType: SessionType
+  createdAt: string
+  documentDate: string | null
+}): string {
+  if (session.sessionType === 'pdf' && session.documentDate) {
+    return `Dokument ${formatSwissDate(session.documentDate)}.md`
   }
-  cut = cut.trim()
-  return `${cut.length > 0 ? cut : fallback}.md`
+  const at = new Date(session.createdAt)
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  const time = `${pad(at.getHours())}.${pad(at.getMinutes())}`
+  const kind = session.sessionType === 'pdf' ? 'Dokument' : 'Sitzung'
+  return `${kind} ${formatSwissDate(localTodayIso(at))} ${time}.md`
 }

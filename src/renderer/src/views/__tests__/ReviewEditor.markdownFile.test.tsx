@@ -164,7 +164,7 @@ describe('ReviewEditor — Sitzung als Markdown-Datei (#246)', () => {
     await openEditor('pseudonymized')
     const { fileName, markdown } = await exported('Pseudonymisiert als Datei kopieren')
 
-    expect(fileName).toBe('Gespräch mit [PERSON 1].md')
+    expect(fileName).toMatch(/^Sitzung 10\.11\.2026 \d\d\.\d\d\.md$/)
     expect(markdown).toContain('# Gespräch mit [PERSON 1]')
     expect(markdown).toContain('Ansicht: pseudonymisiert')
     expect(markdown).toContain('**Diagnosen:**\nF41.1')
@@ -182,7 +182,7 @@ describe('ReviewEditor — Sitzung als Markdown-Datei (#246)', () => {
     await openEditor('plain')
     const { fileName, markdown } = await exported('Klartext als Datei kopieren')
 
-    expect(fileName).toBe('Gespräch mit Ruth Gerber.md')
+    expect(fileName).toMatch(/^Sitzung 10\.11\.2026 \d\d\.\d\d\.md$/)
     expect(markdown).toContain('Sitzung vom 10.11.2026 · Ansicht: Klartext')
     expect(markdown).toContain('## Patientendossier: Ruth Gerber')
     expect(markdown).toContain('**Geburtsdatum:**\n09.03.1984')

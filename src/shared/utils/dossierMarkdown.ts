@@ -2,15 +2,14 @@
  * Issue #247 — ein Patientendossier als Markdown-Datei (Inhalt und Dateiname):
  * Stammdaten und alle Einträge mit fertigem Transkript, in der Reihenfolge der
  * Übergabe. Bausteine und Regeln der Ansicht wie bei der Sitzung (#246,
- * `sessionMarkdown.ts`). In der pseudonymisierten Ansicht nennt weder der
- * Inhalt noch der Dateiname den Namen aus den Stammdaten.
+ * `sessionMarkdown.ts`). In der pseudonymisierten Ansicht steht der Name aus
+ * den Stammdaten nicht im Inhalt, im Dateinamen steht er nie.
  */
 import type { SessionType } from '../types'
 import type { ViewMode } from '../types/ViewMode'
 import {
   displayTitle,
   entryDateLabel,
-  markdownFileName,
   masterDataBody,
   transcriptBody,
   viewModeLabel,
@@ -61,11 +60,5 @@ export function buildDossierMarkdown({ dossier, viewMode, entries }: DossierMark
   return `${sections.join('\n\n')}\n`
 }
 
-/** Klartext «Nachname, Vorname.md», pseudonymisiert neutral «Patientendossier.md». */
-export function dossierMarkdownFileName(
-  dossier: Pick<MarkdownDossier, 'firstName' | 'lastName'>,
-  viewMode: ViewMode
-): string {
-  const name = viewMode === 'plain' ? `${dossier.lastName}, ${dossier.firstName}` : DOSSIER
-  return markdownFileName(name, DOSSIER)
-}
+/** In beiden Ansichten ohne Namen: ein Dateiname ist auch ohne Öffnen der Datei sichtbar. */
+export const DOSSIER_MARKDOWN_FILE_NAME = `${DOSSIER}.md`

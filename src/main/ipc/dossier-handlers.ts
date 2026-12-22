@@ -18,7 +18,10 @@ import {
   DossierUpdateSchema,
   SessionIdInputSchema
 } from '../../shared/validation/dossier-schemas'
-import { buildDossierMarkdown, dossierMarkdownFileName } from '../../shared/utils/dossierMarkdown'
+import {
+  buildDossierMarkdown,
+  DOSSIER_MARKDOWN_FILE_NAME
+} from '../../shared/utils/dossierMarkdown'
 import type {
   CreateDossierResult,
   DeleteDossierResult,
@@ -121,7 +124,7 @@ export async function handleDossierExportMarkdownFile(
   const { sessionIds, entries } = await assignments.markdownEntries(dossierId, viewMode)
   await putMarkdownFileOnClipboard(
     {
-      fileName: dossierMarkdownFileName(dossier, viewMode),
+      fileName: DOSSIER_MARKDOWN_FILE_NAME,
       markdown: buildDossierMarkdown({ dossier, viewMode, entries }),
       sources: { sessionIds, dossierIds: [dossierId] }
     },
