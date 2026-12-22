@@ -17,6 +17,7 @@ import type {
 import type { ToolHealthState } from '../tool-blocked'
 import type { NavCommand, SessionsChangedData } from '../validation/change-event-schemas'
 import type { DossierApi } from './ipc/DossierApi'
+import type { SpeakerApi } from './ipc/SpeakerApi'
 import type { SessionListItem, SetDocumentDateResult } from './Dossier'
 import type { SearchApi } from './ipc/SearchApi'
 import type { SearchModelState } from './Search'
@@ -380,6 +381,7 @@ export interface IpcApi {
   nav: NavApi
   viewMode: ViewModeApi
   dossiers: DossierApi
+  speakers: SpeakerApi
   search: SearchApi
   recent: RecentApi
   pendingEdits: PendingEditsApi

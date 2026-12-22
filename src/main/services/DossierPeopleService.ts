@@ -11,13 +11,7 @@ import {
   roleProblem,
   THERAPIST_ROLE
 } from '../../shared/utils/speakerRoles'
-import type { DossierPerson } from '../../shared/types/Speakers'
-
-export type PersonResult =
-  | { ok: true; person: DossierPerson }
-  | { ok: false; reason: 'not-found' | 'owner' | 'invalid-role' }
-
-export type RemovePersonResult = { ok: true } | { ok: false; reason: 'not-found' | 'owner' }
+import type { DossierPerson, PersonResult, RemovePersonResult } from '../../shared/types/Speakers'
 
 /** Vorgegebene Rollen nach Vergleichsschlüssel, in der vorgegebenen Schreibweise. */
 const PRESETS_BY_KEY = new Map(PRESET_ROLES.map((role) => [normalizeRole(role), role]))

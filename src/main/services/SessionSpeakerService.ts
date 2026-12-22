@@ -13,21 +13,11 @@ import { SELF_NAME } from '../../shared/utils/speakerRoles'
 import type {
   AssignedSpeaker,
   AssignmentSource,
+  AssignSpeakerInput,
   SpeakerNames,
-  SpeakerTarget,
+  SpeakerResult,
   SpeakerView
 } from '../../shared/types/Speakers'
-
-export interface AssignSpeakerInput {
-  sessionId: string
-  dossierId: string | null
-  speakerKey: string
-  /** Alle Schlüssel des offenen Dokuments; bestimmt «genau zwei Sprecher». */
-  speakerKeys: string[]
-  target: SpeakerTarget
-}
-
-export type SpeakerResult = { ok: true; view: SpeakerView } | { ok: false; reason: 'not-found' }
 
 /** Alle Zuordnungen einer Sitzung, über alle Dossiers. */
 interface SessionAssignments {

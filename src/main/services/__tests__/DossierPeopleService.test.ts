@@ -13,13 +13,13 @@ vi.mock('../ChangeEvents', () => ({
   }
 }))
 
-import { DossierPeopleService, type PersonResult } from '../DossierPeopleService'
+import { DossierPeopleService } from '../DossierPeopleService'
 import { DossierService } from '../DossierService'
 import { SessionDossierService } from '../SessionDossierService'
 import { SessionService } from '../SessionService'
 import { SessionSpeakerRepository } from '../../db/repositories/SessionSpeakerRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
-import type { DossierPerson } from '../../../shared/types/Speakers'
+import type { DossierPerson, PersonResult } from '../../../shared/types/Speakers'
 
 describe('DossierPeopleService', () => {
   let db: Database.Database

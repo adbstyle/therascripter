@@ -42,6 +42,7 @@ function readInitialViewMode(): ViewMode {
   }
 }
 import { dossierApi } from './api/dossiers'
+import { speakerApi } from './api/speakers'
 import { SKIP, createChannel } from './api/channelHub'
 import { pendingEditsApi } from './api/pendingEdits'
 
@@ -280,6 +281,7 @@ const api: IpcApi = {
     set: (mode) => ipcRenderer.invoke('viewMode:set', { mode })
   },
   dossiers: dossierApi,
+  speakers: speakerApi,
   search: searchApi,
   recent: recentApi,
   pendingEdits: pendingEditsApi,

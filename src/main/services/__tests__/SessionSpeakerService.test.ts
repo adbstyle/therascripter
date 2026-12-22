@@ -16,7 +16,7 @@ vi.mock('../ChangeEvents', () => ({
   }
 }))
 
-import { SessionSpeakerService, type SpeakerResult } from '../SessionSpeakerService'
+import { SessionSpeakerService } from '../SessionSpeakerService'
 import { DossierPeopleService } from '../DossierPeopleService'
 import { DossierService } from '../DossierService'
 import { SessionDossierService } from '../SessionDossierService'
@@ -25,7 +25,7 @@ import { SessionRepository } from '../../db/repositories/SessionRepository'
 import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import { speakerNamesOf } from '../../../shared/utils/speakerNames'
-import type { SpeakerTarget, SpeakerView } from '../../../shared/types/Speakers'
+import type { SpeakerResult, SpeakerTarget, SpeakerView } from '../../../shared/types/Speakers'
 
 const SELF: SpeakerTarget = { kind: 'self' }
 const NONE: SpeakerTarget = { kind: 'none' }

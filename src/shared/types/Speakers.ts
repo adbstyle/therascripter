@@ -33,3 +33,20 @@ export type SpeakerTarget =
   | { kind: 'self' }
   | { kind: 'person'; personId: string }
   | { kind: 'none' }
+
+export interface AssignSpeakerInput {
+  sessionId: string
+  dossierId: string | null
+  speakerKey: string
+  /** Alle Schlüssel des offenen Dokuments; bestimmt «genau zwei Sprecher». */
+  speakerKeys: string[]
+  target: SpeakerTarget
+}
+
+export type SpeakerResult = { ok: true; view: SpeakerView } | { ok: false; reason: 'not-found' }
+
+export type PersonResult =
+  | { ok: true; person: DossierPerson }
+  | { ok: false; reason: 'not-found' | 'owner' | 'invalid-role' }
+
+export type RemovePersonResult = { ok: true } | { ok: false; reason: 'not-found' | 'owner' }
