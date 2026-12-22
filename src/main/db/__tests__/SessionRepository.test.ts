@@ -430,6 +430,31 @@ describe('SessionRepository', () => {
       expect(repo.findById(other.id)?.summary).toBe('Zusammenfassung')
     })
 
+    it('scrubs the speaker assignments of a marked row only', () => {
+      db.exec(`INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
+                 created_at, updated_at)
+               VALUES ('d1', 'Anna', 'Meier', 'anna', 'meier', 'x', 'x');
+               INSERT INTO dossier_people (id, dossier_id, role, number, is_owner, created_at)
+               VALUES ('p1', 'd1', 'Klient:in', 1, 1, 'x');`)
+      const marked = repo.create({ title: 'Markiert', type: 'audio' })
+      const other = repo.create({ title: 'Andere', type: 'audio' })
+      for (const { id } of [marked, other]) {
+        db.prepare("INSERT INTO session_dossiers VALUES (?, 'd1', 'x')").run(id)
+        db.prepare("INSERT INTO session_speakers VALUES (?, 'd1', 'A', 'p1', 'user')").run(id)
+        db.prepare("INSERT INTO session_therapists VALUES (?, 'B', 'user')").run(id)
+      }
+      repo.markDeleting(marked.id)
+
+      repo.scrubMarkedContent(marked.id)
+      repo.scrubMarkedContent(other.id)
+
+      for (const table of ['session_speakers', 'session_therapists']) {
+        expect(db.prepare(`SELECT session_id FROM ${table}`).all()).toEqual([
+          { session_id: other.id }
+        ])
+      }
+    })
+
     it('keeps sessions of any age — there is no age-based query any more', () => {
       const oldDate = new Date()
       oldDate.setDate(oldDate.getDate() - 400)

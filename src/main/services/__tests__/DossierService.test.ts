@@ -20,6 +20,7 @@ vi.mock('../ChangeEvents', () => ({
 
 import { DossierService } from '../DossierService'
 import { SessionService } from '../SessionService'
+import { DossierPeopleRepository } from '../../db/repositories/DossierPeopleRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import type { Dossier } from '../../../shared/types/Dossier'
 
@@ -72,6 +73,41 @@ describe('DossierService', () => {
       })
       expect(service.get(dossier.id)).toEqual(dossier)
       expect(events.dossiers).toEqual([[]])
+    })
+
+    it('creates Klient:in 1 with the dossier', () => {
+      const dossier = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
+      expect(new DossierPeopleRepository(db).list(dossier.id)).toEqual([
+        {
+          id: expect.any(String),
+          dossierId: dossier.id,
+          role: 'Klient:in',
+          number: 1,
+          isOwner: true,
+          sessionCount: 0
+        }
+      ])
+    })
+
+    it('gives the dossier its own salt and never returns it', () => {
+      const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
+      const ben = created(service.create({ firstName: 'Ben', lastName: 'Huber' }))
+      const people = new DossierPeopleRepository(db)
+      const salt = people.roleSalt(anna.id)!
+      expect(salt).toMatch(/^[0-9a-f]{32}$/)
+      expect(people.roleSalt(ben.id)).not.toBe(salt)
+
+      const updated = service.update(anna.id, { note: 'x' })
+      const returned = [anna, service.get(anna.id), service.list(), updated]
+      expect(JSON.stringify(returned)).not.toContain(salt)
+    })
+
+    it('creates neither dossier nor person when one of them fails', () => {
+      db.exec(`CREATE TRIGGER fail_owner BEFORE INSERT ON dossier_people
+               BEGIN SELECT RAISE(ABORT, 'no owner'); END`)
+      expect(() => service.create({ firstName: 'Anna', lastName: 'Meier' })).toThrow('no owner')
+      expect(service.list()).toEqual([])
+      expect(events.dossiers).toEqual([])
     })
 
     it('stores external id and birth date; an empty id is stored as none (AK 3)', () => {

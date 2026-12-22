@@ -1,10 +1,11 @@
 import type Database from 'better-sqlite3'
-import { createHash, randomUUID } from 'crypto'
+import { createHash, randomBytes, randomUUID } from 'crypto'
 import {
   DossierRepository,
   type DossierRecordPatch,
   type DossierSessionScopeRow
 } from '../db/repositories/DossierRepository'
+import { DossierPeopleRepository } from '../db/repositories/DossierPeopleRepository'
 import { walCheckpointTruncate } from '../db/maintenance'
 import { SearchRecentRepository } from '../db/repositories/SearchRecentRepository'
 import { SessionService } from './SessionService'
@@ -104,6 +105,7 @@ function countByType(rows: DossierSessionScopeRow[]): { sessions: number; pdfs: 
  */
 export class DossierService {
   private repository: DossierRepository
+  private people: DossierPeopleRepository
   private sessions: SessionService
   private getActiveSessionId: () => string | null
 
@@ -112,6 +114,7 @@ export class DossierService {
     deps: DossierServiceDeps = {}
   ) {
     this.repository = new DossierRepository(db)
+    this.people = new DossierPeopleRepository(db)
     this.sessions = new SessionService(db)
     this.getActiveSessionId = deps.getActiveSessionId ?? ((): null => null)
   }
@@ -146,21 +149,26 @@ export class DossierService {
     const now = new Date().toISOString()
     let dossier: Dossier
     try {
-      dossier = this.repository.create({
-        id: randomUUID(),
-        firstName,
-        lastName,
-        firstNameNorm,
-        lastNameNorm,
-        externalId,
-        externalIdNorm,
-        birthDate,
-        diagnoses: '',
-        medication: '',
-        note: '',
-        createdAt: now,
-        updatedAt: now
-      })
+      dossier = this.db.transaction(() => {
+        const createdDossier = this.repository.create({
+          id: randomUUID(),
+          firstName,
+          lastName,
+          firstNameNorm,
+          lastNameNorm,
+          externalId,
+          externalIdNorm,
+          birthDate,
+          diagnoses: '',
+          medication: '',
+          note: '',
+          createdAt: now,
+          updatedAt: now,
+          roleSalt: randomBytes(16).toString('hex')
+        })
+        this.people.insertOwner(createdDossier.id, now)
+        return createdDossier
+      })()
     } catch (error) {
       // Zwei gleichzeitige Anfragen mit derselben ID: der Unique-Index entscheidet.
       if (externalIdNorm !== null && isUniqueViolation(error)) {
