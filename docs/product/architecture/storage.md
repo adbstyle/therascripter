@@ -129,6 +129,7 @@ People of a dossier and which speaker of a session they are (#257). Rules: [pati
 | `session_therapists` | `session_id` (CASCADE), `speaker_key` (primary key), `source`: speakers that are the user, for the whole session, also without a dossier |
 
 - **`role_key`** is `sha256(role_salt + NUL + normalized role)`, never the text: a clear name typed as a role by mistake must not survive its correction in the two number tables. `dossiers.role_salt` is a random value per dossier; it stays in the main process.
+- **Repair at startup:** an older app version can still create dossiers on a database at version 22 (`role_salt` has a default), without Klient:in 1 and with an empty salt. `runStartupMaintenance` adds both (`DossierPeopleRepository.repairDossiers`) and writes nothing when nothing is missing.
 - A speaker is never in both `session_speakers` and `session_therapists`; `SessionSpeakerService` ensures that in its transaction, the schema does not.
 - Queries and session counts leave out sessions with `deleting_at`.
 - **Deleting:** after every change that can delete or overwrite a row, `checkpointAfterDelete` (`src/main/db/maintenance.ts`) runs `wal_checkpoint(TRUNCATE)` after the commit; a blocked or failed checkpoint is only logged, the next one catches up. `DossierPeopleService.secureDelete.test.ts` and `SessionSpeakerService.secureDelete.test.ts` look for the removed text in `.db` and `-wal`.
