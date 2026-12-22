@@ -426,4 +426,32 @@ describe('serializeDocument', () => {
       )
     })
   })
+
+  describe('assigned speakers (#257)', () => {
+    const label = (key: string) => ({
+      type: 'speakerLabel' as const,
+      attrs: { speaker: key, label: `Person ${key}` }
+    })
+    const doc: TipTapDocument = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [label('A'), { type: 'text', text: ' Guten Tag.' }] },
+        { type: 'paragraph', content: [label('B'), { type: 'text', text: ' Hallo.' }] }
+      ]
+    }
+
+    it('names assigned speakers and keeps the label of the others', () => {
+      const speakers = { names: { B: 'Klient:in 1' }, scopeNote: null }
+      expect(serializeDocument(doc, 'audio', 'pseudonymized', speakers)).toBe(
+        '[Person A]: Guten Tag.\n[Klient:in 1]: Hallo.'
+      )
+    })
+
+    it('puts the scope note on the first line, followed by a blank line', () => {
+      const speakers = { names: { B: 'Klient:in 1' }, scopeNote: 'Aus der Sicht von X.' }
+      expect(serializeDocument(doc, 'audio', 'plain', speakers)).toBe(
+        'Aus der Sicht von X.\n\n[Person A]: Guten Tag.\n[Klient:in 1]: Hallo.'
+      )
+    })
+  })
 })

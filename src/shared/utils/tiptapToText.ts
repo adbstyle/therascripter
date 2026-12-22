@@ -13,7 +13,9 @@
  * (nested blocks keep their paragraphs; a hardBreak has none and vanishes).
  */
 import type { PlaceholderType } from '../types'
+import type { SpeakerNames } from '../types/Speakers'
 import { formatPlaceholderToken } from './formatPlaceholderToken'
+import { resolveSpeakerName } from './speakerNames'
 
 export interface TipTapTextOptions {
   /** Speaker labels as `[Person A]:` — otherwise dropped. */
@@ -34,6 +36,8 @@ export interface TipTapTextOptions {
    * a chip without a stored original falls back to its token (AK 6).
    */
   chips?: 'token' | 'original'
+  /** Names of assigned speakers (#257); the others keep their stored label. */
+  speakerNames?: SpeakerNames
 }
 
 interface JsonNode {
@@ -80,7 +84,10 @@ function walk(value: unknown, into: string[], options: TipTapTextOptions): void 
       }
       return
     case 'speakerLabel':
-      if (options.includeSpeakers && attrs.label != null) into.push(`[${attrs.label}]:`)
+      if (options.includeSpeakers && attrs.label != null) {
+        const name = resolveSpeakerName(attrs.speaker, String(attrs.label), options.speakerNames)
+        into.push(`[${name}]:`)
+      }
       return
     case 'timestamp':
       if (options.includeTimestamps && attrs.formatted != null) into.push(`[${attrs.formatted}]`)

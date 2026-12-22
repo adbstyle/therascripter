@@ -32,6 +32,22 @@ describe('tiptapToText', () => {
     )
   })
 
+  it('renders the assigned name of a speaker, the stored label without one', () => {
+    const doc = { type: 'doc', content: [metaParagraph] }
+    const options = { ...EXPORT, includeTimestamps: false }
+    expect(tiptapToText(doc, { ...options, speakerNames: { B: 'Klient:in 1' } })).toBe(
+      '[Klient:in 1]: Ja.'
+    )
+    expect(tiptapToText(doc, { ...options, speakerNames: { A: 'Klient:in 1' } })).toBe(
+      '[Person B]: Ja.'
+    )
+  })
+
+  it('drops an assigned speaker when speakers are off', () => {
+    const doc = { type: 'doc', content: [metaParagraph] }
+    expect(tiptapToText(doc, { ...COMPACT, speakerNames: { B: 'Klient:in 1' } })).toBe('Ja.')
+  })
+
   it('never emits the original of a chip, in any mode', () => {
     const doc = {
       type: 'doc',

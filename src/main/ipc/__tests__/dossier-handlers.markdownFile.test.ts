@@ -20,7 +20,9 @@ import { onDossiersDeleted, onSessionsDeleted } from '../../services/ChangeEvent
 import { clearExportOfDeleted } from '../../services/MarkdownExport'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import { DossierService } from '../../services/DossierService'
+import { DossierPeopleService } from '../../services/DossierPeopleService'
 import { SessionDossierService } from '../../services/SessionDossierService'
+import { SessionSpeakerService } from '../../services/SessionSpeakerService'
 import { SessionService } from '../../services/SessionService'
 import type { SessionStatus } from '../../../shared/types'
 import type { ViewMode } from '../../../shared/types/ViewMode'
@@ -51,7 +53,8 @@ describe('dossier:exportMarkdownFile', () => {
           {
             type: 'paragraph',
             content: [
-              { type: 'text', text: `${text} ` },
+              { type: 'speakerLabel', attrs: { speaker: 'A', label: 'Person A' } },
+              { type: 'text', text: ` ${text} ` },
               { type: 'placeholderChip', attrs: { type: 'PERSON', number: 1, original: 'Ruth' } }
             ]
           }
@@ -137,6 +140,41 @@ describe('dossier:exportMarkdownFile', () => {
     expect(markdown).toContain('Ruth schläft besser.')
     expect(markdown).toContain('Text von Erste Ruth')
     expect(markdown).not.toContain('[PERSON 1] schläft')
+  })
+
+  it('names speakers from the view of the exported dossier (#257)', async () => {
+    const created = dossiers.create({ firstName: 'Ben', lastName: 'Muster' })
+    if (!created.ok) throw new Error(created.reason)
+    const ben = created.dossier.id
+    const people = new DossierPeopleService(db)
+    const speakers = new SessionSpeakerService(db)
+    const partner = people.add(ben, 'Partner:in')
+    if (!partner.ok) throw new Error(partner.reason)
+
+    entry('Einzel', '2026-11-05T10:00:00.000Z')
+    const couple = entry('Paar', '2026-11-10T10:00:00.000Z')
+    assignments.assign(couple, ben)
+    const assign = (dossier: string, personId: string): void => {
+      const result = speakers.assign({
+        sessionId: couple,
+        dossierId: dossier,
+        speakerKey: 'A',
+        speakerKeys: ['A'],
+        target: { kind: 'person', personId }
+      })
+      if (!result.ok) throw new Error(result.reason)
+    }
+    assign(dossierId, people.list(dossierId)[0].id)
+    assign(ben, partner.person.id)
+
+    const own = (await run('pseudonymized')).markdown
+    expect(own).toContain('[Person A]: Text von Einzel')
+    expect(own).toContain('[Klient:in 1]: Text von Paar')
+
+    dossierId = ben
+    const { markdown } = await run('pseudonymized')
+    expect(markdown).toContain('[Partner:in 1]: Text von Paar')
+    expect(markdown).not.toContain('[Klient:in 1]:')
   })
 
   it('fails as a whole and leaves the clipboard alone when a transcript is unreadable', async () => {

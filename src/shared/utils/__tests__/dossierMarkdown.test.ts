@@ -23,7 +23,7 @@ function transcript(original: string): unknown {
       {
         type: 'paragraph',
         content: [
-          { type: 'speakerLabel', attrs: { label: 'Person A' } },
+          { type: 'speakerLabel', attrs: { speaker: 'A', label: 'Person A' } },
           { type: 'text', text: ' ' },
           { type: 'timestamp', attrs: { seconds: 0, formatted: '00:00:00' } },
           { type: 'text', text: 'Grüezi ' },
@@ -61,7 +61,7 @@ describe('buildDossierMarkdown (#247)', () => {
 
 Ansicht: pseudonymisiert
 
-Platzhalter wie [PERSON 1] gelten nur innerhalb ihres Eintrags.
+Platzhalter wie [PERSON 1] und Sprecher wie «Person A» gelten nur innerhalb ihres Eintrags. Sprecher mit Rolle und Nummer wie «Klient:in 1» sind in der ganzen Datei dieselbe Person.
 
 ## Stammdaten
 
@@ -104,6 +104,13 @@ Dokument vom 01.12.2026
     expect(md).toContain('Grüezi Max.')
     // AK 3 gilt in beiden Ansichten: ein Chip ohne Original bleibt ein Platzhalter
     expect(md).toContain(PLACEHOLDER_SCOPE_NOTE)
+  })
+
+  it('names assigned speakers per entry', () => {
+    const [first, second] = ENTRIES
+    const entries = [{ ...first, speakerNames: { A: 'Klient:in 1' } }, second]
+    const md = buildDossierMarkdown({ dossier: RUTH, viewMode: 'pseudonymized', entries })
+    expect(md.match(/^\[.+?\]:/gm)).toEqual(['[Klient:in 1]:', '[Person A]:'])
   })
 
   it('a dossier without finished entries still has its master data', () => {
