@@ -393,6 +393,16 @@ describe('Dossier-Sicht einer Sitzung', () => {
     })
   })
 
+  it('bleibt, wenn die offene Sitzung mit einer Karte zum Hervorheben neu geöffnet wird', () => {
+    const start = run(initialNavState(), go(inView('a', 'd1')))
+    const state = navReducer(start, go(session('a'), { targetAnchorId: 'a' }))
+    expect(state.current).toEqual({
+      id: start.current.id + 1,
+      route: inView('a', 'd1'),
+      anchorId: 'a'
+    })
+  })
+
   it('geht nicht auf eine andere Sitzung über', () => {
     const state = run(initialNavState(), go(inView('a', 'd1')), go(session('b')))
     expect(state.current.route).toEqual(session('b'))

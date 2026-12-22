@@ -842,6 +842,7 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
     expect(searchRowRenders.count - before).toBeLessThanOrEqual(2)
   })
+
   it('fragt die Sprechernamen ohne Dossier und rendert nur Zeilen mit geändertem Namen neu (#257)', async () => {
     vi.useFakeTimers()
     try {

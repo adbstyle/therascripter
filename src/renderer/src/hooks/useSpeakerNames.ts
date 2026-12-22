@@ -14,6 +14,7 @@ const NO_NAMES: NamesBySession = {}
  */
 export function useSpeakerNames(sessionIds: string[], dossierId?: string): NamesBySession {
   const shown = useRef(NO_NAMES)
+  // Die 500 IDs je Abfrage reichen immer: Suchergebnisse nennen höchstens 100 Sitzungen
   const { data, refresh } = useLiveQuery<NamesBySession>(
     async () => {
       const next =
