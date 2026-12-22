@@ -11,7 +11,7 @@ import {
 } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { pathToFileURL } from 'url'
+import { fileURLToPath, pathToFileURL } from 'url'
 
 vi.mock('electron', () => ({ clipboard: {}, ipcMain: { handle: vi.fn() } }))
 vi.mock('../../db/connection', () => ({ getDatabase: vi.fn(), getDataDir: vi.fn() }))
@@ -30,6 +30,11 @@ const assignments = {
 
 let base: string
 let exportDir: string
+
+/** Dateien im Export-Ordner, je in einem eigenen Unterordner. */
+function exportedFiles(): string[] {
+  return readdirSync(exportDir).flatMap((sub) => readdirSync(join(exportDir, sub)))
+}
 
 function board() {
   return { clear: vi.fn(), writeBuffer: vi.fn(), writeText: vi.fn() }
@@ -54,7 +59,8 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
       b
     )
 
-    const filePath = join(exportDir, 'Erstgespräch mit [PERSON 1].md')
+    const [subfolder] = readdirSync(exportDir)
+    const filePath = join(exportDir, subfolder, 'Erstgespräch mit [PERSON 1].md')
     expect(readFileSync(filePath, 'utf8')).toBe('# Titel\n')
     expect(statSync(filePath).mode & 0o777).toBe(0o600)
     expect(b.clear).toHaveBeenCalledBefore(b.writeBuffer)
@@ -75,7 +81,7 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
       exportDir,
       board()
     )
-    expect(readdirSync(exportDir)).toEqual(['Neu.md'])
+    expect(exportedFiles()).toEqual(['Neu.md'])
   })
 
   it.each([
@@ -89,7 +95,7 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
       board()
     )
     clearExportOfDeleted(kind, ['other'], exportDir)
-    expect(readdirSync(exportDir)).toEqual(['a.md'])
+    expect(exportedFiles()).toEqual(['a.md'])
     clearExportOfDeleted(kind, ['other', id], exportDir)
     expect(existsSync(exportDir)).toBe(false)
   })
@@ -122,9 +128,44 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
         () => true
       )
     await Promise.all([put('a.md', 's1'), put('b.md', 's2'), put('c.md', 's3')])
-    expect(readdirSync(exportDir)).toEqual(['c.md'])
+    expect(exportedFiles()).toEqual(['c.md'])
     clearExportOfDeleted('sessionIds', ['s1', 's2'], exportDir)
-    expect(readdirSync(exportDir)).toEqual(['c.md'])
+    expect(exportedFiles()).toEqual(['c.md'])
+  })
+
+  it('never reuses a path: an old reference must not open the next file', async () => {
+    const urls: string[] = []
+    for (const sessionId of ['s1', 's2']) {
+      const b = board()
+      await exportMarkdownFileToClipboard(
+        { sessionId, fileName: 'Gleich.md', markdown: sessionId },
+        assignments,
+        exportDir,
+        b
+      )
+      urls.push(b.writeBuffer.mock.calls[0][1].toString('utf8'))
+    }
+    expect(existsSync(fileURLToPath(urls[0]))).toBe(false)
+    expect(readFileSync(fileURLToPath(urls[1]), 'utf8')).toBe('s2')
+  })
+
+  it('leaves nothing behind when writing fails', async () => {
+    const b = board()
+    await expect(
+      putMarkdownFileOnClipboard(
+        // Länger als 255 Bytes: das Schreiben scheitert, der Ordner ist schon angelegt
+        {
+          fileName: `${'a'.repeat(300)}.md`,
+          markdown: 'x',
+          sources: { sessionIds: ['s1'], dossierIds: [] }
+        },
+        exportDir,
+        b,
+        () => true
+      )
+    ).rejects.toThrow(/ENAMETOOLONG/)
+    expect(existsSync(exportDir)).toBe(false)
+    expect(b.clear).not.toHaveBeenCalled()
   })
 
   it('rejects a name longer than 255 UTF-8 bytes', async () => {

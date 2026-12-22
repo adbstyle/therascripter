@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import Database from 'better-sqlite3'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
-import { join } from 'path'
+import { basename, dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 
 const home = vi.hoisted(() => ({ path: '' }))
@@ -75,8 +75,10 @@ describe('dossier:exportMarkdownFile', () => {
       exportDir,
       board
     )
-    const [name] = readdirSync(exportDir)
-    return { name, markdown: readFileSync(join(exportDir, name), 'utf8') }
+    const [path] = readdirSync(exportDir, { recursive: true, encoding: 'utf8' }).filter((p) =>
+      p.endsWith('.md')
+    )
+    return { name: basename(path), markdown: readFileSync(join(exportDir, path), 'utf8') }
   }
 
   beforeEach(() => {
@@ -122,7 +124,9 @@ describe('dossier:exportMarkdownFile', () => {
     expect(board.writeBuffer).toHaveBeenCalledTimes(1)
     const [format, url] = board.writeBuffer.mock.calls[0]
     expect(format).toBe('public.file-url')
-    expect(fileURLToPath(url.toString('utf8'))).toBe(join(exportDir, name))
+    const file = fileURLToPath(url.toString('utf8'))
+    expect(basename(file)).toBe(name)
+    expect(dirname(dirname(file))).toBe(exportDir)
   })
 
   it('plain view: resolved titles, summaries and originals', async () => {

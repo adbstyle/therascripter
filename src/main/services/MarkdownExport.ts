@@ -1,4 +1,5 @@
 import type { Clipboard } from 'electron'
+import { randomUUID } from 'crypto'
 import { rmSync } from 'fs'
 import { mkdir, rm, writeFile } from 'fs/promises'
 import { basename, join } from 'path'
@@ -36,6 +37,11 @@ let queue: Promise<unknown> = Promise.resolve()
  * Textfassung gibt es bewusst nicht (Ziel-Apps, die nur Text nehmen, erhalten
  * nichts).
  *
+ * Jeder Export liegt in einem eigenen Unterordner mit zufälligem Namen: die
+ * Dateinamen sind neutral und wiederholen sich, und ein alter Verweis (z. B.
+ * aus einem Zwischenablage-Verlauf) darf nie auf die Datei einer anderen
+ * Person zeigen, sondern muss ins Leere gehen.
+ *
  * `sourcesExist` fragt nach dem Schreiben die Datenbank: was während des
  * Exports gelöscht wurde, darf nicht als Datei zurückbleiben.
  */
@@ -59,13 +65,17 @@ async function write(
   if (basename(fileName) !== fileName) throw new Error('Ungültiger Dateiname')
   await rm(exportDir, { recursive: true, force: true })
   exported = null
-  await mkdir(exportDir, { recursive: true, mode: 0o700 })
-  const filePath = join(exportDir, fileName)
-  await writeFile(filePath, markdown, { encoding: 'utf8', mode: 0o600 })
-  // Ab hier synchron: zwischen Prüfung und Anmeldung kann nichts gelöscht werden
-  if (!sourcesExist(sources)) {
+  const fileDir = join(exportDir, randomUUID())
+  const filePath = join(fileDir, fileName)
+  try {
+    await mkdir(fileDir, { recursive: true, mode: 0o700 })
+    await writeFile(filePath, markdown, { encoding: 'utf8', mode: 0o600 })
+    // Ab hier synchron: zwischen Prüfung und Anmeldung kann nichts gelöscht werden
+    if (!sourcesExist(sources)) throw new Error('Während des Exports gelöscht')
+  } catch (error) {
+    // Auch eine halb geschriebene Datei (Datenträger voll) enthält Patientendaten
     clearMarkdownExport(exportDir)
-    throw new Error('Während des Exports gelöscht')
+    throw error
   }
   exported = sources
   board.clear()
