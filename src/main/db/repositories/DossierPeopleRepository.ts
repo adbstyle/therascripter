@@ -60,6 +60,21 @@ export class DossierPeopleRepository {
     return rows.map(rowToPerson)
   }
 
+  /** Was mit dem Dossier verschwindet: Personen ausser Klient:in 1, Sitzungen mit Zuordnung. */
+  deletionCounts(dossierId: string): { others: number; assignedSessions: number } {
+    return this.db
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM dossier_people
+            WHERE dossier_id = @dossierId AND is_owner = 0) AS others,
+           (SELECT COUNT(DISTINCT s.id)
+            FROM session_speakers sp
+            JOIN sessions s ON s.id = sp.session_id AND s.deleting_at IS NULL
+            WHERE sp.dossier_id = @dossierId) AS assignedSessions`
+      )
+      .get({ dossierId }) as { others: number; assignedSessions: number }
+  }
+
   find(personId: string): DossierPerson | null {
     const row = this.db.prepare(`${PERSON_SELECT} WHERE p.id = ?`).get(personId) as
       | PersonRow

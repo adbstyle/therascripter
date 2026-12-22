@@ -102,6 +102,11 @@ export interface DossierDeletePreview {
    * enthalten.
    */
   search: { exclusiveSearchable: number; recentQueries: number }
+  /**
+   * Personen ausser Klient:in 1 und Sitzungen, in denen ein Sprecher einer
+   * Person dieses Dossiers zugeordnet ist (#257).
+   */
+  people: { others: number; assignedSessions: number }
   /** Eine exklusiv zugeordnete Sitzung wird gerade aufgenommen — Löschen gesperrt (#207 AK 2). */
   blockedByRecording: boolean
   /** Stand der Vorschau; `dossier:delete` löscht nur, wenn er noch stimmt (#207 AK 1). */

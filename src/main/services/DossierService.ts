@@ -356,6 +356,7 @@ export class DossierService {
             [ref.externalId]
           )
         },
+        people: this.people.deletionCounts(id),
         blockedByRecording: activeSessionId !== null && exclusiveIds.includes(activeSessionId),
         fingerprint: fingerprintOf(
           exclusiveIds,

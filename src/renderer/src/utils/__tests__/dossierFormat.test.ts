@@ -64,6 +64,7 @@ function preview(over: Partial<DossierDeletePreview> = {}): DossierDeletePreview
     exclusive: { sessions: 0, pdfs: 0 },
     shared: { sessions: 0, pdfs: 0, otherDossiers: [] },
     search: { exclusiveSearchable: 0, recentQueries: 0 },
+    people: { others: 0, assignedSessions: 0 },
     blockedByRecording: false,
     fingerprint: 'f',
     ...over
@@ -226,6 +227,7 @@ describe('gleichnamige Dossiers ohne ID und Geburtsdatum (dritte Sichtprüfung)'
       exclusive: { sessions: 2, pdfs: 1 },
       shared: { sessions: 0, pdfs: 0, otherDossiers: [] },
       search: { exclusiveSearchable: 0, recentQueries: 0 },
+      people: { others: 0, assignedSessions: 0 },
       blockedByRecording: false,
       fingerprint: 'f'
     }

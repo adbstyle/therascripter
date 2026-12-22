@@ -64,7 +64,13 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
     const timeline = await screen.findByRole('region', { name: 'Verlauf' })
     const masterData = await screen.findByRole('complementary', { name: 'Stammdaten' })
     const grid = timeline.parentElement!
-    expect(masterData.parentElement).toBe(grid)
+    // Rechte Spalte: Stammdaten, darunter Personen
+    const column = masterData.parentElement!
+    expect(column.parentElement).toBe(grid)
+    expect([...column.children]).toEqual([
+      masterData,
+      screen.getByRole('region', { name: 'Personen' })
+    ])
     const match =
       /@min-\[([\d.]+)rem\]:grid-cols-\[minmax\((\d+)px,1fr\)_minmax\((\d+)px,(\d+)px\)\]/.exec(
         grid.className
