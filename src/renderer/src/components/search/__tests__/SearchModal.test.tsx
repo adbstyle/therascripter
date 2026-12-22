@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import {
   act,
+  cleanup,
   configure,
   fireEvent,
   getConfig,
@@ -109,6 +110,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // Erst abbauen: der geleerte Speicher rendert sonst das noch offene Fenster
+  cleanup()
   _resetSearchSessionForTests()
 })
 
@@ -838,5 +841,37 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     // Pfeiltaste: nur die beiden betroffenen Zeilen
     fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
     expect(searchRowRenders.count - before).toBeLessThanOrEqual(2)
+  })
+  it('fragt die Sprechernamen ohne Dossier und rendert nur Zeilen mit geändertem Namen neu (#257)', async () => {
+    vi.useFakeTimers()
+    try {
+      const names = vi.mocked(window.api.speakers.names)
+      const load = async (nameInS1: string): Promise<void> => {
+        names.mockResolvedValue({ s1: { B: nameInS1 }, s2: {}, s3: {} })
+        await act(async () => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: [] }))
+      }
+      renderHost()
+      await act(async () => emitApiEvent(window.api, 'nav.onCommand', 'search'))
+      await typeQuery('Hofer')
+      await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS))
+      await load('Klient:in 1')
+      expect(screen.getByText('Klient:in 1 · 00:14:32')).toBeTruthy()
+      expect(names).toHaveBeenLastCalledWith(['s1', 's2', 's3'], undefined)
+
+      // Gleicher Stand noch einmal geladen: keine Zeile rendert
+      const before = searchRowRenders.count
+      const calls = names.mock.calls.length
+      await load('Klient:in 1')
+      expect(names).toHaveBeenCalledTimes(calls + 1)
+      expect(searchRowRenders.count).toBe(before)
+
+      // Neuer Name in s1: nur dessen Fundstelle
+      await load('Partner:in 1')
+      expect(screen.getByText('Partner:in 1 · 00:14:32')).toBeTruthy()
+      expect(searchRowRenders.count - before).toBe(1)
+      expect(window.api.search.query).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

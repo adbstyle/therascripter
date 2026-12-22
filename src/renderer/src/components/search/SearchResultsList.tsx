@@ -2,6 +2,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { UIEvent } from 'react'
 import { BookUser, FileText, History, Loader2, Mic } from 'lucide-react'
 import type { SearchSnippet } from '../../../../shared/types/Search'
+import type { SpeakerNames } from '../../../../shared/types/Speakers'
 import { formatSwissDate } from '../../../../shared/utils/calendar-date'
 import { sessionTitleIn } from '../../viewMode/sessionText'
 import { useViewMode } from '../../viewMode/useViewMode'
@@ -27,6 +28,8 @@ interface SearchResultsListProps {
   /** Name der Liste für Screenreader. */
   label: string
   options: SearchOption[]
+  /** Namen der zugeordneten Sprecher je Sitzung (`useSpeakerNames`). */
+  speakerNames: Record<string, SpeakerNames>
   activeKey: string | null
   onSelect: (option: SearchOption) => void
   /** Kopfzeile über den Inhalten anzeigen («Sitzungen und PDF-Dokumente · 3 Treffer»). */
@@ -68,6 +71,7 @@ export function SearchResultsList({
   listId,
   label,
   options,
+  speakerNames,
   activeKey,
   onSelect,
   showDocumentsHeading,
@@ -169,6 +173,7 @@ export function SearchResultsList({
           <DocumentGroup
             key={group.header.option.key}
             group={group}
+            names={speakerNames[group.sessionId]}
             listId={listId}
             activeKey={group.keys.has(activeKey ?? '') ? activeKey : null}
             onSelect={select}
@@ -203,6 +208,7 @@ interface Placed {
 }
 
 interface DocumentLayout {
+  sessionId: string
   header: Placed
   hits: Placed[]
   keys: Set<string>
@@ -220,7 +226,12 @@ function buildLayout(options: SearchOption[]): {
     if (option.kind === 'recent') recent.push({ option, index })
     else if (option.kind === 'dossier') dossiers.push({ option, index })
     else if (option.kind === 'document') {
-      documents.push({ header: { option, index }, hits: [], keys: new Set([option.key]) })
+      documents.push({
+        sessionId: option.doc.sessionId,
+        header: { option, index },
+        hits: [],
+        keys: new Set([option.key])
+      })
     } else {
       const group = documents[documents.length - 1]
       if (group) {
@@ -234,12 +245,14 @@ function buildLayout(options: SearchOption[]): {
 
 const DocumentGroup = memo(function DocumentGroup({
   group,
+  names,
   listId,
   activeKey,
   onSelect,
   viewMode
 }: {
   group: DocumentLayout
+  names: SpeakerNames | undefined
   listId: string
   activeKey: string | null
   onSelect: (option: SearchOption) => void
@@ -258,6 +271,7 @@ const DocumentGroup = memo(function DocumentGroup({
           option={option}
           id={optionId(listId, index)}
           titleId={option === group.header.option ? headerId : undefined}
+          names={option.kind === 'hit' ? names : undefined}
           active={option.key === activeKey}
           onSelect={onSelect}
           viewMode={viewMode}
@@ -271,6 +285,7 @@ const OptionRow = memo(function OptionRow({
   option,
   id,
   titleId,
+  names,
   active,
   onSelect,
   viewMode
@@ -278,6 +293,7 @@ const OptionRow = memo(function OptionRow({
   option: SearchOption
   id: string
   titleId?: string
+  names?: SpeakerNames
   active: boolean
   onSelect: (option: SearchOption) => void
   viewMode: ViewMode
@@ -296,7 +312,7 @@ const OptionRow = memo(function OptionRow({
         active ? 'bg-surface-2 ring-1 ring-primary' : 'hover:bg-surface-2'
       }`}
     >
-      <OptionContent option={option} titleId={titleId} viewMode={viewMode} />
+      <OptionContent option={option} titleId={titleId} names={names} viewMode={viewMode} />
     </div>
   )
 })
@@ -304,10 +320,12 @@ const OptionRow = memo(function OptionRow({
 function OptionContent({
   option,
   titleId,
+  names,
   viewMode
 }: {
   option: SearchOption
   titleId?: string
+  names?: SpeakerNames
   viewMode: ViewMode
 }): React.JSX.Element {
   const ambiguous = useAmbiguousDossierNames()
@@ -379,7 +397,7 @@ function OptionContent({
       return (
         <div className="flex gap-3 px-2.5 py-1.5 pl-8 text-sm">
           <span className="w-28 shrink-0 hyphens-auto break-words text-xs leading-5 text-text-tertiary">
-            {hitLabel(option.hit, option.doc.type)}
+            {hitLabel(option.hit, option.doc.type, names)}
           </span>
           <SnippetText snippet={option.hit.snippet} semantic={option.hit.kind === 'semantic'} />
         </div>

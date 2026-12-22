@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { RotateCw, Search } from 'lucide-react'
 import { useSearch, isSemanticUnavailable, normalizeQueryInput } from '../../hooks/useSearch'
+import { useSpeakerNames } from '../../hooks/useSpeakerNames'
 import { useNavigation } from '../../navigation/navigation'
 import { semanticNotice } from '../../utils/searchNotice'
 import { trapFocus } from '../../utils/focusTrap'
@@ -103,6 +104,11 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
     () => (idle ? recentOptions(recent) : resultOptions(state.result, { includeDossiers: true })),
     [idle, recent, state.result]
   )
+  const sessionIds = useMemo(
+    () => state.result?.results.map((doc) => doc.sessionId) ?? [],
+    [state.result]
+  )
+  const speakerNames = useSpeakerNames(sessionIds)
   const activeIndex =
     state.activeKey === null ? -1 : options.findIndex((o) => o.key === state.activeKey)
 
@@ -276,6 +282,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
           listId={listId}
           label={idle ? 'Letzte Suchen' : 'Treffer'}
           options={options}
+          speakerNames={speakerNames}
           activeKey={state.activeKey}
           onSelect={openOption}
           showDocumentsHeading

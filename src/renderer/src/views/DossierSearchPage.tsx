@@ -5,6 +5,7 @@ import { useNavigation } from '../navigation/navigation'
 import { useScrollRestoration } from '../navigation/useScrollRestoration'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { isSemanticUnavailable, useSearch } from '../hooks/useSearch'
+import { useSpeakerNames } from '../hooks/useSpeakerNames'
 import { semanticNotice } from '../utils/searchNotice'
 import { dossierLabel, pluralize } from '../utils/dossierFormat'
 import { useAmbiguousDossierNames } from '../stores/dossierNames'
@@ -65,6 +66,11 @@ export default function DossierSearchPage({
     () => resultOptions(state.result, { includeDossiers: false }),
     [state.result]
   )
+  const sessionIds = useMemo(
+    () => state.result?.results.map((doc) => doc.sessionId) ?? [],
+    [state.result]
+  )
+  const speakerNames = useSpeakerNames(sessionIds, dossierId)
   const activeIndex =
     state.activeKey === null ? -1 : options.findIndex((o) => o.key === state.activeKey)
 
@@ -224,6 +230,7 @@ export default function DossierSearchPage({
         listId={listId}
         label={name ? `Treffer im Patientendossier ${name}` : 'Treffer im Patientendossier'}
         options={options}
+        speakerNames={speakerNames}
         activeKey={state.activeKey}
         onSelect={openOption}
         showDocumentsHeading={false}

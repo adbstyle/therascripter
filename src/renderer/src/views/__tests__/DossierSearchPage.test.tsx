@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DossierSearchPage from '../DossierSearchPage'
 import RouteView from '../../components/shell/RouteView'
@@ -7,15 +7,17 @@ import { SearchHost } from '../../components/search/SearchHost'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { createMockApi, emitApiEvent } from '../../test/mockApi'
 import { useNavigation } from '../../navigation/navigation'
+import { SEARCH_DEBOUNCE_MS } from '../../hooks/useSearch'
 import {
   _resetSearchSessionForTests,
   getSearchEntry,
   searchEntryKey
 } from '../../stores/searchSession'
 import { _resetViewModeStoreForTests, setViewMode } from '../../viewMode/viewModeStore'
-import { answer, doc, exactHit } from '../../components/search/__tests__/searchFixtures'
+import { answer, deferred, doc, exactHit } from '../../components/search/__tests__/searchFixtures'
 import type { Dossier } from '../../../../shared/types/Dossier'
 import type { SearchQueryInput } from '../../../../shared/types/Search'
+import type { SpeakerNames } from '../../../../shared/types/Speakers'
 
 /**
  * #211 — Suche in einem Patientendossier: Bereich erkennbar (AK 2), Anfrage
@@ -69,7 +71,11 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => _resetSearchSessionForTests())
+afterEach(() => {
+  // Erst abbauen: der geleerte Speicher rendert sonst die noch offene Seite
+  cleanup()
+  _resetSearchSessionForTests()
+})
 
 async function search(text: string): Promise<void> {
   const input = await screen.findByRole('combobox', {
@@ -310,5 +316,80 @@ describe('Suche im Patientendossier (#211)', () => {
     })
     expect(await screen.findByText('Ausschnitte im Klartext')).toBeTruthy()
     expect(screen.queryByText(/Dokumente? ·/)).toBeNull()
+  })
+})
+
+describe('Sprechernamen in den Treffern (#257)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function renderPage(): Promise<void> {
+    await act(async () => {
+      renderWithProviders(<DossierSearchPage dossierId="d1" />, {
+        route: { kind: 'dossierSearch', dossierId: 'd1' }
+      })
+    })
+  }
+
+  async function searchFor(text: string): Promise<void> {
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: text } })
+    await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS))
+  }
+
+  async function emitChanged(event: 'sessions.onChanged' | 'dossiers.onChanged'): Promise<void> {
+    await act(async () => emitApiEvent(window.api, event, { deletedIds: [] }))
+  }
+
+  it('zeigt die Namen aus der Sicht dieses Dossiers', async () => {
+    vi.mocked(window.api.speakers.names).mockResolvedValue({ s1: { B: 'Klient:in 1' } })
+    await renderPage()
+    await searchFor('Brändli')
+    expect(screen.getByText('Klient:in 1 · 00:14:32')).toBeTruthy()
+    expect(window.api.speakers.names).toHaveBeenCalledWith(['s1'], 'd1')
+  })
+
+  it('fragt ohne Treffer nicht nach Namen', async () => {
+    vi.mocked(window.api.search.query).mockImplementation(async (input) =>
+      answer(input.requestId, { semantic: 'complete' })
+    )
+    await renderPage()
+    await searchFor('Nichts')
+    expect(screen.getAllByText('Keine Treffer für «Nichts»')).not.toHaveLength(0)
+    await emitChanged('sessions.onChanged')
+    expect(window.api.speakers.names).not.toHaveBeenCalled()
+  })
+
+  it('zeigt nach einer Zuordnung den neuen Namen am selben Treffer, ohne neu zu suchen', async () => {
+    const names = vi.mocked(window.api.speakers.names)
+    await renderPage()
+    await searchFor('Brändli')
+    expect(screen.getByText('Person B · 00:14:32')).toBeTruthy()
+    names.mockResolvedValue({ s1: { B: 'Klient:in 1' } })
+    await emitChanged('sessions.onChanged')
+    expect(screen.getByText('Klient:in 1 · 00:14:32')).toBeTruthy()
+    names.mockResolvedValue({ s1: { B: 'Partner:in 1' } })
+    await emitChanged('dossiers.onChanged')
+    expect(screen.getByText('Partner:in 1 · 00:14:32')).toBeTruthy()
+    expect(window.api.search.query).toHaveBeenCalledTimes(1)
+  })
+
+  it('eine späte Antwort zu früheren Treffern verdrängt die Namen der neuen nicht', async () => {
+    const first = deferred<Record<string, SpeakerNames>>()
+    vi.mocked(window.api.speakers.names).mockImplementation((ids) =>
+      ids.includes('s1') ? first.promise : Promise.resolve({ s2: { B: 'Klient:in 1' } })
+    )
+    await renderPage()
+    await searchFor('Brändli')
+    vi.mocked(window.api.search.query).mockImplementation(async (input) =>
+      answer(input.requestId, { results: [doc('s2')], semantic: 'model-missing' })
+    )
+    await searchFor('Keller')
+    expect(screen.getByText('Person B · 00:14:32')).toBeTruthy()
+    await act(async () => first.resolve({ s1: { B: 'Therapeut:in 1' } }))
+    expect(screen.getByText('Klient:in 1 · 00:14:32')).toBeTruthy()
   })
 })
