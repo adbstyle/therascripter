@@ -78,7 +78,7 @@ describe('system:uninstall — Suchdaten (#209 PC 3)', () => {
     expect(result).toBe(false)
     const options = dialogMock.showMessageBox.mock.calls[0][0] as { detail: string }
     expect(options.detail).toContain(
-      'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Personen mit ihrer Rolle und die Zuordnung der Sprecher)'
+      'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
     )
     expect(options.detail).toContain('Suchindex und letzte Suchanfragen')
   })

@@ -48,10 +48,10 @@ describe('AboutPage', () => {
       'was die Pseudonymisierung nicht erfasst hat'
     )
     expect(screen.getByText(/Kopiert wird immer die gewählte Ansicht/)).toHaveTextContent(
-      'Beide Ansichten enthalten die Rollen der Sprechenden, auch selbst eingegebene'
+      'Beide Ansichten enthalten die Rollen zugeordneter Sprecher, auch selbst eingegebene'
     )
     expect(screen.getByText(/«Als Datei kopieren» legt/)).toHaveTextContent(
-      'nur Diagnosen und Medikation, dazu die Rollen der Sprechenden, auch selbst eingegebene'
+      'nur Diagnosen und Medikation, dazu die Rollen zugeordneter Sprecher, auch selbst eingegebene'
     )
     expect(
       screen.getByText(/verlässt Therascript über die Zwischenablage Ihres Macs/)
@@ -63,7 +63,7 @@ describe('AboutPage', () => {
     expect(
       screen.getByText(/Patientendossiers mit Stammdaten, Diagnosen, Medikation, Notiz/)
     ).toHaveTextContent(
-      'Personen mit ihrer Rolle und der Zuordnung der Sprecher bleiben lokal gespeichert, bis Sie sie löschen oder TheraScript vollständig entfernen'
+      'der Zuordnung der Sprecher sowie Personen mit ihrer Rolle bleiben lokal gespeichert, bis Sie sie löschen oder TheraScript vollständig entfernen'
     )
   })
 
@@ -72,7 +72,7 @@ describe('AboutPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
     expect(
       screen.getByText(
-        'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Personen mit ihrer Rolle und die Zuordnung der Sprecher)'
+        'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
       )
     ).toBeInTheDocument()
   })
