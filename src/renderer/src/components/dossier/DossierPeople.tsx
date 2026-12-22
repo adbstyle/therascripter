@@ -74,7 +74,8 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
   const addRef = useRef<HTMLButtonElement>(null)
   /** Knopf, der das Formular geöffnet hat. */
   const triggerRef = useRef<HTMLElement | null>(null)
-  // Doppeltes Enter bzw. Doppelklick: eine zweite Änderung wartet nicht, sie entfällt
+  // Doppeltes Enter bzw. Doppelklick: eine zweite Änderung wartet nicht, sie entfällt.
+  // Gilt, bis die Liste neu geladen ist — vorher zeigt sie den Stand von vor der Änderung.
   const busyRef = useRef(false)
 
   const removing = people.data.find((person) => person.id === removingId)
@@ -107,12 +108,12 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
   ): Promise<FailureReason | null> {
     busyRef.current = true
     const failure = await failureOf(request())
-    busyRef.current = false
     if (failure !== null) {
       const reason = failure === 'not-found' ? goneText : REASON_TEXTS[failure]
       toast.error(`${failureText}: ${reason}`)
-      void people.refresh()
     }
+    await people.refresh()
+    busyRef.current = false
     return failure
   }
 
@@ -204,7 +205,9 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
                         type="button"
                         aria-label={`${name} entfernen`}
                         title="Entfernen"
-                        onClick={() => {
+                        onClick={(e) => {
+                          // Zweiter Klick eines Doppelklicks: die Liste ist nachgerückt
+                          if (e.detail > 1 || busyRef.current) return
                           if (person.sessionCount > 0) setRemovingId(person.id)
                           else void remove(person.id)
                         }}

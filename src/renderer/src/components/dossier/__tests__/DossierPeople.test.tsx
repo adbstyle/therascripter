@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DossierPeople } from '../DossierPeople'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -205,6 +205,39 @@ describe('DossierPeople', () => {
     expect(window.api.speakers.removePerson).toHaveBeenCalledExactlyOnceWith('p2')
     await waitFor(() => expect(rows(section)).toEqual(['Klient:in 1 · 4 Sitzungen']))
     expect(addButton()).toHaveFocus()
+  })
+
+  describe('Doppelklick auf «Entfernen»', () => {
+    const FATHER = makePerson({ id: 'p3', role: 'Vater', sessionCount: 0 })
+    const people = [OWNER, makePerson({ sessionCount: 0 }), FATHER]
+
+    it('ignoriert den zweiten Klick, unter dem inzwischen die nächste Person steht', async () => {
+      const { section } = await setup(people)
+      await act(async () => fireEvent.click(removeButton(), { detail: 1 }))
+      await waitFor(() => expect(rows(section)).not.toContain('Stiefvater 1 · Keine Sitzungen'))
+      await act(async () => fireEvent.click(removeButton('Vater 1'), { detail: 2 }))
+      expect(window.api.speakers.removePerson).toHaveBeenCalledExactlyOnceWith('p2')
+      expect(rows(section)).toContain('Vater 1 · Keine Sitzungen')
+    })
+
+    it('entfernt nichts, bis die Liste neu geladen ist', async () => {
+      const { section } = await setup(people)
+      let finish = (): void => {}
+      const load = vi.mocked(window.api.speakers.people)
+      const read = load.getMockImplementation()!
+      load.mockImplementationOnce(async (id) => {
+        await new Promise<void>((resolve) => (finish = resolve))
+        return read(id)
+      })
+      await act(async () => fireEvent.click(removeButton(), { detail: 1 }))
+      await act(async () => fireEvent.click(removeButton('Vater 1'), { detail: 1 }))
+      expect(window.api.speakers.removePerson).toHaveBeenCalledExactlyOnceWith('p2')
+
+      await act(async () => finish())
+      await waitFor(() => expect(rows(section)).not.toContain('Stiefvater 1 · Keine Sitzungen'))
+      await act(async () => fireEvent.click(removeButton('Vater 1'), { detail: 1 }))
+      expect(window.api.speakers.removePerson).toHaveBeenCalledTimes(2)
+    })
   })
 
   it.each([
