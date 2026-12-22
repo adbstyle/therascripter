@@ -1,6 +1,6 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
-import { Slice, type Node as PMNode } from '@tiptap/pm/model'
+import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
 import type { SpeakerNames } from '../../../shared/types/Speakers'
 import { resolveSpeakerName } from '../../../shared/utils/speakerNames'
 import { clipboardNodeText } from '../utils/clipboardText'
@@ -8,24 +8,76 @@ import { mapNodes } from './mapNodes'
 
 const SPEAKER = 'speakerLabel'
 
-const speakerNamesKey = new PluginKey<SpeakerNames>('speakerNames')
+interface CopiedSpeakers {
+  names: SpeakerNames
+  /** Whose view the names come from; leads a copy of the whole transcript. */
+  scopeNote: string | null
+}
 
-/** Transaction that sets the names of the assigned speakers (#257), without a document change. */
-export function setSpeakerNames(state: EditorState, names: SpeakerNames): Transaction {
-  return state.tr.setMeta(speakerNamesKey, names).setMeta('addToHistory', false)
+const speakerNamesKey = new PluginKey<CopiedSpeakers>('speakerNames')
+
+/**
+ * Transaction that sets the names of the assigned speakers (#257) and the note
+ * on their view, without a document change.
+ */
+export function setSpeakerNames(
+  state: EditorState,
+  names: SpeakerNames,
+  scopeNote: string | null = null
+): Transaction {
+  return state.tr.setMeta(speakerNamesKey, { names, scopeNote }).setMeta('addToHistory', false)
 }
 
 export function speakerNamesIn(state: EditorState): SpeakerNames {
-  return speakerNamesKey.getState(state) ?? {}
+  return speakerNamesKey.getState(state)?.names ?? {}
+}
+
+function hasSpeaker(content: Fragment): boolean {
+  let found = false
+  content.descendants((node) => {
+    found ||= node.type.name === SPEAKER
+    return !found
+  })
+  return found
+}
+
+/** Note for a copy of the current selection: only if nothing of the transcript is left out. */
+export function scopeNoteForSelection(state: EditorState): string | null {
+  const note = speakerNamesKey.getState(state)?.scopeNote
+  if (!note || !hasSpeaker(state.doc.content)) return null
+  const { from, to } = state.selection
+  let complete = true
+  state.doc.descendants((node, pos) => {
+    if (node.isInline && (pos < from || pos + node.nodeSize > to)) complete = false
+    return complete
+  })
+  return complete ? note : null
+}
+
+/** The note as first paragraph, followed by an empty one — like the copy button's text. */
+export function prependScopeNote(slice: Slice, note: string, state: EditorState): Slice {
+  const { schema } = state
+  const { paragraph } = schema.nodes
+  const lead = Fragment.from([paragraph.create(null, schema.text(note)), paragraph.create()])
+  return new Slice(lead.append(slice.content), slice.openStart, slice.openEnd)
+}
+
+/** Reverses `prependScopeNote`; plain text arrives without the empty paragraph. */
+export function dropScopeNote(slice: Slice, notes: ReadonlySet<string>): Slice {
+  const { content } = slice
+  if (content.childCount < 2 || !notes.has(content.child(0).textContent)) return slice
+  const lead = content.child(1).content.size === 0 ? 2 : 1
+  const size = content.child(0).nodeSize + (lead === 2 ? content.child(1).nodeSize : 0)
+  return new Slice(content.cut(size), slice.openStart, slice.openEnd)
 }
 
 /** Holds the names for copying; on screen `SpeakerLabelView` reads them from its context. */
-export function speakerNamesPlugin(): Plugin<SpeakerNames> {
-  return new Plugin<SpeakerNames>({
+export function speakerNamesPlugin(): Plugin<CopiedSpeakers> {
+  return new Plugin<CopiedSpeakers>({
     key: speakerNamesKey,
     state: {
-      init: () => ({}),
-      apply: (tr, names) => (tr.getMeta(speakerNamesKey) as SpeakerNames | undefined) ?? names
+      init: () => ({ names: {}, scopeNote: null }),
+      apply: (tr, value) => (tr.getMeta(speakerNamesKey) as CopiedSpeakers | undefined) ?? value
     }
   })
 }

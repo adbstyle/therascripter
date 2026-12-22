@@ -4,7 +4,14 @@ import { type Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
 import { formatPlaceholderToken } from '../../../shared/utils/formatPlaceholderToken'
 import type { TipTapPlaceholderChipAttrs } from '../../../shared/types/TipTapDocument'
 import { mapNodes } from './mapNodes'
-import { decodeSpeakers, encodeSpeakers, speakerNamesIn } from './speakerClipboard'
+import {
+  decodeSpeakers,
+  dropScopeNote,
+  encodeSpeakers,
+  prependScopeNote,
+  scopeNoteForSelection,
+  speakerNamesIn
+} from './speakerClipboard'
 
 const CHIP = 'placeholderChip'
 
@@ -68,10 +75,18 @@ function restorePastedChips(slice: Slice, record: CopyRecord | null): Slice {
  * `transformPasted` because an internal drag is recognized by the identity of
  * its slice: a second plugin replacing the slice first would turn the dragged
  * chips into text.
+ *
+ * A copy of the whole transcript is led by the note on whose view the names
+ * come from. It must not come back as text, so a paste or internal drag that
+ * stems from this editor loses it again; elsewhere it is ordinary text.
  */
 export function chipClipboardPlugin(): Plugin {
   let lastCopy: CopyRecord | null = null
   let origin = crypto.randomUUID()
+  /** Notes this editor has put in front of a copy. */
+  const notes = new Set<string>()
+  // Known from the HTML flavor even when the text flavor is pasted (Shift+Cmd+V)
+  let pastingOwnCopy = false
 
   const remember = (view: EditorView): boolean => {
     const { selection } = view.state
@@ -88,15 +103,32 @@ export function chipClipboardPlugin(): Plugin {
   return new Plugin({
     key: new PluginKey('chipClipboard'),
     props: {
-      handleDOMEvents: { copy: remember, cut: remember },
+      handleDOMEvents: {
+        copy: remember,
+        cut: remember,
+        paste: (_view, event) => {
+          const html = event.clipboardData?.getData('text/html') ?? ''
+          pastingOwnCopy = html.includes(`@${origin}`)
+          return false
+        },
+        drop: () => {
+          pastingOwnCopy = false
+          return false
+        }
+      },
       transformCopied(slice, view) {
-        return encodeSpeakers(slice, speakerNamesIn(view.state), origin)
+        const encoded = encodeSpeakers(slice, speakerNamesIn(view.state), origin)
+        const note = scopeNoteForSelection(view.state)
+        if (note === null) return encoded
+        notes.add(note)
+        return prependScopeNote(encoded, note, view.state)
       },
       transformPasted(slice, view) {
         // Internal drag: ProseMirror drops the dragged slice itself, originals
         // included — but as transformCopied left it, speakers encoded
         const internalDrag = view.dragging?.slice === slice
-        return decodeSpeakers(internalDrag ? slice : restorePastedChips(slice, lastCopy), origin)
+        const own = internalDrag || pastingOwnCopy ? dropScopeNote(slice, notes) : slice
+        return decodeSpeakers(internalDrag ? own : restorePastedChips(own, lastCopy), origin)
       }
     },
     // Also fires when a new state replaces the plugin array (ReviewEditor's

@@ -1,5 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { NodeSelection } from '@tiptap/pm/state'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { createTestEditor, type TestEditorHandle } from '../../../../test-support/createTestEditor'
 import { getViewModeStore, _resetViewModeStoreForTests } from '../../viewMode/viewModeStore'
 import { serializeClipboardText } from '../../utils/clipboardText'
@@ -31,7 +30,12 @@ class FakeClipboardData {
 const NAMES: SpeakerNames = { A: 'Klient:in 1' }
 const handles: TestEditorHandle[] = []
 
+// jsdom has no layout; ProseMirror asks for the element under a drag
+beforeEach(() => {
+  document.elementFromPoint = () => null
+})
 afterEach(() => {
+  Reflect.deleteProperty(document, 'elementFromPoint')
   for (const handle of handles.splice(0)) handle.destroy()
   _resetViewModeStoreForTests()
 })
@@ -174,8 +178,7 @@ describe('copy', () => {
 
   it('a single selected speaker carries its name', () => {
     const handle = open()
-    const { state, view } = handle.editor
-    view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, 1)))
+    handle.setSelection(1, 2)
     const data = new FakeClipboardData()
     fire(handle, 'copy', data)
 
@@ -240,13 +243,107 @@ describe('paste', () => {
   })
 })
 
+describe('scope note', () => {
+  const NOTE = 'Sprechernamen aus der Sicht eines von 2 Patientendossiers.'
+
+  function openWithNote(names: SpeakerNames = NAMES): TestEditorHandle {
+    const handle = open(names)
+    handle.editor.view.dispatch(setSpeakerNames(handle.editor.state, names, NOTE))
+    return handle
+  }
+
+  function copyAll(handle: TestEditorHandle, type: 'copy' | 'cut' = 'copy'): FakeClipboardData {
+    handle.editor.commands.selectAll()
+    const data = new FakeClipboardData()
+    fire(handle, type, data)
+    return data
+  }
+
+  it.each([
+    ['Cmd+A', copyAll],
+    // e.g. dragged from the first to the last character; the empty paragraph does not matter
+    ['a text selection of all content', copyTranscript]
+  ])('leads both flavors: %s', (_case, copy) => {
+    const data = copy(openWithNote())
+    expect(data.getData('text/plain')).toMatch(`${NOTE}\n\n[Klient:in 1]: Hallo [PERSON 1]\n`)
+    expect(visibleHtml(data)).toMatch(`${NOTE}[Klient:in 1]: Hallo [PERSON 1]`)
+  })
+
+  it('is absent from a partial selection', () => {
+    const handle = openWithNote()
+    handle.setSelection(2, handle.editor.state.doc.content.size)
+    const data = new FakeClipboardData()
+    fire(handle, 'copy', data)
+    expect(data.getData('text/plain')).not.toContain(NOTE)
+    expect(visibleHtml(data)).not.toContain(NOTE)
+  })
+
+  it('is absent without speakers in the text', () => {
+    const handle = openWithNote()
+    handle.editor.commands.setContent('<p>Hoi</p>')
+    expect(copyAll(handle).getData('text/plain')).toBe('Hoi')
+  })
+
+  it.each(['copy', 'cut'] as const)('does not come back into the same editor: %s', (type) => {
+    const handle = openWithNote()
+    const before = handle.editor.getJSON()
+    const data = copyAll(handle, type)
+    handle.editor.commands.selectAll()
+    fire(handle, 'paste', data)
+    expect(handle.editor.getJSON()).toEqual(before)
+  })
+
+  it('does not come back when pasted without formatting', () => {
+    const handle = openWithNote()
+    const data = copyAll(handle)
+    handle.setSelection(1, 1)
+    // ProseMirror reads Shift from the last key press
+    Object.assign(Reflect.get(handle.editor.view, 'input'), { shiftKey: true })
+    fire(handle, 'paste', data)
+    const { textContent } = handle.editor.state.doc
+    expect(textContent).toContain('[Klient:in 1]: Hallo [PERSON 1]')
+    expect(textContent).not.toContain(NOTE)
+  })
+
+  it('does not come back after the view was changed in between', () => {
+    const handle = openWithNote()
+    const data = copyAll(handle)
+    handle.editor.view.dispatch(setSpeakerNames(handle.editor.state, { A: 'Vater 1' }, null))
+    pasteAtEnd(handle, data)
+    expect(handle.editor.state.doc.textContent).not.toContain(NOTE)
+    expect(speakersOf(handle)).toEqual([A, B, A, B])
+  })
+
+  it('arrives in another session as ordinary text, even after a copy there', () => {
+    const data = copyAll(openWithNote())
+    const target = openWithNote()
+    copyAll(target)
+    pasteAtEnd(target, data)
+    expect(target.editor.state.doc.textContent).toContain(NOTE)
+    expect(speakersOf(target)).toEqual([A, B])
+  })
+
+  it('does not arrive with an internal drag of everything', () => {
+    const handle = openWithNote()
+    const { view } = handle.editor
+    const data = new FakeClipboardData()
+    selectTranscript(handle)
+    fire(handle, 'dragstart', data)
+    expect(data.getData('text/plain')).toContain(NOTE)
+    view.posAtCoords = () => ({ pos: view.state.doc.content.size - 1, inside: -1 })
+    fire(handle, 'drop', data)
+
+    expect(view.state.doc.textContent).not.toContain(NOTE)
+    expect(speakersOf(handle)).toEqual([A, B])
+    expect(handle.getChips().map((c) => c.original)).toEqual(['Ruth Gerber'])
+  })
+})
+
 describe('internal drag', () => {
   it('keeps chip originals and speakers, with their stored label', () => {
     const handle = open()
     const { view } = handle.editor
     const data = new FakeClipboardData()
-    // jsdom has no layout: drag the selection, drop into the last paragraph
-    document.elementFromPoint = () => null
     selectTranscript(handle)
     fire(handle, 'dragstart', data)
     expect(data.getData('text/plain')).toContain('[Klient:in 1]: Hallo [PERSON 1]')
