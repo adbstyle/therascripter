@@ -22,8 +22,8 @@ REQUIREMENTS="$PROJECT_ROOT/python_sidecar/requirements.txt"
 MODEL_IDS=()
 for arg in "$@"; do
   case "$arg" in
-    --model) MODEL_IDS+=("pyannote/speaker-diarization-3.1") ;;
-    --model-community) MODEL_IDS+=("pyannote/speaker-diarization-community-1") ;;
+    --model|--model-community) MODEL_IDS+=("pyannote/speaker-diarization-community-1") ;;
+    --model-3.1) MODEL_IDS+=("pyannote/speaker-diarization-3.1") ;;
     --all-models)
       MODEL_IDS+=("pyannote/speaker-diarization-3.1")
       MODEL_IDS+=("pyannote/speaker-diarization-community-1")
@@ -121,7 +121,7 @@ echo "Python: $VENV_DIR/bin/python3"
 echo ""
 if [ ${#MODEL_IDS[@]} -eq 0 ]; then
   echo "To download diarization models, run one of:"
-  echo "  ./scripts/setup-pyannote.sh --model             (downloads 3.1)"
-  echo "  ./scripts/setup-pyannote.sh --model-community   (downloads community-1)"
+  echo "  ./scripts/setup-pyannote.sh --model             (downloads community-1, the default)"
+  echo "  ./scripts/setup-pyannote.sh --model-3.1         (downloads 3.1)"
   echo "  ./scripts/setup-pyannote.sh --all-models        (downloads both)"
 fi

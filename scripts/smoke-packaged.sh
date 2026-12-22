@@ -638,13 +638,14 @@ DIARIZE_MODEL_DIR="$HOME/.therascript/models/diarization"
 # Katalog-Default: 3.1 und community-1 haben unterschiedliche Sub-Modell-Sätze,
 # ein Cache-Layout-Fehler in genau der aktiven Pipeline wäre sonst grün durchs
 # Gate gelaufen. Fällt das Lesen aus (App nie gestartet, kaputtes JSON,
-# Modell nicht installiert), greift die Katalog-Reihenfolge als Fallback.
+# Modell nicht installiert), greift der Standard (community-1) als Fallback,
+# danach 3.1.
 # electron-store legt die Datei unter <userData>/settings.json ab; userData ist
 # für Dev und gepackte App identisch, weil electron-builder keinen productName
 # setzt und damit package.json "name" gilt.
 DIARIZE_SETTINGS="$HOME/Library/Application Support/therascript/settings.json"
 DIARIZE_HF_MODEL=""
-DIARIZE_PICK="Katalog-Default"
+DIARIZE_PICK="Standard"
 
 if [ -x "$SIDECAR_PY" ] && [ -f "$DIARIZE_SETTINGS" ]; then
   ACTIVE_PIPELINE="$(PYTHONDONTWRITEBYTECODE=1 "$SIDECAR_PY" -c '
@@ -671,10 +672,10 @@ except Exception:
 fi
 
 if [ -z "$DIARIZE_HF_MODEL" ]; then
-  if [ -d "$DIARIZE_MODEL_DIR/models--pyannote--speaker-diarization-3.1" ]; then
-    DIARIZE_HF_MODEL="pyannote/speaker-diarization-3.1"
-  elif [ -d "$DIARIZE_MODEL_DIR/models--pyannote--speaker-diarization-community-1" ]; then
+  if [ -d "$DIARIZE_MODEL_DIR/models--pyannote--speaker-diarization-community-1" ]; then
     DIARIZE_HF_MODEL="pyannote/speaker-diarization-community-1"
+  elif [ -d "$DIARIZE_MODEL_DIR/models--pyannote--speaker-diarization-3.1" ]; then
+    DIARIZE_HF_MODEL="pyannote/speaker-diarization-3.1"
   fi
 fi
 if [ -x "$SIDECAR_PY" ] && [ -f "$DIARIZE_SCRIPT" ] && [ -n "$DIARIZE_HF_MODEL" ]; then

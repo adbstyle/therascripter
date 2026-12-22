@@ -14,16 +14,15 @@ interface PipelineInfo {
 
 const PIPELINE_INFOS: PipelineInfo[] = [
   {
-    id: 'pyannote/speaker-diarization-3.1',
-    label: 'Diarization 3.1',
-    description:
-      'Standard-Pipeline. Breit getestet, solide auf Hochdeutsch. Agglomerative Clustering.'
-  },
-  {
     id: 'pyannote/speaker-diarization-community-1',
     label: 'Diarization Community 1',
     description:
-      'Community-Variante mit besserer Performance auf Deutsch (DER ca. 8.3 % laut HF). Experimentell. VBx Clustering.'
+      'Standard-Pipeline. Bessere Sprechertrennung auf Deutsch (DER ca. 8.3 % laut HF). VBx Clustering.'
+  },
+  {
+    id: 'pyannote/speaker-diarization-3.1',
+    label: 'Diarization 3.1',
+    description: 'Frühere Standard-Pipeline. Agglomerative Clustering.'
   }
 ]
 

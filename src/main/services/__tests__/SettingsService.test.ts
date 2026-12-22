@@ -19,6 +19,7 @@ interface FakeStoreState {
   modelsDownloaded?: boolean
   microphoneWasGranted?: boolean
   asrDefaultGeneration?: number
+  diarizationDefaultGeneration?: number
 }
 
 let storeState: FakeStoreState
@@ -55,6 +56,7 @@ vi.mock('../ModelDownloadService', async (importOriginal) => {
 
 import { initSettings, _resetSettingsForTests } from '../SettingsService'
 import { ASR_DEFAULT_GENERATION } from '../../../shared/constants/asr-default'
+import { DIARIZATION_DEFAULT_GENERATION } from '../../../shared/validation/model-catalog-schemas'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -212,5 +214,75 @@ describe('initSettings — Umstellung des ASR-Standards', () => {
     freshState({ modelsDownloaded: true, asrDefaultGeneration: ASR_DEFAULT_GENERATION })
     initSettings()
     expect(storeState.asrDefaultGeneration).toBe(ASR_DEFAULT_GENERATION)
+  })
+})
+
+describe('initSettings — Diarization-Standard community-1 (einmalige Umstellung)', () => {
+  const PIPELINE_31 = 'pyannote/speaker-diarization-3.1'
+  const COMMUNITY_1 = 'pyannote/speaker-diarization-community-1'
+
+  const withPipeline = (diarizationPipeline: string, diarization = 'pyannote-suite') => ({
+    activeModels: {
+      transcription: 'cohere-transcribe-2',
+      diarization,
+      diarizationPipeline,
+      ner: 'flair-ner-german-large',
+      ocr: 'apple-vision',
+      summarization: null
+    }
+  })
+
+  it('stellt einen Bestand mit dem alten Standard 3.1 auf community-1 um', () => {
+    freshState(withPipeline(PIPELINE_31))
+
+    initSettings()
+
+    expect(storeState.activeModels.diarizationPipeline).toBe(COMMUNITY_1)
+    expect(storeState.diarizationDefaultGeneration).toBe(DIARIZATION_DEFAULT_GENERATION)
+  })
+
+  it('lässt 3.1 stehen, wenn die Umstellung schon erledigt ist (bewusst zurückgewechselt)', () => {
+    freshState({
+      ...withPipeline(PIPELINE_31),
+      diarizationDefaultGeneration: DIARIZATION_DEFAULT_GENERATION
+    })
+
+    initSettings()
+
+    expect(storeState.activeModels.diarizationPipeline).toBe(PIPELINE_31)
+  })
+
+  it('Neuinstallation bzw. community-1: Pipeline bleibt, nur die Generation wird gesetzt', () => {
+    freshState(withPipeline(COMMUNITY_1))
+
+    initSettings()
+
+    expect(storeState.activeModels.diarizationPipeline).toBe(COMMUNITY_1)
+    expect(storeState.diarizationDefaultGeneration).toBe(DIARIZATION_DEFAULT_GENERATION)
+  })
+
+  it('ist idempotent: ein zweiter Start nach dem Zurückwechseln stellt nicht erneut um', () => {
+    freshState(withPipeline(PIPELINE_31))
+    initSettings()
+    expect(storeState.activeModels.diarizationPipeline).toBe(COMMUNITY_1)
+    storeState = {
+      ...storeState,
+      activeModels: { ...storeState.activeModels, diarizationPipeline: PIPELINE_31 }
+    }
+    _resetSettingsForTests()
+
+    initSettings()
+
+    expect(storeState.activeModels.diarizationPipeline).toBe(PIPELINE_31)
+  })
+
+  it('alte Modell-ID pyannote-community-1 (lud faktisch 3.1) landet auf community-1', () => {
+    freshState(withPipeline(PIPELINE_31, 'pyannote-community-1'))
+
+    initSettings()
+
+    expect(storeState.activeModels.diarization).toBe('pyannote-suite')
+    expect(storeState.activeModels.diarizationPipeline).toBe(COMMUNITY_1)
+    expect(storeState.diarizationDefaultGeneration).toBe(DIARIZATION_DEFAULT_GENERATION)
   })
 })

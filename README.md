@@ -162,7 +162,7 @@ Streng sequenziell — immer nur ein Modell geladen:
 - **Frontend:** React 19, Tailwind CSS v4, TipTap 3 (ProseMirror), lucide-react
 - **Desktop:** Electron 34, electron-vite
 - **ASR:** CrispASR (Cohere Transcribe 2, Q5_K); whisper.cpp (Whisper Large V3 Turbo Q5_0) eine Version lang wählbar
-- **Diarization:** pyannote.audio (`speaker-diarization-3.1`, optional `speaker-diarization-community-1`)
+- **Diarization:** pyannote.audio (`speaker-diarization-community-1`, optional `speaker-diarization-3.1`)
 - **NER:** flair (`ner-german-large`, F1 ~92 %)
 - **Summarization:** llama.cpp (Gemma 4 E2B QAT q4_0, Apache 2.0, GBNF-Grammatik)
 - **OCR:** Apple Vision Framework (Swift CLI) mit Tesseract-Fallback

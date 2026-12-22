@@ -55,7 +55,7 @@ if [ ! -f "$SB/userData/settings.json" ]; then
   "activeModels": {
     "transcription": "whisper-large-v3-turbo-german",
     "diarization": "pyannote-suite",
-    "diarizationPipeline": "pyannote/speaker-diarization-3.1",
+    "diarizationPipeline": "pyannote/speaker-diarization-community-1",
     "ner": "flair-ner-german-large",
     "ocr": "apple-vision",
     "summarization": "gemma-4-e2b-summarization"
