@@ -184,6 +184,7 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       listForSession: vi.fn().mockResolvedValue([]),
       assign: vi.fn().mockResolvedValue({ ok: true }),
       unassign: vi.fn().mockResolvedValue({ ok: true }),
+      exportMarkdownFile: vi.fn().mockResolvedValue(undefined),
       onChanged: on('dossiers.onChanged')
     },
     search: {

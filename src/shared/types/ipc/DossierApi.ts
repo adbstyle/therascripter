@@ -11,6 +11,7 @@ import type {
   TimelineEntry,
   UpdateDossierResult
 } from '../Dossier'
+import type { ViewMode } from '../ViewMode'
 
 /** Payload des Events `dossiers:changed`. */
 export interface DossiersChangedData {
@@ -32,5 +33,7 @@ export interface DossierApi {
   listForSession(sessionId: string): Promise<DossierRef[]>
   assign(sessionId: string, dossierId: string): Promise<DossierAssignmentResult>
   unassign(sessionId: string, dossierId: string): Promise<DossierAssignmentResult>
+  /** #247 — legt das Dossier als Markdown-Datei in die Zwischenablage (nur die Datei, kein Text). */
+  exportMarkdownFile(dossierId: string, viewMode: ViewMode): Promise<void>
   onChanged(callback: (data: DossiersChangedData) => void): () => void
 }

@@ -16,7 +16,11 @@ vi.mock('electron', () => ({ clipboard: {}, ipcMain: { handle: vi.fn() } }))
 vi.mock('../../db/connection', () => ({ getDatabase: vi.fn(), getDataDir: vi.fn() }))
 vi.mock('../../services/ReviewService', () => ({ ReviewService: vi.fn() }))
 
-import { clearMarkdownExport, exportMarkdownFileToClipboard } from '../review-handlers'
+import {
+  clearExportOfDeletedSessions,
+  putMarkdownFileOnClipboard
+} from '../../services/MarkdownExport'
+import { exportMarkdownFileToClipboard } from '../review-handlers'
 
 let base: string
 let exportDir: string
@@ -66,16 +70,31 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
     expect(readdirSync(exportDir)).toEqual(['Neu.md'])
   })
 
-  it('returns the session id so the file can be removed with its session', async () => {
-    await expect(
-      exportMarkdownFileToClipboard(
-        { sessionId: 's9', fileName: 'a.md', markdown: '' },
-        exportDir,
-        board()
-      )
-    ).resolves.toBe('s9')
-    clearMarkdownExport(exportDir)
+  it('removes the file with its session, not with another one', async () => {
+    await exportMarkdownFileToClipboard(
+      { sessionId: 's9', fileName: 'a.md', markdown: '' },
+      exportDir,
+      board()
+    )
+    clearExportOfDeletedSessions(['s1'], exportDir)
+    expect(readdirSync(exportDir)).toEqual(['a.md'])
+    clearExportOfDeletedSessions(['s1', 's9'], exportDir)
     expect(() => readdirSync(exportDir)).toThrow()
+  })
+
+  it('keeps a later dossier file (#247) when the session exported before is deleted', async () => {
+    await exportMarkdownFileToClipboard(
+      { sessionId: 's9', fileName: 'a.md', markdown: '' },
+      exportDir,
+      board()
+    )
+    await putMarkdownFileOnClipboard(
+      { fileName: 'Patientendossier.md', markdown: '' },
+      exportDir,
+      board()
+    )
+    clearExportOfDeletedSessions(['s9'], exportDir)
+    expect(readdirSync(exportDir)).toEqual(['Patientendossier.md'])
   })
 
   it('rejects a name longer than 255 UTF-8 bytes', async () => {

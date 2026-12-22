@@ -131,6 +131,7 @@ Source: `src/main/ipc/review-handlers.ts`
 | `review:load` | invoke | `ReviewLoadSchema` — `{ sessionId: string }` | `{ document: TipTapDoc, entityMap: EntityMap }` | Load the anonymized TipTap document and entity map for review |
 | `review:save` | invoke | `ReviewSaveSchema` — `{ sessionId: string, document: { type: "doc", content: any[] }, entityMap: Record<string, EntityMapEntry> }` | `void` | Save edited document and entity map back to storage |
 | `review:exportClipboard` | invoke | `ReviewExportClipboardSchema` — `{ text: string }` | `void` | Copy anonymized plain text to the system clipboard |
+| `review:exportMarkdownFile` | invoke | `ReviewExportMarkdownFileSchema` — `{ sessionId, fileName, markdown }` | `void` | Put the session as a Markdown file on the clipboard (file URL only, #246) |
 
 The `entityMap` values are validated as objects with fields: `original: string`, `placeholder: string`, `type: PlaceholderType`, `source: "ner" | "blocklist" | "manual"`.
 
@@ -170,6 +171,7 @@ Source: `src/main/ipc/dossier-handlers.ts`, service `src/main/services/DossierSe
 | `dossier:timeline` | invoke | `DossierIdInputSchema` | `TimelineEntry[]` | Timeline (#205): list projection + `dossiers` + `sortDay` (`YYYY-MM-DD`, local day: session = recording, PDF = document date or import day). Order: `sortDay` DESC, sessions before PDFs, `created_at` DESC, `id` DESC. Sessions being deleted are left out |
 | `dossier:listForSession` | invoke | `SessionIdInputSchema` — `{ sessionId }` | `DossierRef[]` | Dossiers of one session, alphabetical (editor header) |
 | `dossier:assign` / `dossier:unassign` | invoke | `DossierAssignmentSchema` — `{ sessionId, dossierId }` | `{ok:true} \| {ok:false, reason:'not-found'}` | No status check (assign also while recording/processing/after an error); assign is idempotent; unassign is followed by a WAL checkpoint. Both send `sessions:changed` and `dossiers:changed` when something changed |
+| `dossier:exportMarkdownFile` | invoke | `DossierExportMarkdownFileSchema` — `{ dossierId, viewMode }` | `void` | Build the dossier with all finished entries as a Markdown file and put it on the clipboard (file URL only, #247); rejects for an unknown dossier or an unreadable transcript |
 | `dossier:delete` | invoke | `DossierDeleteSchema` — `{ dossierId, fingerprint: string(≤128) }` | `DeleteDossierResult` | `{ok:true, deletedSessionIds, incomplete}` · `{ok:false, reason:'changed', preview}` (nothing deleted) · `{ok:false, reason:'blocked-recording' \| 'not-found'}` — see storage.md «Deleting a patient dossier» |
 
 **Events (main → renderer):**
@@ -289,6 +291,7 @@ Source: `src/main/ipc/system-handlers.ts`
 | `review:load` | review |
 | `review:save` | review |
 | `review:exportClipboard` | review |
+| `review:exportMarkdownFile` | review |
 | `blocklist:list` | blocklist |
 | `blocklist:add` | blocklist |
 | `blocklist:update` | blocklist |
