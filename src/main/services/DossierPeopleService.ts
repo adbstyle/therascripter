@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3'
 import { createHash, randomUUID } from 'crypto'
 import { DossierPeopleRepository } from '../db/repositories/DossierPeopleRepository'
-import { walCheckpointTruncate } from '../db/maintenance'
+import { checkpointAfterDelete } from '../db/maintenance'
 import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
 import {
   cleanRole,
@@ -105,7 +105,7 @@ export class DossierPeopleService {
       }
     )()
     if (changed) {
-      this.checkpoint()
+      checkpointAfterDelete(this.db, 'DossierPeopleService')
       this.notify()
     }
     return result
@@ -121,7 +121,7 @@ export class DossierPeopleService {
       return { ok: true }
     })()
     if (result.ok) {
-      this.checkpoint()
+      checkpointAfterDelete(this.db, 'DossierPeopleService')
       this.notify()
     }
     return result
@@ -157,19 +157,6 @@ export class DossierPeopleService {
     const number = Math.max(this.people.lastNumber(dossierId, roleKey), reserved) + 1
     this.people.setLastNumber(dossierId, roleKey, number)
     return number
-  }
-
-  /** Nach dem Commit: leert den WAL, `secure_delete` hat die Datenbankdatei überschrieben. */
-  private checkpoint(): void {
-    try {
-      if (!walCheckpointTruncate(this.db)) {
-        console.error(
-          '[DossierPeopleService] WAL-Checkpoint blockiert — wird beim nächsten Löschen bzw. Start nachgeholt'
-        )
-      }
-    } catch (error) {
-      console.error('[DossierPeopleService] WAL-Checkpoint fehlgeschlagen:', error)
-    }
   }
 
   /** Personenliste des Dossiers und Sprechernamen seiner Sitzungen ändern sich beide. */

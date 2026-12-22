@@ -20,6 +20,23 @@ export function walCheckpointTruncate(db: Database.Database): boolean {
 }
 
 /**
+ * Nach dem Commit eines Löschens oder Überschreibens: leert den WAL, die
+ * Datenbankdatei hat `secure_delete` schon überschrieben. Ein Fehler wird nur
+ * geloggt, denn die Änderung selbst gilt; der nächste Checkpoint holt ihn nach.
+ */
+export function checkpointAfterDelete(db: Database.Database, caller: string): void {
+  try {
+    if (!walCheckpointTruncate(db)) {
+      console.error(
+        `[${caller}] WAL-Checkpoint blockiert — wird beim nächsten Löschen bzw. Start nachgeholt`
+      )
+    }
+  } catch (error) {
+    console.error(`[${caller}] WAL-Checkpoint fehlgeschlagen:`, error)
+  }
+}
+
+/**
  * Läuft bei jedem Öffnen der Datenbank, nach den Migrationen.
  *
  * 1. Einmalig nach dem Update auf #202: VACUUM. secure_delete überschreibt nur
