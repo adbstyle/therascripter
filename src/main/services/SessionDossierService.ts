@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3'
 import { SessionDossierRepository } from '../db/repositories/SessionDossierRepository'
 import { SessionRepository } from '../db/repositories/SessionRepository'
 import { walCheckpointTruncate } from '../db/maintenance'
-import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
+import { notifyDossiersChanged, notifyExportOutdated, notifySessionsChanged } from './ChangeEvents'
 import { SessionSpeakerService } from './SessionSpeakerService'
 import type { ExportSources } from './MarkdownExport'
 import type { DossierMarkdownEntry } from '../../shared/utils/dossierMarkdown'
@@ -75,20 +75,22 @@ export class SessionDossierService {
       .filter((entry) => entry.status === 'review')
       .reverse()
     const sessionIds = finished.map((entry) => entry.id)
-    const speakerNames = new SessionSpeakerService(this.db).names(sessionIds, dossierId)
-    const entries = await Promise.all(
+    const transcripts = await Promise.all(
       finished.map(async (entry) => {
         if (!entry.anonymizedPath) throw new Error(`Session ${entry.id} has no anonymized document`)
-        return {
-          title: plain ? (entry.titlePlain ?? entry.title) : entry.title,
-          sessionType: entry.type,
-          day: entry.sortDay,
-          summary: (plain ? entry.summaryPlain : entry.summary) ?? null,
-          transcript: JSON.parse(await readFile(entry.anonymizedPath, 'utf-8')),
-          speakerNames: speakerNames[entry.id]
-        }
+        return JSON.parse(await readFile(entry.anonymizedPath, 'utf-8'))
       })
     )
+    // Erst nach dem Lesen: eine inzwischen korrigierte Rolle darf nicht in die Datei
+    const speakerNames = new SessionSpeakerService(this.db).names(sessionIds, dossierId)
+    const entries = finished.map((entry, index) => ({
+      title: plain ? (entry.titlePlain ?? entry.title) : entry.title,
+      sessionType: entry.type,
+      day: entry.sortDay,
+      summary: (plain ? entry.summaryPlain : entry.summary) ?? null,
+      transcript: transcripts[index],
+      speakerNames: speakerNames[entry.id]
+    }))
     return { sessionIds, entries }
   }
 
@@ -138,6 +140,8 @@ export class SessionDossierService {
           error
         )
       }
+      notifyExportOutdated('sessionIds', [sessionId])
+      notifyExportOutdated('dossierIds', [dossierId])
       this.notify()
       return { ok: true }
     }

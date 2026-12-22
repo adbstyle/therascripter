@@ -1330,15 +1330,6 @@ function ReviewEditor({
               target
             })
           }
-          onNewPerson={(role) => {
-            if (speakerView.dossierId === null) return
-            speakers.assignNewPerson({
-              dossierId: speakerView.dossierId,
-              speakerKey: speakerPick.key,
-              speakerKeys: speakerKeysIn(editor.state.doc),
-              role
-            })
-          }}
           onClose={closeSpeakerPicker}
         />
       )}

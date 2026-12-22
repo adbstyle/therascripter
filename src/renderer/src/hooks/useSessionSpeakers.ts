@@ -2,12 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useLiveQuery } from './useLiveQuery'
 import { useToast } from './useToast'
 import { speakerNamesOf } from '../../../shared/utils/speakerNames'
-import type {
-  AssignSpeakerInput,
-  SpeakerNames,
-  SpeakerResult,
-  SpeakerView
-} from '../../../shared/types/Speakers'
+import type { AssignSpeakerInput, SpeakerNames, SpeakerView } from '../../../shared/types/Speakers'
 
 type AssignInput = Omit<AssignSpeakerInput, 'sessionId'>
 
@@ -16,10 +11,6 @@ export interface SessionSpeakers {
   view: SpeakerView | null
   names: SpeakerNames
   assign: (input: AssignInput) => void
-  /** Legt eine Person mit dieser Rolle an und ordnet ihr den Sprecher zu. */
-  assignNewPerson: (
-    input: Omit<AssignInput, 'target'> & { dossierId: string; role: string }
-  ) => void
   swap: (dossierId: string, speakerKeys: [string, string]) => void
   /** Aktueller Stand für Kopie und Export, einschliesslich laufender Änderungen. */
   loadCurrent: () => Promise<SpeakerView>
@@ -73,16 +64,6 @@ export function useSessionSpeakers(sessionId: string, dossierId?: string): Sessi
     (input: AssignInput) => change(() => window.api.speakers.assign({ sessionId, ...input })),
     [change, sessionId]
   )
-  const assignNewPerson = useCallback<SessionSpeakers['assignNewPerson']>(
-    ({ role, ...input }) =>
-      change(async (): Promise<Pick<SpeakerResult, 'ok'>> => {
-        const added = await window.api.speakers.addPerson(input.dossierId, role)
-        if (!added.ok) return added
-        const target = { kind: 'person' as const, personId: added.person.id }
-        return window.api.speakers.assign({ sessionId, ...input, target })
-      }),
-    [change, sessionId]
-  )
   const swap = useCallback(
     (inDossier: string, speakerKeys: [string, string]) =>
       change(() => window.api.speakers.swap(sessionId, inDossier, speakerKeys)),
@@ -93,5 +74,5 @@ export function useSessionSpeakers(sessionId: string, dossierId?: string): Sessi
     return window.api.speakers.view(sessionId, dossierId)
   }, [sessionId, dossierId])
 
-  return { view, names, assign, assignNewPerson, swap, loadCurrent }
+  return { view, names, assign, swap, loadCurrent }
 }

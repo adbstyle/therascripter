@@ -32,6 +32,8 @@ export interface SpeakerView {
 export type SpeakerTarget =
   | { kind: 'self' }
   | { kind: 'person'; personId: string }
+  /** Legt die Person im Dossier an und ordnet sie zu, beides oder nichts. */
+  | { kind: 'newPerson'; role: string }
   | { kind: 'none' }
 
 export interface AssignSpeakerInput {
@@ -43,7 +45,9 @@ export interface AssignSpeakerInput {
   target: SpeakerTarget
 }
 
-export type SpeakerResult = { ok: true; view: SpeakerView } | { ok: false; reason: 'not-found' }
+export type SpeakerResult =
+  | { ok: true; view: SpeakerView }
+  | { ok: false; reason: 'not-found' | 'invalid-role' }
 
 export type PersonResult =
   | { ok: true; person: DossierPerson }

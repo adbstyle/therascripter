@@ -39,6 +39,7 @@ export const SpeakerNamesInputSchema = z
 const SpeakerTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('self') }).strict(),
   z.object({ kind: z.literal('person'), personId: PersonIdSchema }).strict(),
+  z.object({ kind: z.literal('newPerson'), role: RoleInputSchema }).strict(),
   z.object({ kind: z.literal('none') }).strict()
 ])
 

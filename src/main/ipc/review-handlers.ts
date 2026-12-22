@@ -1,6 +1,6 @@
 import { clipboard, ipcMain } from 'electron'
 import { getDatabase } from '../db/connection'
-import { onDossiersDeleted, onSessionsDeleted } from '../services/ChangeEvents'
+import { onDossiersDeleted, onExportOutdated, onSessionsDeleted } from '../services/ChangeEvents'
 import {
   clearExportOfDeleted,
   clearMarkdownExport,
@@ -41,10 +41,12 @@ export async function exportMarkdownFileToClipboard(
 
 export function registerReviewHandlers(): void {
   // Die Datei lebt nur, solange sie gebraucht wird: nicht über einen Neustart
-  // hinaus und nicht länger als die Sitzungen und Patientendossiers darin (#202).
+  // hinaus und nicht länger als die Sitzungen und Patientendossiers (#202) und
+  // die Rollen und Zuordnungen (#257) darin.
   clearMarkdownExport(markdownExportDir())
   onSessionsDeleted((ids) => clearExportOfDeleted('sessionIds', ids, markdownExportDir()))
   onDossiersDeleted((ids) => clearExportOfDeleted('dossierIds', ids, markdownExportDir()))
+  onExportOutdated((kind, ids) => clearExportOfDeleted(kind, ids, markdownExportDir()))
 
   ipcMain.handle('review:load', (_event, args: unknown) => {
     const { sessionId } = ReviewLoadSchema.parse(args)

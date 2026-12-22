@@ -114,16 +114,15 @@ async function openEditor(options: Options = {}) {
       people: vi.fn(async (id: string) => people.filter((p) => p.dossierId === id)),
       customRoles: vi.fn().mockResolvedValue(['Pflegemutter']),
       view: vi.fn(async (_sessionId: string, dossierId?: string) => viewOf(dossierId)),
-      addPerson: vi.fn(async (dossierId: string, role: string) => {
-        const added = person('p-new', role, dossierId)
-        people.push(added)
-        return { ok: true as const, person: added }
-      }),
       assign: vi.fn(async ({ dossierId, speakerKey, target }: AssignSpeakerInput) => {
         const speakers = (store[dossierId ?? ''] ??= {})
         if (target.kind === 'none') delete speakers[speakerKey]
         else if (target.kind === 'self') speakers[speakerKey] = SELF
-        else speakers[speakerKey] = assigned(people.find((p) => p.id === target.personId)!)
+        else if (target.kind === 'newPerson') {
+          const added = person('p-new', target.role, dossierId!)
+          people.push(added)
+          speakers[speakerKey] = assigned(added)
+        } else speakers[speakerKey] = assigned(people.find((p) => p.id === target.personId)!)
         return changed(dossierId)
       }),
       swap: vi.fn(async (_id: string, dossierId: string, [a, b]: [string, string]) => {
@@ -269,15 +268,23 @@ describe('ReviewEditor — Tab «Sprecher» (#257)', () => {
     await user.clear(role)
     await user.type(role, 'Person{Enter}')
     expect(role).toBeInvalid()
-    expect(window.api.speakers.addPerson).not.toHaveBeenCalled()
+    expect(window.api.speakers.assign).not.toHaveBeenCalled()
+
+    await user.clear(role)
+    await user.paste('Mut\u00ADter')
+    expect(role).toHaveAccessibleDescription(/unsichtbare Zeichen sind nicht erlaubt/)
 
     await user.clear(role)
     await user.type(role, 'Stiefvater{Enter}')
     await waitFor(() => expect(namesInText()[1]).toBe('Stiefvater 1'))
-    expect(window.api.speakers.addPerson).toHaveBeenCalledWith('d1', 'Stiefvater')
-    expect(window.api.speakers.assign).toHaveBeenCalledWith(
-      expect.objectContaining({ speakerKey: 'B', target: { kind: 'person', personId: 'p-new' } })
+    expect(window.api.speakers.assign).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        dossierId: 'd1',
+        speakerKey: 'B',
+        target: { kind: 'newPerson', role: 'Stiefvater' }
+      })
     )
+    expect(window.api.speakers.addPerson).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

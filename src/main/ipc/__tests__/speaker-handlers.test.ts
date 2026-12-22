@@ -159,6 +159,9 @@ describe('speaker IPC handlers (#257)', () => {
       invoke('speakers:changeRole', { personId: 'p1', role })
       expect(people.add).toHaveBeenLastCalledWith('d1', role)
       expect(people.changeRole).toHaveBeenLastCalledWith('p1', role)
+      const input = { ...assignInput, target: { kind: 'newPerson', role } }
+      invoke('speakers:assign', input)
+      expect(speakers.assign).toHaveBeenLastCalledWith(input)
     }
     vi.clearAllMocks()
 
@@ -194,6 +197,9 @@ describe('speaker IPC handlers (#257)', () => {
     ['more than 50 speaker keys', { speakerKeys: Array(51).fill('A') }],
     ['an unknown target', { target: { kind: 'voice' } }],
     ['a person target without id', { target: { kind: 'person' } }],
+    ['a new person without role', { target: { kind: 'newPerson' } }],
+    ['a new person with a long role', { target: { kind: 'newPerson', role: 'x'.repeat(201) } }],
+    ['a new person with an id', { target: { kind: 'newPerson', role: 'Kind', personId: 'p1' } }],
     ['additional fields in the target', { target: { kind: 'self', personId: 'p1' } }]
   ])('speakers:assign rejects %s', (_case, change) => {
     expect(() => invoke('speakers:assign', { ...assignInput, ...change })).toThrow(

@@ -25,7 +25,6 @@ interface SpeakerPickerProps {
   dossierId: string | null
   dossierCount: number
   onSelect: (target: SpeakerTarget) => void
-  onNewPerson: (role: string) => void
   /** Bei `returnFocus` gibt der Aufrufer den Fokus an `anchor` zurück. */
   onClose: (returnFocus: boolean) => void
 }
@@ -38,7 +37,6 @@ export function SpeakerPicker({
   dossierId,
   dossierCount,
   onSelect,
-  onNewPerson,
   onClose
 }: SpeakerPickerProps): React.JSX.Element {
   const popoverRef = useRef<HTMLDivElement>(null)
@@ -129,8 +127,7 @@ export function SpeakerPicker({
   }
 
   function submitRole(): void {
-    onNewPerson(role)
-    onClose(true)
+    select({ kind: 'newPerson', role })
   }
 
   return createPortal(

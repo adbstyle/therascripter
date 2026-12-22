@@ -16,7 +16,7 @@ vi.mock('../recording-handlers', () => ({ getActiveSessionId: () => null }))
 
 import { handleDossierExportMarkdownFile } from '../dossier-handlers'
 import { exportMarkdownFileToClipboard } from '../review-handlers'
-import { onDossiersDeleted, onSessionsDeleted } from '../../services/ChangeEvents'
+import { onDossiersDeleted, onExportOutdated, onSessionsDeleted } from '../../services/ChangeEvents'
 import { clearExportOfDeleted } from '../../services/MarkdownExport'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import { DossierService } from '../../services/DossierService'
@@ -25,6 +25,7 @@ import { SessionDossierService } from '../../services/SessionDossierService'
 import { SessionSpeakerService } from '../../services/SessionSpeakerService'
 import { SessionService } from '../../services/SessionService'
 import type { SessionStatus } from '../../../shared/types'
+import type { SpeakerTarget } from '../../../shared/types/Speakers'
 import type { ViewMode } from '../../../shared/types/ViewMode'
 
 /** #247 — Export gegen eine echte Datenbank und echte Transkript-Dateien. */
@@ -191,7 +192,8 @@ describe('dossier:exportMarkdownFile', () => {
     beforeEach(() => {
       off = [
         onSessionsDeleted((ids) => clearExportOfDeleted('sessionIds', ids, exportDir)),
-        onDossiersDeleted((ids) => clearExportOfDeleted('dossierIds', ids, exportDir))
+        onDossiersDeleted((ids) => clearExportOfDeleted('dossierIds', ids, exportDir)),
+        onExportOutdated((kind, ids) => clearExportOfDeleted(kind, ids, exportDir))
       ]
     })
     afterEach(() => off.forEach((unregister) => unregister()))
@@ -241,6 +243,110 @@ describe('dossier:exportMarkdownFile', () => {
       await expect(pending).rejects.toThrow()
       expect(existsSync(exportDir)).toBe(false)
       expect(board.clear).not.toHaveBeenCalled()
+    })
+
+    describe('und ebenso, was darin nicht mehr gilt (#257)', () => {
+      let sessionId: string
+      let people: DossierPeopleService
+      let speakers: SessionSpeakerService
+      let personId: string
+
+      const assign = (
+        target: SpeakerTarget,
+        speakerKey = 'A',
+        dossier: string | null = dossierId
+      ): void => {
+        const input = { sessionId, dossierId: dossier, speakerKey, speakerKeys: ['A', 'B', 'C'] }
+        expect(speakers.assign({ ...input, target }).ok).toBe(true)
+      }
+      const exportSession = (): Promise<void> =>
+        exportMarkdownFileToClipboard(
+          { sessionId, fileName: 'Sitzung.md', markdown: '[Anna Meier 1]: Text' },
+          assignments,
+          exportDir,
+          board
+        )
+      const addOther = (): string => {
+        const created = dossiers.create({ firstName: 'Max', lastName: 'Muster' })
+        if (!created.ok) throw new Error(created.reason)
+        return created.dossier.id
+      }
+
+      beforeEach(() => {
+        people = new DossierPeopleService(db)
+        speakers = new SessionSpeakerService(db)
+        sessionId = entry('Erste', '2026-11-10T10:00:00.000Z')
+        const added = people.add(dossierId, 'Anna Meier')
+        if (!added.ok) throw new Error(added.reason)
+        personId = added.person.id
+        assign({ kind: 'person', personId })
+      })
+
+      it.each<[string, () => void]>([
+        ['korrigierte Rolle', () => people.changeRole(personId, 'Mutter')],
+        ['entfernte Person', () => people.remove(personId)],
+        ['aufgehobene Zuordnung', () => assign({ kind: 'none' })],
+        ['ersetzte Zuordnung', () => assign({ kind: 'self' })],
+        ['ersetzt durch eine neue Person', () => assign({ kind: 'newPerson', role: 'Vater' })],
+        ['gelöste Sitzung', () => assignments.unassign(sessionId, dossierId)]
+      ])('%s', async (_case, change) => {
+        expect((await run('pseudonymized')).markdown).toContain('[Anna Meier 1]')
+        change()
+        expect(existsSync(exportDir)).toBe(false)
+      })
+
+      it('gilt auch für die einzeln kopierte Sitzung', async () => {
+        await exportSession()
+        people.changeRole(personId, 'Mutter')
+        expect(existsSync(exportDir)).toBe(false)
+        await exportSession()
+        assign({ kind: 'none' })
+        expect(existsSync(exportDir)).toBe(false)
+      })
+
+      it('getauschte Sprecher', async () => {
+        assign({ kind: 'self' }, 'B')
+        await run('pseudonymized')
+        expect(speakers.swap({ sessionId, dossierId, speakerKeys: ['A', 'B'] }).ok).toBe(true)
+        expect(existsSync(exportDir)).toBe(false)
+      })
+
+      it('nicht bei einer reinen Ergänzung oder ohne Änderung', async () => {
+        const other = addOther()
+        await run('pseudonymized')
+        people.add(dossierId, 'Vater')
+        assign({ kind: 'self' }, 'B')
+        assign({ kind: 'newPerson', role: 'Kind' }, 'C')
+        assign({ kind: 'person', personId })
+        people.changeRole(personId, 'anna meier')
+        assignments.assign(sessionId, other)
+        expect(existsSync(exportDir)).toBe(true)
+      })
+
+      it('nicht bei einem anderen Dossier', async () => {
+        const other = addOther()
+        const added = people.add(other, 'Mutter')
+        if (!added.ok) throw new Error(added.reason)
+        await run('pseudonymized')
+        people.remove(added.person.id)
+        expect(existsSync(exportDir)).toBe(true)
+      })
+
+      it('auch während die Einträge des Dossiers gelesen werden', async () => {
+        const pending = run('pseudonymized')
+        people.changeRole(personId, 'Mutter')
+        const { markdown } = await pending
+        expect(markdown).toContain('[Mutter 1]')
+        expect(markdown).not.toContain('Anna Meier')
+      })
+
+      it('auch während die Datei geschrieben wird', async () => {
+        const pending = exportSession()
+        people.remove(personId)
+        await expect(pending).rejects.toThrow()
+        expect(existsSync(exportDir)).toBe(false)
+        expect(board.clear).not.toHaveBeenCalled()
+      })
     })
   })
 

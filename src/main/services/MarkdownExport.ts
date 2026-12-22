@@ -8,7 +8,10 @@ import { getDataDir } from '../db/connection'
 
 export type FileClipboard = Pick<Clipboard, 'clear' | 'writeBuffer'>
 
-/** Woraus eine Datei besteht: wird eines davon gelöscht, geht die Datei mit (#202, #247). */
+/**
+ * Woraus eine Datei besteht: wird eines davon gelöscht oder etwas darin entfernt
+ * bzw. ersetzt, geht die Datei mit (#202, #247, #257).
+ */
 export interface ExportSources {
   sessionIds: readonly string[]
   dossierIds: readonly string[]
@@ -23,6 +26,9 @@ export interface MarkdownExport {
 /** Quellen der Datei im Export-Ordner; null, wenn dort keine liegt. */
 let exported: ExportSources | null = null
 
+/** Quellen angeforderter Exporte, deren Datei noch nicht liegt. */
+const running = new Set<ExportSources>()
+
 /** Ende der Warteschlange: alle Exporte teilen sich einen Ordner, also einer nach dem anderen. */
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -30,12 +36,12 @@ let queue: Promise<unknown> = Promise.resolve()
  * Legt eine Markdown-Datei in die Zwischenablage (#246 Sitzung, #247
  * Patientendossier), wie Finder ⌘C eine Datei kopiert. Der Export-Ordner hält
  * nur die letzte Datei: er wird vor jedem Export geleert, beim Start und wenn
- * eine Sitzung oder ein Patientendossier aus der Datei gelöscht wird. Er
- * liegt unter ~/.therascript (von Spotlight ausgeschlossen, mit der App
- * deinstalliert). In die Zwischenablage kommt nur die Datei-URL
- * (`public.file-url`) — Chromium (Claude) und Finder lesen sie, eine
- * Textfassung gibt es bewusst nicht (Ziel-Apps, die nur Text nehmen, erhalten
- * nichts).
+ * eine Sitzung oder ein Patientendossier aus der Datei gelöscht oder eine Rolle
+ * bzw. Zuordnung darin entfernt oder ersetzt wird. Er liegt unter
+ * ~/.therascript (von Spotlight ausgeschlossen, mit der App deinstalliert). In
+ * die Zwischenablage kommt nur die Datei-URL (`public.file-url`) — Chromium
+ * (Claude) und Finder lesen sie, eine Textfassung gibt es bewusst nicht
+ * (Ziel-Apps, die nur Text nehmen, erhalten nichts).
  *
  * Jeder Export liegt in einem eigenen Unterordner mit zufälligem Namen: die
  * Dateinamen sind neutral und wiederholen sich, und ein alter Verweis (z. B.
@@ -43,7 +49,8 @@ let queue: Promise<unknown> = Promise.resolve()
  * Person zeigen, sondern muss ins Leere gehen.
  *
  * `sourcesExist` fragt nach dem Schreiben die Datenbank: was während des
- * Exports gelöscht wurde, darf nicht als Datei zurückbleiben.
+ * Exports gelöscht wurde, darf nicht als Datei zurückbleiben. Entfernte oder
+ * ersetzte Rollen und Zuordnungen meldet `clearExportOfDeleted`.
  */
 export function putMarkdownFileOnClipboard(
   file: MarkdownExport,
@@ -51,7 +58,10 @@ export function putMarkdownFileOnClipboard(
   board: FileClipboard,
   sourcesExist: (sources: ExportSources) => boolean
 ): Promise<void> {
-  const run = queue.then(() => write(file, exportDir, board, sourcesExist))
+  running.add(file.sources)
+  const run = queue
+    .then(() => write(file, exportDir, board, sourcesExist))
+    .finally(() => running.delete(file.sources))
   queue = run.catch(() => undefined)
   return run
 }
@@ -71,7 +81,9 @@ async function write(
     await mkdir(fileDir, { recursive: true, mode: 0o700 })
     await writeFile(filePath, markdown, { encoding: 'utf8', mode: 0o600 })
     // Ab hier synchron: zwischen Prüfung und Anmeldung kann nichts gelöscht werden
-    if (!sourcesExist(sources)) throw new Error('Während des Exports gelöscht')
+    if (!running.has(sources) || !sourcesExist(sources)) {
+      throw new Error('Während des Exports gelöscht oder geändert')
+    }
   } catch (error) {
     // Auch eine halb geschriebene Datei (Datenträger voll) enthält Patientendaten
     clearMarkdownExport(exportDir)
@@ -82,13 +94,19 @@ async function write(
   board.writeBuffer('public.file-url', Buffer.from(pathToFileURL(filePath).href, 'utf8'))
 }
 
-/** Löscht die Datei, wenn eine Sitzung oder ein Patientendossier daraus gelöscht wurde. */
+/**
+ * Löscht die Datei, wenn eine Sitzung oder ein Patientendossier daraus gelöscht
+ * wurde oder nicht mehr stimmt; ein laufender Export davon scheitert.
+ */
 export function clearExportOfDeleted(
   kind: keyof ExportSources,
   deletedIds: readonly string[],
   exportDir: string
 ): void {
-  if (!exported?.[kind].some((id) => deletedIds.includes(id))) return
+  const affected = (sources: ExportSources): boolean =>
+    sources[kind].some((id) => deletedIds.includes(id))
+  for (const sources of running) if (affected(sources)) running.delete(sources)
+  if (!exported || !affected(exported)) return
   clearMarkdownExport(exportDir)
   exported = null
 }

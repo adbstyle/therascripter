@@ -2,7 +2,7 @@ import type Database from 'better-sqlite3'
 import { createHash, randomUUID } from 'crypto'
 import { DossierPeopleRepository } from '../db/repositories/DossierPeopleRepository'
 import { checkpointAfterDelete } from '../db/maintenance'
-import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
+import { notifyDossiersChanged, notifyExportOutdated, notifySessionsChanged } from './ChangeEvents'
 import {
   cleanRole,
   normalizeRole,
@@ -49,37 +49,39 @@ export class DossierPeopleService {
   }
 
   add(dossierId: string, role: string): PersonResult {
-    const result = this.db.transaction((): PersonResult => {
-      const salt = this.people.roleSalt(dossierId)
-      if (salt === null) return { ok: false, reason: 'not-found' }
-      if (roleProblem(role) !== null) return { ok: false, reason: 'invalid-role' }
-
-      const id = randomUUID()
-      const spelling = this.canonicalRole(role)
-      const roleKey = this.roleKey(salt, role)
-      const number = this.nextNumber(dossierId, role, roleKey)
-      this.people.insert({
-        id,
-        dossierId,
-        role: spelling,
-        number,
-        createdAt: new Date().toISOString()
-      })
-      this.people.rememberNumber(id, roleKey, number)
-      return this.found(id)
-    })()
+    const result = this.db.transaction(() => this.create(dossierId, role))()
     if (result.ok) this.notify()
     return result
   }
 
+  /** Wie `add`, aber in der Transaktion des Aufrufers, der die Änderung auch meldet. */
+  create(dossierId: string, role: string): PersonResult {
+    const salt = this.people.roleSalt(dossierId)
+    if (salt === null) return { ok: false, reason: 'not-found' }
+    if (roleProblem(role) !== null) return { ok: false, reason: 'invalid-role' }
+
+    const id = randomUUID()
+    const spelling = this.canonicalRole(role)
+    const roleKey = this.roleKey(salt, role)
+    const number = this.nextNumber(dossierId, role, roleKey)
+    this.people.insert({
+      id,
+      dossierId,
+      role: spelling,
+      number,
+      createdAt: new Date().toISOString()
+    })
+    this.people.rememberNumber(id, roleKey, number)
+    return this.found(id)
+  }
+
   /** Dieselbe Rolle nochmals zu wählen gilt als Erfolg und ändert nichts. */
   changeRole(personId: string, role: string): PersonResult {
-    const { result, changed } = this.db.transaction(
-      (): { result: PersonResult; changed: boolean } => {
-        const unchanged = (result: PersonResult): { result: PersonResult; changed: boolean } => ({
-          result,
-          changed: false
-        })
+    const { result, changedIn } = this.db.transaction(
+      (): { result: PersonResult; changedIn: string | null } => {
+        const unchanged = (
+          result: PersonResult
+        ): { result: PersonResult; changedIn: string | null } => ({ result, changedIn: null })
         const person = this.people.find(personId)
         const salt = person && this.people.roleSalt(person.dossierId)
         if (!person || salt === null) return unchanged({ ok: false, reason: 'not-found' })
@@ -95,30 +97,28 @@ export class DossierPeopleService {
           this.nextNumber(person.dossierId, role, roleKey)
         this.people.setRole(personId, this.canonicalRole(role), number)
         this.people.rememberNumber(personId, roleKey, number)
-        return { result: this.found(personId), changed: true }
+        return { result: this.found(personId), changedIn: person.dossierId }
       }
     )()
-    if (changed) {
-      checkpointAfterDelete(this.db, 'DossierPeopleService')
-      this.notify()
-    }
+    if (changedIn !== null) this.removedFrom(changedIn)
     return result
   }
 
   /** Die Sprecherzuordnungen der Person gehen per ON DELETE CASCADE mit. */
   remove(personId: string): RemovePersonResult {
-    const result = this.db.transaction((): RemovePersonResult => {
-      const person = this.people.find(personId)
-      if (!person) return { ok: false, reason: 'not-found' }
-      if (person.isOwner) return { ok: false, reason: 'owner' }
-      this.people.delete(personId)
-      return { ok: true }
-    })()
-    if (result.ok) {
-      checkpointAfterDelete(this.db, 'DossierPeopleService')
-      this.notify()
-    }
-    return result
+    const person = this.people.find(personId)
+    if (!person) return { ok: false, reason: 'not-found' }
+    if (person.isOwner) return { ok: false, reason: 'owner' }
+    this.people.delete(personId)
+    this.removedFrom(person.dossierId)
+    return { ok: true }
+  }
+
+  /** Die alte Rolle verschwindet auch aus dem WAL und aus einer kopierten Datei. */
+  private removedFrom(dossierId: string): void {
+    checkpointAfterDelete(this.db, 'DossierPeopleService')
+    notifyExportOutdated('dossierIds', [dossierId])
+    this.notify()
   }
 
   private found(personId: string): PersonResult {

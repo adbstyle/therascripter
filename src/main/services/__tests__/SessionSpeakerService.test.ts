@@ -13,7 +13,8 @@ vi.mock('../ChangeEvents', () => ({
   },
   notifyDossiersChanged: () => {
     events.dossiers++
-  }
+  },
+  notifyExportOutdated: () => {}
 }))
 
 import { SessionSpeakerService } from '../SessionSpeakerService'
@@ -350,6 +351,46 @@ describe('SessionSpeakerService', () => {
       missing: {}
     })
     expect(service.names([])).toEqual({})
+  })
+
+  describe('new person', () => {
+    const newPerson = (role: string): SpeakerTarget => ({ kind: 'newPerson', role })
+
+    it('adds the person and assigns it with one report', () => {
+      const { view } = assign('B', newPerson(' stiefvater '))
+      expect(n(view)).toEqual({ B: 'stiefvater 1' })
+      expect(view.speakers.B).toMatchObject({ source: 'user', personId: people.list(anna)[1].id })
+      expect(people.list(anna)).toHaveLength(2)
+      expect(events).toEqual({ sessions: 1, dossiers: 1 })
+    })
+
+    it('does not complete the other speaker and withdraws a completion', () => {
+      expect(n(assign('A', newPerson('Klient:in')).view)).toEqual({ A: 'Klient:in 2' })
+      link(ben, 2)
+      assign('A', SELF, ben)
+      expect(n(service.view(sessionId, ben))).toEqual({ A: 'Therapeut:in 1', B: 'Klient:in 1' })
+      expect(n(assign('A', newPerson('Mutter'), ben).view)).toEqual({ A: 'Mutter 1' })
+    })
+
+    it('rejects an invalid role without changing anything', () => {
+      const before = tables()
+      expect(tryAssign('A', newPerson('[x]'))).toEqual({ ok: false, reason: 'invalid-role' })
+      expect(tables()).toEqual(before)
+      expect(people.list(anna)).toHaveLength(1)
+      expect(events).toEqual({ sessions: 0, dossiers: 0 })
+    })
+
+    it('leaves no person and uses up no number when it cannot be assigned', () => {
+      const failed = { ok: false, reason: 'not-found' }
+      expect(tryAssign('A', newPerson('Mutter'), ben)).toEqual(failed)
+      expect(tryAssign('A', newPerson('Mutter'), null)).toEqual(failed)
+      // Scheitert erst beim Zuordnen, nach dem Anlegen
+      expect(() => tryAssign('k'.repeat(21), newPerson('Mutter'))).toThrow()
+      expect(people.list(anna)).toHaveLength(1)
+      expect(people.list(ben)).toHaveLength(1)
+      expect(events).toEqual({ sessions: 0, dossiers: 0 })
+      expect(n(assign('A', newPerson('Mutter')).view)).toEqual({ A: 'Mutter 1' })
+    })
   })
 
   describe('not-found leaves everything unchanged', () => {

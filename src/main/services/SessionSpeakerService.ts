@@ -7,7 +7,8 @@ import {
   type SpeakerRow
 } from '../db/repositories/SessionSpeakerRepository'
 import { checkpointAfterDelete } from '../db/maintenance'
-import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
+import { notifyDossiersChanged, notifyExportOutdated, notifySessionsChanged } from './ChangeEvents'
+import { DossierPeopleService } from './DossierPeopleService'
 import { speakerNamesOf } from '../../shared/utils/speakerNames'
 import { SELF_NAME } from '../../shared/utils/speakerRoles'
 import type {
@@ -23,6 +24,18 @@ import type {
 interface SessionAssignments {
   people: SpeakerRow[]
   self: { speakerKey: string; source: AssignmentSource }[]
+}
+
+type Rejection = Extract<SpeakerResult, { ok: false }>['reason']
+
+/** Fehlt danach eine Zuordnung oder gehört sie jemand anderem? Neue zählen nicht. */
+function lostAssignment(before: SessionAssignments, after: SessionAssignments): boolean {
+  const personOf = (row: SpeakerRow): string[] => [row.dossierId, row.speakerKey, row.personId]
+  return (
+    before.people.some(
+      (old) => !after.people.some((row) => isDeepStrictEqual(personOf(row), personOf(old)))
+    ) || before.self.some((old) => !after.self.some((row) => row.speakerKey === old.speakerKey))
+  )
 }
 
 /**
@@ -61,16 +74,22 @@ export class SessionSpeakerService {
   assign(input: AssignSpeakerInput): SpeakerResult {
     const { sessionId, dossierId, speakerKey: key, target } = input
     return this.change(sessionId, dossierId, () => {
-      if (!this.sessionDossiers.sessionExists(sessionId)) return false
-      if (dossierId !== null && !this.isAssigned(sessionId, dossierId)) return false
+      if (!this.sessionDossiers.sessionExists(sessionId)) return 'not-found'
+      if (dossierId !== null && !this.isAssigned(sessionId, dossierId)) return 'not-found'
 
       let choseOwner = false
       if (target.kind === 'person') {
         const person = this.people.find(target.personId)
-        if (!person || person.dossierId !== dossierId) return false
+        if (!person || person.dossierId !== dossierId) return 'not-found'
         choseOwner = person.isOwner
         this.speakers.clearSelf(sessionId, key)
         this.speakers.setPerson(sessionId, dossierId, key, person.id, 'user')
+      } else if (target.kind === 'newPerson') {
+        if (dossierId === null) return 'not-found'
+        const added = new DossierPeopleService(this.db).create(dossierId, target.role)
+        if (!added.ok) return added.reason === 'invalid-role' ? 'invalid-role' : 'not-found'
+        this.speakers.clearSelf(sessionId, key)
+        this.speakers.setPerson(sessionId, dossierId, key, added.person.id, 'user')
       } else if (target.kind === 'self') {
         this.speakers.clearPerson(sessionId, key)
         this.speakers.setSelf(sessionId, key, 'user')
@@ -81,13 +100,13 @@ export class SessionSpeakerService {
       }
 
       const others = new Set(input.speakerKeys)
-      if (others.size !== 2 || !others.delete(key)) return true
+      if (others.size !== 2 || !others.delete(key)) return null
       const [other] = others
       this.withdrawCompletion(sessionId, key, other)
       if (dossierId !== null && (target.kind === 'self' || choseOwner)) {
         this.complete(sessionId, dossierId, other, target.kind === 'self' ? 'owner' : 'self')
       }
-      return true
+      return null
     })
   }
 
@@ -103,10 +122,10 @@ export class SessionSpeakerService {
       const isSelf = (key: string): boolean => self.some((row) => row.speakerKey === key)
       const [selfKey, ...moreSelf] = speakerKeys.filter(isSelf)
       const [otherKey] = speakerKeys.filter((key) => !isSelf(key))
-      if (selfKey === undefined || moreSelf.length > 0) return false
+      if (selfKey === undefined || moreSelf.length > 0) return 'not-found'
 
       const moving = people.filter((row) => row.speakerKey === otherKey)
-      if (!moving.some((row) => row.dossierId === dossierId)) return false
+      if (!moving.some((row) => row.dossierId === dossierId)) return 'not-found'
 
       this.speakers.clearSelf(sessionId, selfKey)
       this.speakers.clearPerson(sessionId, otherKey)
@@ -114,24 +133,29 @@ export class SessionSpeakerService {
       for (const row of moving) {
         this.speakers.setPerson(sessionId, row.dossierId, selfKey, row.personId, 'user')
       }
-      return true
+      return null
     })
   }
 
   /**
-   * Führt `write` in einer Transaktion aus; liefert es false, wurde nichts
+   * Führt `write` in einer Transaktion aus; liefert es einen Grund, wurde nichts
    * geschrieben. Gemeldet und aus den Dateien entfernt wird nur, wenn sich eine
    * Zuordnung tatsächlich geändert hat.
    */
-  private change(sessionId: string, dossierId: string | null, write: () => boolean): SpeakerResult {
-    const { found, changed } = this.db.transaction(() => {
+  private change(
+    sessionId: string,
+    dossierId: string | null,
+    write: () => Rejection | null
+  ): SpeakerResult {
+    const { rejection, before, after } = this.db.transaction(() => {
       const before = this.assignments(sessionId)
-      const found = write()
-      return { found, changed: found && !isDeepStrictEqual(before, this.assignments(sessionId)) }
+      const rejection = write()
+      return { rejection, before, after: this.assignments(sessionId) }
     })()
-    if (!found) return { ok: false, reason: 'not-found' }
-    if (changed) {
+    if (rejection) return { ok: false, reason: rejection }
+    if (!isDeepStrictEqual(before, after)) {
       checkpointAfterDelete(this.db, 'SessionSpeakerService')
+      if (lostAssignment(before, after)) notifyExportOutdated('sessionIds', [sessionId])
       notifySessionsChanged()
       notifyDossiersChanged()
     }
