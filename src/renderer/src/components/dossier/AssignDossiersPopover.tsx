@@ -183,6 +183,7 @@ export function AssignDossiersPopover({
       style={{
         left: placement.offsetX,
         maxHeight: placement.maxHeight,
+        maxWidth: placement.maxWidth,
         visibility: ready ? undefined : 'hidden'
       }}
       className={`pointer-events-auto absolute z-30 flex w-[min(380px,calc(100vw-2rem))] flex-col gap-1 rounded-lg border border-border bg-surface-0 p-2 text-left shadow-lg ${

@@ -12,6 +12,8 @@ export interface PopoverPlacement {
   offsetX: number
   /** Höchstens so hoch wie der Platz auf der gewählten Seite (Inhalt scrollt intern). */
   maxHeight: number | undefined
+  /** Höchstens so breit wie der sichtbare Bereich (z. B. die Übersicht im Editor). */
+  maxWidth: number | undefined
 }
 
 export interface PlacementInput {
@@ -31,7 +33,9 @@ export interface PlacementInput {
  * Fenster; die Höhe ist auf den Platz der gewählten Seite begrenzt.
  */
 export function computePopoverPlacement(input: PlacementInput): PopoverPlacement {
-  const { anchor, width, naturalHeight, bounds } = input
+  const { anchor, naturalHeight, bounds } = input
+  const maxWidth = Math.max(0, bounds.right - bounds.left - 2 * POPOVER_VIEWPORT_MARGIN)
+  const width = Math.min(input.width, maxWidth)
   const below = bounds.bottom - anchor.bottom - GAP - POPOVER_VIEWPORT_MARGIN
   const above = anchor.top - bounds.top - GAP - POPOVER_VIEWPORT_MARGIN
   const side: PopoverPlacement['side'] = naturalHeight <= below || below >= above ? 'bottom' : 'top'
@@ -44,7 +48,12 @@ export function computePopoverPlacement(input: PlacementInput): PopoverPlacement
   if (anchor.left + offsetX < bounds.left + POPOVER_VIEWPORT_MARGIN) {
     offsetX = bounds.left + POPOVER_VIEWPORT_MARGIN - anchor.left
   }
-  return { side, offsetX: Math.round(offsetX), maxHeight: Math.floor(space) }
+  return {
+    side,
+    offsetX: Math.round(offsetX),
+    maxHeight: Math.floor(space),
+    maxWidth: Math.floor(maxWidth)
+  }
 }
 
 /**
@@ -91,7 +100,8 @@ export function usePopoverPlacement(
   const [placement, setPlacement] = useState<PopoverPlacement>({
     side: 'bottom',
     offsetX: 0,
-    maxHeight: undefined
+    maxHeight: undefined,
+    maxWidth: undefined
   })
 
   const measure = useCallback(() => {
@@ -114,7 +124,10 @@ export function usePopoverPlacement(
       bounds: visibleBounds(anchorEl)
     })
     setPlacement((prev) =>
-      prev.side === next.side && prev.offsetX === next.offsetX && prev.maxHeight === next.maxHeight
+      prev.side === next.side &&
+      prev.offsetX === next.offsetX &&
+      prev.maxHeight === next.maxHeight &&
+      prev.maxWidth === next.maxWidth
         ? prev
         : next
     )

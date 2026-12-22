@@ -27,7 +27,13 @@ import { ReviewSidePanel } from '../components/review/ReviewSidePanel'
 import { SaveStatus } from '../components/review/SaveStatus'
 import { DossierBadges } from '../components/dossier/DossierBadges'
 import { DocumentDateButton } from '../components/session/DocumentDateButton'
+import { SpeakerPanel } from '../components/speakers/SpeakerPanel'
+import { SpeakerPicker } from '../components/speakers/SpeakerPicker'
+import { SpeakerScopeSwitch } from '../components/speakers/SpeakerScopeSwitch'
 import { useLiveQuery } from '../hooks/useLiveQuery'
+import { useSessionSpeakers } from '../hooks/useSessionSpeakers'
+import { SpeakerContext, type SpeakerActions } from '../contexts/SpeakerContext'
+import { setSpeakerNames } from '../extensions/speakerClipboard'
 import { ChipActionsContext, type ChipActions } from '../contexts/ChipActionsContext'
 import {
   batchRemovePlaceholder,
@@ -37,9 +43,11 @@ import {
   changeChipTypeForEntity,
   hasChipsWithEntityId,
   extendSelectionAndExtractText,
-  reconcileEntityMapWithDoc
+  reconcileEntityMapWithDoc,
+  speakerKeysIn
 } from '../utils/editorCommands'
 import { serializeDocument } from '../../../shared/utils/serializeDocument'
+import { speakerNamesOf, speakerScopeNote } from '../../../shared/utils/speakerNames'
 import {
   buildSessionMarkdown,
   sessionMarkdownFileName
@@ -127,6 +135,9 @@ interface ReviewEditorProps {
   onBack: () => void
   /** #205 — Klick auf eine Dossier-Plakette im Kopf öffnet das Patientendossier. */
   onOpenDossier?: (dossierId: string) => void
+  /** #257 — Dossier, aus dessen Sicht die Sprecher heissen; sonst gilt das zuerst zugeordnete. */
+  dossierId?: string
+  onDossierChange?: (dossierId: string) => void
   /** #209 AK 11 — Fundstelle der Suche, zu der gesprungen und die hervorgehoben wird. */
   focus?: SessionFocus
   /** Die Fundstelle ist aufgelöst — die Route verwirft sie (keine zweite Meldung). */
@@ -137,6 +148,8 @@ function ReviewEditor({
   sessionId,
   onBack,
   onOpenDossier,
+  dossierId,
+  onDossierChange,
   focus,
   onFocusConsumed
 }: ReviewEditorProps): React.JSX.Element {
@@ -157,6 +170,9 @@ function ReviewEditor({
   // Auswahl der Dossiers bzw. Datumsdialog offen: Esc gehört dann ihnen
   const [assignOpen, setAssignOpen] = useState(false)
   const [dateDialogOpen, setDateDialogOpen] = useState(false)
+  // #257 — offene Auswahl zu einem Sprecher bzw. der Dossiers im Tab «Sprecher»
+  const [speakerPick, setSpeakerPick] = useState<{ key: string; anchor: HTMLElement } | null>(null)
+  const [speakerAssignOpen, setSpeakerAssignOpen] = useState(false)
   const [entityMap, setEntityMap] = useState<EntityMap>({})
   const [updateCounter, setUpdateCounter] = useState(0)
   const updateDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -413,6 +429,8 @@ function ReviewEditor({
     []
   )
 
+  const speakers = useSessionSpeakers(sessionId, dossierId)
+
   // Keep editorRef in sync (needed for handleKeyDown closure)
   editorRef.current = editor
 
@@ -464,6 +482,13 @@ function ReviewEditor({
       cancelled = true
     }
   }, [sessionId, editor])
+
+  // Sprechernamen für Kopieren und Ziehen. Hängt an `loading`: das Laden setzt
+  // den Editorzustand neu auf und verwirft damit die Namen.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || loading) return
+    editor.view.dispatch(setSpeakerNames(editor.state, speakers.names))
+  }, [editor, loading, speakers.names])
 
   // Auto-save callback
   // Speichert nur bei echter Änderung und höchstens einmal je Stand: Autosave-
@@ -747,32 +772,48 @@ function ReviewEditor({
     }
   }, [sessionId, onBack, toast])
 
+  const loadSpeakers = speakers.loadCurrent
+
   /** Export current editor content to clipboard (US-7), in the chosen view (#203 AK 9) */
   const handleExportClipboard = useCallback(async () => {
     if (!editor) return
+    const mode = getViewMode()
     try {
       const doc = editor.getJSON() as TipTapDocument
-      const text = serializeDocument(doc, sessionType, getViewMode())
+      const [speakerView, refs] = await Promise.all([
+        loadSpeakers(),
+        window.api.dossiers.listForSession(sessionId)
+      ])
+      const names = speakerNamesOf(speakerView)
+      const scopeNote = speakerScopeNote({
+        form: 'text',
+        viewMode: mode,
+        speakerNames: names,
+        dossiers: refs,
+        dossierId: speakerView.dossierId
+      })
+      const text = serializeDocument(doc, sessionType, mode, { names, scopeNote })
       await window.api.review.exportClipboard(text)
       toast.success('In Zwischenablage kopiert')
     } catch {
       toast.error('Kopieren fehlgeschlagen')
     }
-  }, [editor, sessionType, toast])
+  }, [editor, sessionId, sessionType, loadSpeakers, toast])
 
   /**
    * #246 — die Sitzung als Markdown-Datei in die Zwischenablage, in der gewählten
-   * Ansicht. Zusammenfassung und Dossiers werden beim Klick frisch gelesen
-   * (die Zusammenfassung kann nach dem Öffnen nachkommen).
+   * Ansicht. Zusammenfassung, Dossiers und Sprecher werden beim Klick frisch
+   * gelesen (die Zusammenfassung kann nach dem Öffnen nachkommen).
    */
   const handleExportMarkdownFile = useCallback(async () => {
     if (!editor) return
     const mode = getViewMode()
     const plain = mode === 'plain'
     try {
-      const [summary, refs] = await Promise.all([
+      const [summary, refs, speakerView] = await Promise.all([
         window.api.summary.get(sessionId),
-        window.api.dossiers.listForSession(sessionId)
+        window.api.dossiers.listForSession(sessionId),
+        loadSpeakers()
       ])
       const dossiersFull = (
         await Promise.all(refs.map((ref) => window.api.dossiers.get(ref.id)))
@@ -787,6 +828,7 @@ function ReviewEditor({
             : summary.text
           : null
       const day = sessionType === 'pdf' && documentDate ? documentDate : importDayIso(createdAt)
+      const speakerNames = speakerNamesOf(speakerView)
       const markdown = buildSessionMarkdown({
         title,
         sessionType,
@@ -794,7 +836,15 @@ function ReviewEditor({
         viewMode: mode,
         summary: summaryText,
         transcript: editor.getJSON(),
-        dossiers: dossiersFull
+        dossiers: dossiersFull,
+        speakerNames,
+        speakerScopeNote: speakerScopeNote({
+          form: 'markdown',
+          viewMode: mode,
+          speakerNames,
+          dossiers: dossiersFull,
+          dossierId: speakerView.dossierId
+        })
       })
       await window.api.review.exportMarkdownFile(
         sessionId,
@@ -814,6 +864,7 @@ function ReviewEditor({
     sessionType,
     documentDate,
     createdAt,
+    loadSpeakers,
     toast
   ])
 
@@ -823,6 +874,7 @@ function ReviewEditor({
       // Ein Fenster darüber (Suche) hat Esc schon für sich genommen
       if (e.defaultPrevented) return
       if (showDeleteDialog || blocklistConfirm || assignOpen || dateDialogOpen) return
+      if ((speakerPick && speakers.view) || speakerAssignOpen) return
       // Die Überlagerung schliesst zuerst; erst ein zweites Esc geht zurück.
       if (overlay && panelShown) {
         closeOverlay()
@@ -838,6 +890,9 @@ function ReviewEditor({
     blocklistConfirm,
     assignOpen,
     dateDialogOpen,
+    speakerPick,
+    speakers.view,
+    speakerAssignOpen,
     overlay,
     panelShown,
     closeOverlay
@@ -1019,6 +1074,28 @@ function ReviewEditor({
     [editor, handleBatchRemove, handleChipChangeType, handleChipAddToBlocklist]
   )
 
+  // #257 — ohne Sprecher (PDF) gibt es weder den Tab noch eine Sicht
+  const hasSpeakers = useMemo(
+    () => !!editor && !loading && speakerKeysIn(editor.state.doc).length > 0,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [updateCounter, loading, editor]
+  )
+  // Ein zweiter Klick auf denselben Namen schliesst die Auswahl wieder
+  const openSpeakerPicker = useCallback((key: string, anchor: HTMLElement) => {
+    setSpeakerPick((current) => (current?.anchor === anchor ? null : { key, anchor }))
+  }, [])
+  const speakerActions = useMemo<SpeakerActions>(
+    () => ({ names: speakers.names, openPicker: openSpeakerPicker }),
+    [speakers.names, openSpeakerPicker]
+  )
+  const closeSpeakerPicker = useCallback(
+    (returnFocus: boolean) => {
+      if (returnFocus) speakerPick?.anchor.focus()
+      setSpeakerPick(null)
+    },
+    [speakerPick]
+  )
+
   // Titles hold tokens as plain text; Klartext resolves those whose meaning
   // is unchanged since the title was written (AK 4, AK 5) — against the live
   // EntityMap, so an unsaved chip change counts immediately.
@@ -1048,6 +1125,12 @@ function ReviewEditor({
       </div>
     )
   }
+
+  const sessionLabel = displayTitle.trim() || 'Transkription ohne Titel'
+  const speakerView = speakers.view
+  const scopeDossierId = speakerView?.dossierId
+  const showSpeakerScope =
+    hasSpeakers && dossiers.data.length > 1 && dossiers.data.some((d) => d.id === scopeDossierId)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -1130,19 +1213,26 @@ function ReviewEditor({
           {sessionType === 'pdf' && createdAt && (
             <DocumentDateButton
               session={{ id: sessionId, createdAt, documentDate }}
-              sessionLabel={displayTitle.trim() || 'Transkription ohne Titel'}
+              sessionLabel={sessionLabel}
               onSaved={setDocumentDate}
               onOpenChange={setDateDialogOpen}
             />
           )}
           <DossierBadges
             sessionId={sessionId}
-            sessionLabel={displayTitle.trim() || 'Transkription ohne Titel'}
+            sessionLabel={sessionLabel}
             dossiers={dossiers.data}
             variant="editor"
             onOpenDossier={onOpenDossier}
             onOpenChange={setAssignOpen}
           />
+          {showSpeakerScope && scopeDossierId && (
+            <SpeakerScopeSwitch
+              dossiers={dossiers.data}
+              dossierId={scopeDossierId}
+              onChange={(id) => onDossierChange?.(id)}
+            />
+          )}
         </div>
       </div>
 
@@ -1169,7 +1259,9 @@ function ReviewEditor({
             <SummaryPanel sessionId={sessionId} entityMap={entityMap} />
           </div>
           <ChipActionsContext.Provider value={chipActions}>
-            <EditorContent editor={editor} />
+            <SpeakerContext.Provider value={speakerActions}>
+              <EditorContent editor={editor} />
+            </SpeakerContext.Provider>
           </ChipActionsContext.Provider>
         </div>
         <ReviewSidePanel
@@ -1182,6 +1274,22 @@ function ReviewEditor({
           onRevert={handleBatchRemove}
           onChangeType={handleChipChangeType}
           onAddToBlocklist={handleChipAddToBlocklist}
+          speakers={
+            editor && hasSpeakers && speakerView ? (
+              <SpeakerPanel
+                sessionId={sessionId}
+                sessionLabel={sessionLabel}
+                editor={editor}
+                updateCounter={updateCounter}
+                view={speakerView}
+                dossiers={dossiers.data}
+                openKey={speakerPick?.key ?? null}
+                onPick={openSpeakerPicker}
+                onSwap={speakers.swap}
+                onAssignOpenChange={setSpeakerAssignOpen}
+              />
+            ) : null
+          }
           provenance={provenance}
           reviewAt={reviewAt}
           audioStats={audioStats}
@@ -1202,6 +1310,36 @@ function ReviewEditor({
             hideSelectionToolbar()
           }}
           onClose={hideSelectionToolbar}
+        />
+      )}
+
+      {/* #257 — Auswahl der Person zu einem Sprecher */}
+      {speakerPick && speakerView && editor && (
+        <SpeakerPicker
+          key={`${speakerPick.key}:${speakerView.dossierId}`}
+          anchor={speakerPick.anchor}
+          speakerLabel={`Person ${speakerPick.key}`}
+          assigned={speakerView.speakers[speakerPick.key]}
+          dossierId={speakerView.dossierId}
+          dossierCount={speakerView.dossierCount}
+          onSelect={(target) =>
+            speakers.assign({
+              dossierId: speakerView.dossierId,
+              speakerKey: speakerPick.key,
+              speakerKeys: speakerKeysIn(editor.state.doc),
+              target
+            })
+          }
+          onNewPerson={(role) => {
+            if (speakerView.dossierId === null) return
+            speakers.assignNewPerson({
+              dossierId: speakerView.dossierId,
+              speakerKey: speakerPick.key,
+              speakerKeys: speakerKeysIn(editor.state.doc),
+              role
+            })
+          }}
+          onClose={closeSpeakerPicker}
         />
       )}
 

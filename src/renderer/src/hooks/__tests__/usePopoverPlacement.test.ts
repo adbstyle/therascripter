@@ -65,4 +65,14 @@ describe('computePopoverPlacement', () => {
     expect(p.side).toBe('top')
     expect(p.maxHeight).toBe(500 - 44 - 12)
   })
+  it('wird in einem schmalen Bereich schmaler, statt abgeschnitten zu werden (#257)', () => {
+    const p = computePopoverPlacement({
+      anchor: { top: 200, bottom: 220, left: 816 },
+      width: 380,
+      naturalHeight: 200,
+      bounds: { top: 100, left: 800, right: 1100, bottom: 700 }
+    })
+    expect(p.maxWidth).toBe(284)
+    expect(816 + p.offsetX).toBe(808)
+  })
 })
