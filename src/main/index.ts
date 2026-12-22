@@ -74,7 +74,11 @@ import {
 } from './services/ModelDownloadService'
 import { registerSummaryHandlers } from './ipc/summary-handlers'
 import { startToolCheck } from './services/ToolHealthService'
-import { registerDossierAssignmentHandlers, registerDossierHandlers } from './ipc/dossier-handlers'
+import {
+  registerDossierAssignmentHandlers,
+  registerDossierExportHandler,
+  registerDossierHandlers
+} from './ipc/dossier-handlers'
 import { registerSearchHandlers } from './ipc/search-handlers'
 import { registerRecentHandlers } from './ipc/recent-handlers'
 import {
@@ -397,6 +401,7 @@ app.whenReady().then(() => {
   registerToolHealthHandlers()
   registerDossierHandlers()
   registerDossierAssignmentHandlers()
+  registerDossierExportHandler()
   registerSearchHandlers({
     get: getSearchAvailability,
     open: openSearch,

@@ -47,6 +47,7 @@ import {
 import { importDayIso } from '../utils/sessionDates'
 import { formatPlaceholderToken } from '../../../shared/utils/formatPlaceholderToken'
 import { serializeClipboardText } from '../utils/clipboardText'
+import { copyButtonClass, copyDetail, fileCopyLabel } from '../utils/copyButton'
 import { useAnonymizationOverview } from '../hooks/useAnonymizationOverview'
 import { useViewMode } from '../viewMode/useViewMode'
 import { getViewMode } from '../viewMode/viewModeStore'
@@ -797,7 +798,7 @@ function ReviewEditor({
       })
       await window.api.review.exportMarkdownFile(
         sessionId,
-        sessionMarkdownFileName(title),
+        sessionMarkdownFileName({ sessionType, createdAt, documentDate }),
         markdown
       )
       toast.success('Datei in Zwischenablage kopiert')
@@ -1022,15 +1023,6 @@ function ReviewEditor({
   // is unchanged since the title was written (AK 4, AK 5) — against the live
   // EntityMap, so an unsaved chip change counts immediately.
   const copyLabel = isPlain ? 'Klartext kopieren' : 'Pseudonymisiert kopieren'
-  const copyDetail = isPlain ? 'mit den Originalnamen' : 'mit Platzhaltern'
-  const copyButtonClass = `flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-    isPlain
-      ? 'border-warning-border bg-warning-bg text-warning-text hover:bg-warning-bg/70'
-      : 'border-border-strong bg-surface-0 text-text-secondary hover:bg-surface-1'
-  }`
-  const fileCopyLabel = isPlain
-    ? 'Klartext als Datei kopieren'
-    : 'Pseudonymisiert als Datei kopieren'
   const displayTitle = isPlain
     ? resolvePlaceholders(sessionTitle, entityMap, titleSnapshot)
     : sessionTitle
@@ -1097,18 +1089,18 @@ function ReviewEditor({
               im Tooltip und Screenreader, in Klartext zusätzlich der Farbakzent des
               Umschalters (Warnfarbe). */}
             <button
-              className={copyButtonClass}
+              className={copyButtonClass(viewMode)}
               onClick={handleExportClipboard}
               aria-label={copyLabel}
-              title={`${copyLabel} — kopiert den Text ${copyDetail}`}
+              title={`${copyLabel} — kopiert den Text ${copyDetail(viewMode)}`}
             >
               <ClipboardCopy className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
             </button>
             <button
-              className={copyButtonClass}
+              className={copyButtonClass(viewMode)}
               onClick={handleExportMarkdownFile}
-              aria-label={fileCopyLabel}
-              title={`${fileCopyLabel} — kopiert den Text als Markdown-Datei ${copyDetail}`}
+              aria-label={fileCopyLabel(viewMode)}
+              title={`${fileCopyLabel(viewMode)} — kopiert den Text als Markdown-Datei ${copyDetail(viewMode)}`}
             >
               <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
             </button>

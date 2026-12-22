@@ -71,19 +71,24 @@ function enqueue(channel: Channel, deletedIds: readonly string[]): void {
 export function notifySessionsChanged(deletedIds: readonly string[] = []): void {
   // Synchron vor dem gebündelten Event: was gelöschte Sitzungen im Speicher
   // hält (Vektoren der Suche), lässt sie sofort los (#209 PC 1)
-  if (deletedIds.length > 0) {
-    for (const listener of deletionListeners) {
-      try {
-        listener(deletedIds)
-      } catch (error) {
-        console.error('[ChangeEvents] Beobachter gelöschter Sitzungen fehlgeschlagen:', error)
-      }
-    }
-  }
+  informListeners(deletionListeners, deletedIds)
   enqueue('sessions:changed', deletedIds)
 }
 
-const deletionListeners = new Set<(deletedIds: readonly string[]) => void>()
+type DeletionListener = (deletedIds: readonly string[]) => void
+const deletionListeners = new Set<DeletionListener>()
+const dossierDeletionListeners = new Set<DeletionListener>()
+
+function informListeners(listeners: Set<DeletionListener>, deletedIds: readonly string[]): void {
+  if (deletedIds.length === 0) return
+  for (const listener of listeners) {
+    try {
+      listener(deletedIds)
+    } catch (error) {
+      console.error('[ChangeEvents] Beobachter gelöschter Einträge fehlgeschlagen:', error)
+    }
+  }
+}
 
 /**
  * Main-seitig, synchron: gelöschte bzw. zum Löschen markierte Sitzungen
@@ -94,8 +99,15 @@ export function onSessionsDeleted(listener: (deletedIds: readonly string[]) => v
   return () => deletionListeners.delete(listener)
 }
 
+/** Main-seitig, synchron: gelöschte Patientendossiers (kopierte Datei, #247). */
+export function onDossiersDeleted(listener: DeletionListener): () => void {
+  dossierDeletionListeners.add(listener)
+  return () => dossierDeletionListeners.delete(listener)
+}
+
 /** Patientendossiers haben sich geändert; `deletedIds` nennt gelöschte. */
 export function notifyDossiersChanged(deletedIds: readonly string[] = []): void {
+  informListeners(dossierDeletionListeners, deletedIds)
   enqueue('dossiers:changed', deletedIds)
 }
 

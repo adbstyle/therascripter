@@ -157,26 +157,21 @@ describe('buildSessionMarkdown', () => {
 })
 
 describe('sessionMarkdownFileName', () => {
-  it('uses the title as shown', () => {
-    expect(sessionMarkdownFileName('Erstgespräch mit [PERSON 1]')).toBe(
-      'Erstgespräch mit [PERSON 1].md'
+  // Lokale Zeit, unabhängig von der Zeitzone des Testrechners
+  const createdAt = new Date(2026, 11, 2, 9, 5).toISOString()
+
+  it('names kind and local time, never the title', () => {
+    expect(sessionMarkdownFileName({ sessionType: 'audio', createdAt, documentDate: null })).toBe(
+      'Sitzung 02.12.2026 09.05.md'
+    )
+    expect(sessionMarkdownFileName({ sessionType: 'pdf', createdAt, documentDate: null })).toBe(
+      'Dokument 02.12.2026 09.05.md'
     )
   })
 
-  it('replaces path separators and control characters, strips a leading dot', () => {
-    expect(sessionMarkdownFileName('a/b:c\\d')).toBe('a-b-c-d.md')
-    expect(sessionMarkdownFileName('Zeile\neins\ttab')).toBe('Zeile eins tab.md')
-    expect(sessionMarkdownFileName('..versteckt')).toBe('versteckt.md')
-  })
-
-  it('falls back for empty or unusable titles', () => {
-    expect(sessionMarkdownFileName('')).toBe('Transkription ohne Titel.md')
-    expect(sessionMarkdownFileName('...')).toBe('Transkription ohne Titel.md')
-  })
-
-  it('caps the length in UTF-8 bytes without splitting a character', () => {
-    expect(sessionMarkdownFileName('ä'.repeat(300))).toBe(`${'ä'.repeat(100)}.md`)
-    expect(sessionMarkdownFileName('😀'.repeat(100))).toBe(`${'😀'.repeat(50)}.md`)
-    expect(sessionMarkdownFileName('a'.repeat(300))).toBe(`${'a'.repeat(200)}.md`)
+  it('uses the document date of a PDF without the import time', () => {
+    expect(
+      sessionMarkdownFileName({ sessionType: 'pdf', createdAt, documentDate: '2025-03-04' })
+    ).toBe('Dokument 04.03.2025.md')
   })
 })

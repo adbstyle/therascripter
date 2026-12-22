@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ViewModeSchema } from './view-mode-schemas'
 import {
   BEFORE_MIN_YEAR_MESSAGE,
   isBeforeMinYear,
@@ -92,6 +93,11 @@ export const DossierUpdateSchema = z
   .strict()
 
 export const DossierIdInputSchema = z.object({ dossierId: DossierIdSchema }).strict()
+
+/** `dossier:exportMarkdownFile` (#247): Dossier und die Ansicht beim Klick. */
+export const DossierExportMarkdownFileSchema = z
+  .object({ dossierId: DossierIdSchema, viewMode: ViewModeSchema })
+  .strict()
 
 export const DossierDeleteSchema = z
   .object({

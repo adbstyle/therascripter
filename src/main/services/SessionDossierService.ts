@@ -1,8 +1,12 @@
+import { readFile } from 'fs/promises'
 import type Database from 'better-sqlite3'
 import { SessionDossierRepository } from '../db/repositories/SessionDossierRepository'
 import { SessionRepository } from '../db/repositories/SessionRepository'
 import { walCheckpointTruncate } from '../db/maintenance'
 import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
+import type { ExportSources } from './MarkdownExport'
+import type { DossierMarkdownEntry } from '../../shared/utils/dossierMarkdown'
+import type { ViewMode } from '../../shared/types/ViewMode'
 import type {
   DossierAssignmentResult,
   DossierRef,
@@ -50,6 +54,45 @@ export class SessionDossierService {
     const entries = this.assignments.timeline(dossierId)
     const dossiers = this.assignments.listForSessions(entries.map((e) => e.id))
     return entries.map((entry) => ({ ...entry, dossiers: dossiers.get(entry.id) ?? [] }))
+  }
+
+  /**
+   * Alle Einträge mit fertigem Transkript für die Markdown-Datei (#247),
+   * älteste zuerst — die Umkehrung des Verlaufs. Titel und Zusammenfassung in
+   * der gewählten Ansicht (im Klartext die beim Schreiben berechneten Spalten,
+   * wie in den Listen). Ist ein Transkript nicht lesbar, scheitert der ganze
+   * Aufruf: eine Datei, in der still ein Eintrag fehlt, wäre schlimmer.
+   */
+  async markdownEntries(
+    dossierId: string,
+    viewMode: ViewMode
+  ): Promise<{ sessionIds: string[]; entries: DossierMarkdownEntry[] }> {
+    const plain = viewMode === 'plain'
+    const finished = this.assignments
+      .timeline(dossierId)
+      .filter((entry) => entry.status === 'review')
+      .reverse()
+    const entries = await Promise.all(
+      finished.map(async (entry) => {
+        if (!entry.anonymizedPath) throw new Error(`Session ${entry.id} has no anonymized document`)
+        return {
+          title: plain ? (entry.titlePlain ?? entry.title) : entry.title,
+          sessionType: entry.type,
+          day: entry.sortDay,
+          summary: (plain ? entry.summaryPlain : entry.summary) ?? null,
+          transcript: JSON.parse(await readFile(entry.anonymizedPath, 'utf-8'))
+        }
+      })
+    )
+    return { sessionIds: finished.map((entry) => entry.id), entries }
+  }
+
+  /** Gibt es alles, woraus eine Markdown-Datei besteht, noch? */
+  exportSourcesExist({ sessionIds, dossierIds }: ExportSources): boolean {
+    return (
+      sessionIds.every((id) => this.assignments.sessionExists(id)) &&
+      dossierIds.every((id) => this.assignments.dossierExists(id))
+    )
   }
 
   /**

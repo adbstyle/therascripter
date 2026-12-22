@@ -10,7 +10,7 @@
 import type { SessionType } from '../types'
 import type { Dossier } from '../types/Dossier'
 import type { ViewMode } from '../types/ViewMode'
-import { formatSwissDate } from './calendar-date'
+import { formatSwissDate, localTodayIso } from './calendar-date'
 import { tiptapToText } from './tiptapToText'
 
 export type MarkdownDossier = Pick<
@@ -35,10 +35,7 @@ export interface SessionMarkdownInput {
 
 export const UNTITLED_SESSION = 'Transkription ohne Titel'
 
-/** Längster Dateiname ohne Endung in UTF-8-Bytes — APFS erlaubt 255 pro Name. */
-const MAX_FILE_STEM_BYTES = 200
-
-function displayTitle(title: string): string {
+export function displayTitle(title: string): string {
   const trimmed = title.trim()
   return trimmed.length > 0 ? trimmed : UNTITLED_SESSION
 }
@@ -53,7 +50,8 @@ function dossierHeading(dossier: MarkdownDossier, index: number, count: number, 
   return count > 1 ? `## Patientendossier ${index + 1}` : '## Patientendossier'
 }
 
-function dossierSection(dossier: MarkdownDossier, index: number, count: number, plain: boolean) {
+/** Stammdaten als Absätze; in der pseudonymisierten Ansicht nur Diagnosen und Medikation. */
+export function masterDataBody(dossier: MarkdownDossier, plain: boolean): string {
   const fields = plain
     ? [
         field('Patientendossier-ID', dossier.externalId),
@@ -64,62 +62,68 @@ function dossierSection(dossier: MarkdownDossier, index: number, count: number, 
       ]
     : [field('Diagnosen', dossier.diagnoses), field('Medikation', dossier.medication)]
   const filled = fields.filter((f): f is string => f !== null)
-  const body =
-    filled.length > 0
-      ? filled.join('\n\n')
-      : plain
-        ? 'Keine weiteren Angaben erfasst.'
-        : 'Keine Diagnosen oder Medikation erfasst.'
-  return `${dossierHeading(dossier, index, count, plain)}\n\n${body}`
+  if (filled.length > 0) return filled.join('\n\n')
+  return plain ? 'Keine weiteren Angaben erfasst.' : 'Keine Diagnosen oder Medikation erfasst.'
+}
+
+export function viewModeLabel(viewMode: ViewMode): string {
+  return viewMode === 'plain' ? 'Klartext' : 'pseudonymisiert'
+}
+
+/** «Sitzung vom TT.MM.JJJJ» bzw. «Dokument vom TT.MM.JJJJ». */
+export function entryDateLabel(sessionType: SessionType, day: string): string {
+  return `${sessionType === 'pdf' ? 'Dokument' : 'Sitzung'} vom ${formatSwissDate(day)}`
+}
+
+/** Transkript als Markdown-Absätze: mit Sprechern, ohne Zeitmarken. */
+export function transcriptBody(transcript: unknown, viewMode: ViewMode): string {
+  const paragraphs = tiptapToText(transcript, {
+    includeSpeakers: true,
+    includeTimestamps: false,
+    compact: true,
+    chips: viewMode === 'plain' ? 'original' : 'token'
+  })
+  return paragraphs.split('\n').join('\n\n')
 }
 
 export function buildSessionMarkdown(input: SessionMarkdownInput): string {
   const plain = input.viewMode === 'plain'
-  const kind = input.sessionType === 'pdf' ? 'Dokument' : 'Sitzung'
   const sections = [
     `# ${displayTitle(input.title)}`,
-    `${kind} vom ${formatSwissDate(input.day)} · Ansicht: ${plain ? 'Klartext' : 'pseudonymisiert'}`
+    `${entryDateLabel(input.sessionType, input.day)} · Ansicht: ${viewModeLabel(input.viewMode)}`
   ]
 
   input.dossiers.forEach((dossier, index) => {
-    sections.push(dossierSection(dossier, index, input.dossiers.length, plain))
+    const heading = dossierHeading(dossier, index, input.dossiers.length, plain)
+    sections.push(`${heading}\n\n${masterDataBody(dossier, plain)}`)
   })
 
   const summary = input.summary?.trim()
   if (summary) sections.push(`## Zusammenfassung\n\n${summary}`)
 
-  const paragraphs = tiptapToText(input.transcript, {
-    includeSpeakers: true,
-    includeTimestamps: false,
-    compact: true,
-    chips: plain ? 'original' : 'token'
-  })
-  sections.push(`## Transkript\n\n${paragraphs.split('\n').join('\n\n')}`.trimEnd())
+  sections.push(`## Transkript\n\n${transcriptBody(input.transcript, input.viewMode)}`.trimEnd())
 
   return `${sections.join('\n\n')}\n`
 }
 
 /**
- * Dateiname aus dem angezeigten Titel. Entfernt, was macOS oder Finder im
- * Namen nicht verträgt («/» und «:» sind Pfadtrenner, Steuerzeichen), und
- * einen führenden Punkt, der die Datei verstecken würde.
+ * Dateiname aus Art und Zeitpunkt, z. B. «Sitzung 22.12.2026 14.30.md» — in
+ * beiden Ansichten nie aus dem Titel: der kann Klarnamen enthalten, und ein
+ * Dateiname ist auch ohne Öffnen der Datei sichtbar. Ein PDF mit Dokumentdatum
+ * trägt nur dieses (die Importzeit gehörte zu einem anderen Tag). Uhrzeit mit
+ * Punkt: «:» ist auf macOS ein Pfadtrenner.
  */
-export function sessionMarkdownFileName(title: string): string {
-  const stem = displayTitle(title)
-    .replace(/[/:\\]/g, '-')
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^[.\s]+/, '')
-    .trim()
-  const encoder = new TextEncoder()
-  let cut = ''
-  let bytes = 0
-  for (const char of stem) {
-    bytes += encoder.encode(char).length
-    if (bytes > MAX_FILE_STEM_BYTES) break
-    cut += char
+export function sessionMarkdownFileName(session: {
+  sessionType: SessionType
+  createdAt: string
+  documentDate: string | null
+}): string {
+  if (session.sessionType === 'pdf' && session.documentDate) {
+    return `Dokument ${formatSwissDate(session.documentDate)}.md`
   }
-  cut = cut.trim()
-  return `${cut.length > 0 ? cut : UNTITLED_SESSION}.md`
+  const at = new Date(session.createdAt)
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  const time = `${pad(at.getHours())}.${pad(at.getMinutes())}`
+  const kind = session.sessionType === 'pdf' ? 'Dokument' : 'Sitzung'
+  return `${kind} ${formatSwissDate(localTodayIso(at))} ${time}.md`
 }
