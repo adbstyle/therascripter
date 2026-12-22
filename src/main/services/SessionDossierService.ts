@@ -4,6 +4,7 @@ import { SessionDossierRepository } from '../db/repositories/SessionDossierRepos
 import { SessionRepository } from '../db/repositories/SessionRepository'
 import { walCheckpointTruncate } from '../db/maintenance'
 import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
+import type { ExportSources } from './MarkdownExport'
 import type { DossierMarkdownEntry } from '../../shared/utils/dossierMarkdown'
 import type { ViewMode } from '../../shared/types/ViewMode'
 import type {
@@ -62,13 +63,16 @@ export class SessionDossierService {
    * wie in den Listen). Ist ein Transkript nicht lesbar, scheitert der ganze
    * Aufruf: eine Datei, in der still ein Eintrag fehlt, wäre schlimmer.
    */
-  async markdownEntries(dossierId: string, viewMode: ViewMode): Promise<DossierMarkdownEntry[]> {
+  async markdownEntries(
+    dossierId: string,
+    viewMode: ViewMode
+  ): Promise<{ sessionIds: string[]; entries: DossierMarkdownEntry[] }> {
     const plain = viewMode === 'plain'
     const finished = this.assignments
       .timeline(dossierId)
       .filter((entry) => entry.status === 'review')
       .reverse()
-    return Promise.all(
+    const entries = await Promise.all(
       finished.map(async (entry) => {
         if (!entry.anonymizedPath) throw new Error(`Session ${entry.id} has no anonymized document`)
         return {
@@ -79,6 +83,15 @@ export class SessionDossierService {
           transcript: JSON.parse(await readFile(entry.anonymizedPath, 'utf-8'))
         }
       })
+    )
+    return { sessionIds: finished.map((entry) => entry.id), entries }
+  }
+
+  /** Gibt es alles, woraus eine Markdown-Datei besteht, noch? */
+  exportSourcesExist({ sessionIds, dossierIds }: ExportSources): boolean {
+    return (
+      sessionIds.every((id) => this.assignments.sessionExists(id)) &&
+      dossierIds.every((id) => this.assignments.dossierExists(id))
     )
   }
 

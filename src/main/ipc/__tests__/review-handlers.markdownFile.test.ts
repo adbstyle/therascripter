@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -16,11 +17,16 @@ vi.mock('electron', () => ({ clipboard: {}, ipcMain: { handle: vi.fn() } }))
 vi.mock('../../db/connection', () => ({ getDatabase: vi.fn(), getDataDir: vi.fn() }))
 vi.mock('../../services/ReviewService', () => ({ ReviewService: vi.fn() }))
 
-import {
-  clearExportOfDeletedSessions,
-  putMarkdownFileOnClipboard
-} from '../../services/MarkdownExport'
+import { clearExportOfDeleted, putMarkdownFileOnClipboard } from '../../services/MarkdownExport'
 import { exportMarkdownFileToClipboard } from '../review-handlers'
+
+/** Sitzungen, die einem Dossier d1 zugeordnet sind; nichts wurde gelöscht. */
+const assignments = {
+  listForSession: vi.fn(() => [
+    { id: 'd1', firstName: 'Ruth', lastName: 'Gerber', externalId: null, birthDate: null }
+  ]),
+  exportSourcesExist: vi.fn(() => true)
+}
 
 let base: string
 let exportDir: string
@@ -43,6 +49,7 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
     const b = board()
     await exportMarkdownFileToClipboard(
       { sessionId: 's1', fileName: 'Erstgespräch mit [PERSON 1].md', markdown: '# Titel\n' },
+      assignments,
       exportDir,
       b
     )
@@ -64,43 +71,71 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
     writeFileSync(join(exportDir, 'Alt.md'), 'alt')
     await exportMarkdownFileToClipboard(
       { sessionId: 's1', fileName: 'Neu.md', markdown: 'neu' },
+      assignments,
       exportDir,
       board()
     )
     expect(readdirSync(exportDir)).toEqual(['Neu.md'])
   })
 
-  it('removes the file with its session, not with another one', async () => {
+  it.each([
+    ['sessionIds', 's9'],
+    ['dossierIds', 'd1']
+  ] as const)('removes the file when something in it is deleted (%s)', async (kind, id) => {
     await exportMarkdownFileToClipboard(
       { sessionId: 's9', fileName: 'a.md', markdown: '' },
+      assignments,
       exportDir,
       board()
     )
-    clearExportOfDeletedSessions(['s1'], exportDir)
+    clearExportOfDeleted(kind, ['other'], exportDir)
     expect(readdirSync(exportDir)).toEqual(['a.md'])
-    clearExportOfDeletedSessions(['s1', 's9'], exportDir)
-    expect(() => readdirSync(exportDir)).toThrow()
+    clearExportOfDeleted(kind, ['other', id], exportDir)
+    expect(existsSync(exportDir)).toBe(false)
   })
 
-  it('keeps a later dossier file (#247) when the session exported before is deleted', async () => {
-    await exportMarkdownFileToClipboard(
-      { sessionId: 's9', fileName: 'a.md', markdown: '' },
-      exportDir,
-      board()
-    )
-    await putMarkdownFileOnClipboard(
-      { fileName: 'Patientendossier.md', markdown: '' },
-      exportDir,
-      board()
-    )
-    clearExportOfDeletedSessions(['s9'], exportDir)
-    expect(readdirSync(exportDir)).toEqual(['Patientendossier.md'])
+  it('leaves no file and no clipboard entry when the session is deleted meanwhile', async () => {
+    const b = board()
+    assignments.exportSourcesExist.mockReturnValueOnce(false)
+    await expect(
+      exportMarkdownFileToClipboard(
+        { sessionId: 's9', fileName: 'a.md', markdown: 'x' },
+        assignments,
+        exportDir,
+        b
+      )
+    ).rejects.toThrow()
+    expect(existsSync(exportDir)).toBe(false)
+    expect(b.clear).not.toHaveBeenCalled()
+  })
+
+  it('runs overlapping exports one after another; only the last file stays', async () => {
+    const put = (fileName: string, sessionId: string): Promise<void> =>
+      putMarkdownFileOnClipboard(
+        {
+          fileName,
+          markdown: 'x'.repeat(200_000),
+          sources: { sessionIds: [sessionId], dossierIds: [] }
+        },
+        exportDir,
+        board(),
+        () => true
+      )
+    await Promise.all([put('a.md', 's1'), put('b.md', 's2'), put('c.md', 's3')])
+    expect(readdirSync(exportDir)).toEqual(['c.md'])
+    clearExportOfDeleted('sessionIds', ['s1', 's2'], exportDir)
+    expect(readdirSync(exportDir)).toEqual(['c.md'])
   })
 
   it('rejects a name longer than 255 UTF-8 bytes', async () => {
     const fileName = `${'ä'.repeat(127)}.md`
     await expect(
-      exportMarkdownFileToClipboard({ sessionId: 's1', fileName, markdown: '' }, exportDir, board())
+      exportMarkdownFileToClipboard(
+        { sessionId: 's1', fileName, markdown: '' },
+        assignments,
+        exportDir,
+        board()
+      )
     ).rejects.toThrow()
   })
 
@@ -109,7 +144,12 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
     async (fileName) => {
       const b = board()
       await expect(
-        exportMarkdownFileToClipboard({ sessionId: 's1', fileName, markdown: 'x' }, exportDir, b)
+        exportMarkdownFileToClipboard(
+          { sessionId: 's1', fileName, markdown: 'x' },
+          assignments,
+          exportDir,
+          b
+        )
       ).rejects.toThrow()
       expect(b.clear).not.toHaveBeenCalled()
       expect(() => readdirSync(exportDir)).toThrow()

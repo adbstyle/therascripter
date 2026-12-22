@@ -15,6 +15,9 @@ vi.mock('electron', () => ({
 vi.mock('../recording-handlers', () => ({ getActiveSessionId: () => null }))
 
 import { handleDossierExportMarkdownFile } from '../dossier-handlers'
+import { exportMarkdownFileToClipboard } from '../review-handlers'
+import { onDossiersDeleted, onSessionsDeleted } from '../../services/ChangeEvents'
+import { clearExportOfDeleted } from '../../services/MarkdownExport'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import { DossierService } from '../../services/DossierService'
 import { SessionDossierService } from '../../services/SessionDossierService'
@@ -139,6 +142,64 @@ describe('dossier:exportMarkdownFile', () => {
     await expect(run('pseudonymized')).rejects.toThrow()
     expect(board.clear).not.toHaveBeenCalled()
     expect(existsSync(exportDir)).toBe(false)
+  })
+
+  describe('löschen nimmt die kopierte Datei mit', () => {
+    let off: Array<() => void>
+    beforeEach(() => {
+      off = [
+        onSessionsDeleted((ids) => clearExportOfDeleted('sessionIds', ids, exportDir)),
+        onDossiersDeleted((ids) => clearExportOfDeleted('dossierIds', ids, exportDir))
+      ]
+    })
+    afterEach(() => off.forEach((unregister) => unregister()))
+
+    function deleteDossier(id: string): void {
+      const result = dossiers.deleteDossier(id, dossiers.deletePreview(id)!.fingerprint)
+      expect(result.ok).toBe(true)
+    }
+
+    it('mit dem Dossier', async () => {
+      await run('plain')
+      deleteDossier(dossierId)
+      expect(existsSync(exportDir)).toBe(false)
+    })
+
+    it('mit einer enthaltenen Sitzung, nicht mit einer fremden', async () => {
+      const inside = entry('Erste', '2026-11-10T10:00:00.000Z')
+      const unfinished = entry('Laufend', '2026-11-11T10:00:00.000Z', { status: 'error' })
+      await run('plain')
+      const sessions = new SessionService(db)
+      sessions.deleteSession(unfinished)
+      expect(existsSync(exportDir)).toBe(true)
+      sessions.deleteSession(inside)
+      expect(existsSync(exportDir)).toBe(false)
+    })
+
+    it('eine einzeln kopierte Sitzung auch mit ihrem Dossier, wenn die Sitzung bleibt', async () => {
+      const other = dossiers.create({ firstName: 'Max', lastName: 'Muster' })
+      if (!other.ok) throw new Error(other.reason)
+      const shared = entry('Paar', '2026-11-10T10:00:00.000Z')
+      assignments.assign(shared, other.dossier.id)
+      await exportMarkdownFileToClipboard(
+        { sessionId: shared, fileName: 'Paar.md', markdown: 'Ruth Gerber' },
+        assignments,
+        exportDir,
+        board
+      )
+      deleteDossier(dossierId)
+      expect(assignments.listForSession(shared)).toHaveLength(1)
+      expect(existsSync(exportDir)).toBe(false)
+    })
+
+    it('auch wenn während des Exports gelöscht wird', async () => {
+      const id = entry('Erste', '2026-11-10T10:00:00.000Z')
+      const pending = run('plain')
+      new SessionService(db).deleteSession(id)
+      await expect(pending).rejects.toThrow()
+      expect(existsSync(exportDir)).toBe(false)
+      expect(board.clear).not.toHaveBeenCalled()
+    })
   })
 
   it('rejects an unknown dossier and an invalid view', async () => {

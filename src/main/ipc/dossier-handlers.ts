@@ -106,7 +106,7 @@ export function handleDossierUnassign(
 /** #247 — ein Patientendossier als Markdown-Datei in die Zwischenablage. */
 export async function handleDossierExportMarkdownFile(
   dossiers: Pick<DossierService, 'get'>,
-  entries: Pick<SessionDossierService, 'markdownEntries'>,
+  assignments: Pick<SessionDossierService, 'markdownEntries' | 'exportSourcesExist'>,
   args: unknown,
   exportDir: string,
   board: FileClipboard
@@ -118,15 +118,16 @@ export async function handleDossierExportMarkdownFile(
   )
   const dossier = dossiers.get(dossierId)
   if (!dossier) throw new Error(`Dossier ${dossierId} not found`)
-  const markdown = buildDossierMarkdown({
-    dossier,
-    viewMode,
-    entries: await entries.markdownEntries(dossierId, viewMode)
-  })
+  const { sessionIds, entries } = await assignments.markdownEntries(dossierId, viewMode)
   await putMarkdownFileOnClipboard(
-    { fileName: dossierMarkdownFileName(dossier, viewMode), markdown },
+    {
+      fileName: dossierMarkdownFileName(dossier, viewMode),
+      markdown: buildDossierMarkdown({ dossier, viewMode, entries }),
+      sources: { sessionIds, dossierIds: [dossierId] }
+    },
     exportDir,
-    board
+    board,
+    (sources) => assignments.exportSourcesExist(sources)
   )
 }
 
