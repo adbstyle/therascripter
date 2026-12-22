@@ -1,17 +1,27 @@
-import { ipcMain } from 'electron'
+import { clipboard, ipcMain } from 'electron'
 import { getDatabase } from '../db/connection'
 import { DossierService } from '../services/DossierService'
 import { SessionDossierService } from '../services/SessionDossierService'
+import {
+  markdownExportDir,
+  putMarkdownFileOnClipboard,
+  type FileClipboard
+} from '../services/MarkdownExport'
 import { getActiveSessionId } from './recording-handlers'
 import { validateIpc } from '../utils/ipc-helpers'
 import {
   DossierCreateSchema,
   DossierAssignmentSchema,
   DossierDeleteSchema,
+  DossierExportMarkdownFileSchema,
   DossierIdInputSchema,
   DossierUpdateSchema,
   SessionIdInputSchema
 } from '../../shared/validation/dossier-schemas'
+import {
+  buildDossierMarkdown,
+  DOSSIER_MARKDOWN_FILE_NAME
+} from '../../shared/utils/dossierMarkdown'
 import type {
   CreateDossierResult,
   DeleteDossierResult,
@@ -94,6 +104,47 @@ export function handleDossierUnassign(
 ): DossierAssignmentResult {
   const { sessionId, dossierId } = validateIpc(DossierAssignmentSchema, args, 'dossier:unassign')
   return service.unassign(sessionId, dossierId)
+}
+
+/** #247 — ein Patientendossier als Markdown-Datei in die Zwischenablage. */
+export async function handleDossierExportMarkdownFile(
+  dossiers: Pick<DossierService, 'get'>,
+  assignments: Pick<SessionDossierService, 'markdownEntries' | 'exportSourcesExist'>,
+  args: unknown,
+  exportDir: string,
+  board: FileClipboard
+): Promise<void> {
+  const { dossierId, viewMode } = validateIpc(
+    DossierExportMarkdownFileSchema,
+    args,
+    'dossier:exportMarkdownFile'
+  )
+  const dossier = dossiers.get(dossierId)
+  if (!dossier) throw new Error(`Dossier ${dossierId} not found`)
+  const { sessionIds, entries } = await assignments.markdownEntries(dossierId, viewMode)
+  await putMarkdownFileOnClipboard(
+    {
+      fileName: DOSSIER_MARKDOWN_FILE_NAME,
+      markdown: buildDossierMarkdown({ dossier, viewMode, entries }),
+      sources: { sessionIds, dossierIds: [dossierId] }
+    },
+    exportDir,
+    board,
+    (sources) => assignments.exportSourcesExist(sources)
+  )
+}
+
+export function registerDossierExportHandler(): void {
+  ipcMain.handle('dossier:exportMarkdownFile', (_event, args: unknown) => {
+    const db = getDatabase()
+    return handleDossierExportMarkdownFile(
+      new DossierService(db, { getActiveSessionId }),
+      new SessionDossierService(db),
+      args,
+      markdownExportDir(),
+      clipboard
+    )
+  })
 }
 
 /** #205 — Zuordnen, Lösen und Verlauf. */

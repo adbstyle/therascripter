@@ -41,7 +41,7 @@ export function DossierHeader({
           </h1>
           {subline && <span className="text-xs text-text-secondary">{subline}</span>}
         </div>
-        <div className="flex flex-wrap items-center gap-2 @min-[35rem]:flex-nowrap">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2 @min-[38rem]:flex-nowrap">{actions}</div>
       </header>
     </div>
   )

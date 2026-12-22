@@ -486,6 +486,12 @@ export function hasDossierDraft(dossierId: string): boolean {
   return editors.has(dossierId)
 }
 
+/** Steht im Formular dieses Dossiers etwas, das (noch) nicht gespeichert ist? */
+export function hasUnsavedDossierChanges(dossierId: string): boolean {
+  const editor = editors.get(dossierId)
+  return editor !== undefined && !editor.isClean()
+}
+
 /** Nur für Tests. */
 export function resetDossierDrafts(): void {
   for (const editor of editors.values()) editor.dispose()

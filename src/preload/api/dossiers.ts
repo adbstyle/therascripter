@@ -22,5 +22,7 @@ export const dossierApi: DossierApi = {
   assign: (sessionId, dossierId) => ipcRenderer.invoke('dossier:assign', { sessionId, dossierId }),
   unassign: (sessionId, dossierId) =>
     ipcRenderer.invoke('dossier:unassign', { sessionId, dossierId }),
+  exportMarkdownFile: (dossierId, viewMode) =>
+    ipcRenderer.invoke('dossier:exportMarkdownFile', { dossierId, viewMode }),
   onChanged: (callback) => onDossiersChanged(callback)
 }

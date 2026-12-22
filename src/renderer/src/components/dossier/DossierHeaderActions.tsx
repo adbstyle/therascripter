@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { FileUp, Mic, MoreHorizontal, Search, Trash2 } from 'lucide-react'
+import { FileDown, FileUp, Mic, MoreHorizontal, Search, Trash2 } from 'lucide-react'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { useNavigation } from '../../navigation/navigation'
 import { useToast } from '../../hooks/useToast'
 import { useRecordingState } from '../../contexts/recording'
 import { useWorkspaceActions } from '../../contexts/workspaceActions'
-import { discardDossierDraft } from '../../stores/dossierDrafts'
+import { flushPendingEdits } from '../../services/pendingEdits'
+import { discardDossierDraft, hasUnsavedDossierChanges } from '../../stores/dossierDrafts'
+import { copyButtonClass, copyDetail, fileCopyLabel } from '../../utils/copyButton'
+import { useViewMode } from '../../viewMode/useViewMode'
+import { getViewMode } from '../../viewMode/viewModeStore'
 import { DeleteDossierDialog } from './DeleteDossierDialog'
 
 interface DossierHeaderActionsProps {
@@ -16,7 +20,8 @@ interface DossierHeaderActionsProps {
 }
 
 /**
- * Aktionen im Kopf der Dossier-Seite: «Im Dossier suchen» (#211), «PDF importieren» und «Aufnahme
+ * Aktionen im Kopf der Dossier-Seite: «Im Dossier suchen» (#211), das Dossier
+ * als Markdown-Datei kopieren (#247). «PDF importieren» und «Aufnahme
  * starten» ordnen das Neue diesem Dossier zu (#206) — die App bleibt dabei
  * auf der Seite, der Verlauf zeigt die Live-Karte bzw. die neuen PDFs. Dazu
  * das Menü «Weitere Aktionen» mit «Patientendossier löschen» (#204) —
@@ -30,11 +35,13 @@ export function DossierHeaderActions({
 }: DossierHeaderActionsProps): React.JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const copyingRef = useRef(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const itemRef = useRef<HTMLButtonElement>(null)
   const { navigate } = useNavigation()
   const toast = useToast()
+  const viewMode = useViewMode()
   const { isRecording } = useRecordingState()
   const { startRecording, importPdfs, isImporting } = useWorkspaceActions()
 
@@ -55,6 +62,28 @@ export function DossierHeaderActions({
     }
   }
 
+  /** #247 — das Dossier als Markdown-Datei in die Zwischenablage, in der Ansicht beim Klick. */
+  async function copyAsFile(): Promise<void> {
+    if (copyingRef.current) return
+    copyingRef.current = true
+    const mode = getViewMode()
+    try {
+      // Eben getippte Stammdaten sind bis zu 500 ms lang noch nicht gespeichert
+      await flushPendingEdits()
+      // Abgelehnt oder gescheitert: die Datei enthielte den alten Stand, nicht den sichtbaren
+      if (hasUnsavedDossierChanges(dossierId)) {
+        toast.error('Kopieren fehlgeschlagen: Stammdaten sind nicht gespeichert')
+        return
+      }
+      await window.api.dossiers.exportMarkdownFile(dossierId, mode)
+      toast.success('Datei in Zwischenablage kopiert')
+    } catch {
+      toast.error('Kopieren fehlgeschlagen')
+    } finally {
+      copyingRef.current = false
+    }
+  }
+
   function askDelete(): void {
     // Der Dialog gibt den Fokus beim Schliessen an «Weitere Aktionen» zurück
     triggerRef.current?.focus()
@@ -72,17 +101,26 @@ export function DossierHeaderActions({
   return (
     <>
       {/* Suche nur in diesem Dossier (#211). In schmalem Kopf (Container
-          < 35rem, z. B. 800-px-Fenster) nur das Symbol, damit alle Aktionen in
+          < 38rem, z. B. 800-px-Fenster) nur das Symbol, damit alle Aktionen in
           eine Zeile passen; Name und Tooltip bleiben */}
       <button
         type="button"
         onClick={() => navigate({ kind: 'dossierSearch', dossierId })}
         aria-label="Im Dossier suchen"
         title="Im Dossier suchen"
-        className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @min-[35rem]:px-3"
+        className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @min-[38rem]:px-3"
       >
         <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-        <span className="hidden @min-[35rem]:inline">Im Dossier suchen</span>
+        <span className="hidden @min-[38rem]:inline">Im Dossier suchen</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => void copyAsFile()}
+        aria-label={fileCopyLabel(viewMode)}
+        title={`${fileCopyLabel(viewMode)} — kopiert das Patientendossier als Markdown-Datei ${copyDetail(viewMode)}`}
+        className={copyButtonClass(viewMode)}
+      >
+        <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
       </button>
       <button
         type="button"
