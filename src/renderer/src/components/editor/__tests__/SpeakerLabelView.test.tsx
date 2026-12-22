@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SpeakerLabelView } from '../SpeakerLabelView'
 import { SpeakerContext } from '../../../contexts/SpeakerContext'
@@ -19,21 +19,29 @@ vi.mock('@tiptap/react', () => ({
   )
 }))
 
+const selection = { empty: true }
+const setTextSelection = vi.fn()
 const props = {
-  node: { attrs: { speaker: 'A', label: 'Person A' } }
+  node: { attrs: { speaker: 'A', label: 'Person A' }, nodeSize: 1 },
+  getPos: () => 4,
+  editor: { state: { selection }, commands: { setTextSelection } }
 } as unknown as Parameters<typeof SpeakerLabelView>[0]
 
-function setup(names: SpeakerNames) {
+function setup(names: SpeakerNames, automaticKeys: string[] = []) {
   const openPicker = vi.fn()
   render(
-    <SpeakerContext.Provider value={{ names, openPicker }}>
+    <SpeakerContext.Provider value={{ names, automaticKeys, openPicker }}>
       <SpeakerLabelView {...props} />
     </SpeakerContext.Provider>
   )
   return openPicker
 }
 
-afterEach(() => _resetViewModeStoreForTests())
+afterEach(() => {
+  selection.empty = true
+  setTextSelection.mockClear()
+  _resetViewModeStoreForTests()
+})
 
 describe('SpeakerLabelView', () => {
   it('is plain text without a context', () => {
@@ -54,6 +62,65 @@ describe('SpeakerLabelView', () => {
     expect(screen.getByRole('button', { name: 'Sprecher Person A, zuordnen' })).toHaveTextContent(
       'Person A'
     )
+  })
+
+  it('names an assignment made by the app as automatic', () => {
+    setup({ A: 'Klient:in 1' }, ['A'])
+    expect(
+      screen.getByRole('button', { name: 'Sprecher Klient:in 1, automatisch, zuordnen' })
+    ).toHaveTextContent(/^Klient:in 1$/)
+  })
+
+  it('puts the caret behind the name before the picker opens', async () => {
+    const openPicker = setup({})
+    await userEvent.setup().click(screen.getByRole('button'))
+    expect(setTextSelection).toHaveBeenCalledExactlyOnceWith(5)
+    expect(setTextSelection.mock.invocationCallOrder[0]).toBeLessThan(
+      openPicker.mock.invocationCallOrder[0]
+    )
+  })
+
+  const prevented = (init: KeyboardEventInit): boolean => {
+    const event = createEvent.keyDown(screen.getByRole('button'), init)
+    fireEvent(screen.getByRole('button'), event)
+    return event.defaultPrevented
+  }
+
+  it.each<KeyboardEventInit>([
+    { key: 'x' },
+    { key: 'X', shiftKey: true },
+    { key: '@', altKey: true },
+    { key: 'Dead', altKey: true },
+    { key: 'Backspace' },
+    { key: 'Backspace', metaKey: true },
+    { key: 'Delete' },
+    { key: 'h', ctrlKey: true },
+    { key: 'x', metaKey: true },
+    { key: 'v', metaKey: true },
+    { key: 'V', metaKey: true, shiftKey: true }
+  ])('keeps the document unchanged on %o', (init) => {
+    setup({})
+    expect(prevented(init)).toBe(true)
+  })
+
+  it.each<KeyboardEventInit>([
+    { key: 'Tab' },
+    { key: 'Escape' },
+    { key: 'ArrowRight' },
+    { key: 'c', metaKey: true },
+    { key: 'k', metaKey: true },
+    { key: '[', metaKey: true },
+    { key: 's', metaKey: true, ctrlKey: true }
+  ])('leaves %o to the app', (init) => {
+    setup({})
+    expect(prevented(init)).toBe(false)
+  })
+
+  it('still cuts a text selection', () => {
+    setup({})
+    selection.empty = false
+    expect(prevented({ key: 'x', metaKey: true })).toBe(false)
+    expect(prevented({ key: 'Backspace' })).toBe(true)
   })
 
   it.each(['pseudonymized', 'plain'] as const)(

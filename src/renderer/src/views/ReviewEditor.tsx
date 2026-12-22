@@ -483,12 +483,19 @@ function ReviewEditor({
     }
   }, [sessionId, editor])
 
-  // Sprechernamen für Kopieren und Ziehen. Hängt an `loading`: das Laden setzt
-  // den Editorzustand neu auf und verwirft damit die Namen.
+  // Sprechernamen und ihre Sicht für Kopieren und Ziehen. Hängt an `loading`: das
+  // Laden setzt den Editorzustand neu auf und verwirft damit beides.
+  const scopeNote = speakerScopeNote({
+    form: 'text',
+    viewMode,
+    speakerNames: speakers.names,
+    dossiers: dossiers.data,
+    dossierId: speakers.view?.dossierId ?? null
+  })
   useEffect(() => {
     if (!editor || editor.isDestroyed || loading) return
-    editor.view.dispatch(setSpeakerNames(editor.state, speakers.names))
-  }, [editor, loading, speakers.names])
+    editor.view.dispatch(setSpeakerNames(editor.state, speakers.names, scopeNote))
+  }, [editor, loading, speakers.names, scopeNote])
 
   // Auto-save callback
   // Speichert nur bei echter Änderung und höchstens einmal je Stand: Autosave-
@@ -874,7 +881,7 @@ function ReviewEditor({
       // Ein Fenster darüber (Suche) hat Esc schon für sich genommen
       if (e.defaultPrevented) return
       if (showDeleteDialog || blocklistConfirm || assignOpen || dateDialogOpen) return
-      if ((speakerPick && speakers.view) || speakerAssignOpen) return
+      if (speakerPick || speakerAssignOpen) return
       // Die Überlagerung schliesst zuerst; erst ein zweites Esc geht zurück.
       if (overlay && panelShown) {
         closeOverlay()
@@ -891,7 +898,6 @@ function ReviewEditor({
     assignOpen,
     dateDialogOpen,
     speakerPick,
-    speakers.view,
     speakerAssignOpen,
     overlay,
     panelShown,
@@ -1080,14 +1086,24 @@ function ReviewEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [updateCounter, loading, editor]
   )
-  // Ein zweiter Klick auf denselben Namen schliesst die Auswahl wieder
-  const openSpeakerPicker = useCallback((key: string, anchor: HTMLElement) => {
-    setSpeakerPick((current) => (current?.anchor === anchor ? null : { key, anchor }))
-  }, [])
-  const speakerActions = useMemo<SpeakerActions>(
-    () => ({ names: speakers.names, openPicker: openSpeakerPicker }),
-    [speakers.names, openSpeakerPicker]
+  // Ein zweiter Klick auf denselben Namen schliesst die Auswahl wieder. Ohne
+  // geladene Zuordnung öffnet nichts — auch nicht später von selbst.
+  const speakersLoaded = speakers.view !== null
+  const openSpeakerPicker = useCallback(
+    (key: string, anchor: HTMLElement) => {
+      if (!speakersLoaded) return
+      setSpeakerPick((current) => (current?.anchor === anchor ? null : { key, anchor }))
+    },
+    [speakersLoaded]
   )
+  const speakerActions = useMemo<SpeakerActions>(() => {
+    const assigned = Object.entries(speakers.view?.speakers ?? {})
+    return {
+      names: speakers.names,
+      automaticKeys: assigned.filter(([, { source }]) => source === 'system').map(([key]) => key),
+      openPicker: openSpeakerPicker
+    }
+  }, [speakers.names, speakers.view, openSpeakerPicker])
   const closeSpeakerPicker = useCallback(
     (returnFocus: boolean) => {
       if (returnFocus) speakerPick?.anchor.focus()
@@ -1095,6 +1111,16 @@ function ReviewEditor({
     },
     [speakerPick]
   )
+  /**
+   * Nach einer Wahl am Namen im Text geht der Fokus in den Editor, wie bei den
+   * Platzhaltern: am Namen selbst täte Cmd+Z nichts.
+   */
+  const closeAfterChoice = useCallback(() => {
+    const toEditor =
+      !isReadOnlyView() && !!speakerPick && editor?.view.dom.contains(speakerPick.anchor)
+    if (toEditor) editor.view.focus()
+    closeSpeakerPicker(!toEditor)
+  }, [editor, speakerPick, closeSpeakerPicker])
 
   // Titles hold tokens as plain text; Klartext resolves those whose meaning
   // is unchanged since the title was written (AK 4, AK 5) — against the live
@@ -1322,14 +1348,15 @@ function ReviewEditor({
           assigned={speakerView.speakers[speakerPick.key]}
           dossierId={speakerView.dossierId}
           dossierCount={speakerView.dossierCount}
-          onSelect={(target) =>
+          onSelect={(target) => {
             speakers.assign({
               dossierId: speakerView.dossierId,
               speakerKey: speakerPick.key,
               speakerKeys: speakerKeysIn(editor.state.doc),
               target
             })
-          }
+            closeAfterChoice()
+          }}
           onClose={closeSpeakerPicker}
         />
       )}

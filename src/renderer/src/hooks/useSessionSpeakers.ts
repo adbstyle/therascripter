@@ -23,7 +23,7 @@ export interface SessionSpeakers {
  */
 export function useSessionSpeakers(sessionId: string, dossierId?: string): SessionSpeakers {
   const toast = useToast()
-  const { data, refresh } = useLiveQuery<SpeakerView | null>(
+  const { data, error, refresh } = useLiveQuery<SpeakerView | null>(
     () => window.api.speakers.view(sessionId, dossierId),
     [
       (cb) => window.api.sessions.onChanged(() => cb()),
@@ -31,6 +31,15 @@ export function useSessionSpeakers(sessionId: string, dossierId?: string): Sessi
     ],
     null
   )
+
+  // Ohne ersten Stand fehlen Tab, Namen und Auswahl — das bleibt sonst unerklärt
+  const loadFailed = data === null && error !== null
+  useEffect(() => {
+    if (!loadFailed) return
+    toast.error(
+      'Die Sprechernamen konnten nicht geladen werden. Öffnen Sie die Transkription erneut.'
+    )
+  }, [loadFailed, toast])
 
   const loadedDossierId = useRef(dossierId)
   useEffect(() => {

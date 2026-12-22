@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import ReviewEditor from '../ReviewEditor'
 import RouteView from '../../components/shell/RouteView'
 import { ToastProvider } from '../../contexts/ToastContext'
@@ -79,6 +80,7 @@ interface Options {
   /** Zuordnungen je Dossier; '' ohne Dossier. */
   speakers?: Record<string, SpeakerView['speakers']>
   dossierId?: string
+  failFirstView?: boolean
 }
 
 const setupUser = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -132,6 +134,9 @@ async function openEditor(options: Options = {}) {
       })
     }
   })
+  if (options.failFirstView) {
+    vi.mocked(window.api.speakers.view).mockRejectedValueOnce(new Error('db'))
+  }
   _resetViewModeStoreForTests()
 
   const onBack = vi.fn()
@@ -183,6 +188,7 @@ beforeEach(() => {
   document.elementFromPoint = () => null
 })
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   Reflect.deleteProperty(document, 'elementFromPoint')
   _resetViewModeStoreForTests()
@@ -357,11 +363,143 @@ describe('ReviewEditor — Auswahl am Namen im Text (#257)', () => {
       await user.click(within(await picker('B')).getByRole('button', { name: 'Klient:in 1' }))
       await waitFor(() => expect(namesInText()[1]).toBe('Klient:in 1'))
       expect(editorInstance().state.doc.childCount).toBe(3)
+      // Ohne Fokus im Editor täte Cmd+Z dort nichts; Klartext ist schreibgeschützt
+      expect(viewMode === 'plain' ? label : transcriptElement()).toHaveFocus()
 
       await user.keyboard('{Escape}')
       expect(onBack).toHaveBeenCalledTimes(1)
     }
   )
+
+  it.each([
+    ['nach einer Wahl', (user: User) => user.click(screen.getByText('Mutter 1'))],
+    ['nach Esc', (user: User) => user.keyboard('{Escape}')],
+    ['bei Klick daneben', (user: User) => user.click(screen.getByRole('contentinfo'))]
+  ])('lässt den Namen im Text nicht ausgewählt: %s', async (_case, close) => {
+    const { user } = await openEditor()
+    const { view } = editorInstance()
+    // jsdom kennt kein Layout: der Klick trifft den ersten Namen
+    view.posAtCoords = () => ({ pos: 1, inside: 1 })
+    await user.click(within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0])
+    await picker('A')
+    const caretBehindLabel = (): void => {
+      const { selection } = view.state
+      expect(selection).toBeInstanceOf(TextSelection)
+      expect([selection.from, selection.to]).toEqual([2, 2])
+    }
+    caretBehindLabel()
+    await close(user)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    caretBehindLabel()
+  })
+
+  it('macht den Namen auch auf anderem Weg nicht auswählbar', async () => {
+    await openEditor()
+    const { doc } = editorInstance().state
+    expect(NodeSelection.isSelectable(doc.nodeAt(1)!)).toBe(false)
+  })
+
+  it('Cmd+Z macht nach einer Wahl die letzte Änderung am Text rückgängig', async () => {
+    const { user } = await openEditor()
+    act(() => {
+      editorInstance().commands.insertContentAt(editorInstance().state.doc.content.size - 1, 'xy')
+    })
+    expect(transcriptElement()).toHaveTextContent('Schön.xy')
+    await user.click(within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0])
+    await user.click(within(await picker('A')).getByRole('button', { name: 'Mutter 1' }))
+    await user.keyboard('{Control>}z{/Control}')
+    expect(transcriptElement()).not.toHaveTextContent('Schön.xy')
+  })
+
+  it('kennzeichnet eine Zuordnung der App in der Auswahl und am Namen', async () => {
+    const { user } = await openEditor({
+      speakers: { d1: { A: assigned(MOTHER), B: assigned(CLIENT, 'system') } }
+    })
+    const open = (name: string) =>
+      user.click(within(transcriptElement()).getAllByRole('button', { name })[0])
+    await open('Sprecher Klient:in 1, automatisch, zuordnen')
+    const marked = within(await picker('B')).getByText('automatisch')
+    expect(marked.closest('button')).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{Escape}')
+    await open('Sprecher Mutter 1, zuordnen')
+    expect(within(await picker('A')).queryByText('automatisch')).toBeNull()
+  })
+
+  it('nennt einen Ladefehler der Personen statt einer unvollständigen Liste', async () => {
+    const { user } = await openEditor()
+    vi.mocked(window.api.speakers.people).mockRejectedValueOnce(new Error('db'))
+    await user.click(within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0])
+    const dialog = await picker('A')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Die Personen konnten nicht geladen werden.'
+    )
+    const retry = within(dialog).getByRole('button')
+    expect(retry).toHaveAccessibleName('Erneut versuchen')
+    expect(retry).toHaveFocus()
+
+    await user.click(retry)
+    expect(await within(dialog).findByRole('button', { name: 'Klient:in 1' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Nicht zugeordnet' })).toHaveFocus()
+  })
+
+  it('meldet, wenn die Zuordnung nicht lädt, und öffnet später nichts von selbst', async () => {
+    const { user } = await openEditor({ failFirstView: true })
+    expect(
+      screen.getByText(
+        'Die Sprechernamen konnten nicht geladen werden. Öffnen Sie die Transkription erneut.'
+      )
+    ).toBeInTheDocument()
+    await user.click(within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0])
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await act(async () => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: [] }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0])
+    await picker('A')
+  })
+
+  it('misst neu, wenn der Inhalt wächst, und wechselt auf die Seite mit genug Platz', async () => {
+    const observers: Array<{ callback: () => void; targets: Element[] }> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly entry: (typeof observers)[number]
+        constructor(callback: () => void) {
+          this.entry = { callback, targets: [] }
+          observers.push(this.entry)
+        }
+        observe(target: Element): void {
+          this.entry.targets.push(target)
+        }
+        disconnect(): void {
+          this.entry.targets = []
+        }
+      }
+    )
+    const { user } = await openEditor()
+    const label = within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0]
+    const rect = { top: 600, bottom: 620, left: 100, right: 160, width: 60, height: 20 }
+    label.getBoundingClientRect = () => rect as DOMRect
+    await user.click(label)
+    const dialog = await picker('A')
+    expect(dialog.style.top).toBe('624px')
+
+    Object.defineProperty(dialog, 'scrollHeight', { value: 300 })
+    const observer = observers.find(({ targets }) => targets.some((el) => dialog.contains(el)))
+    act(() => observer!.callback())
+    expect(dialog.style.top).toBe('')
+    expect(dialog.style.bottom).toBe(`${window.innerHeight - 600 + 4}px`)
+    expect(dialog.style.maxHeight).toBe('588px')
+
+    // Fenster so klein, dass der Name darunter läge: die Auswahl bleibt darin
+    const height = window.innerHeight
+    window.innerHeight = 300
+    act(() => void window.dispatchEvent(new Event('resize')))
+    expect(dialog.style.bottom).toBe('4px')
+    expect(dialog.style.maxHeight).toBe('288px')
+    window.innerHeight = height
+  })
 
   it('lässt sich mit den Pfeiltasten bedienen und schliesst bei Klick daneben', async () => {
     const { user } = await openEditor()
@@ -428,6 +566,32 @@ describe('ReviewEditor — Sicht bei mehreren Dossiers (#257)', () => {
     expect(markdown).toContain('[Mutter 1]: Eigentlich ganz gut.')
   })
 
+  it('wartet beim Kopieren auf eine laufende Zuordnung', async () => {
+    const { user } = await openEditor()
+    const assign = vi.mocked(window.api.speakers.assign)
+    const write = assign.getMockImplementation()!
+    let release = (): void => {}
+    assign.mockImplementationOnce(async (input) => {
+      await new Promise<void>((resolve) => (release = resolve))
+      return write(input)
+    })
+    await openTab(user)
+    await choose(user, 'A', 'Mutter 1')
+    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert kopieren' }))
+    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert als Datei kopieren' }))
+    expect(window.api.review.exportClipboard).not.toHaveBeenCalled()
+    expect(window.api.review.exportMarkdownFile).not.toHaveBeenCalled()
+
+    await act(async () => release())
+    await waitFor(() => expect(window.api.review.exportMarkdownFile).toHaveBeenCalledTimes(1))
+    expect(window.api.review.exportClipboard).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('[Mutter 1]: Wie war Ihre Woche?')
+    )
+    expect(vi.mocked(window.api.review.exportMarkdownFile).mock.calls[0][2]).toContain(
+      '[Mutter 1]: Wie war Ihre Woche?'
+    )
+  })
+
   it('kopiert nichts, wenn sich die Namen nicht laden lassen', async () => {
     const { user } = await openEditor()
     vi.mocked(window.api.speakers.view).mockRejectedValueOnce(new Error('db'))
@@ -436,14 +600,36 @@ describe('ReviewEditor — Sicht bei mehreren Dossiers (#257)', () => {
     expect(window.api.review.exportClipboard).not.toHaveBeenCalled()
   })
 
-  it('Cmd+C enthält direkt nach dem Laden die Namen, aber keinen Hinweis', async () => {
-    await openEditor({ dossiers: [ANNA, BEN], speakers })
-    editorInstance().commands.selectAll()
+  const copied = (): string => {
     const setData = vi.fn()
     fireEvent.copy(transcriptElement(), { clipboardData: { setData, clearData: vi.fn() } })
-    const text = setData.mock.calls.find(([type]) => type === 'text/plain')?.[1]
-    expect(text).toContain('[Klient:in 1]: Eigentlich ganz gut.')
-    expect(text).not.toContain('Sicht')
+    return setData.mock.calls.find(([type]) => type === 'text/plain')?.[1]
+  }
+
+  it.each([
+    ['pseudonymized', 'Sprechernamen aus der Sicht eines von 2 Patientendossiers.'],
+    ['plain', 'Sprechernamen aus der Sicht von «Patientendossier: Anna Meier».']
+  ] as const)(
+    '%s: Cmd+A, Cmd+C nennt direkt nach dem Laden Namen und Sicht',
+    async (viewMode, note) => {
+      await openEditor({ dossiers: [ANNA, BEN], speakers, viewMode })
+      editorInstance().commands.selectAll()
+      expect(copied()).toBe(
+        `${note}\n\n[Person A]: Wie war Ihre Woche?\n[Klient:in 1]: Eigentlich ganz gut.\n[Person A]: Schön.`
+      )
+    }
+  )
+
+  it('Cmd+C einer Teilauswahl und bei einem Dossier bleibt ohne Hinweis', async () => {
+    const { unmount } = await openEditor({ dossiers: [ANNA, BEN], speakers })
+    const { doc } = editorInstance().state
+    editorInstance().commands.setTextSelection({ from: 1, to: doc.content.size - 3 })
+    expect(copied()).toMatch(/^\[Person A\]: Wie war/)
+    unmount()
+
+    await openEditor({ speakers })
+    editorInstance().commands.selectAll()
+    expect(copied()).toMatch(/^\[Person A\]: Wie war/)
   })
 })
 

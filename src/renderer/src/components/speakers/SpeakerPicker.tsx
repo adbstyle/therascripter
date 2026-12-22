@@ -24,6 +24,7 @@ interface SpeakerPickerProps {
   /** null ohne Dossier: nur der User selbst ist wählbar. */
   dossierId: string | null
   dossierCount: number
+  /** Der Aufrufer schliesst die Auswahl und setzt den Fokus. */
   onSelect: (target: SpeakerTarget) => void
   /** Bei `returnFocus` gibt der Aufrufer den Fokus an `anchor` zurück. */
   onClose: (returnFocus: boolean) => void
@@ -40,37 +41,58 @@ export function SpeakerPicker({
   onClose
 }: SpeakerPickerProps): React.JSX.Element {
   const popoverRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const [adding, setAdding] = useState(false)
   const [role, setRole] = useState('')
   const [position, setPosition] = useState<CSSProperties>({ left: 0, top: 0 })
 
-  const { data: people, loading } = useLiveQuery<DossierPerson[]>(
+  const {
+    data: people,
+    loading,
+    error,
+    refresh
+  } = useLiveQuery<DossierPerson[]>(
     async () => (dossierId === null ? [] : window.api.speakers.people(dossierId)),
     [(cb) => window.api.dossiers.onChanged(() => cb())],
     []
   )
+  const failed = error !== null
 
   const measure = useCallback(() => {
     const el = popoverRef.current
     if (!el) return
     const rect = anchor.getBoundingClientRect()
+    // Der Auslöser kann aus dem Fenster gescrollt sein, die Auswahl bleibt darin
+    const inWindow = (y: number): number => Math.min(Math.max(y, 0), window.innerHeight)
+    const top = inWindow(rect.top)
+    const bottom = inWindow(rect.bottom)
     const { side, offsetX, maxHeight } = computePopoverPlacement({
-      anchor: rect,
+      anchor: { top, bottom, left: rect.left },
       width: el.offsetWidth,
-      naturalHeight: el.scrollHeight,
+      // mit Rahmen, wie maxHeight
+      naturalHeight: el.scrollHeight + el.offsetHeight - el.clientHeight,
       bounds: { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth }
     })
     setPosition({
       left: rect.left + offsetX,
       maxHeight,
       ...(side === 'bottom'
-        ? { top: rect.bottom + ANCHOR_GAP }
-        : { bottom: window.innerHeight - rect.top + ANCHOR_GAP })
+        ? { top: bottom + ANCHOR_GAP }
+        : { bottom: window.innerHeight - top + ANCHOR_GAP })
     })
   }, [anchor])
 
-  // Neu gemessen, wenn sich der Inhalt ändert (Personen geladen, Rolle eingeben)
+  // Neu gemessen, wenn sich der Inhalt ändert (Personen geladen, Rolle eingeben),
+  // und bei jeder anderen Grösse (Hinweis zur Rolle, eigene Rollen geladen). Die
+  // Auswahl selbst ist in der Höhe begrenzt, beobachtet wird deshalb ihr Inhalt.
   useLayoutEffect(measure, [measure, people, loading, adding])
+  useEffect(() => {
+    const content = contentRef.current
+    if (!content || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => measure())
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [measure])
   useEffect(() => {
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
@@ -85,8 +107,8 @@ export function SpeakerPicker({
     if (loading || adding) return
     const popover = popoverRef.current
     const selected = popover?.querySelector<HTMLElement>('[data-option][aria-pressed="true"]')
-    ;(selected ?? popover?.querySelector<HTMLElement>('[data-option]'))?.focus()
-  }, [loading, adding])
+    ;(selected ?? popover?.querySelector('button'))?.focus()
+  }, [loading, adding, failed])
 
   useEffect(() => {
     function onMouseDown(event: MouseEvent): void {
@@ -121,14 +143,16 @@ export function SpeakerPicker({
     }
   }
 
-  function select(target: SpeakerTarget): void {
-    onSelect(target)
-    onClose(true)
+  function submitRole(): void {
+    onSelect({ kind: 'newPerson', role })
   }
 
-  function submitRole(): void {
-    select({ kind: 'newPerson', role })
-  }
+  // Wen die App gewählt hat, soll sich von der eigenen Wahl unterscheiden
+  const automatic = assigned?.source === 'system' ? 'automatisch' : undefined
+  const selfHints = [
+    assigned?.personId === null && automatic,
+    dossierCount > 1 && 'Gilt in allen Dossiers dieser Sitzung'
+  ].filter(Boolean)
 
   return createPortal(
     <div
@@ -139,53 +163,67 @@ export function SpeakerPicker({
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       style={{ ...position, visibility: loading ? 'hidden' : undefined }}
-      className="fixed z-50 flex w-[280px] flex-col overflow-y-auto rounded-lg border border-border bg-surface-1 py-1 text-left shadow-lg focus:outline-none"
+      className="fixed z-50 w-[280px] overflow-y-auto rounded-lg border border-border bg-surface-1 py-1 text-left shadow-lg focus:outline-none"
     >
-      {adding ? (
-        <div className="flex flex-col gap-3 px-3 py-2">
-          <RoleField value={role} onChange={setRole} onSubmit={submitRole} autoFocus />
-          <div className="flex justify-end gap-2">
+      <div ref={contentRef} className="flex flex-col">
+        {adding ? (
+          <div className="flex flex-col gap-3 px-3 py-2">
+            <RoleField value={role} onChange={setRole} onSubmit={submitRole} autoFocus />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAdding(false)}
+                className="rounded-md px-3 py-1 text-sm font-medium text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                disabled={roleProblem(role) !== null}
+                onClick={submitRole}
+                className="rounded-md bg-primary-solid px-3 py-1 text-sm font-medium text-white hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+              >
+                Hinzufügen
+              </button>
+            </div>
+          </div>
+        ) : failed ? (
+          <div className="flex flex-col items-start gap-1.5 px-3 py-2 text-xs text-error-text">
+            <p role="alert">Die Personen konnten nicht geladen werden.</p>
             <button
               type="button"
-              onClick={() => setAdding(false)}
-              className="rounded-md px-3 py-1 text-sm font-medium text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              onClick={() => void refresh()}
+              className="font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              Abbrechen
-            </button>
-            <button
-              type="button"
-              disabled={roleProblem(role) !== null}
-              onClick={submitRole}
-              className="rounded-md bg-primary-solid px-3 py-1 text-sm font-medium text-white hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
-            >
-              Hinzufügen
+              Erneut versuchen
             </button>
           </div>
-        </div>
-      ) : (
-        <>
-          <Option
-            label={`${SELF_NAME} (Ich)`}
-            supporting={dossierCount > 1 ? 'Gilt in allen Dossiers dieser Sitzung' : undefined}
-            selected={assigned?.personId === null}
-            onClick={() => select({ kind: 'self' })}
-          />
-          {people.map((person) => (
+        ) : (
+          <>
             <Option
-              key={person.id}
-              label={`${person.role} ${person.number}`}
-              selected={assigned?.personId === person.id}
-              onClick={() => select({ kind: 'person', personId: person.id })}
+              label={`${SELF_NAME} (Ich)`}
+              supporting={selfHints.join(' · ') || undefined}
+              selected={assigned?.personId === null}
+              onClick={() => onSelect({ kind: 'self' })}
             />
-          ))}
-          {dossierId !== null && <Option label="Neue Person …" onClick={() => setAdding(true)} />}
-          <Option
-            label="Nicht zugeordnet"
-            selected={assigned === undefined}
-            onClick={() => select({ kind: 'none' })}
-          />
-        </>
-      )}
+            {people.map((person) => (
+              <Option
+                key={person.id}
+                label={`${person.role} ${person.number}`}
+                supporting={assigned?.personId === person.id ? automatic : undefined}
+                selected={assigned?.personId === person.id}
+                onClick={() => onSelect({ kind: 'person', personId: person.id })}
+              />
+            ))}
+            {dossierId !== null && <Option label="Neue Person …" onClick={() => setAdding(true)} />}
+            <Option
+              label="Nicht zugeordnet"
+              selected={assigned === undefined}
+              onClick={() => onSelect({ kind: 'none' })}
+            />
+          </>
+        )}
+      </div>
     </div>,
     document.body
   )

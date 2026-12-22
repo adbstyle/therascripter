@@ -56,6 +56,9 @@ export const SpeakerLabelNode = Node.create({
   group: 'inline',
   inline: true,
   atom: true,
+  // A click on the name opens the choice of people (#257). It must not also
+  // select the node: the next key would delete the speaker.
+  selectable: false,
 
   addAttributes() {
     return {
