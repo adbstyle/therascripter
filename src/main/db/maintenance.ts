@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3'
 import { backfillPlainTexts } from './plainTexts'
+import { DossierPeopleRepository } from './repositories/DossierPeopleRepository'
 
 // Datenbank-Wartung ausserhalb der Migrations-Transaktionen (Issue #202).
 
@@ -47,11 +48,13 @@ export function checkpointAfterDelete(db: Database.Database, caller: string): vo
  *    Migrations-Runner; Migration 018 legt den Schritt als offen an, erst nach
  *    erfolgreichem VACUUM wird er als erledigt vermerkt — bricht der Start
  *    mittendrin ab, läuft er beim nächsten Start erneut (VACUUM ist atomar).
- * 2. Immer: WAL-Checkpoint. Holt einen blockierten Checkpoint nach dem Löschen
+ * 2. Immer: Dossiers ergänzen, die eine ältere App-Version auf dieser Datenbank
+ *    angelegt hat (#257). Migration 022 gilt dann schon als angewendet.
+ * 3. Immer: WAL-Checkpoint. Holt einen blockierten Checkpoint nach dem Löschen
  *    nach und schliesst die Lücke «Absturz zwischen Commit und Checkpoint».
  */
 export function runStartupMaintenance(db: Database.Database): void {
-  // Beide Schritte sind nicht startkritisch: ein Fehler (z. B. Platte voll
+  // Kein Schritt ist startkritisch: ein Fehler (z. B. Platte voll
   // beim VACUUM) wird geloggt, der Schritt bleibt offen und läuft beim
   // nächsten Start erneut — die App startet trotzdem.
   // Issue #203 — einmalig: title_plain/summary_plain des Bestands. Läuft vor
@@ -73,6 +76,12 @@ export function runStartupMaintenance(db: Database.Database): void {
       '[DB] Klartext-Backfill fehlgeschlagen — wird beim nächsten Start wiederholt:',
       error
     )
+  }
+
+  try {
+    new DossierPeopleRepository(db).repairDossiers()
+  } catch (error) {
+    console.error('[DB] Patientendossiers konnten nicht ergänzt werden:', error)
   }
 
   try {

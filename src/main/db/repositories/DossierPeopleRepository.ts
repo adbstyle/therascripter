@@ -50,6 +50,29 @@ export class DossierPeopleRepository {
       .run(randomUUID(), dossierId, OWNER_ROLE, createdAt)
   }
 
+  /**
+   * Ergänzt Dossiers, die eine ältere App-Version nach Migration 022 angelegt hat:
+   * ihnen fehlen Klient:in 1 und der Zufallswert für `role_key`. Fehlt nichts,
+   * wird nichts geschrieben.
+   */
+  repairDossiers(): void {
+    this.db.transaction(() => {
+      this.db
+        .prepare(`UPDATE dossiers SET role_salt = lower(hex(randomblob(16))) WHERE role_salt = ''`)
+        .run()
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO dossier_people (id, dossier_id, role, number, is_owner, created_at)
+           SELECT lower(hex(randomblob(16))), d.id, ?, 1, 1, d.created_at
+           FROM dossiers d
+           WHERE NOT EXISTS (
+             SELECT 1 FROM dossier_people p WHERE p.dossier_id = d.id AND p.is_owner = 1
+           )`
+        )
+        .run(OWNER_ROLE)
+    })()
+  }
+
   /** Klient:in 1 zuerst, dann in der Reihenfolge des Anlegens. */
   list(dossierId: string): DossierPerson[] {
     const rows = this.db
