@@ -138,6 +138,17 @@ describe('buildSessionMarkdown', () => {
     )
   })
 
+  it('has no speaker note without transcript text', () => {
+    const md = buildSessionMarkdown(
+      input({
+        transcript: { type: 'doc', content: [{ type: 'paragraph' }] },
+        speakerNames: { B: 'Klient:in 1' },
+        speakerScopeNote: 'Sprechernamen aus der Sicht von X.'
+      })
+    )
+    expect(md).toMatch(/## Transkript\n$/)
+  })
+
   it('two dossiers: the note under «Transkript» quotes the heading of its dossier', () => {
     const speakerNames = { B: 'Partner:in 1' }
     const note = (viewMode: 'plain' | 'pseudonymized'): string | null =>

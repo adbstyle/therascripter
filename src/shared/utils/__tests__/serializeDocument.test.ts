@@ -453,5 +453,11 @@ describe('serializeDocument', () => {
         'Aus der Sicht von X.\n\n[Person A]: Guten Tag.\n[Klient:in 1]: Hallo.'
       )
     })
+
+    it('has no scope note without transcript text', () => {
+      const empty: TipTapDocument = { type: 'doc', content: [{ type: 'paragraph', content: [] }] }
+      const speakers = { names: { B: 'Klient:in 1' }, scopeNote: 'Aus der Sicht von X.' }
+      expect(serializeDocument(empty, 'audio', 'plain', speakers)).toBe('')
+    })
   })
 })

@@ -46,7 +46,8 @@ const DOSSIER = 'Patientendossier'
  */
 export const PLACEHOLDER_SCOPE_NOTE =
   'Platzhalter wie [PERSON 1] und Sprecher wie «Person A» gelten nur innerhalb ihres Eintrags. ' +
-  'Sprecher mit Rolle und Nummer wie «Klient:in 1» sind in der ganzen Datei dieselbe Person.'
+  'Sprecher mit Rolle und Nummer wie «Klient:in 1» sind in der ganzen Datei dieselbe Person. ' +
+  'Ausgenommen ist Text, der aus einer anderen Sitzung eingefügt wurde.'
 
 function entrySection(entry: DossierMarkdownEntry, viewMode: ViewMode): string {
   const parts = [`## ${displayTitle(entry.title)}`, entryDateLabel(entry.sessionType, entry.day)]

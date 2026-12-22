@@ -112,9 +112,11 @@ export function buildSessionMarkdown(input: SessionMarkdownInput): string {
   if (summary) sections.push(`## Zusammenfassung\n\n${summary}`)
 
   sections.push('## Transkript')
-  if (input.speakerScopeNote) sections.push(input.speakerScopeNote)
   const transcript = transcriptBody(input.transcript, input.viewMode, input.speakerNames)
-  if (transcript) sections.push(transcript)
+  if (transcript) {
+    if (input.speakerScopeNote) sections.push(input.speakerScopeNote)
+    sections.push(transcript)
+  }
 
   return `${sections.join('\n\n')}\n`
 }

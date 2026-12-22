@@ -7,7 +7,7 @@
  * View mode (Issue #203): pseudonymized → placeholder tokens; plain → the
  * originals the chips replace (token where no original is stored).
  * Assigned speakers (#257) appear by name; the scope note, if any, is the first
- * line, followed by a blank one.
+ * line, followed by a blank one. Without text there is no note either.
  */
 import type { SessionType, TipTapDocument } from '../types'
 import type { SpeakerNames } from '../types/Speakers'
@@ -28,5 +28,5 @@ export function serializeDocument(
     chips: viewMode === 'plain' ? 'original' : 'token',
     speakerNames: speakers?.names
   })
-  return speakers?.scopeNote ? `${speakers.scopeNote}\n\n${text}` : text
+  return text && speakers?.scopeNote ? `${speakers.scopeNote}\n\n${text}` : text
 }
