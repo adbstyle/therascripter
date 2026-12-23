@@ -5,6 +5,7 @@ import {
   ipcMain,
   nativeTheme,
   Notification,
+  screen,
   session,
   shell
 } from 'electron'
@@ -135,9 +136,17 @@ function createWindow(): void {
     nativeTheme.themeSource === 'dark' ||
     (nativeTheme.themeSource === 'system' && nativeTheme.shouldUseDarkColors)
 
+  // Bei jedem Start die ganze Arbeitsfläche (ohne Menüleiste und Dock) des
+  // Hauptbildschirms füllen. Als Startgrösse statt maximize(): das zeigte ein
+  // nach einem Update verstecktes Fenster an (#164) und liesse es sichtbar
+  // nachwachsen.
+  const { x, y, width, height } = screen.getPrimaryDisplay().workArea
+
   const mainWindow = new BrowserWindow({
-    width: 1024,
-    height: 700,
+    x,
+    y,
+    width,
+    height,
     minWidth: 800,
     minHeight: 600,
     title: 'TheraScript',
