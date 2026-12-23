@@ -52,6 +52,11 @@ export function NavigationProvider({
     (entryId: number) => dispatch({ type: 'consumeFocus', entryId }),
     []
   )
+  const setSessionDossier = useCallback(
+    (entryId: number, dossierId: string) =>
+      dispatch({ type: 'setSessionDossier', entryId, dossierId }),
+    []
+  )
 
   useEffect(
     () =>
@@ -113,9 +118,10 @@ export function NavigationProvider({
       forward,
       consumeAnchor,
       consumeOverlay,
-      consumeFocus
+      consumeFocus,
+      setSessionDossier
     }),
-    [state, navigate, back, forward, consumeAnchor, consumeOverlay, consumeFocus]
+    [state, navigate, back, forward, consumeAnchor, consumeOverlay, consumeFocus, setSessionDossier]
   )
 
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>

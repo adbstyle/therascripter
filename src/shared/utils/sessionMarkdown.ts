@@ -9,6 +9,7 @@
  */
 import type { SessionType } from '../types'
 import type { Dossier } from '../types/Dossier'
+import type { SpeakerNames } from '../types/Speakers'
 import type { ViewMode } from '../types/ViewMode'
 import { formatSwissDate, localTodayIso } from './calendar-date'
 import { tiptapToText } from './tiptapToText'
@@ -31,6 +32,10 @@ export interface SessionMarkdownInput {
   transcript: unknown
   /** Alle Patientendossiers, denen die Sitzung zugeordnet ist. */
   dossiers: MarkdownDossier[]
+  /** Namen der zugeordneten Sprecher (#257). */
+  speakerNames?: SpeakerNames
+  /** Hinweis aus `speakerScopeNote` für dieselben `dossiers` in derselben Reihenfolge. */
+  speakerScopeNote?: string | null
 }
 
 export const UNTITLED_SESSION = 'Transkription ohne Titel'
@@ -76,12 +81,17 @@ export function entryDateLabel(sessionType: SessionType, day: string): string {
 }
 
 /** Transkript als Markdown-Absätze: mit Sprechern, ohne Zeitmarken. */
-export function transcriptBody(transcript: unknown, viewMode: ViewMode): string {
+export function transcriptBody(
+  transcript: unknown,
+  viewMode: ViewMode,
+  speakerNames?: SpeakerNames
+): string {
   const paragraphs = tiptapToText(transcript, {
     includeSpeakers: true,
     includeTimestamps: false,
     compact: true,
-    chips: viewMode === 'plain' ? 'original' : 'token'
+    chips: viewMode === 'plain' ? 'original' : 'token',
+    speakerNames
   })
   return paragraphs.split('\n').join('\n\n')
 }
@@ -101,7 +111,12 @@ export function buildSessionMarkdown(input: SessionMarkdownInput): string {
   const summary = input.summary?.trim()
   if (summary) sections.push(`## Zusammenfassung\n\n${summary}`)
 
-  sections.push(`## Transkript\n\n${transcriptBody(input.transcript, input.viewMode)}`.trimEnd())
+  sections.push('## Transkript')
+  const transcript = transcriptBody(input.transcript, input.viewMode, input.speakerNames)
+  if (transcript) {
+    if (input.speakerScopeNote) sections.push(input.speakerScopeNote)
+    sections.push(transcript)
+  }
 
   return `${sections.join('\n\n')}\n`
 }

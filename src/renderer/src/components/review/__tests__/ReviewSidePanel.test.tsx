@@ -66,6 +66,30 @@ describe('ReviewSidePanel', () => {
     expect(within(anonTab).getByText('36')).toBeInTheDocument()
   })
 
+  it('falls back to the first tab when the last speaker leaves the transcript (#257)', async () => {
+    const props = {
+      isOpen: true,
+      anonymization: emptyAnonymization,
+      onRevert: vi.fn(),
+      onChangeType: vi.fn(),
+      onAddToBlocklist: vi.fn(),
+      provenance: null,
+      reviewAt: null,
+      audioStats: null
+    }
+    const { rerender } = render(<ReviewSidePanel {...props} speakers={<p>Wer spricht?</p>} />)
+    expect(screen.queryByText('Wer spricht?')).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: 'Sprecher' }))
+    expect(screen.getByText('Wer spricht?')).toBeVisible()
+
+    rerender(<ReviewSidePanel {...props} speakers={null} />)
+    expect(screen.queryByRole('tab', { name: 'Sprecher' })).toBeNull()
+    expect(screen.getByRole('tab', { name: /Pseudonymisierungen/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+  })
+
   it('omits the count badge when there are no chips', () => {
     setup({ anonymization: emptyAnonymization })
 

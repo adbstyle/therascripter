@@ -10,7 +10,7 @@ import DossierSearchPage from '../../views/DossierSearchPage'
 
 /** Rendert die Seite der aktuellen Route (Epic #192). */
 export default function RouteView(): React.JSX.Element {
-  const { route, entryId, navigate, back, consumeFocus } = useNavigation()
+  const { route, entryId, navigate, back, consumeFocus, setSessionDossier } = useNavigation()
 
   // Esc und «Zurück» im Editor: nur wenn der Editor noch die aktuelle Seite
   // ist (das Löschen kann den Eintrag schon entfernt haben), sonst
@@ -25,6 +25,10 @@ export default function RouteView(): React.JSX.Element {
     (dossierId: string) => navigate({ kind: 'dossier', dossierId }),
     [navigate]
   )
+  const switchSessionDossier = useCallback(
+    (dossierId: string) => setSessionDossier(entryId, dossierId),
+    [setSessionDossier, entryId]
+  )
   const openSubpage = useCallback(
     (subpage: SubPage | null) => navigate({ kind: 'settings', subpage }),
     [navigate]
@@ -38,6 +42,8 @@ export default function RouteView(): React.JSX.Element {
         <ReviewEditor
           key={route.sessionId}
           sessionId={route.sessionId}
+          dossierId={route.dossierId}
+          onDossierChange={switchSessionDossier}
           focus={route.focus}
           onFocusConsumed={focusConsumed}
           onBack={closeSession}

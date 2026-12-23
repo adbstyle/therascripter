@@ -89,8 +89,9 @@ export function DossierTimeline({
   const months = useMemo(() => groupTimelineByMonth(entries), [entries])
 
   const openEntry = useCallback(
-    (sessionId: string) => navigate({ kind: 'session', sessionId }, { anchorId: sessionId }),
-    [navigate]
+    (sessionId: string) =>
+      navigate({ kind: 'session', sessionId, dossierId }, { anchorId: sessionId }),
+    [navigate, dossierId]
   )
   const retry = useCallback(
     async (sessionId: string): Promise<void> => {

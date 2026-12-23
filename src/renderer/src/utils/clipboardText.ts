@@ -18,8 +18,7 @@ const COPY_OPTIONS: TipTapTextOptions = {
  * `clipboardTextSerializer`). Node formats come from the shared walker; the
  * slice layout stays local on purpose: a selection is copied verbatim (no
  * trimming), one line per top-level paragraph. A NodeSelection slice holds a
- * bare chip (or speaker label/timestamp) and yields its token, like the HTML
- * flavor.
+ * bare chip (or timestamp) and yields its token, like the HTML flavor.
  */
 export function serializeClipboardText(slice: Slice): string {
   let text = ''

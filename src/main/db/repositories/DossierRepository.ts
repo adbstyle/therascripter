@@ -48,6 +48,8 @@ export interface DossierRecord {
   note: string
   createdAt: string
   updatedAt: string
+  /** Zufallswert für role_key (Migration 022). Bleibt intern: kein Lesen gibt ihn zurück. */
+  roleSalt: string
 }
 
 /** Spalten-Patch; Namen und Dossier-ID immer zusammen mit ihrem Norm-Wert. */
@@ -126,8 +128,8 @@ export class DossierRepository {
       .prepare(
         `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
            external_id, external_id_norm, birth_date, diagnoses, medication, note,
-           created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           created_at, updated_at, role_salt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
@@ -142,7 +144,8 @@ export class DossierRepository {
         record.medication,
         record.note,
         record.createdAt,
-        record.updatedAt
+        record.updatedAt,
+        record.roleSalt
       )
     return this.findById(record.id)!
   }

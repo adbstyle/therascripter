@@ -43,6 +43,7 @@ function RouteProbe(): React.JSX.Element {
       <span data-testid="route">
         {route.kind === 'session' ? `session:${route.sessionId}` : route.kind}
       </span>
+      <span data-testid="view">{route.kind === 'session' ? route.dossierId : ''}</span>
       <span data-testid="anchor">{anchorId ?? ''}</span>
       <button type="button" onClick={() => back()}>
         Probe zurück
@@ -253,6 +254,8 @@ describe('DossierTimeline (#205)', () => {
     })
     await user.click(await screen.findByRole('button', { name: 'Erstgespräch öffnen' }))
     expect(screen.getByTestId('route')).toHaveTextContent('session:e1')
+    // Die Sitzung öffnet aus der Sicht des Dossiers, aus dem sie kommt
+    expect(screen.getByTestId('view')).toHaveTextContent('d1')
     await user.click(screen.getByRole('button', { name: 'Probe zurück' }))
     // Der Herkunftseintrag trägt den Anker, über den useScrollRestoration die Karte findet
     expect(screen.getByTestId('anchor')).toHaveTextContent('e1')

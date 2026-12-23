@@ -4,6 +4,7 @@ import { useDossierAutosave } from '../hooks/useDossierAutosave'
 import { DossierHeader } from '../components/dossier/DossierHeader'
 import { DossierHeaderActions } from '../components/dossier/DossierHeaderActions'
 import { DossierTimeline } from '../components/dossier/DossierTimeline'
+import { DossierPeople } from '../components/dossier/DossierPeople'
 import { DossierMasterDataForm } from '../components/dossier/DossierMasterDataForm'
 import { ConsentBanner } from '../components/ConsentBanner'
 import { useRecordingState } from '../contexts/recording'
@@ -18,8 +19,9 @@ interface DossierPageProps {
 
 /**
  * Seite eines Patientendossiers (#204): Kopf mit Name und Aktionen, links der
- * Verlauf (`DossierTimeline`, ab #205), rechts die Stammdaten mit Autosave.
- * Zweispaltig, bricht bei schmalem Fenster (~800 px) untereinander um.
+ * Verlauf (`DossierTimeline`, ab #205), rechts die Stammdaten mit Autosave
+ * und darunter die Personen (#257). Zweispaltig, bricht bei schmalem Fenster
+ * (~800 px) untereinander um.
  *
  * Der Kopf zeigt den gespeicherten Stand und lädt bei `dossiers:changed`
  * nach; das Formular hält seinen eigenen Entwurf und wird davon nie
@@ -95,7 +97,10 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
       <div className="@container">
         <div className="grid grid-cols-1 items-start gap-8 @min-[48.5rem]:grid-cols-[minmax(440px,1fr)_minmax(300px,380px)]">
           <DossierTimeline dossierId={dossierId} dossierName={dossierName} />
-          {autosave && <DossierMasterDataForm autosave={autosave} />}
+          <div className="grid min-w-0 gap-5">
+            {autosave && <DossierMasterDataForm autosave={autosave} />}
+            <DossierPeople dossierId={dossierId} />
+          </div>
         </div>
       </div>
     </div>

@@ -20,6 +20,8 @@ vi.mock('../ChangeEvents', () => ({
 
 import { DossierService } from '../DossierService'
 import { SessionService } from '../SessionService'
+import { DossierPeopleRepository } from '../../db/repositories/DossierPeopleRepository'
+import { SessionSpeakerRepository } from '../../db/repositories/SessionSpeakerRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import type { Dossier } from '../../../shared/types/Dossier'
 
@@ -72,6 +74,41 @@ describe('DossierService', () => {
       })
       expect(service.get(dossier.id)).toEqual(dossier)
       expect(events.dossiers).toEqual([[]])
+    })
+
+    it('creates Klient:in 1 with the dossier', () => {
+      const dossier = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
+      expect(new DossierPeopleRepository(db).list(dossier.id)).toEqual([
+        {
+          id: expect.any(String),
+          dossierId: dossier.id,
+          role: 'Klient:in',
+          number: 1,
+          isOwner: true,
+          sessionCount: 0
+        }
+      ])
+    })
+
+    it('gives the dossier its own salt and never returns it', () => {
+      const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
+      const ben = created(service.create({ firstName: 'Ben', lastName: 'Huber' }))
+      const people = new DossierPeopleRepository(db)
+      const salt = people.roleSalt(anna.id)!
+      expect(salt).toMatch(/^[0-9a-f]{32}$/)
+      expect(people.roleSalt(ben.id)).not.toBe(salt)
+
+      const updated = service.update(anna.id, { note: 'x' })
+      const returned = [anna, service.get(anna.id), service.list(), updated]
+      expect(JSON.stringify(returned)).not.toContain(salt)
+    })
+
+    it('creates neither dossier nor person when one of them fails', () => {
+      db.exec(`CREATE TRIGGER fail_owner BEFORE INSERT ON dossier_people
+               BEGIN SELECT RAISE(ABORT, 'no owner'); END`)
+      expect(() => service.create({ firstName: 'Anna', lastName: 'Meier' })).toThrow('no owner')
+      expect(service.list()).toEqual([])
+      expect(events.dossiers).toEqual([])
     })
 
     it('stores external id and birth date; an empty id is stored as none (AK 3)', () => {
@@ -386,6 +423,43 @@ describe('DossierService', () => {
       expect(preview.exclusive).toEqual({ sessions: 0, pdfs: 0 })
       expect(preview.shared).toEqual({ sessions: 0, pdfs: 0, otherDossiers: [] })
       expect(service.deletePreview(anna.id)!.fingerprint).toBe(preview.fingerprint)
+    })
+
+    it('counts further people and sessions with an assignment to this dossier', () => {
+      const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
+      const ben = created(service.create({ firstName: 'Ben', lastName: 'Huber' }))
+      const people = new DossierPeopleRepository(db)
+      const speakers = new SessionSpeakerRepository(db)
+      const before = service.deletePreview(anna.id)!
+      expect(before.people).toEqual({ others: 0, assignedSessions: 0 })
+
+      for (const [id, role] of [
+        ['mother', 'Mutter'],
+        ['father', 'Vater']
+      ]) {
+        people.insert({ id, dossierId: anna.id, role, number: 1, createdAt: '2026-01-01' })
+      }
+      expect(service.deletePreview(anna.id)!.people).toEqual({ others: 2, assignedSessions: 0 })
+      expect(service.deletePreview(anna.id)!.fingerprint).toBe(before.fingerprint)
+
+      const ownerOf = (dossierId: string): string => people.list(dossierId)[0].id
+      const [first, second, deleting] = ['A', 'B', 'C'].map((title) => {
+        const session = sessions.createSession(title, 'audio')
+        assign(session.id, anna.id)
+        return session.id
+      })
+      assign(second, ben.id)
+      // Zwei Sprecher derselben Sitzung zählen als eine Sitzung
+      speakers.setPerson(first, anna.id, 'A', ownerOf(anna.id), 'user')
+      speakers.setPerson(first, anna.id, 'B', 'mother', 'user')
+      // Zuordnung nur im anderen Dossier zählt hier nicht
+      speakers.setPerson(second, ben.id, 'A', ownerOf(ben.id), 'user')
+      speakers.setPerson(deleting, anna.id, 'A', 'father', 'user')
+      expect(service.deletePreview(anna.id)!.people.assignedSessions).toBe(2)
+
+      db.prepare('UPDATE sessions SET deleting_at = ? WHERE id = ?').run('2026-01-02', deleting)
+      expect(service.deletePreview(anna.id)!.people).toEqual({ others: 2, assignedSessions: 1 })
+      expect(service.deletePreview(ben.id)!.people).toEqual({ others: 0, assignedSessions: 1 })
     })
 
     it('is blocked by an exclusive running recording, not by a shared one', () => {

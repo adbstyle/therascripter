@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { clipboardNodeText } from '../utils/clipboardText'
 import { chipClipboardPlugin } from './chipClipboard'
+import { speakerNamesPlugin } from './speakerClipboard'
 import { viewModeClipboardPlugin } from './viewModeClipboard'
 
 /**
@@ -55,6 +56,9 @@ export const SpeakerLabelNode = Node.create({
   group: 'inline',
   inline: true,
   atom: true,
+  // A click on the name opens the choice of people (#257). It must not also
+  // select the node: the next key would delete the speaker.
+  selectable: false,
 
   addAttributes() {
     return {
@@ -73,6 +77,10 @@ export const SpeakerLabelNode = Node.create({
       mergeAttributes({ 'data-type': 'speakerLabel' }, HTMLAttributes),
       clipboardNodeText(node)
     ]
+  },
+
+  addProseMirrorPlugins() {
+    return [speakerNamesPlugin()]
   }
 })
 

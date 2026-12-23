@@ -60,6 +60,14 @@ function sharedClause(
   )} ${verb}`
 }
 
+/** «2 weitere Personen und die Zuordnung der Sprecher in 3 Sitzungen», leer ohne beides. */
+function describePeople({ others, assignedSessions }: DossierDeletePreview['people']): string {
+  const persons = others > 0 ? pluralize(others, 'weitere Person', 'weitere Personen') : ''
+  if (assignedSessions === 0) return persons
+  const assignments = `Zuordnung der Sprecher in ${pluralize(assignedSessions, 'Sitzung', 'Sitzungen')}`
+  return persons ? `${persons} und die ${assignments}` : assignments
+}
+
 /**
  * Was der Dialog nach aktuellem Stand nennt (#204 AK 17, #207 AK 1): was
  * gelöscht wird und was in anderen Dossiers erhalten bleibt — mit Zahlen.
@@ -90,6 +98,8 @@ export function summarizeDeletion(
   // (gleicher Wortlaut wie im Löschdialog einer Sitzung, sessionDeletionDetails)
   if (preview.search.exclusiveSearchable > 0) deleted.push('Für die Suche aufbereitete Texte')
   deleted.push('Stammdaten, Diagnosen, Medikation und Notiz')
+  const people = describePeople(preview.people)
+  if (people) deleted.push(people)
   if (preview.search.recentQueries > 0) {
     deleted.push(
       `${pluralize(

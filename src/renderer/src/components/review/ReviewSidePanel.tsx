@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { X } from 'lucide-react'
 import { AnonymizationPanel } from '../editor/AnonymizationPanel'
 import { SecondaryTabs } from '../editor/SecondaryTabs'
@@ -7,7 +7,7 @@ import { ProvenancePanel } from './ProvenancePanel'
 import type { AnonymizationOverviewData } from '../../hooks/useAnonymizationOverview'
 import type { AudioStats, PlaceholderType, ProcessedModelsSnapshot } from '../../../../shared/types'
 
-type TabId = 'anonymization' | 'provenance'
+type TabId = 'anonymization' | 'speakers' | 'provenance'
 
 interface ReviewSidePanelProps {
   isOpen: boolean
@@ -17,6 +17,8 @@ interface ReviewSidePanelProps {
   onRevert: (entityId: string) => void
   onChangeType: (entityId: string, newType: PlaceholderType) => void
   onAddToBlocklist: (entityId: string, original: string, type: PlaceholderType) => void
+  /** Inhalt des Tabs «Sprecher» (#257); ohne Sprecher im Transkript fehlt der Tab. */
+  speakers?: ReactNode
   provenance: ProcessedModelsSnapshot | null
   reviewAt: string | null
   audioStats: AudioStats | null
@@ -39,6 +41,7 @@ export function ReviewSidePanel({
   onRevert,
   onChangeType,
   onAddToBlocklist,
+  speakers,
   provenance,
   reviewAt,
   audioStats,
@@ -46,7 +49,8 @@ export function ReviewSidePanel({
   onClose,
   panelRef
 }: ReviewSidePanelProps): React.JSX.Element {
-  const [activeTab, setActiveTab] = useState<TabId>('anonymization')
+  const [chosenTab, setActiveTab] = useState<TabId>('anonymization')
+  const activeTab = chosenTab === 'speakers' && !speakers ? 'anonymization' : chosenTab
 
   const tabs = [
     {
@@ -54,6 +58,8 @@ export function ReviewSidePanel({
       label: 'Pseudonymisierungen',
       badge: anonymization.totalChips
     },
+    // An zweiter Stelle: alle drei Tabs sind breiter als das Panel, der letzte ragt hinaus
+    ...(speakers ? [{ id: 'speakers' as const, label: 'Sprecher' }] : []),
     { id: 'provenance' as const, label: 'Verarbeitung' }
   ]
 
@@ -118,6 +124,19 @@ export function ReviewSidePanel({
             onAddToBlocklist={onAddToBlocklist}
           />
         </div>
+        {speakers && (
+          <div
+            role="tabpanel"
+            id={`${ID_PREFIX}-panel-speakers`}
+            aria-labelledby={`${ID_PREFIX}-tab-speakers`}
+            tabIndex={0}
+            hidden={activeTab !== 'speakers'}
+            className="min-h-0 flex-1 overflow-y-auto"
+          >
+            {/* Liest das ganze Dokument für die Zitate: nur, wenn sichtbar */}
+            {activeTab === 'speakers' && speakers}
+          </div>
+        )}
         <div
           role="tabpanel"
           id={`${ID_PREFIX}-panel-provenance`}

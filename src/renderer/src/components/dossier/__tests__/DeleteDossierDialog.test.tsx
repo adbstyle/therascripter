@@ -227,6 +227,30 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     ])
   })
 
+  it.each([
+    [
+      { others: 2, assignedSessions: 3 },
+      '2 weitere Personen und die Zuordnung der Sprecher in 3 Sitzungen'
+    ],
+    [
+      { others: 1, assignedSessions: 1 },
+      '1 weitere Person und die Zuordnung der Sprecher in 1 Sitzung'
+    ],
+    [{ others: 1, assignedSessions: 0 }, '1 weitere Person'],
+    [{ others: 0, assignedSessions: 2 }, 'Zuordnung der Sprecher in 2 Sitzungen'],
+    [{ others: 0, assignedSessions: 0 }, null]
+  ])('nennt Personen und Zuordnungen, soweit es sie gibt: %o', async (people, line) => {
+    setup({ deletePreview: vi.fn().mockResolvedValue(makeDeletePreview({ people })) })
+    const dialog = await confirmDialog()
+    const items = within(dialog)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
+    expect(items).toEqual([
+      'Stammdaten, Diagnosen, Medikation und Notiz',
+      ...(line === null ? [] : [line])
+    ])
+  })
+
   it('erwähnt keine Suchdaten, wenn nichts davon besteht', async () => {
     setup({
       deletePreview: vi

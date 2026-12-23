@@ -5,6 +5,8 @@ import type {
   SearchHit,
   SearchQueryResult
 } from '../../../../shared/types/Search'
+import type { SpeakerNames } from '../../../../shared/types/Speakers'
+import { resolveSpeakerName, speakerKeyFromLabel } from '../../../../shared/utils/speakerNames'
 import type { SessionFocus } from '../../navigation/routes'
 
 /**
@@ -63,11 +65,16 @@ export function optionId(listId: string, index: number): string {
   return `${listId}-option-${index}`
 }
 
-/** Stelle des Treffers links: Titel, Zusammenfassung, Sprecher · Zeit; PDFs ohne Seite. */
-export function hitLabel(hit: SearchHit, type: 'audio' | 'pdf'): string {
+/**
+ * Stelle des Treffers links: Titel, Zusammenfassung, Sprecher · Zeit; PDFs ohne Seite.
+ * Der Treffer kennt nur das gespeicherte Label («Person B»), `names` den aktuellen Namen.
+ */
+export function hitLabel(hit: SearchHit, type: 'audio' | 'pdf', names?: SpeakerNames): string {
   if (hit.field === 'title') return 'Titel'
   if (hit.field === 'summary') return 'Zusammenfassung'
-  const parts = [hit.label.speaker, hit.label.timestamp].filter(Boolean)
+  const label = hit.label.speaker
+  const speaker = label && resolveSpeakerName(speakerKeyFromLabel(label), label, names)
+  const parts = [speaker, hit.label.timestamp].filter(Boolean)
   if (parts.length > 0) return parts.join(' · ')
   return type === 'pdf' ? 'Textstelle' : 'Transkript'
 }

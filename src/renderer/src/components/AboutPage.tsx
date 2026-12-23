@@ -154,7 +154,8 @@ export default function AboutPage(): React.JSX.Element {
             Kopiert wird immer die gewählte Ansicht. In «Pseudonymisiert» erscheinen
             pseudonymisierte Angaben als Platzhalter wie [PERSON 1]; was die Pseudonymisierung nicht
             erfasst hat, etwa übersehene oder selbst getippte Namen, bleibt stehen. In «Klartext»
-            stehen an Stelle der Platzhalter die Originale.
+            stehen an Stelle der Platzhalter die Originale. Beide Ansichten enthalten die Rollen
+            zugeordneter Sprecher, auch selbst eingegebene.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Kopierter Text verlässt Therascript über die Zwischenablage Ihres Macs. Andere Apps
@@ -162,8 +163,10 @@ export default function AboutPage(): React.JSX.Element {
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             «Als Datei kopieren» legt eine Sitzung oder ein Patientendossier als Markdown-Datei in
-            die Zwischenablage. Für sie gilt dasselbe. Therascript behält nur die zuletzt kopierte
-            Datei im Ordner ~/.therascript/export.
+            die Zwischenablage. Für sie gilt dasselbe. Von den Angaben eines Patientendossiers
+            enthält sie in «Pseudonymisiert» nur Diagnosen und Medikation, dazu die Rollen
+            zugeordneter Sprecher, auch selbst eingegebene. Therascript behält nur die zuletzt
+            kopierte Datei im Ordner ~/.therascript/export.
           </p>
         </div>
 
@@ -190,11 +193,12 @@ export default function AboutPage(): React.JSX.Element {
             entfernen.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
-            Patientendossiers mit Stammdaten, Diagnosen, Medikation und Notiz bleiben lokal
-            gespeichert, bis Sie sie löschen oder TheraScript vollständig entfernen. TheraScript nur
-            in den Papierkorb zu legen, löscht sie nicht. Löschen Sie ein Patientendossier, löscht
-            TheraScript die Sitzungen und PDF-Dokumente mit, die nur ihm zugeordnet sind; was auch
-            einem anderen Dossier zugeordnet ist, bleibt erhalten.
+            Patientendossiers mit Stammdaten, Diagnosen, Medikation, Notiz, der Zuordnung der
+            Sprecher sowie Personen mit ihrer Rolle bleiben lokal gespeichert, bis Sie sie löschen
+            oder TheraScript vollständig entfernen. TheraScript nur in den Papierkorb zu legen,
+            löscht sie nicht. Löschen Sie ein Patientendossier, löscht TheraScript die Sitzungen und
+            PDF-Dokumente mit, die nur ihm zugeordnet sind; was auch einem anderen Dossier
+            zugeordnet ist, bleibt erhalten.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Inhalte mit Aufbewahrungspflicht gehören weiterhin in Ihre rechtlich führende
@@ -225,7 +229,7 @@ export default function AboutPage(): React.JSX.Element {
           details={[
             'ML-Modelle (mehrere GB)',
             'Alle Transkriptionen und Audiodateien',
-            'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen)',
+            'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
             'Suchindex und letzte Suchanfragen',
             'Sperrliste',
             'Einstellungen'

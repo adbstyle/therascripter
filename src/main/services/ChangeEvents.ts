@@ -1,5 +1,6 @@
 import { BrowserWindow } from 'electron'
 import { MAX_CHANGED_IDS } from '../../shared/validation/change-event-schemas'
+import type { ExportSources } from './MarkdownExport'
 
 /**
  * Änderungs-Events an den Renderer (Epic #192): `sessions:changed` und
@@ -71,21 +72,25 @@ function enqueue(channel: Channel, deletedIds: readonly string[]): void {
 export function notifySessionsChanged(deletedIds: readonly string[] = []): void {
   // Synchron vor dem gebündelten Event: was gelöschte Sitzungen im Speicher
   // hält (Vektoren der Suche), lässt sie sofort los (#209 PC 1)
-  informListeners(deletionListeners, deletedIds)
+  if (deletedIds.length > 0) informListeners(deletionListeners, deletedIds)
   enqueue('sessions:changed', deletedIds)
 }
 
 type DeletionListener = (deletedIds: readonly string[]) => void
 const deletionListeners = new Set<DeletionListener>()
 const dossierDeletionListeners = new Set<DeletionListener>()
+type OutdatedListener = (kind: keyof ExportSources, ids: readonly string[]) => void
+const outdatedListeners = new Set<OutdatedListener>()
 
-function informListeners(listeners: Set<DeletionListener>, deletedIds: readonly string[]): void {
-  if (deletedIds.length === 0) return
+function informListeners<A extends unknown[]>(
+  listeners: Set<(...args: A) => void>,
+  ...args: A
+): void {
   for (const listener of listeners) {
     try {
-      listener(deletedIds)
+      listener(...args)
     } catch (error) {
-      console.error('[ChangeEvents] Beobachter gelöschter Einträge fehlgeschlagen:', error)
+      console.error('[ChangeEvents] Beobachter fehlgeschlagen:', error)
     }
   }
 }
@@ -105,9 +110,24 @@ export function onDossiersDeleted(listener: DeletionListener): () => void {
   return () => dossierDeletionListeners.delete(listener)
 }
 
+/**
+ * Main-seitig, synchron: aus Sitzungen bzw. Patientendossiers wurde etwas
+ * entfernt oder ersetzt, das in der kopierten Datei stehen kann (Rolle oder
+ * Zuordnung eines Sprechers, Dossier einer Sitzung, #257).
+ */
+export function onExportOutdated(listener: OutdatedListener): () => void {
+  outdatedListeners.add(listener)
+  return () => outdatedListeners.delete(listener)
+}
+
+/** Nicht für reine Ergänzungen: sie machen die kopierte Datei nicht falsch. */
+export function notifyExportOutdated(kind: keyof ExportSources, ids: readonly string[]): void {
+  informListeners(outdatedListeners, kind, ids)
+}
+
 /** Patientendossiers haben sich geändert; `deletedIds` nennt gelöschte. */
 export function notifyDossiersChanged(deletedIds: readonly string[] = []): void {
-  informListeners(dossierDeletionListeners, deletedIds)
+  if (deletedIds.length > 0) informListeners(dossierDeletionListeners, deletedIds)
   enqueue('dossiers:changed', deletedIds)
 }
 

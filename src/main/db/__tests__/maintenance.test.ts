@@ -11,7 +11,7 @@ vi.mock('electron', () => ({
 
 import { initDatabase, closeDatabase, getDatabase } from '../connection'
 import { migrations } from '../migrations'
-import { SECURE_DELETE_VACUUM, walCheckpointTruncate } from '../maintenance'
+import { runStartupMaintenance, SECURE_DELETE_VACUUM, walCheckpointTruncate } from '../maintenance'
 
 const MARKER = 'ZQX-Bestand-Klarname-4417'
 
@@ -103,6 +103,74 @@ describe('startup maintenance (Issue #202)', () => {
       .prepare('SELECT done_at FROM app_maintenance WHERE task = ?')
       .get(SECURE_DELETE_VACUUM) as { done_at: string }
     expect(after.done_at).toBe(doneAt)
+  })
+
+  describe('dossiers created by an older app version after migration 022', () => {
+    const insertOld = (id: string): void => {
+      getDatabase()
+        .prepare(
+          `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
+             diagnoses, medication, note, created_at, updated_at)
+           VALUES (?, 'Anna', 'Meier', 'anna', 'meier', '', '', '', '2026-12-01', '2026-12-01')`
+        )
+        .run(id)
+    }
+    const restart = (): void => {
+      closeDatabase()
+      initDatabase(dbPath)
+    }
+    const state = (): unknown[] => [
+      getDatabase().prepare('SELECT * FROM dossier_people ORDER BY dossier_id').all(),
+      getDatabase().prepare('SELECT id, role_salt FROM dossiers ORDER BY id').all()
+    ]
+
+    it('get Klient:in 1 and a salt at the next start, once', () => {
+      initDatabase(dbPath)
+      insertOld('d1')
+      insertOld('d2')
+      restart()
+
+      const [people, dossiers] = state()
+      expect(people).toEqual(
+        ['d1', 'd2'].map((id) =>
+          expect.objectContaining({
+            dossier_id: id,
+            role: 'Klient:in',
+            number: 1,
+            is_owner: 1,
+            created_at: '2026-12-01'
+          })
+        )
+      )
+      const salts = (dossiers as { role_salt: string }[]).map((d) => d.role_salt)
+      for (const salt of salts) expect(salt).toMatch(/^[0-9a-f]{32}$/)
+      expect(new Set(salts).size).toBe(2)
+
+      restart()
+      expect(state()).toEqual([people, dossiers])
+      const db = getDatabase()
+      const before = db.prepare('SELECT total_changes()').pluck().get()
+      runStartupMaintenance(db)
+      expect(db.prepare('SELECT total_changes()').pluck().get()).toBe(before)
+    })
+
+    it('do not stop the start when another person already is Klient:in 1', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      initDatabase(dbPath)
+      insertOld('d1')
+      insertOld('d2')
+      getDatabase()
+        .prepare(
+          `INSERT INTO dossier_people (id, dossier_id, role, number, created_at)
+           VALUES ('p1', 'd1', 'Klient:in', 1, 'x')`
+        )
+        .run()
+      restart()
+      expect(error).not.toHaveBeenCalled()
+      expect(
+        getDatabase().prepare('SELECT dossier_id FROM dossier_people WHERE is_owner = 1').all()
+      ).toEqual([{ dossier_id: 'd2' }])
+    })
   })
 
   it('checkpoints the WAL at every start (closes «crash between commit and checkpoint»)', () => {

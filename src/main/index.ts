@@ -79,6 +79,7 @@ import {
   registerDossierExportHandler,
   registerDossierHandlers
 } from './ipc/dossier-handlers'
+import { registerSpeakerHandlers } from './ipc/speaker-handlers'
 import { registerSearchHandlers } from './ipc/search-handlers'
 import { registerRecentHandlers } from './ipc/recent-handlers'
 import {
@@ -402,6 +403,7 @@ app.whenReady().then(() => {
   registerDossierHandlers()
   registerDossierAssignmentHandlers()
   registerDossierExportHandler()
+  registerSpeakerHandlers()
   registerSearchHandlers({
     get: getSearchAvailability,
     open: openSearch,

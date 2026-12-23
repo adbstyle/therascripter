@@ -19,6 +19,7 @@ import appMaintenance from './018-app-maintenance.sql?raw'
 import placeholderSnapshots from './019-placeholder-snapshots.sql?raw'
 import patientDossiers from './020-patient-dossiers.sql?raw'
 import searchIndex from './021-search-index.sql?raw'
+import dossierPeople from './022-dossier-people.sql?raw'
 
 // REGEL für Table-Rebuild-Migrationen (CREATE new → DROP old → RENAME):
 // Der Migration-Runner läuft mit PRAGMA foreign_keys = ON. Ein
@@ -44,6 +45,11 @@ import searchIndex from './021-search-index.sql?raw'
 // sessions mit eingeschalteten Fremdschlüsseln — auch mit defer_foreign_keys —
 // löscht also auch ALLE Zuordnungen und «Zuletzt»-Einträge. Belegt durch den
 // Migrationstest 020-patient-dossiers.test.ts.
+//
+// Seit Migration 022 (Personen im Patientendossier) gilt dasselbe für
+// session_therapists (hängt an sessions), session_speakers (hängt über
+// session_dossiers an sessions und dossiers) sowie dossier_people,
+// person_role_numbers und dossier_role_counters (hängen an dossiers).
 
 export interface Migration {
   version: number
@@ -71,5 +77,6 @@ export const migrations: Migration[] = [
   { version: 18, sql: appMaintenance },
   { version: 19, sql: placeholderSnapshots },
   { version: 20, sql: patientDossiers },
-  { version: 21, sql: searchIndex }
+  { version: 21, sql: searchIndex },
+  { version: 22, sql: dossierPeople }
 ]

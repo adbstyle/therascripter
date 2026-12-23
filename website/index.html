@@ -423,10 +423,11 @@
             <h3>Ein Patientendossier pro Person</h3>
             <p>
               Für jede Patientin und jeden Patienten legen Sie ein Patientendossier an: mit Name,
-              Dossier-ID, Geburtsdatum, Diagnosen, Medikation und einer freien Notiz. Sitzungen und
-              PDF-Dokumente ordnen Sie zu – auch mehreren Dossiers – und sehen sie im Dossier als
-              Zeitleiste, nach Monaten gegliedert. Aufnahmen und PDF-Importe starten Sie direkt im
-              Dossier. Änderungen werden laufend gespeichert und bleiben lokal auf Ihrem Mac.
+              Dossier-ID, Geburtsdatum, Diagnosen, Medikation und einer freien Notiz. Dazu kommen
+              die Zuordnung der Sprecher sowie Personen mit ihrer Rolle. Sitzungen und PDF-Dokumente
+              ordnen Sie zu – auch mehreren Dossiers – und sehen sie im Dossier als Zeitleiste, nach
+              Monaten gegliedert. Aufnahmen und PDF-Importe starten Sie direkt im Dossier.
+              Änderungen werden laufend gespeichert und bleiben lokal auf Ihrem Mac.
             </p>
           </div>
           <div class="feature-image">
@@ -651,12 +652,13 @@
             <h3>Patientendossiers</h3>
             <p>
               Für jede Patientin und jeden Patienten legen Sie ein Patientendossier an: Name,
-              Dossier-ID, Geburtsdatum, Diagnosen, Medikation und eine freie Notiz. Diese Angaben
-              speichert TheraScript ausschliesslich lokal auf Ihrem Mac und bewahrt sie auf, bis
-              Sie das Patientendossier löschen oder TheraScript mit «TheraScript vollständig
-              entfernen» von Ihrem Mac entfernen. Die App nur in den Papierkorb zu legen, löscht sie nicht.
-              Löschen Sie ein Patientendossier, löscht TheraScript die Sitzungen und PDF-Dokumente
-              mit, die nur ihm zugeordnet sind; was auch einem anderen Dossier zugeordnet ist, bleibt
+              Dossier-ID, Geburtsdatum, Diagnosen, Medikation und eine freie Notiz, dazu die
+              Zuordnung der Sprecher sowie Personen mit ihrer Rolle. Diese Angaben speichert
+              TheraScript ausschliesslich lokal auf Ihrem Mac und bewahrt sie auf, bis Sie das
+              Patientendossier löschen oder TheraScript mit «TheraScript vollständig entfernen» von
+              Ihrem Mac entfernen. Die App nur in den Papierkorb zu legen, löscht sie nicht. Löschen
+              Sie ein Patientendossier, löscht TheraScript die Sitzungen und PDF-Dokumente mit, die
+              nur ihm zugeordnet sind; was auch einem anderen Dossier zugeordnet ist, bleibt
               erhalten.
             </p>
           </article>
@@ -708,12 +710,13 @@
           <summary>Wo werden meine Daten gespeichert?</summary>
           <p>
             Sämtliche Audio-, Transkript- und PDF-Daten sowie Ihre Patientendossiers mit Stammdaten,
-            Diagnosen, Medikation und Notiz werden ausschliesslich lokal auf Ihrem Mac gespeichert
-            (Standardpfad: <code>~/.therascript/</code>). Patientendossiers bleiben erhalten, bis
-            Sie sie löschen oder TheraScript in den Einstellungen unter «Über» vollständig
-            entfernen; die App nur in den Papierkorb zu legen, löscht sie nicht. Auch der Suchindex
-            (bis ~0.7 GB bei 2'000 Sitzungen) liegt nur auf Ihrem Mac und wird mit der Sitzung
-            gelöscht. TheraScript übermittelt keine Inhalte aus Ihren Sitzungen – sie verlassen Ihren Mac nur, wenn Sie
+            Diagnosen, Medikation, Notiz, der Zuordnung der Sprecher sowie Personen mit ihrer Rolle
+            werden ausschliesslich lokal auf Ihrem Mac gespeichert (Standardpfad:
+            <code>~/.therascript/</code>). Patientendossiers bleiben erhalten, bis Sie sie löschen
+            oder TheraScript in den Einstellungen unter «Über» vollständig entfernen; die App nur in
+            den Papierkorb zu legen, löscht sie nicht. Auch der Suchindex (bis ~0.7 GB bei 2'000
+            Sitzungen) liegt nur auf Ihrem Mac und wird mit der Sitzung gelöscht. TheraScript
+            übermittelt keine Inhalte aus Ihren Sitzungen – sie verlassen Ihren Mac nur, wenn Sie
             sie selbst kopieren.
           </p>
         </details>
@@ -778,12 +781,12 @@
           <summary>Was gelangt beim Kopieren in die Zwischenablage?</summary>
           <p>
             Immer die Ansicht, die Sie oben rechts gewählt haben – gleich ob Sie den Kopieren-Knopf,
-            ⌘ C oder ⌘ X verwenden, Text herausziehen oder aus Titel und Zusammenfassung kopieren. In
-            der Ansicht «Pseudonymisiert» erscheinen pseudonymisierte Angaben als Platzhalter wie
+            ⌘ C oder ⌘ X verwenden, Text herausziehen oder aus Titel und Zusammenfassung kopieren.
+            In der Ansicht «Pseudonymisiert» erscheinen pseudonymisierte Angaben als Platzhalter wie
             [PERSON 1], etwa für ein Cloud-Sprachmodell; was die Pseudonymisierung nicht erfasst hat
             – übersehene oder selbst getippte Namen –, bleibt auch dort stehen. In der Ansicht
-            «Klartext» stehen an Stelle der Platzhalter die Originale, etwa für Ihre
-            Praxissoftware.
+            «Klartext» stehen an Stelle der Platzhalter die Originale, etwa für Ihre Praxissoftware.
+            Beide Ansichten enthalten die Rollen zugeordneter Sprecher, auch selbst eingegebene.
           </p>
           <p>
             Kopierter Text verlässt TheraScript über die Zwischenablage Ihres Macs. Dort können ihn
@@ -794,7 +797,8 @@
             Dasselbe gilt für «Als Datei kopieren»: Der Knopf legt eine Sitzung oder ein ganzes
             Patientendossier in der gewählten Ansicht als Markdown-Datei in die Zwischenablage. Von
             den Stammdaten eines Patientendossiers enthält die Datei in der Ansicht
-            «Pseudonymisiert» nur Diagnosen und Medikation. TheraScript behält nur die zuletzt kopierte Datei.
+            «Pseudonymisiert» nur Diagnosen und Medikation, dazu die Rollen zugeordneter Sprecher,
+            auch selbst eingegebene. TheraScript behält nur die zuletzt kopierte Datei.
           </p>
         </details>
 

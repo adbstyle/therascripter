@@ -187,6 +187,17 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       exportMarkdownFile: vi.fn().mockResolvedValue(undefined),
       onChanged: on('dossiers.onChanged')
     },
+    speakers: {
+      people: vi.fn().mockResolvedValue([]),
+      customRoles: vi.fn().mockResolvedValue([]),
+      addPerson: vi.fn(),
+      changeRole: vi.fn(),
+      removePerson: vi.fn().mockResolvedValue({ ok: true }),
+      view: vi.fn().mockResolvedValue({ dossierId: null, dossierCount: 0, speakers: {} }),
+      names: vi.fn().mockResolvedValue({}),
+      assign: vi.fn(),
+      swap: vi.fn()
+    },
     search: {
       open: vi.fn().mockResolvedValue({ model: { status: 'ready' }, semantic: 'ready' }),
       retryModel: vi.fn().mockResolvedValue({ model: { status: 'ready' }, semantic: 'ready' }),

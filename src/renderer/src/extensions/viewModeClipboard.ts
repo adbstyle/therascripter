@@ -1,9 +1,10 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
+import { Slice, type Node as PMNode } from '@tiptap/pm/model'
 import { formatPlaceholderToken } from '../../../shared/utils/formatPlaceholderToken'
 import type { TipTapPlaceholderChipAttrs } from '../../../shared/types/TipTapDocument'
 import type { ViewMode } from '../../../shared/types/ViewMode'
 import { getViewMode } from '../viewMode/viewModeStore'
+import { mapNodes } from './mapNodes'
 
 const CHIP = 'placeholderChip'
 
@@ -15,17 +16,6 @@ export function plainChipText(chip: PMNode): string {
     : formatPlaceholderToken(attrs)
 }
 
-function plainFragment(fragment: Fragment): Fragment {
-  const nodes: PMNode[] = []
-  fragment.forEach((node) => {
-    if (node.type.name === CHIP) nodes.push(node.type.schema.text(plainChipText(node), node.marks))
-    else if (node.isLeaf) nodes.push(node)
-    else nodes.push(node.copy(plainFragment(node.content)))
-  })
-  // fromArray joins adjacent text nodes, so a chip becomes part of the sentence
-  return Fragment.fromArray(nodes)
-}
-
 /**
  * The slice with every chip replaced by ordinary text — the Klartext form of
  * a copy. Both clipboard flavors are serialized from it, so the HTML carries
@@ -33,7 +23,11 @@ function plainFragment(fragment: Fragment): Fragment {
  * Scope 7): pasted Klartext is ordinary text.
  */
 export function plainTextSlice(slice: Slice): Slice {
-  return new Slice(plainFragment(slice.content), slice.openStart, slice.openEnd)
+  // mapNodes joins adjacent text nodes, so a chip becomes part of the sentence
+  const content = mapNodes(slice.content, CHIP, (chip) =>
+    chip.type.schema.text(plainChipText(chip), chip.marks)
+  )
+  return new Slice(content, slice.openStart, slice.openEnd)
 }
 
 /**

@@ -21,6 +21,7 @@ All incoming IPC arguments are typed as `unknown` and parsed through Zod schemas
 | settings | `src/shared/validation/settings-schemas.ts` |
 | system | `src/shared/validation/system-schemas.ts` |
 | dossier | `src/shared/validation/dossier-schemas.ts` |
+| speakers | `src/shared/validation/speaker-schemas.ts` |
 | model-update, app-update | `src/shared/validation/model-update-schemas.ts` |
 | model-download | _(no input schemas — all channels are parameterless)_ |
 
@@ -48,6 +49,7 @@ The `api` object contains the following namespaces:
 | `api.modelDownload` | `status()`, `checkDiskSpace()`, `start()`, `onStatus(cb)` |
 | `api.appUpdate` | `getState()`, `check()`, `download()`, `cancelDownload()`, `install()`, `setAutoUpdate(enabled)`, `openInstallGuide()`, `onState(cb)` |
 | `api.dossiers` | `list()`, `get(dossierId)`, `create(input)`, `update(dossierId, patch)`, `deletePreview(dossierId)`, `delete(dossierId, fingerprint)`, `timeline(dossierId)`, `listForSession(sessionId)`, `assign(sessionId, dossierId)`, `unassign(sessionId, dossierId)`, `onChanged(cb)` — preload in `src/preload/api/dossiers.ts` |
+| `api.speakers` | `people(dossierId)`, `customRoles()`, `addPerson(dossierId, role)`, `changeRole(personId, role)`, `removePerson(personId)`, `view(sessionId, dossierId?)`, `names(sessionIds, dossierId?)`, `assign(input)`, `swap(sessionId, dossierId, speakerKeys)` — #257, preload in `src/preload/api/speakers.ts` |
 | `api.search` | `query(input)`, `semantic(input)`, `recentList()`, `recentRemember(query)`, `recentClear()` — preload in `src/preload/api/search.ts` |
 | `api.recent` | `list()`, `touch(target)`, `onChanged(cb)` — «Zuletzt geöffnet» (#213), preload in `src/preload/api/recent.ts` |
 
@@ -76,7 +78,7 @@ Source: `src/main/ipc/session-handlers.ts`
 
 | Channel | Payload | Description |
 |---|---|---|
-| `sessions:changed` | `SessionsChangedSchema` — `{ deletedIds: string[] (max. 1000) }` | A session was created, or its status, title or summary changed, or it was deleted (`deletedIds`). Sent by `ChangeEvents.notifySessionsChanged` (`src/main/services/ChangeEvents.ts`), bundled per `setImmediate` so one tick yields one event; larger deletions are split. Lists reload via `useLiveQuery`; the navigation history removes deleted sessions (#213 PC 3). Path-only updates (pipeline intermediates) do not fire it. |
+| `sessions:changed` | `SessionsChangedSchema` — `{ deletedIds: string[] (max. 1000) }` | A session was created, or its status, title or summary changed, or it was deleted (`deletedIds`); also after a change of assigned dossiers, document date, people or speakers. Sent by `ChangeEvents.notifySessionsChanged` (`src/main/services/ChangeEvents.ts`), bundled per `setImmediate` so one tick yields one event; larger deletions are split. Lists reload via `useLiveQuery`; the navigation history removes deleted sessions (#213 PC 3). Path-only updates (pipeline intermediates) do not fire it. |
 
 ### Navigation (Epic #192)
 
@@ -167,7 +169,7 @@ Source: `src/main/ipc/dossier-handlers.ts`, service `src/main/services/DossierSe
 | `dossier:get` | invoke | `DossierIdInputSchema` — `{ dossierId }` | `Dossier \| null` | All fields of one dossier |
 | `dossier:create` | invoke | `DossierCreateSchema` — `{ firstName, lastName, externalId?: string \| null, birthDate?: IsoDate \| null, confirmDuplicate?: boolean }` | `CreateDossierResult` | `{ok:true, dossier}` · `{ok:false, reason:'external-id-taken', ownerName}` (owner as «Nachname, Vorname») · `{ok:false, reason:'duplicate-name', duplicates: DossierRef[]}` until called again with `confirmDuplicate: true` |
 | `dossier:update` | invoke | `DossierUpdateSchema` — `{ dossierId, patch }`, patch = at least one of `firstName, lastName, externalId (string \| null), birthDate (IsoDate \| null), diagnoses, medication, note` | `UpdateDossierResult` | Autosave per field. `{ok:true, dossier, duplicates}` — a duplicate name is saved and only reported · `{ok:false, reason:'external-id-taken', ownerName}` (nothing saved) · `{ok:false, reason:'not-found'}` |
-| `dossier:deletePreview` | invoke | `DossierIdInputSchema` | `DossierDeletePreview \| null` | `{dossierId, displayName, exclusive:{sessions, pdfs}, shared:{sessions, pdfs, otherDossiers}, search:{exclusiveSearchable, recentQueries}, blockedByRecording, fingerprint}` — `search` names the search data the dialog lists (#207) |
+| `dossier:deletePreview` | invoke | `DossierIdInputSchema` | `DossierDeletePreview \| null` | `{dossierId, displayName, exclusive:{sessions, pdfs}, shared:{sessions, pdfs, otherDossiers}, search:{exclusiveSearchable, recentQueries}, people:{others, assignedSessions}, blockedByRecording, fingerprint}` — `search` names the search data the dialog lists (#207), `people` the people besides Klient:in 1 and the sessions with speakers assigned to people of this dossier (#257) |
 | `dossier:timeline` | invoke | `DossierIdInputSchema` | `TimelineEntry[]` | Timeline (#205): list projection + `dossiers` + `sortDay` (`YYYY-MM-DD`, local day: session = recording, PDF = document date or import day). Order: `sortDay` DESC, sessions before PDFs, `created_at` DESC, `id` DESC. Sessions being deleted are left out |
 | `dossier:listForSession` | invoke | `SessionIdInputSchema` — `{ sessionId }` | `DossierRef[]` | Dossiers of one session, alphabetical (editor header) |
 | `dossier:assign` / `dossier:unassign` | invoke | `DossierAssignmentSchema` — `{ sessionId, dossierId }` | `{ok:true} \| {ok:false, reason:'not-found'}` | No status check (assign also while recording/processing/after an error); assign is idempotent; unassign is followed by a WAL checkpoint. Both send `sessions:changed` and `dossiers:changed` when something changed |
@@ -178,10 +180,26 @@ Source: `src/main/ipc/dossier-handlers.ts`, service `src/main/services/DossierSe
 
 | Channel | Payload | Description |
 |---|---|---|
-| `dossiers:changed` | `{ deletedIds: string[] }` (≤ 1000, parsed with `DossiersChangedSchema` in the preload) | After create, after an update of name, dossier ID or birth date (not for free text — it is shown nowhere else), after a deletion with the deleted ID, after assigning/unassigning and after setting a document date (#205) |
+| `dossiers:changed` | `{ deletedIds: string[] }` (≤ 1000, parsed with `DossiersChangedSchema` in the preload) | After create, after an update of name, dossier ID or birth date (not for free text — it is shown nowhere else), after a deletion with the deleted ID, after assigning/unassigning and after setting a document date (#205), after a change of people or speakers (#257) |
 | `sessions:changed` | `{ deletedIds: string[] }` | Also sent by the dossier deletion with the IDs of the sessions it deleted (via `DossierService`; `SessionService.finishDeletion` itself does not notify, so nothing is sent twice). All other triggers: see «Session Handlers» |
 
 Both events go through `src/main/services/ChangeEvents.ts` (`notifyDossiersChanged`, `notifySessionsChanged`): bundled with `setImmediate`, so one tick yields at most one event per channel with the union of deleted IDs; more than 1000 IDs are split. Without a window nothing is sent. Limit and schemas: `src/shared/validation/change-event-schemas.ts`. The renderer removes deleted dossiers from its page history (current page → `dossiers` overview).
+
+### Speaker Handlers (#257)
+
+Source: `src/main/ipc/speaker-handlers.ts`, services `src/main/services/DossierPeopleService.ts` and `SessionSpeakerService.ts`, types `src/shared/types/Speakers.ts` and `src/shared/types/ipc/SpeakerApi.ts`. Inputs are validated with `validateIpc` (all objects `.strict()`), results are typed unions. A person ID is a string of 1–64 characters, not necessarily a UUID (migration 022). Every actual change sends `sessions:changed` and `dossiers:changed`.
+
+| Channel | Direction | Input | Return Type | Description |
+|---|---|---|---|---|
+| `speakers:people` | invoke | `DossierIdInputSchema` | `DossierPerson[]` | People of a dossier with their number of sessions, Klient:in 1 first; empty for an unknown dossier |
+| `speakers:customRoles` | invoke | _(none)_ | `string[]` | Custom roles in use in any dossier |
+| `speakers:addPerson` | invoke | `PersonAddSchema` — `{ dossierId, role }` | `PersonResult` | `{ok:true, person}` · `{ok:false, reason:'not-found' \| 'invalid-role'}` |
+| `speakers:changeRole` | invoke | `PersonRoleSchema` — `{ personId, role }` | `PersonResult` | Also `reason: 'owner'` for Klient:in 1. The same role again succeeds and changes nothing |
+| `speakers:removePerson` | invoke | `PersonIdInputSchema` — `{ personId }` | `RemovePersonResult` | `{ok:true}` · `{ok:false, reason:'not-found' \| 'owner'}`; the person's assignments go too |
+| `speakers:view` | invoke | `SpeakerViewInputSchema` — `{ sessionId, dossierId? }` | `SpeakerView` | `{dossierId, dossierCount, speakers}`: assignment from the view of the dossier; missing or no longer assigned → the first assigned one, `null` without any |
+| `speakers:names` | invoke | `SpeakerNamesInputSchema` — `{ sessionIds (≤ 500), dossierId? }` | `Record<sessionId, SpeakerNames>` | Names per session for search hits, same fallback; `{}` for a session without assignments |
+| `speakers:assign` | invoke | `SpeakerAssignSchema` — `{ sessionId, dossierId \| null, speakerKey, speakerKeys (≤ 50), target }`, target = `{kind:'self'}` · `{kind:'person', personId}` · `{kind:'newPerson', role}` · `{kind:'none'}` | `SpeakerResult` | `{ok:true, view}` · `{ok:false, reason:'not-found' \| 'invalid-role'}`. `newPerson` adds the person to the dossier and assigns it, both or nothing. `speakerKeys` are all keys of the open document and decide whether there are exactly two speakers |
+| `speakers:swap` | invoke | `SpeakerSwapSchema` — `{ sessionId, dossierId, speakerKeys: [a, b] }` | `SpeakerResult` | «Tauschen»; `not-found` unless one is the user and the other a person of this dossier |
 
 ### Search Handlers (Epic #192)
 
@@ -313,6 +331,15 @@ Source: `src/main/ipc/system-handlers.ts`
 | `system:aboutInfo` | system |
 | `system:openInFinder` | system |
 | `system:uninstall` | system |
+| `speakers:people` | speakers |
+| `speakers:customRoles` | speakers |
+| `speakers:addPerson` | speakers |
+| `speakers:changeRole` | speakers |
+| `speakers:removePerson` | speakers |
+| `speakers:view` | speakers |
+| `speakers:names` | speakers |
+| `speakers:assign` | speakers |
+| `speakers:swap` | speakers |
 | `search:query` | search |
 | `search:semantic` | search |
 | `search:recent:list` | search |

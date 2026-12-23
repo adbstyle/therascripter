@@ -94,6 +94,9 @@ function makeApi(initial: ViewMode) {
       listForSession: vi.fn().mockResolvedValue([]),
       onChanged: vi.fn(() => () => {})
     },
+    speakers: {
+      view: vi.fn().mockResolvedValue({ dossierId: null, dossierCount: 0, speakers: {} })
+    },
     sessions: {
       onChanged: vi.fn(() => () => {}),
       delete: vi.fn(),

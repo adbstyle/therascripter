@@ -15,6 +15,8 @@ function Probe(): React.JSX.Element {
       <button onClick={() => nav.navigate({ kind: 'session', sessionId: 'a' })}>A</button>
       <button onClick={() => nav.navigate({ kind: 'session', sessionId: 'b' })}>B</button>
       <button onClick={() => nav.navigate({ kind: 'dossier', dossierId: 'd1' })}>D1</button>
+      <p data-testid="view">{nav.route.kind === 'session' ? nav.route.dossierId : ''}</p>
+      <button onClick={() => nav.setSessionDossier(nav.entryId, 'd2')}>Sicht D2</button>
     </div>
   )
 }
@@ -42,6 +44,23 @@ describe('NavigationProvider', () => {
 
     act(() => emitApiEvent(window.api, 'nav.onCommand', 'forward'))
     expect(route()).toBe('session:a')
+  })
+
+  it('merkt die gewählte Dossier-Sicht im aktuellen Eintrag', async () => {
+    render(
+      <NavigationProvider>
+        <Probe />
+      </NavigationProvider>
+    )
+    await userEvent.click(screen.getByText('A'))
+    await userEvent.click(screen.getByText('Sicht D2'))
+    expect(screen.getByTestId('view')).toHaveTextContent('d2')
+    expect(screen.getByTestId('can').textContent).toBe('true/false')
+
+    await userEvent.click(screen.getByText('B'))
+    expect(screen.getByTestId('view')).toBeEmptyDOMElement()
+    act(() => emitApiEvent(window.api, 'nav.onCommand', 'back'))
+    expect(screen.getByTestId('view')).toHaveTextContent('d2')
   })
 
   it('ignoriert «Seitenleiste» — die Shell schaltet sie selbst', () => {

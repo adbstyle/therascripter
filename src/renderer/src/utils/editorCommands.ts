@@ -136,6 +136,16 @@ export function hasChipsWithEntityId(doc: PMNode, entityId: string): boolean {
   return found
 }
 
+/** Schlüssel der Sprecher im Dokument, in der Reihenfolge ihres ersten Auftretens (#257). */
+export function speakerKeysIn(doc: PMNode): string[] {
+  const keys = new Set<string>()
+  doc.descendants((node) => {
+    const key: unknown = node.type.name === 'speakerLabel' ? node.attrs.speaker : null
+    if (typeof key === 'string' && key !== '') keys.add(key)
+  })
+  return [...keys]
+}
+
 interface CollectOptions {
   excludeRange: { from: number; to: number }
   overwritesChips: boolean

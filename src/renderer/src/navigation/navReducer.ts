@@ -63,6 +63,8 @@ export type NavAction =
   | { type: 'consumeOverlay'; entryId: number }
   /** Fundstelle einer Sitzung verwerfen, sobald der Editor sie aufgelöst hat (einmal melden). */
   | { type: 'consumeFocus'; entryId: number }
+  /** Sicht der offenen Sitzung auf ein anderes Patientendossier umschalten. */
+  | { type: 'setSessionDossier'; entryId: number; dossierId: string }
 
 export function initialNavState(route: Route = HOME_ROUTE): NavState {
   return { back: [], current: { id: 1, route }, forward: [], nextId: 2 }
@@ -100,9 +102,21 @@ export function navReducer(state: NavState, action: NavAction): NavState {
       if (state.current.id !== action.entryId || route.kind !== 'session' || !route.focus) {
         return state
       }
+      const { focus: _consumed, ...rest } = route
+      return { ...state, current: { ...state.current, route: rest } }
+    }
+    case 'setSessionDossier': {
+      const route = state.current.route
+      if (
+        state.current.id !== action.entryId ||
+        route.kind !== 'session' ||
+        route.dossierId === action.dossierId
+      ) {
+        return state
+      }
       return {
         ...state,
-        current: { ...state.current, route: { kind: 'session', sessionId: route.sessionId } }
+        current: { ...state.current, route: { ...route, dossierId: action.dossierId } }
       }
     }
   }
@@ -118,9 +132,14 @@ function navigate(state: NavState, route: Route, options: NavigateOptions): NavS
   const target = options.targetAnchorId !== undefined ? { anchorId: options.targetAnchorId } : {}
 
   if (sameRoute(state.current.route, route)) {
+    const nextRoute = keepDossierView(state.current.route, route)
     if (options.targetAnchorId !== undefined) {
       // Neue Eintrags-ID → die Seite wird neu aufgebaut und hebt die Karte hervor
-      return { ...state, current: { id: state.nextId, route, ...target }, nextId: state.nextId + 1 }
+      return {
+        ...state,
+        current: { id: state.nextId, route: nextRoute, ...target },
+        nextId: state.nextId + 1
+      }
     }
     // Dieselbe Seite: kein neuer Eintrag. Eine andere Stelle (focus) derselben
     // Sitzung übernimmt der aktuelle Eintrag — ohne `reopenOverlay`: es gibt
@@ -129,7 +148,7 @@ function navigate(state: NavState, route: Route, options: NavigateOptions): NavS
     const current: Entry = {
       ...state.current,
       ...(options.anchorId !== undefined ? { anchorId: options.anchorId } : {}),
-      route
+      route: nextRoute
     }
     // Eine Fundstelle in der gerade offenen Sitzung: das Schliessen führt zum
     // vorherigen Eintrag — dort geht das Overlay wieder auf (#209 AK 12)
@@ -166,6 +185,16 @@ function navigate(state: NavState, route: Route, options: NavigateOptions): NavS
     forward: [],
     nextId: state.nextId + 1
   }
+}
+
+/**
+ * Ein Sprung in die bereits offene Sitzung ohne eigene Dossier-Sicht (z. B.
+ * ein Treffer aus dem Suchfenster) behält die bisherige.
+ */
+function keepDossierView(current: Route, next: Route): Route {
+  if (current.kind !== 'session' || next.kind !== 'session') return next
+  if (current.dossierId === undefined || next.dossierId !== undefined) return next
+  return { ...next, dossierId: current.dossierId }
 }
 
 function step(
