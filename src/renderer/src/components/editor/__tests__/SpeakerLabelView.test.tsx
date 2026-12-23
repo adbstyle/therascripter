@@ -116,11 +116,25 @@ describe('SpeakerLabelView', () => {
     expect(prevented(init)).toBe(false)
   })
 
-  it('still cuts a text selection', () => {
+  it.each<KeyboardEventInit>([
+    { key: 'Backspace' },
+    { key: 'Delete' },
+    { key: 'x' },
+    { key: 'Dead', altKey: true },
+    { key: 'h', ctrlKey: true },
+    { key: 'x', metaKey: true },
+    { key: 'v', metaKey: true }
+  ])('lets %o edit a text selection', (init) => {
     setup({})
     selection.empty = false
-    expect(prevented({ key: 'x', metaKey: true })).toBe(false)
-    expect(prevented({ key: 'Backspace' })).toBe(true)
+    expect(prevented(init)).toBe(false)
+  })
+
+  it.each(['Enter', ' '])('opens the picker with a text selection too: «%s»', (key) => {
+    const openPicker = setup({})
+    selection.empty = false
+    expect(prevented({ key })).toBe(true)
+    expect(openPicker).toHaveBeenCalledOnce()
   })
 
   it.each(['pseudonymized', 'plain'] as const)(

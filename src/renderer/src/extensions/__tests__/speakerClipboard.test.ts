@@ -323,6 +323,63 @@ describe('scope note', () => {
     expect(speakersOf(target)).toEqual([A, B])
   })
 
+  /** Both speaker paragraphs, the first one led by the note as real text. */
+  function openWithNoteAsText(): TestEditorHandle {
+    const handle = openWithNote()
+    const { content = [] } = transcript()
+    handle.editor.commands.setContent({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Anfang' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: NOTE }] },
+        ...content
+      ]
+    })
+    return handle
+  }
+
+  /** Everything from the note paragraph on, without the first paragraph. */
+  function selectFromNoteText(handle: TestEditorHandle): void {
+    const { doc } = handle.editor.state
+    const from = doc.child(0).nodeSize + 1
+    handle.setSelection(from, doc.content.size - doc.lastChild!.nodeSize - 1)
+  }
+
+  const countNotes = (handle: TestEditorHandle): number =>
+    handle.editor.state.doc.textContent.split(NOTE).length - 1
+
+  it.each(['copy', 'cut'] as const)('keeps the same words of the transcript: %s', (type) => {
+    const handle = openWithNoteAsText()
+    copyAll(handle)
+    selectFromNoteText(handle)
+    const data = new FakeClipboardData()
+    fire(handle, type, data)
+    pasteAtEnd(handle, data)
+    expect(countNotes(handle)).toBe(type === 'copy' ? 2 : 1)
+  })
+
+  it('keeps the same words of the transcript in an internal drag', () => {
+    const handle = openWithNoteAsText()
+    const { view } = handle.editor
+    copyAll(handle)
+    selectFromNoteText(handle)
+    const data = new FakeClipboardData()
+    fire(handle, 'dragstart', data)
+    view.posAtCoords = () => ({ pos: view.state.doc.content.size - 1, inside: -1 })
+    fire(handle, 'drop', data)
+    expect(countNotes(handle)).toBe(1)
+  })
+
+  it('does not come back when something else was dragged after the copy', () => {
+    const handle = openWithNote()
+    const data = copyAll(handle)
+    handle.setSelection(2, 5)
+    fire(handle, 'dragstart', new FakeClipboardData())
+    fire(handle, 'dragend', new FakeClipboardData())
+    pasteAtEnd(handle, data)
+    expect(countNotes(handle)).toBe(0)
+  })
+
   it('does not arrive with an internal drag of everything', () => {
     const handle = openWithNote()
     const { view } = handle.editor

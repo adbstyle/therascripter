@@ -63,7 +63,8 @@ export class SessionDossierService {
    * der gewählten Ansicht (im Klartext die beim Schreiben berechneten Spalten,
    * wie in den Listen), Sprechernamen aus Sicht dieses Dossiers. Ist ein
    * Transkript nicht lesbar, scheitert der ganze Aufruf: eine Datei, in der still
-   * ein Eintrag fehlt, wäre schlimmer.
+   * ein Eintrag fehlt, wäre schlimmer. Ebenso, wenn währenddessen eine Sitzung
+   * gelöscht oder vom Dossier gelöst wird.
    */
   async markdownEntries(
     dossierId: string,
@@ -81,6 +82,11 @@ export class SessionDossierService {
         return JSON.parse(await readFile(entry.anonymizedPath, 'utf-8'))
       })
     )
+    // Eine inzwischen gelöste Sitzung bekäme sonst Namen aus einem anderen Dossier
+    const assigned = new Set(this.assignments.timeline(dossierId).map((entry) => entry.id))
+    if (!sessionIds.every((id) => assigned.has(id))) {
+      throw new Error('Während des Exports gelöscht oder geändert')
+    }
     // Erst nach dem Lesen: eine inzwischen korrigierte Rolle darf nicht in die Datei
     const speakerNames = new SessionSpeakerService(this.db).names(sessionIds, dossierId)
     const entries = finished.map((entry, index) => ({

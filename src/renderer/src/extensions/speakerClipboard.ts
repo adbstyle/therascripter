@@ -63,9 +63,9 @@ export function prependScopeNote(slice: Slice, note: string, state: EditorState)
 }
 
 /** Reverses `prependScopeNote`; plain text arrives without the empty paragraph. */
-export function dropScopeNote(slice: Slice, notes: ReadonlySet<string>): Slice {
+export function dropScopeNote(slice: Slice, note: string): Slice {
   const { content } = slice
-  if (content.childCount < 2 || !notes.has(content.child(0).textContent)) return slice
+  if (content.childCount < 2 || content.child(0).textContent !== note) return slice
   const lead = content.child(1).content.size === 0 ? 2 : 1
   const size = content.child(0).nodeSize + (lead === 2 ? content.child(1).nodeSize : 0)
   return new Slice(content.cut(size), slice.openStart, slice.openEnd)

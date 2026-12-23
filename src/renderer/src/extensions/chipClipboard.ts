@@ -78,13 +78,18 @@ function restorePastedChips(slice: Slice, record: CopyRecord | null): Slice {
  *
  * A copy of the whole transcript is led by the note on whose view the names
  * come from. It must not come back as text, so a paste or internal drag that
- * stems from this editor loses it again; elsewhere it is ordinary text.
+ * stems from this editor loses it again; elsewhere it is ordinary text. Only
+ * the last copy or drag counts: without a note of its own, a first paragraph of
+ * the same words is part of the transcript.
  */
 export function chipClipboardPlugin(): Plugin {
   let lastCopy: CopyRecord | null = null
   let origin = crypto.randomUUID()
-  /** Notes this editor has put in front of a copy. */
-  const notes = new Set<string>()
+  /** Note leading the last copy or cut, and the last drag; null if it had none. */
+  let copiedNote: string | null = null
+  let draggedNote: string | null = null
+  // A drag leaves the clipboard, and with it the note of the last copy, as it is
+  let dragStarting = false
   // Known from the HTML flavor even when the text flavor is pasted (Shift+Cmd+V)
   let pastingOwnCopy = false
 
@@ -106,6 +111,10 @@ export function chipClipboardPlugin(): Plugin {
       handleDOMEvents: {
         copy: remember,
         cut: remember,
+        dragstart: () => {
+          dragStarting = true
+          return false
+        },
         paste: (_view, event) => {
           const html = event.clipboardData?.getData('text/html') ?? ''
           pastingOwnCopy = html.includes(`@${origin}`)
@@ -119,15 +128,17 @@ export function chipClipboardPlugin(): Plugin {
       transformCopied(slice, view) {
         const encoded = encodeSpeakers(slice, speakerNamesIn(view.state), origin)
         const note = scopeNoteForSelection(view.state)
-        if (note === null) return encoded
-        notes.add(note)
-        return prependScopeNote(encoded, note, view.state)
+        if (dragStarting) draggedNote = note
+        else copiedNote = note
+        dragStarting = false
+        return note === null ? encoded : prependScopeNote(encoded, note, view.state)
       },
       transformPasted(slice, view) {
         // Internal drag: ProseMirror drops the dragged slice itself, originals
         // included — but as transformCopied left it, speakers encoded
         const internalDrag = view.dragging?.slice === slice
-        const own = internalDrag || pastingOwnCopy ? dropScopeNote(slice, notes) : slice
+        const note = internalDrag ? draggedNote : pastingOwnCopy ? copiedNote : null
+        const own = note === null ? slice : dropScopeNote(slice, note)
         return decodeSpeakers(internalDrag ? own : restorePastedChips(own, lastCopy), origin)
       }
     },

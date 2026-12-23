@@ -340,6 +340,20 @@ describe('dossier:exportMarkdownFile', () => {
         expect(markdown).not.toContain('Anna Meier')
       })
 
+      it('gelöste Sitzung, während die Einträge gelesen werden', async () => {
+        const other = addOther()
+        const added = people.add(other, 'Mutter')
+        if (!added.ok) throw new Error(added.reason)
+        assignments.assign(sessionId, other)
+        assign({ kind: 'person', personId: added.person.id }, 'A', other)
+
+        const pending = run('pseudonymized')
+        assignments.unassign(sessionId, dossierId)
+        await expect(pending).rejects.toThrow()
+        expect(existsSync(exportDir)).toBe(false)
+        expect(board.clear).not.toHaveBeenCalled()
+      })
+
       it('auch während die Datei geschrieben wird', async () => {
         const pending = exportSession()
         people.remove(personId)

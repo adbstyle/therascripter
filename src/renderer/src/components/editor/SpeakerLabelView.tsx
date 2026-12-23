@@ -8,12 +8,14 @@ import { SpeakerContext } from '../../contexts/SpeakerContext'
 /**
  * Whether a key pressed on the name would edit the transcript: ProseMirror does
  * not see it, but Chromium still applies it at the caret of the surrounding
- * editor. Cmd+X stays allowed for a text selection.
+ * editor. With a text selection (a drag starting on a name leaves the focus
+ * there) the key is meant for that selection and stays allowed.
  */
 function wouldEdit(event: KeyboardEvent, selectionEmpty: boolean): boolean {
+  if (!selectionEmpty) return false
   const { key, metaKey } = event
   if (key === 'Backspace' || key === 'Delete') return true
-  if (metaKey) return selectionEmpty && ['x', 'v'].includes(key.toLowerCase())
+  if (metaKey) return ['x', 'v'].includes(key.toLowerCase())
   // Ctrl+H, Ctrl+D, Ctrl+K … delete on macOS too
   return key.length === 1 || key === 'Dead'
 }

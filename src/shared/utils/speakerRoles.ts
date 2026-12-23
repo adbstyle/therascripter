@@ -42,8 +42,8 @@ export function cleanRole(role: string): string {
 }
 
 /**
- * Vergleichsschlüssel für Rollen: Gross-/Kleinschreibung, Leerzeichen am Rand
- * und die Art der Leerzeichen dazwischen unterscheiden nicht. Anders als bei Dossiernamen ohne Umlaut-Regel.
+ * Vergleichsschlüssel für Rollen: Gross-/Kleinschreibung, Leerzeichen am Rand und die Art der
+ * Leerzeichen dazwischen unterscheiden nicht. Anders als bei Dossiernamen ohne Umlaut-Regel.
  */
 export function normalizeRole(role: string): string {
   return cleanRole(role).toLocaleLowerCase('de-CH')
