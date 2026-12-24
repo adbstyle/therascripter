@@ -462,7 +462,7 @@ fi
 # Signatur (ADR-009, Issue #161): Haupt-App und Helper brauchen die explizite
 # Designated Requirement `designated => identifier "<bundle-id>"`. Mit der
 # ad-hoc-Default-Requirement (`cdhash H"…"`) verliert jedes Update die
-# Mikrofon-Berechtigung und den Schlüsselbund-Zugriff — still, erst die
+# Mikrofon-Berechtigung — still, erst die
 # Nutzer:in merkt es. afterPack.js signiert so; dieser Check fängt einen
 # Rückfall (z. B. ein flipFuses-Update, das danach erneut signiert).
 if [ -n "$APP_PATH" ]; then
@@ -496,6 +496,21 @@ if [ -n "$APP_PATH" ]; then
   if [ $SIG_FAIL -eq 0 ]; then
     echo "ok   [sig]: ${#sig_bundles[@]} Bundles mit stabiler Designated Requirement, Siegel gültig, deutscher Mikrofon-Prüftext"
   else
+    FAIL=1
+  fi
+
+  # Mit EnableCookieEncryption fragt macOS nach jedem Update nach dem
+  # Mac-Passwort («Therascript Safe Storage», siehe afterPack.js). Verlangt
+  # wird die Zeile «is Disabled»: Lässt sich die Fuse nicht lesen, ist das rot.
+  echo ""
+  echo "=== electron fuses ==="
+  # Farbcodes stünden mitten in der Zeile (z. B. bei gesetztem FORCE_COLOR).
+  fuses_out=$(env -u FORCE_COLOR NO_COLOR=1 npx --yes @electron/fuses read --app "$APP_PATH" 2>&1 |
+    sed $'s/\x1b\\[[0-9;]*m//g' || true)
+  if grep -q 'EnableCookieEncryption is Disabled' <<<"$fuses_out"; then
+    echo "ok   [fuses]: EnableCookieEncryption aus — kein Schlüsselbund-Zugriff beim Start"
+  else
+    echo "FAIL [fuses]: EnableCookieEncryption muss aus sein, ist: $(grep 'EnableCookieEncryption' <<<"$fuses_out" || echo '<nicht lesbar>')" >&2
     FAIL=1
   fi
 fi

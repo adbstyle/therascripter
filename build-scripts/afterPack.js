@@ -33,7 +33,13 @@ module.exports = async function afterPack(context) {
     version: FuseVersion.V1,
     resetAdHocDarwinSignature: true,
     [FuseV1Options.RunAsNode]: false,
-    [FuseV1Options.EnableCookieEncryption]: true,
+    // Bewusst aus: Mit dieser Fuse holt Electron bei JEDEM Start den Eintrag
+    // «Therascript Safe Storage» aus dem Schlüsselbund, noch vor `app.ready`.
+    // macOS bindet ihn bei ad-hoc signierten Apps zusätzlich an den CDHash
+    // (partition_id), deshalb fragte jede neue Version nach dem Mac-Passwort,
+    // trotz stabiler Designated Requirement (ADR-009). Therascript nutzt weder
+    // Cookies noch safeStorage; safeStorage brächte denselben Dialog zurück.
+    [FuseV1Options.EnableCookieEncryption]: false,
     [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
     [FuseV1Options.EnableNodeCliInspectArguments]: false,
     [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: false,
@@ -50,9 +56,9 @@ module.exports = async function afterPack(context) {
  *
  * flipFuses signiert ad-hoc, und eine ad-hoc-Signatur hat per Default die
  * Requirement `cdhash H"…"` — die ändert sich mit jedem Build. macOS bindet die
- * Mikrofon-Berechtigung (TCC) und den Schlüsselbund-Eintrag «Therascript Safe
- * Storage» an diese Requirement, also gingen beide bei jedem Update verloren.
- * Mit `designated => identifier "<bundle-id>"` bleiben sie erhalten.
+ * Mikrofon-Berechtigung (TCC) an diese Requirement, also ging sie bei jedem
+ * Update verloren. Mit `designated => identifier "<bundle-id>"` bleibt sie
+ * erhalten. Für den Schlüsselbund genügt das nicht (siehe Fuse oben).
  *
  * Reihenfolge: zuerst die Helper-Apps, zuletzt die Haupt-App — deren Siegel
  * deckt die verschachtelten Signaturen ab und muss sie im Endzustand sehen.

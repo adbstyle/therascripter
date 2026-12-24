@@ -38,7 +38,7 @@ Fuses are compile-time toggles baked into the Electron binary. Once flipped, the
 | Fuse | Value | Purpose |
 |------|-------|---------|
 | `RunAsNode` | `false` | Prevents using the Electron binary as a generic Node.js runtime via `ELECTRON_RUN_AS_NODE`. Blocks a common privilege escalation vector. |
-| `EnableCookieEncryption` | `true` | Encrypts cookie storage on disk using OS-level keychain. |
+| `EnableCookieEncryption` | `false` | Off on purpose: it makes Electron read the keychain item «Therascript Safe Storage» on every start, which asks for the Mac password after each update (see «Keychain» below). Therascript uses no cookies. |
 | `EnableNodeOptionsEnvironmentVariable` | `false` | Ignores `NODE_OPTIONS` environment variable, preventing injection of `--inspect` or `--require` flags. |
 | `EnableNodeCliInspectArguments` | `false` | Disables `--inspect` and `--inspect-brk` CLI arguments, preventing remote debugging attachment. |
 | `OnlyLoadAppFromAsar` | `true` | Forces the app to load only from the asar archive, preventing code injection via unpacked app directories. |
@@ -128,7 +128,9 @@ await flipFuses(electronBinary, {
 
 The ad-hoc signature (`codesign --sign -`) ensures the binary's code pages are valid on ARM64 macOS, which requires all executable code to be signed. Without any signature, Apple Silicon Macs refuse to run the binary.
 
-**Designated Requirement (ADR-009, Issue #161).** A plain ad-hoc signature has the requirement `cdhash H"…"`, which changes with every build. macOS binds the microphone permission (TCC) and the keychain item «Therascript Safe Storage» (created by the `EnableCookieEncryption` fuse) to that requirement, so both were lost on every update. `afterPack.js` therefore re-signs, after `flipFuses`, first each helper app and then the main app (without `--deep`) with `designated => identifier "<bundle-id>"`. Trade-off: another ad-hoc-signed app with the same bundle id could inherit these grants — but code that already runs under the user's account can read `~/.therascript` anyway. `verify-bundles.sh --app` fails the release if the requirement, the seal or the German `NSMicrophoneUsageDescription` regresses. No entitlements are applied (an `app-sandbox` entitlement would break `~/.therascript` and every subprocess).
+**Designated Requirement (ADR-009, Issue #161).** A plain ad-hoc signature has the requirement `cdhash H"…"`, which changes with every build. macOS binds the microphone permission (TCC) to that requirement, so it was lost on every update. `afterPack.js` therefore re-signs, after `flipFuses`, first each helper app and then the main app (without `--deep`) with `designated => identifier "<bundle-id>"`. Trade-off: another ad-hoc-signed app with the same bundle id could inherit this grant — but code that already runs under the user's account can read `~/.therascript` anyway. `verify-bundles.sh --app` fails the release if the requirement, the seal or the German `NSMicrophoneUsageDescription` regresses. No entitlements are applied (an `app-sandbox` entitlement would break `~/.therascript` and every subprocess).
+
+**Keychain.** The app does not access the keychain. Up to v0.12.2 the fuse `EnableCookieEncryption` was on, and Electron read «Therascript Safe Storage» from the login keychain on every start, before `app.ready`. For ad-hoc signed apps macOS stores two conditions on such an item: the designated requirement and, in the `partition_id` ACL entry, the CDHash of the version that created it. The stable requirement satisfies only the first, so every new version triggered a password dialog that blocked the start. The fuse is off and `verify-bundles.sh --app` fails if it comes back. The old item stays in the login keychain of existing users; it is unused and holds only a random key. Any use of Electron's `safeStorage` would bring the dialog back.
 
 ## Gatekeeper
 

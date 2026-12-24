@@ -110,8 +110,8 @@ async function extractApp(dmgPath: string, targetApp: string, signal: AbortSigna
 
 /**
  * Prüft die Kopie vor dem Bereitstellen: richtige Version, intakte Signatur
- * und die Designated Requirement, an der Mikrofon-Berechtigung und
- * Schlüsselbund hängen (#161) — sonst verlöre ein Update beides.
+ * und die Designated Requirement, an der die Mikrofon-Berechtigung hängt
+ * (#161) — sonst ginge sie mit dem Update verloren.
  */
 async function verifyApp(
   appPath: string,

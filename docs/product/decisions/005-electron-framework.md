@@ -25,7 +25,7 @@ Electron mit React + TypeScript als UI-Framework, electron-vite als Build-Toolin
 
 - **Reifes Ökosystem:** Electron bietet stabile APIs für System Tray, BrowserWindow, child_process (Subprocesses), powerSaveBlocker (Aufnahme), native Dialoge, Auto-Deletion und Notifications.
 - **TipTap/ProseMirror-Integration:** Der Review-Editor benötigt atomare Custom Nodes (Platzhalter-Chips, Speaker-Labels, Zeitstempel), Transaction-basiertes Undo/Redo und JSON-Persistenz. TipTap bietet dies mit erstklassiger React-Integration und MIT-Lizenz.
-- **Security-Hardening:** Electron bietet `contextIsolation`, `sandbox`, Fuses (RunAsNode disabled, Cookie Encryption) und CSP-Injection — bewährte Mechanismen für eine App, die hochsensible Daten verarbeitet.
+- **Security-Hardening:** Electron bietet `contextIsolation`, `sandbox`, Fuses (z. B. RunAsNode disabled) und CSP-Injection — bewährte Mechanismen für eine App, die hochsensible Daten verarbeitet.
 - **macOS-only:** Da nur macOS unterstützt wird, entfällt der grösste Nachteil von Electron (Cross-Platform-Komplexität). Bundle-Grösse (~180 MB Runtime) ist akzeptabel für eine Desktop-App mit ~4 GB ML-Modellen.
 - **Alternative verworfen — Tauri (Rust):** Kleineres Bundle, aber keine reife ProseMirror/TipTap-Integration im WebView2-Kontext. Noch junges Ökosystem für komplexe Desktop-Apps mit nativen Subprocesses.
 - **Alternative verworfen — Native Swift (AppKit/SwiftUI):** Kleinstes Bundle, beste macOS-Integration, aber enormer Entwicklungsaufwand für einen Solo-Entwickler. Kein Äquivalent zu TipTap/ProseMirror im Swift-Ökosystem. React-Expertise kann nicht genutzt werden.
@@ -36,6 +36,6 @@ Electron mit React + TypeScript als UI-Framework, electron-vite als Build-Toolin
 - **Bundle-Grösse:** ~180 MB für Electron Runtime allein — akzeptabel im Kontext der ~2 GB ML-Modelle.
 - **RAM-Overhead:** Chromium-Renderer braucht ~600-800 MB Baseline. Bei 8 GB RAM-Budget ist das knapp, daher strikt sequenzielle ML-Pipeline.
 - **3-Prozess-Architektur:** Main Process (Node.js), Renderer (Chromium/React), Preload (Context Bridge). Alle IPC-Channels mit Zod-Schema-Validierung.
-- **Electron Fuses:** Build-Time-Hardening (RunAsNode disabled, EnableCookieEncryption, kein Node CLI Inspect). Ad-hoc Code Signing da kein Apple Developer Certificate.
+- **Electron Fuses:** Build-Time-Hardening (RunAsNode disabled, kein Node CLI Inspect). `EnableCookieEncryption` ist seit 2026-12-24 aus, weil die Fuse nach jedem Update einen Passwort-Dialog auslöst (ADR-009, Befund 7). Ad-hoc Code Signing da kein Apple Developer Certificate.
 - **Kein Auto-Updater:** Electron Auto-Updater deaktiviert (Entscheidung #155). Updates via manuelle DMG-Installation von GitHub Releases. *Abgelöst durch ADR-009: App-Updates laufen in der App über einen eigenen Ablauf; Electrons Updater bleibt deaktiviert, weil er eine Developer-ID-Signatur voraussetzt.*
 - **TipTap-Performance:** Bei ~15'000 Wörtern (typische Sitzung) performant. Lazy Rendering als Fallback bei Bedarf.
