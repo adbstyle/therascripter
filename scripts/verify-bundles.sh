@@ -504,7 +504,9 @@ if [ -n "$APP_PATH" ]; then
   # wird die Zeile «is Disabled»: Lässt sich die Fuse nicht lesen, ist das rot.
   echo ""
   echo "=== electron fuses ==="
-  fuses_out=$(npx --yes @electron/fuses read --app "$APP_PATH" 2>&1 || true)
+  # Farbcodes stünden mitten in der Zeile (z. B. bei gesetztem FORCE_COLOR).
+  fuses_out=$(env -u FORCE_COLOR NO_COLOR=1 npx --yes @electron/fuses read --app "$APP_PATH" 2>&1 |
+    sed $'s/\x1b\\[[0-9;]*m//g' || true)
   if grep -q 'EnableCookieEncryption is Disabled' <<<"$fuses_out"; then
     echo "ok   [fuses]: EnableCookieEncryption aus — kein Schlüsselbund-Zugriff beim Start"
   else
