@@ -49,8 +49,7 @@ import { registerAppUpdateHandlers } from './ipc/app-update-handlers'
 import { getAppUpdateService, initAppUpdateService } from './services/app-update-deps'
 import {
   cleanupIncompleteUpdates,
-  migrateInstalledVersions,
-  checkForUpdates
+  migrateInstalledVersions
 } from './services/UpdateCheckService'
 import {
   ensureSpotlightExclusion,
@@ -92,7 +91,6 @@ import {
 import {
   initBackgroundModelProvisioners,
   runAsrDefaultSwitch,
-  startModelProvisioners,
   stopModelProvisioners
 } from './services/model-provisioners'
 import { initSearchIndexService, getSearchIndexService } from './search/SearchIndexService'
@@ -518,27 +516,7 @@ app.whenReady().then(() => {
   // Fehlt das Suchmodell (Bestand nach dem Update, gescheiterter Download in
   // der Ersteinrichtung), lädt es der Provisioner im Hintergrund nach — nicht
   // vor abgeschlossener Ersteinrichtung, die lädt es selbst (#210 AK 2/3).
-  startModelProvisioners()
-
-  // Non-blocking: check for model + app updates on startup
-  checkForUpdates().catch(() => {
-    /* already handled inside */
-  })
-
-  // Alle 4 Stunden: Eine korrigierte Version erreicht so auch eine App, die
-  // wochenlang im Hintergrund läuft (Issue #164, PO-Entscheid).
-  setInterval(
-    () => {
-      checkForUpdates().catch(() => {
-        /* already handled inside */
-      })
-    },
-    4 * 60 * 60 * 1000
-  )
-
-  // Jede Minute: vorgemerkte Installation nachholen, nach 10 Minuten ohne
-  // Eingabe selbständig installieren (#164 AK 7)
-  setInterval(() => getAppUpdateService()?.tick(), 60 * 1000)
+  // VERSUCH #268: keine Modell-Downloads, keine Updates (das Update ersetzte den Versuchs-Build)
 
   app.on('activate', () => {
     if (Date.now() < suppressActivateUntil) return

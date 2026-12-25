@@ -1,0 +1,9 @@
+# VERSUCHSCODE zu Issue #268: gleiche Verpackung wie die App, eigene Kennung und eigener Name.
+extends: ./electron-builder.yml
+appId: com.therascript.versuch268
+productName: Therascript Versuch 268
+directories:
+  output: dist-spike268
+extraResources:
+  - from: resources/bin/caller-identity
+    to: bin/caller-identity
