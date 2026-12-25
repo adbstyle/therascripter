@@ -3,13 +3,13 @@
  * Stammdaten und alle Einträge mit fertigem Transkript, in der Reihenfolge der
  * Übergabe. Bausteine und Regeln der Ansicht wie bei der Sitzung (#246,
  * `sessionMarkdown.ts`). In der pseudonymisierten Ansicht steht der Name aus
- * den Stammdaten nicht im Inhalt, im Dateinamen steht er nie.
+ * den Stammdaten nicht im Inhalt, im Dateinamen steht er nie. Titel der Einträge
+ * stehen in keiner Ansicht in der Datei.
  */
 import type { SessionType } from '../types'
 import type { SpeakerNames } from '../types/Speakers'
 import type { ViewMode } from '../types/ViewMode'
 import {
-  displayTitle,
   entryDateLabel,
   masterDataBody,
   transcriptBody,
@@ -18,8 +18,6 @@ import {
 } from './sessionMarkdown'
 
 export interface DossierMarkdownEntry {
-  /** Titel in der gewählten Ansicht; leer → «Transkription ohne Titel». */
-  title: string
   sessionType: SessionType
   /** Lokaler Tag der Sitzung bzw. das Dokumentdatum eines PDFs (`YYYY-MM-DD`). */
   day: string
@@ -50,7 +48,7 @@ export const PLACEHOLDER_SCOPE_NOTE =
   'Ausgenommen ist Text, der aus einer anderen Sitzung eingefügt wurde.'
 
 function entrySection(entry: DossierMarkdownEntry, viewMode: ViewMode): string {
-  const parts = [`## ${displayTitle(entry.title)}`, entryDateLabel(entry.sessionType, entry.day)]
+  const parts = [`## ${entryDateLabel(entry.sessionType, entry.day)}`]
   const summary = entry.summary?.trim()
   if (summary) parts.push(`### Zusammenfassung\n\n${summary}`)
   const transcript = transcriptBody(entry.transcript, viewMode, entry.speakerNames)

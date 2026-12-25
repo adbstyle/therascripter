@@ -825,9 +825,6 @@ function ReviewEditor({
       const dossiersFull = (
         await Promise.all(refs.map((ref) => window.api.dossiers.get(ref.id)))
       ).filter((d) => d !== null)
-      const title = plain
-        ? resolvePlaceholders(sessionTitle, entityMap, titleSnapshot)
-        : sessionTitle
       const summaryText =
         summary && summary.text
           ? plain
@@ -837,7 +834,6 @@ function ReviewEditor({
       const day = sessionType === 'pdf' && documentDate ? documentDate : importDayIso(createdAt)
       const speakerNames = speakerNamesOf(speakerView)
       const markdown = buildSessionMarkdown({
-        title,
         sessionType,
         day,
         viewMode: mode,
@@ -862,18 +858,7 @@ function ReviewEditor({
     } catch {
       toast.error('Kopieren fehlgeschlagen')
     }
-  }, [
-    editor,
-    sessionId,
-    sessionTitle,
-    titleSnapshot,
-    entityMap,
-    sessionType,
-    documentDate,
-    createdAt,
-    loadSpeakers,
-    toast
-  ])
+  }, [editor, sessionId, entityMap, sessionType, documentDate, createdAt, loadSpeakers, toast])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

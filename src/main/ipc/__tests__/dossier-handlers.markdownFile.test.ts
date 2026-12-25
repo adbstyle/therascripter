@@ -118,8 +118,11 @@ describe('dossier:exportMarkdownFile', () => {
     const { name, markdown } = await run('pseudonymized')
 
     expect(name).toBe('Patientendossier.md')
-    expect(markdown.match(/^## .+$/gm)).toEqual(['## Stammdaten', '## Erste', '## Zweite'])
-    expect(markdown).toContain('Dokument vom 10.11.2026')
+    expect(markdown.match(/^## .+$/gm)).toEqual([
+      '## Stammdaten',
+      '## Dokument vom 10.11.2026',
+      '## Sitzung vom 20.11.2026'
+    ])
     expect(markdown).toContain('[PERSON 1] schläft besser.')
     for (const secret of ['Ruth', 'Gerber', 'P-17', '1984', 'Hausarzt']) {
       expect(markdown).not.toContain(secret)
@@ -133,11 +136,11 @@ describe('dossier:exportMarkdownFile', () => {
     expect(dirname(dirname(file))).toBe(exportDir)
   })
 
-  it('plain view: resolved titles, summaries and originals', async () => {
+  it('plain view: resolved summaries and originals, no title', async () => {
     entry('Erste', '2026-11-10T10:00:00.000Z')
     const { name, markdown } = await run('plain')
     expect(name).toBe('Patientendossier.md')
-    expect(markdown).toContain('## Erste (Ruth)')
+    expect(markdown).not.toContain('Erste (Ruth)')
     expect(markdown).toContain('Ruth schläft besser.')
     expect(markdown).toContain('Text von Erste Ruth')
     expect(markdown).not.toContain('[PERSON 1] schläft')
