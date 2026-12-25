@@ -46,7 +46,6 @@ function transcript(): unknown {
 
 function input(overrides: Partial<SessionMarkdownInput> = {}): SessionMarkdownInput {
   return {
-    title: 'Erstgespräch',
     sessionType: 'audio',
     day: '2026-12-12',
     viewMode: 'pseudonymized',
@@ -58,12 +57,12 @@ function input(overrides: Partial<SessionMarkdownInput> = {}): SessionMarkdownIn
 }
 
 describe('buildSessionMarkdown', () => {
-  it('builds title, date line, dossier, summary and transcript in that order', () => {
+  it('builds date heading, view, dossier, summary and transcript in that order', () => {
     expect(buildSessionMarkdown(input())).toBe(
       [
-        '# Erstgespräch',
+        '# Sitzung vom 12.12.2026',
         '',
-        'Sitzung vom 12.12.2026 · Ansicht: pseudonymisiert',
+        'Ansicht: pseudonymisiert',
         '',
         '## Patientendossier',
         '',
@@ -103,7 +102,7 @@ describe('buildSessionMarkdown', () => {
 
   it('Klartext view: all master data, clear names in the transcript', () => {
     const md = buildSessionMarkdown(input({ viewMode: 'plain', summary: 'Ruth berichtet.' }))
-    expect(md).toContain('Sitzung vom 12.12.2026 · Ansicht: Klartext')
+    expect(md).toContain('# Sitzung vom 12.12.2026\n\nAnsicht: Klartext\n')
     expect(md).toContain('## Patientendossier: Ruth Gerber')
     expect(md).toContain('**Patientendossier-ID:**\nP-17')
     expect(md).toContain('**Geburtsdatum:**\n09.03.1984')
@@ -188,7 +187,7 @@ describe('buildSessionMarkdown', () => {
     )
   })
 
-  it('PDF: date line names the document, transcript has no speakers', () => {
+  it('PDF: heading names the document, transcript has no speakers', () => {
     const doc = {
       type: 'doc',
       content: [
@@ -198,7 +197,7 @@ describe('buildSessionMarkdown', () => {
       ]
     }
     const md = buildSessionMarkdown(input({ sessionType: 'pdf', transcript: doc, dossiers: [] }))
-    expect(md).toContain('Dokument vom 12.12.2026')
+    expect(md).toContain('# Dokument vom 12.12.2026\n')
     expect(md).toContain('## Transkript\n\nSeite eins.\n\nSeite zwei.\n')
   })
 
@@ -207,10 +206,6 @@ describe('buildSessionMarkdown', () => {
       input({ transcript: { type: 'doc', content: [{ type: 'paragraph' }] }, dossiers: [] })
     )
     expect(md.endsWith('## Transkript\n')).toBe(true)
-  })
-
-  it('falls back to a neutral title', () => {
-    expect(buildSessionMarkdown(input({ title: '  ' }))).toMatch(/^# Transkription ohne Titel\n/)
   })
 })
 

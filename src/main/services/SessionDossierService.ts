@@ -59,9 +59,9 @@ export class SessionDossierService {
 
   /**
    * Alle Einträge mit fertigem Transkript für die Markdown-Datei (#247),
-   * älteste zuerst — die Umkehrung des Verlaufs. Titel und Zusammenfassung in
-   * der gewählten Ansicht (im Klartext die beim Schreiben berechneten Spalten,
-   * wie in den Listen), Sprechernamen aus Sicht dieses Dossiers. Ist ein
+   * älteste zuerst — die Umkehrung des Verlaufs. Zusammenfassung in der
+   * gewählten Ansicht (im Klartext die beim Schreiben berechnete Spalte, wie
+   * in den Listen), Sprechernamen aus Sicht dieses Dossiers. Ist ein
    * Transkript nicht lesbar, scheitert der ganze Aufruf: eine Datei, in der still
    * ein Eintrag fehlt, wäre schlimmer. Ebenso, wenn währenddessen eine Sitzung
    * gelöscht oder vom Dossier gelöst wird.
@@ -90,7 +90,6 @@ export class SessionDossierService {
     // Erst nach dem Lesen: eine inzwischen korrigierte Rolle darf nicht in die Datei
     const speakerNames = new SessionSpeakerService(this.db).names(sessionIds, dossierId)
     const entries = finished.map((entry, index) => ({
-      title: plain ? (entry.titlePlain ?? entry.title) : entry.title,
       sessionType: entry.type,
       day: entry.sortDay,
       summary: (plain ? entry.summaryPlain : entry.summary) ?? null,

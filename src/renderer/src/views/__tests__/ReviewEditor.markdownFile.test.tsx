@@ -168,8 +168,8 @@ describe('ReviewEditor — Sitzung als Markdown-Datei (#246)', () => {
     const { fileName, markdown } = await exported('Pseudonymisiert als Datei kopieren')
 
     expect(fileName).toMatch(/^Sitzung 10\.11\.2026 \d\d\.\d\d\.md$/)
-    expect(markdown).toContain('# Gespräch mit [PERSON 1]')
-    expect(markdown).toContain('Ansicht: pseudonymisiert')
+    expect(markdown).toMatch(/^# Sitzung vom 10\.11\.2026\n\nAnsicht: pseudonymisiert\n/)
+    expect(markdown).not.toContain('Gespräch mit')
     expect(markdown).toContain('**Diagnosen:**\nF41.1')
     expect(markdown).toContain('**Medikation:**\nSertralin 50 mg')
     expect(markdown).toContain('## Zusammenfassung\n\n[PERSON 1] aus [ORT 1] erzählt.')
@@ -181,12 +181,13 @@ describe('ReviewEditor — Sitzung als Markdown-Datei (#246)', () => {
     expect(await screen.findByText('Datei in Zwischenablage kopiert')).toBeInTheDocument()
   })
 
-  it('Klartext: aufgelöster Titel und Text, alle Stammdaten', async () => {
+  it('Klartext: aufgelöster Text, alle Stammdaten, kein Titel', async () => {
     await openEditor('plain')
     const { fileName, markdown } = await exported('Klartext als Datei kopieren')
 
     expect(fileName).toMatch(/^Sitzung 10\.11\.2026 \d\d\.\d\d\.md$/)
-    expect(markdown).toContain('Sitzung vom 10.11.2026 · Ansicht: Klartext')
+    expect(markdown).toMatch(/^# Sitzung vom 10\.11\.2026\n\nAnsicht: Klartext\n/)
+    expect(markdown).not.toContain('Gespräch mit')
     expect(markdown).toContain('## Patientendossier: Ruth Gerber')
     expect(markdown).toContain('**Geburtsdatum:**\n09.03.1984')
     expect(markdown).toContain('**Notiz:**\nHausarzt-Zuweisung')

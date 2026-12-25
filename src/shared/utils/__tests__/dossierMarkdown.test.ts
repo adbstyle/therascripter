@@ -37,14 +37,12 @@ function transcript(original: string): unknown {
 
 const ENTRIES: DossierMarkdownEntry[] = [
   {
-    title: 'Erstgespräch',
     sessionType: 'audio',
     day: '2026-11-10',
     summary: 'Schlafprobleme seit Montag.',
     transcript: transcript('Ruth')
   },
   {
-    title: ' ',
     sessionType: 'pdf',
     day: '2026-12-01',
     summary: null,
@@ -71,9 +69,7 @@ F41.1 Generalisierte Angststörung
 **Medikation:**
 Sertralin 50 mg
 
-## Erstgespräch
-
-Sitzung vom 10.11.2026
+## Sitzung vom 10.11.2026
 
 ### Zusammenfassung
 
@@ -83,9 +79,7 @@ Schlafprobleme seit Montag.
 
 [Person A]: Grüezi [PERSON 1].
 
-## Transkription ohne Titel
-
-Dokument vom 01.12.2026
+## Dokument vom 01.12.2026
 
 ### Transkript
 

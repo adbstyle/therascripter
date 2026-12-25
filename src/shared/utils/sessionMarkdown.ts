@@ -1,8 +1,10 @@
 /**
  * Issue #246 — eine Sitzung als Markdown-Datei (Inhalt und Dateiname).
  *
- * Alle Texte kommen schon in der gewählten Ansicht an (Titel, Zusammenfassung),
- * nur das Transkript rendert diese Funktion selbst über den einen Walker
+ * Der Sitzungstitel steht weder im Inhalt noch im Dateinamen: er kann auch
+ * pseudonymisiert Klarnamen enthalten (selbst getippt, Dateiname eines PDFs).
+ * Die Zusammenfassung kommt schon in der gewählten Ansicht an, nur das
+ * Transkript rendert diese Funktion selbst über den einen Walker
  * (`tiptapToText`): mit Sprechern, ohne Zeitmarken. Stammdaten von
  * Patientendossiers sind nie pseudonymisiert — in der pseudonymisierten
  * Ansicht gehen deshalb nur Diagnosen und Medikation in die Datei.
@@ -20,8 +22,6 @@ export type MarkdownDossier = Pick<
 >
 
 export interface SessionMarkdownInput {
-  /** Titel in der gewählten Ansicht; leer → «Transkription ohne Titel». */
-  title: string
   sessionType: SessionType
   /** Lokaler Tag der Sitzung bzw. das Dokumentdatum eines PDFs (`YYYY-MM-DD`). */
   day: string
@@ -36,13 +36,6 @@ export interface SessionMarkdownInput {
   speakerNames?: SpeakerNames
   /** Hinweis aus `speakerScopeNote` für dieselben `dossiers` in derselben Reihenfolge. */
   speakerScopeNote?: string | null
-}
-
-export const UNTITLED_SESSION = 'Transkription ohne Titel'
-
-export function displayTitle(title: string): string {
-  const trimmed = title.trim()
-  return trimmed.length > 0 ? trimmed : UNTITLED_SESSION
 }
 
 function field(label: string, value: string | null): string | null {
@@ -99,8 +92,8 @@ export function transcriptBody(
 export function buildSessionMarkdown(input: SessionMarkdownInput): string {
   const plain = input.viewMode === 'plain'
   const sections = [
-    `# ${displayTitle(input.title)}`,
-    `${entryDateLabel(input.sessionType, input.day)} · Ansicht: ${viewModeLabel(input.viewMode)}`
+    `# ${entryDateLabel(input.sessionType, input.day)}`,
+    `Ansicht: ${viewModeLabel(input.viewMode)}`
   ]
 
   input.dossiers.forEach((dossier, index) => {
