@@ -32,7 +32,7 @@ func describe(_ pid: pid_t, attributes: [CFString: Any]) -> [String: Any] {
     "identifier": "", "team": "", "cdhash": "", "valid": false, "anthropic": false, "status": 0
   ]
   var code: SecCode?
-  let found = SecCodeCopyGuestWithInformation(nil, attributes as CFDictionary, [], &code)
+  let found = SecCodeCopyGuestWithAttributes(nil, attributes as CFDictionary, [], &code)
   guard found == errSecSuccess, let code else {
     result["osstatus"] = Int(found)
     return result
