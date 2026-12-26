@@ -114,7 +114,7 @@ export const NoteCard = memo(function NoteCard({
           )}
         </div>
         {isList && (
-          <div className="pointer-events-none relative z-[1] mt-1.5 pl-7">
+          <div className="pointer-events-none relative z-[1] mt-1.5 flex min-w-0 items-center gap-2 pl-7">
             <WordCounts wordCount={note.wordCount} anonymizationCount={note.anonymizationCount} />
           </div>
         )}
