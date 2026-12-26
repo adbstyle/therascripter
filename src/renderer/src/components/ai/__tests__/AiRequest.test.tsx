@@ -150,7 +150,7 @@ describe('Anfrage einer KI-Anwendung', () => {
     show()
     await ready()
     const hints = [
-      /Nicht erkannte Klartext-Angaben in Sitzungen und PDF-Dokumenten sowie Diagnosen, Medikation und selbst benannte Sprecherrollen/,
+      /Nicht erkannte Klartext-Angaben in Sitzungen, PDF-Dokumenten und KI-Notizen sowie Diagnosen, Medikation und selbst benannte Sprecherrollen/,
       /an seinen Anbieter senden, auch ins Ausland/,
       /Neue Einträge dieser Patientendossiers kann Claude Desktop sofort lesen, noch bevor Sie sie durchgesehen haben/,
       /Dabei kann Text unwiderruflich verloren gehen/,

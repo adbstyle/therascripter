@@ -23,6 +23,7 @@ import { BlocklistConfirmDialog } from '../components/editor/BlocklistConfirmDia
 import { DeleteSessionDialog } from '../components/DeleteSessionDialog'
 import { EditableSessionTitle } from '../components/review/EditableSessionTitle'
 import { SummaryPanel } from '../components/review/SummaryPanel'
+import { AiNotes } from '../components/ai/AiNotes'
 import { ReviewSidePanel } from '../components/review/ReviewSidePanel'
 import { SaveStatus } from '../components/review/SaveStatus'
 import { DossierBadges } from '../components/dossier/DossierBadges'
@@ -1309,12 +1310,15 @@ function ReviewEditor({
           }}
         >
           {/* Optional LLM-generated summary scrolls with the transcript */}
-          <div
-            ref={summaryWrapRef}
-            className={`px-6 pt-4 [&:empty]:p-0 ${fieldHit === 'summary' ? 'search-hit-field' : ''}`}
-            data-search-hit={fieldHit === 'summary' ? 'true' : undefined}
-          >
-            <SummaryPanel sessionId={sessionId} entityMap={entityMap} />
+          {/* Die Ref umfasst auch die KI-Notizen: laden sie nach, folgt der Sprung zur Fundstelle */}
+          <div ref={summaryWrapRef}>
+            <div
+              className={`px-6 pt-4 [&:empty]:p-0 ${fieldHit === 'summary' ? 'search-hit-field' : ''}`}
+              data-search-hit={fieldHit === 'summary' ? 'true' : undefined}
+            >
+              <SummaryPanel sessionId={sessionId} entityMap={entityMap} />
+            </div>
+            <AiNotes key={sessionId} target={{ sessionId }} className="mx-6 mt-4" />
           </div>
           <ChipActionsContext.Provider value={chipActions}>
             <SpeakerContext.Provider value={speakerActions}>

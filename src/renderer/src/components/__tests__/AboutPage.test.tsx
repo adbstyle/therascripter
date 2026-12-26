@@ -49,7 +49,7 @@ describe('AboutPage', () => {
   it('sagt, was eine KI-Anwendung mit Recht zum Schreiben ändern kann (#264)', () => {
     render(<AboutPage />)
     expect(screen.getByText(/übermittelt TheraScript nie von sich aus/)).toHaveTextContent(
-      'auch ändern, Titel neu setzen sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen und Zuordnungen lösen.'
+      'auch ändern, Titel neu setzen sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen.'
     )
   })
 
@@ -101,7 +101,7 @@ describe('AboutPage', () => {
     render(<AboutPage />)
     fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
     expect(
-      screen.getByText('KI-Verbindungen und die Einrichtung in KI-Anwendungen')
+      screen.getByText('KI-Notizen, KI-Verbindungen und die Einrichtung in KI-Anwendungen')
     ).toBeInTheDocument()
   })
 })

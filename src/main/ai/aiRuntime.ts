@@ -12,9 +12,16 @@ import type {
   AiSetRightsResult,
   AiSetUpResult
 } from '../../shared/types/AiConnection'
+import type { AiNote, AiNoteTarget } from '../../shared/types/AiNote'
 import { AiClientKeySchema } from '../../shared/validation/ai-schemas'
 import { getDatabase, getDataDir } from '../db/connection'
-import { onDossiersDeleted } from '../services/ChangeEvents'
+import { checkpointAfterDelete } from '../db/maintenance'
+import { AiNoteRepository } from '../db/repositories/AiNoteRepository'
+import {
+  notifyDossiersChanged,
+  notifySessionsChanged,
+  onDossiersDeleted
+} from '../services/ChangeEvents'
 import { checkModelsExist } from '../services/ModelDownloadService'
 import { getTray } from '../services/TrayService'
 import { flushRendererEdits, sendToRenderer } from '../utils/ipc-helpers'
@@ -56,10 +63,12 @@ export class AiRuntime {
   private gateway: AiGateway
   private reader: AiReadService
   private writer: AiWriteService
+  private noteStore: AiNoteRepository
 
   constructor(private deps: AiRuntimeDeps) {
     this.connections = new AiConnectionService(deps.db)
     this.reader = new AiReadService(deps.db)
+    this.noteStore = new AiNoteRepository(deps.db)
     this.writer = new AiWriteService(deps.db, this.reader, deps.notifyEntryChanged)
     this.requests = new AiRequestService(() => {
       // Nur Anfragen holen das Fenster nach vorn, nie ein Zugriff mit Verbindung
@@ -162,6 +171,19 @@ export class AiRuntime {
     const result = this.connections.setRights(connectionId, rights)
     if (result.ok) this.deps.notifyChanged()
     return result
+  }
+
+  /** KI-Notizen eines Eintrags oder Patientendossiers für die Oberfläche (#265). */
+  notes(target: AiNoteTarget): AiNote[] {
+    return this.noteStore.list(target)
+  }
+
+  /** Unbekannte ID ist kein Fehler; die Events laden eine veraltete Liste nach. */
+  deleteNote(noteId: string): void {
+    this.noteStore.delete(noteId)
+    checkpointAfterDelete(this.deps.db, 'AiRuntime')
+    notifySessionsChanged()
+    notifyDossiersChanged()
   }
 
   /**

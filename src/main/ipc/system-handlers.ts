@@ -111,7 +111,7 @@ export function registerSystemHandlers(): void {
         '• Alle Transkriptionen und Audiodateien\n' +
         '• Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, ' +
         'Zuordnung der Sprecher sowie Personen mit ihrer Rolle)\n' +
-        '• KI-Verbindungen und die Einrichtung in KI-Anwendungen\n' +
+        '• KI-Notizen, KI-Verbindungen und die Einrichtung in KI-Anwendungen\n' +
         '• Suchindex und letzte Suchanfragen\n' +
         '• Sperrliste\n' +
         '• Einstellungen\n\n' +

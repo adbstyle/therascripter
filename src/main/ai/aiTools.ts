@@ -3,7 +3,13 @@ import { SEARCH_MAX_QUERY_LENGTH } from '../../shared/search-config'
 import type { AiClientKey } from '../../shared/ai/clients'
 import type { AiConnection } from '../../shared/types/AiConnection'
 import type { AiConnectionService } from './AiConnectionService'
-import { formatEntry, formatEntryList, formatMasterData, formatSearch } from './aiReadFormat'
+import {
+  formatEntry,
+  formatEntryList,
+  formatMasterData,
+  formatNotes,
+  formatSearch
+} from './aiReadFormat'
 import { createMatcher } from './aiSearch'
 import type { AiReadService } from './AiReadService'
 import type { AiDecision, AiRequestService } from './AiRequestService'
@@ -11,10 +17,12 @@ import type {
   AiAssignmentAction,
   AiAssignmentResult,
   AiEntryChange,
+  AiNoteResult,
   AiWriteResult,
   AiWriteService
 } from './AiWriteService'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
+import { MAX_AI_NOTE_CHARS, MAX_AI_NOTE_LINKS } from '../../shared/validation/ai-schemas'
 
 /**
  * Werkzeuge aus `shared/ai/tools.json`. Die Texte gehen an die KI-Anwendung:
@@ -37,8 +45,11 @@ export interface AiToolContext {
   setupComplete: () => boolean
   connections: Pick<AiConnectionService, 'findByClient' | 'dossierAccess'>
   requests: Pick<AiRequestService, 'open' | 'hasOpen' | 'declinedRecently'>
-  reader: Pick<AiReadService, 'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult'>
-  writer: Pick<AiWriteService, 'change' | 'changeAssignment'>
+  reader: Pick<
+    AiReadService,
+    'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult' | 'notes'
+  >
+  writer: Pick<AiWriteService, 'change' | 'changeAssignment' | 'addNote'>
   /** Speichert ausstehende Eingaben im offenen Editor; wirft nie. */
   flushEdits: () => Promise<unknown>
 }
@@ -53,6 +64,10 @@ const ENTRY_UNREADABLE =
 const DOSSIER_NOT_FOUND =
   'Unter dieser Dossier-ID gibt es kein Patientendossier, das diese Verbindung lesen darf. dossiers_auflisten nennt die lesbaren.'
 const NOT_CHANGED = 'Abgelehnt, nichts geändert:'
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+const noteReadOnly = (n: number, field: string): string =>
+  `${REJECTED} Nr. ${n} in ${field} darf diese Verbindung lesen, aber nicht ändern. ${ASK_FOR_RIGHTS}`
 
 export const AI_TOOL_TEXTS = {
   notSetUp:
@@ -116,7 +131,27 @@ export const AI_TOOL_TEXTS = {
   assignReadOnly: `${NOT_CHANGED} Diese Verbindung darf kein Patientendossier ändern, in dem der Eintrag bisher liegt. ${ASK_FOR_RIGHTS}`,
   lastWritable: `${NOT_CHANGED} Der Eintrag muss danach noch in einem anderen Patientendossier liegen, das diese Verbindung ändern darf. Soll er umziehen, ihn zuerst mit eintrag_zuordnen dem neuen zuordnen.`,
   assignFailed: `${NOT_CHANGED} Therascript konnte die Zuordnung nicht speichern. Bitte später nochmals versuchen.`,
-  invalidAssignment: `${NOT_CHANGED} Die Angaben passen nicht zu diesem Werkzeug. eintrag_id und dossier_id angeben.`
+  invalidAssignment: `${NOT_CHANGED} Die Angaben passen nicht zu diesem Werkzeug. eintrag_id und dossier_id angeben.`,
+  noteSaved: (entries: number, dossiers: number) => {
+    const parts = [
+      ...(entries > 0 ? [plural(entries, 'Eintrag', 'Einträgen')] : []),
+      ...(dossiers > 0 ? [plural(dossiers, 'Patientendossier', 'Patientendossiers')] : [])
+    ]
+    return `Gespeichert: Die Notiz ist mit ${parts.join(' und ')} verknüpft. Ändern lässt sie sich nicht mehr; löschen kann sie die Person in Therascript.`
+  },
+  noteEntryNotFound: (n: number) =>
+    `${REJECTED} Nr. ${n} in eintrag_ids ist kein fertiger Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.`,
+  noteDossierNotFound: (n: number) =>
+    `${REJECTED} Nr. ${n} in dossier_ids ist kein Patientendossier, das diese Verbindung lesen darf. dossiers_auflisten nennt die lesbaren.`,
+  noteEntryReadOnly: (n: number) => noteReadOnly(n, 'eintrag_ids'),
+  noteDossierReadOnly: (n: number) => noteReadOnly(n, 'dossier_ids'),
+  noteEmpty: `${REJECTED} Die Notiz darf nicht leer sein.`,
+  noteTooLong: `${REJECTED} Die Notiz darf höchstens ${MAX_AI_NOTE_CHARS} Zeichen haben.`,
+  noteFailed: `${REJECTED} Therascript konnte die Notiz nicht speichern. Bitte später nochmals versuchen.`,
+  invalidNote: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. text und mindestens eine ID in eintrag_ids oder dossier_ids angeben, je höchstens ${MAX_AI_NOTE_LINKS}.`,
+  invalidNoteRead:
+    'Die Angaben passen nicht zu diesem Werkzeug. Genau eines von eintrag_id oder dossier_id angeben; seite ist freiwillig.',
+  noNotes: 'Hier gibt es keine Notiz, die diese Verbindung lesen darf.'
 } as const
 
 const done = (text: string): AiToolResult => ({ text, isError: false })
@@ -313,6 +348,26 @@ function assignmentAnswer(
   }
 }
 
+function noteAnswer(result: AiNoteResult): AiToolResult {
+  if (result.ok) return done(AI_TOOL_TEXTS.noteSaved(result.entries, result.dossiers))
+  switch (result.reason) {
+    case 'entry-not-found':
+      return failed(AI_TOOL_TEXTS.noteEntryNotFound(result.index + 1))
+    case 'dossier-not-found':
+      return failed(AI_TOOL_TEXTS.noteDossierNotFound(result.index + 1))
+    case 'entry-read-only':
+      return failed(AI_TOOL_TEXTS.noteEntryReadOnly(result.index + 1))
+    case 'dossier-read-only':
+      return failed(AI_TOOL_TEXTS.noteDossierReadOnly(result.index + 1))
+    case 'empty':
+      return failed(AI_TOOL_TEXTS.noteEmpty)
+    case 'too-long':
+      return failed(AI_TOOL_TEXTS.noteTooLong)
+    case 'failed':
+      return failed(AI_TOOL_TEXTS.noteFailed)
+  }
+}
+
 export interface AiToolHandler {
   args: ZodType<object>
   /** Antwort, wenn die Angaben nicht passen. */
@@ -353,6 +408,19 @@ const entryChange = z
   )
 
 const assignment = z.object({ eintrag_id: entryId, dossier_id: dossierId }).strict()
+
+const newNote = z
+  .object({
+    text: written,
+    eintrag_ids: z.array(entryId).max(MAX_AI_NOTE_LINKS).optional(),
+    dossier_ids: z.array(dossierId).max(MAX_AI_NOTE_LINKS).optional()
+  })
+  .strict()
+  .refine((a) => (a.eintrag_ids?.length ?? 0) + (a.dossier_ids?.length ?? 0) > 0)
+const noteTarget = z
+  .object({ eintrag_id: entryId.optional(), dossier_id: dossierId.optional(), seite: page })
+  .strict()
+  .refine((a) => (a.eintrag_id === undefined) !== (a.dossier_id === undefined))
 
 /** Kein flushEdits: es wird kein Text geschrieben. */
 const assignmentTool = (action: AiAssignmentAction): AiToolHandler =>
@@ -413,7 +481,41 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
   ),
   eintrag_aendern: tool(entryChange, changeEntry, AI_TOOL_TEXTS.invalidChange),
   eintrag_zuordnen: assignmentTool('assign'),
-  zuordnung_loesen: assignmentTool('unassign')
+  zuordnung_loesen: assignmentTool('unassign'),
+  notiz_ablegen: tool(
+    newNote,
+    (context, args) =>
+      reading(context, (connectionId) =>
+        noteAnswer(
+          context.writer.addNote(connectionId, {
+            text: args.text,
+            entryIds: args.eintrag_ids ?? [],
+            publicIds: args.dossier_ids ?? []
+          })
+        )
+      ),
+    AI_TOOL_TEXTS.invalidNote
+  ),
+  notizen_lesen: tool(
+    noteTarget,
+    (context, args) =>
+      reading(context, (connectionId) => {
+        const target =
+          args.eintrag_id !== undefined
+            ? { entryId: args.eintrag_id }
+            : { publicId: args.dossier_id! }
+        const result = context.reader.notes(connectionId, target, args.seite)
+        if (!result) {
+          return failed(
+            'entryId' in target ? AI_TOOL_TEXTS.entryNotFound : AI_TOOL_TEXTS.dossierNotFound
+          )
+        }
+        if (result.total === 0) return done(AI_TOOL_TEXTS.noNotes)
+        if (args.seite > result.pages) return failed(AI_TOOL_TEXTS.noSuchPage(result.pages))
+        return done(formatNotes(args.seite, result))
+      }),
+    AI_TOOL_TEXTS.invalidNoteRead
+  )
 }
 
 export async function callAiTool(

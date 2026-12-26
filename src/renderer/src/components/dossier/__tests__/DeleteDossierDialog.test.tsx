@@ -257,6 +257,15 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     ])
   })
 
+  it('nennt die KI-Notizen, die mitgehen (#265)', async () => {
+    const aiNotes = { count: 3, shared: 1 }
+    setup({ deletePreview: vi.fn().mockResolvedValue(makeDeletePreview({ aiNotes })) })
+    const dialog = await confirmDialog()
+    expect(
+      within(dialog).getByText('3 KI-Notizen, davon 1 auch anderswo verknüpft')
+    ).toBeInTheDocument()
+  })
+
   it('erwähnt keine Suchdaten, wenn nichts davon besteht', async () => {
     setup({
       deletePreview: vi

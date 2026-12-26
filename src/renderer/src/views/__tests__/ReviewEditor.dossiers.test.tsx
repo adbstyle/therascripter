@@ -38,10 +38,15 @@ const MARIA = makeDossierRef({
 })
 
 async function openEditor(
-  options: { data?: Partial<ReviewData>; dossiers?: ReturnType<typeof vi.fn> } = {}
+  options: {
+    data?: Partial<ReviewData>
+    dossiers?: ReturnType<typeof vi.fn>
+    notes?: ReturnType<typeof vi.fn>
+  } = {}
 ) {
   const listForSession = options.dossiers ?? vi.fn().mockResolvedValue([HOFER])
   window.api = createMockApi({
+    ...(options.notes ? { ai: { notes: options.notes } } : {}),
     review: {
       load: vi.fn().mockResolvedValue(reviewData(options.data)),
       save: vi.fn().mockResolvedValue(undefined),
@@ -162,5 +167,31 @@ describe('ReviewEditor — Dokumentdatum (#205 AK 18/20)', () => {
   it('has no document date for recordings', async () => {
     await openEditor({ data: { sessionType: 'audio' } })
     expect(screen.queryByRole('button', { name: /Dokumentdatum/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('ReviewEditor — KI-Notizen (#265)', () => {
+  const note = { id: 'n1', text: 'Analyse', createdAt: '2026-11-08T09:00:00.000Z', links: 2 }
+
+  it('zeigt sie; Esc im Lösch-Dialog der Notiz verlässt den Editor nicht', async () => {
+    const notes = vi.fn().mockResolvedValue([note])
+    const { onBack, user } = await openEditor({ notes })
+    expect(notes).toHaveBeenCalledWith({ sessionId: 's1' })
+    await user.click(await screen.findByRole('button', { name: /^KI-Notiz vom .* löschen$/ }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(onBack).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [vi.fn().mockResolvedValue([note]), '1 KI-Notiz, auch anderswo verknüpft'],
+    [vi.fn().mockRejectedValue(new Error('x')), 'Verknüpfte KI-Notizen, falls vorhanden'],
+    [vi.fn().mockResolvedValue([]), null]
+  ])('nennt sie im Lösch-Dialog der Sitzung (%#)', async (notes, line) => {
+    const { user } = await openEditor({ notes })
+    await user.click(screen.getByRole('button', { name: 'Transkription löschen' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Transkription löschen' })
+    if (line) expect(await within(dialog).findByText(line)).toBeInTheDocument()
+    else expect(dialog).not.toHaveTextContent('KI-Notiz')
   })
 })

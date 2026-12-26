@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -28,10 +36,12 @@ vi.mock('electron', () => ({
 
 import { initDatabase, getDatabase, closeDatabase } from '../../db/connection'
 import { SessionService } from '../SessionService'
+import { checkpointAfterDelete } from '../../db/maintenance'
 import { DossierService } from '../DossierService'
 import { DossierRepository } from '../../db/repositories/DossierRepository'
 import { SessionDossierService } from '../SessionDossierService'
 import { RecentService } from '../RecentService'
+import { AiNoteRepository } from '../../db/repositories/AiNoteRepository'
 import { TaskRepository } from '../../db/repositories/TaskRepository'
 import { SearchRecentRepository } from '../../db/repositories/SearchRecentRepository'
 import {
@@ -425,5 +435,48 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
         '1913-07-29'
       ])
     ).toEqual([])
+  })
+
+  it('KI-Notizen (#265): keine Spur nach dem Löschen von Notiz, Eintrag, Dossier', () => {
+    const db = getDatabase()
+    const dossiers = new DossierService(db)
+    const notes = new AiNoteRepository(db)
+    const created = dossiers.create({ firstName: 'Notiz', lastName: 'Ziel' })
+    if (!created.ok) throw new Error('create')
+    const sessions = new SessionService(db)
+    const session = (): string => sessions.createSession('S', 'pdf').id
+    const [first, locked] = [session(), session()]
+    const markers = ['Qxzjnote1', 'Qxzjnote2', 'Qxzjnote3', 'Qxzjnote4']
+    notes.insert(markers[0], [], [created.dossier.id])
+    notes.insert(markers[1], [first], [])
+    notes.insert(markers[2], [], [created.dossier.id])
+    notes.insert(markers[3], [locked], [])
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    expect(bytesContaining(dbPath, markers)).not.toEqual([])
+
+    const [own] = notes.list({ dossierId: created.dossier.id }).filter((n) => n.text === markers[0])
+    notes.delete(own.id)
+    checkpointAfterDelete(db, 'test')
+    expect(bytesContaining(dbPath, [markers[0]])).toEqual([])
+
+    expect(sessions.deleteSession(first)).toBe(true)
+    expect(bytesContaining(dbPath, [markers[1]])).toEqual([])
+
+    const { fingerprint } = dossiers.deletePreview(created.dossier.id)!
+    expect(dossiers.deleteDossier(created.dossier.id, fingerprint)).toMatchObject({ ok: true })
+    expect(bytesContaining(dbPath, [markers[2]])).toEqual([])
+
+    // Nicht entfernbare Datei: die Sitzung bleibt markiert, die Notiz ist trotzdem weg
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const stuck = join(dataDir, 'pdf', `${locked}.pdf`)
+    mkdirSync(stuck, { recursive: true })
+    sessions.updateSession(locked, { pdfPath: stuck })
+    sessions.deleteSession(locked)
+    expect(countWhere('sessions', 'id', locked)).toBe(1)
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    expect(bytesContaining(dbPath, [markers[3]])).toEqual([])
+    expect(countWhere('ai_note_links', 'session_id', locked)).toBe(0)
+    vi.restoreAllMocks()
   })
 })

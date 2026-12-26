@@ -188,6 +188,10 @@ The editor auto-saves to disk 2 seconds after the last edit (debounced via `useA
 
 A connected AI application can change the open entry. The editor reloads it on `summary:changed`: title and summary are refreshed, and the transcript is applied as a difference (`utils/applyExternalDocument.ts`), so cursor and undo history stay and ⌘Z only undoes your own input. Nothing is saved again. Unsaved input wins: the transcript is then not reloaded and your version is saved; a title or summary you are editing stays until you leave the field.
 
+## AI notes (#265)
+
+Under the summary the editor lists the AI notes linked with the session (`components/ai/AiNotes.tsx`), collapsed, newest first. They can be deleted, not edited, show as plain text and keep their placeholders in the Klartext view. Esc in the delete dialog closes only the dialog. The jump to a search hit in the summary also follows notes that load later.
+
 ## Navigation
 
 The editor is the page of the route `{ kind: 'session', sessionId, dossierId?, focus? }` (Epic #192, `src/renderer/src/navigation/`). Users open it by clicking a session card in `review` status; the sessions list remembers that card on its history entry (`anchorId`). Opening works during a recording too — the `RecordingBar` then sits above the editor.

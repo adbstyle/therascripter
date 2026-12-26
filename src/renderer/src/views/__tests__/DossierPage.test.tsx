@@ -239,3 +239,26 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
     await waitFor(() => expect(live()).toHaveTextContent('Gespeichert'))
   })
 })
+
+describe('DossierPage — KI-Notizen (#265 AK 2)', () => {
+  it('zeigt die Notizen des Patientendossiers', async () => {
+    window.api = createMockApi({
+      dossiers: {
+        get: vi.fn().mockResolvedValue(makeDossier()),
+        list: vi.fn().mockResolvedValue([makeDossierListItem({ entryCount: 0 })])
+      },
+      ai: {
+        notes: vi
+          .fn()
+          .mockResolvedValue([
+            { id: 'n1', text: 'Analyse', createdAt: '2026-12-26T09:00:00.000Z', links: 1 }
+          ])
+      }
+    })
+    renderWithProviders(<DossierPage dossierId="d1" />, {
+      route: { kind: 'dossier', dossierId: 'd1' }
+    })
+    expect(await screen.findByRole('region', { name: 'KI-Notizen' })).toBeInTheDocument()
+    expect(window.api.ai.notes).toHaveBeenCalledWith({ dossierId: 'd1' })
+  })
+})

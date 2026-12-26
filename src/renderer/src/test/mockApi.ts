@@ -246,6 +246,8 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       rename: vi.fn().mockResolvedValue({ ok: true, connection: makeAiConnection() }),
       setRights: vi.fn().mockResolvedValue({ ok: true, connection: makeAiConnection() }),
       deleteConnection: vi.fn().mockResolvedValue(undefined),
+      notes: vi.fn().mockResolvedValue([]),
+      deleteNote: vi.fn().mockResolvedValue(undefined),
       onChanged: on('ai.onChanged')
     },
     viewMode: {

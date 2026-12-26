@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3'
 import type { SessionType } from '../../../shared/types'
+import type { AiNoteTarget } from '../../../shared/types/AiNote'
 import { SEARCH_SORT_DAY, SEARCH_VISIBLE_SESSION } from './SearchIndexRepository'
 
 /**
@@ -102,6 +103,57 @@ export class AiReadRepository {
       .get(entryId, connectionId) as EntryRow | undefined
     if (!row) return null
     return { ...row, dayIsImport: row.dayIsImport === 1 }
+  }
+
+  /**
+   * KI-Notizen zu einem Ziel, neueste zuerst (#265): nur solche, deren
+   * Verknüpfungen diese Verbindung ALLE lesen darf. Zu einem Dossier gehören
+   * auch die Notizen seiner Einträge. `target` trägt interne IDs.
+   */
+  noteIds(connectionId: string, target: AiNoteTarget): string[] {
+    const [match, id] =
+      'sessionId' in target
+        ? ['t.session_id = @id', target.sessionId]
+        : [
+            `(t.dossier_id = @id OR t.session_id IN
+               (SELECT session_id FROM session_dossiers WHERE dossier_id = @id))`,
+            target.dossierId
+          ]
+    const rows = this.db
+      .prepare(
+        `SELECT n.id FROM ai_notes n
+         WHERE EXISTS (SELECT 1 FROM ai_note_links t WHERE t.note_id = n.id AND ${match})
+           AND NOT EXISTS (SELECT 1 FROM ai_note_links l WHERE l.note_id = n.id
+             AND NOT EXISTS (SELECT 1 FROM ${READABLE}
+               WHERE a.connection_id = @connectionId AND a.dossier_id = l.dossier_id)
+             AND NOT EXISTS (SELECT 1 FROM ${READABLE}
+               JOIN session_dossiers sd ON sd.dossier_id = a.dossier_id
+               JOIN sessions s ON s.id = sd.session_id
+               WHERE a.connection_id = @connectionId AND s.id = l.session_id
+                 AND ${SEARCH_VISIBLE_SESSION}))
+         ORDER BY n.created_at DESC, n.id DESC`
+      )
+      .all({ connectionId, id }) as { id: string }[]
+    return rows.map((row) => row.id)
+  }
+
+  /** Ohne Rechteprüfung: nur für IDs aus `noteIds` aufrufen. */
+  note(id: string): { text: string; day: string; entryIds: string[]; publicIds: string[] } {
+    const note = this.db
+      .prepare(`SELECT text, date(created_at, 'localtime') AS day FROM ai_notes WHERE id = ?`)
+      .get(id) as { text: string; day: string }
+    const links = this.db
+      .prepare(
+        `SELECT l.session_id AS entryId, d.public_id AS publicId
+         FROM ai_note_links l LEFT JOIN dossiers d ON d.id = l.dossier_id
+         WHERE l.note_id = ? ORDER BY d.public_id, l.id`
+      )
+      .all(id) as { entryId: string | null; publicId: string | null }[]
+    return {
+      ...note,
+      entryIds: links.flatMap((link) => (link.entryId === null ? [] : [link.entryId])),
+      publicIds: links.flatMap((link) => (link.publicId === null ? [] : [link.publicId]))
+    }
   }
 
   /** Dossiers des Eintrags, die diese Verbindung schreiben darf (#263, #264). */

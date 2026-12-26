@@ -16,6 +16,8 @@ import { AiRuntime, isInApplicationsFolder, type AiRuntimeDeps } from '../aiRunt
 import { AI_TOOL_TEXTS } from '../aiTools'
 import { aiConfigFile } from '../aiAppConfig'
 import type { Verdict } from '../judge'
+import { AiNoteRepository } from '../../db/repositories/AiNoteRepository'
+import { setChangeEventSenderForTests } from '../../services/ChangeEvents'
 import { DossierService } from '../../services/DossierService'
 import { SessionSpeakerService } from '../../services/SessionSpeakerService'
 import { SessionRepository } from '../../db/repositories/SessionRepository'
@@ -347,6 +349,24 @@ describe('AiRuntime', () => {
     const everything = JSON.stringify([answers, ...logs.map((spy) => spy.mock.calls)])
     expect(everything).not.toContain('MARK')
     expect(everything).not.toContain(foreign.dossier.publicId)
+  })
+
+  it('KI-Notizen: listen und löschen (#265), auch eine unbekannte ID lädt nach', async () => {
+    const events = vi.fn()
+    setChangeEventSenderForTests(events)
+    new AiNoteRepository(db).insert('Analyse', [], [dossier.id])
+    const [note] = runtime.notes({ dossierId: dossier.id })
+    expect(note.text).toBe('Analyse')
+
+    runtime.deleteNote(note.id)
+    runtime.deleteNote('unbekannt')
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(runtime.notes({ dossierId: dossier.id })).toEqual([])
+    expect(events.mock.calls.map(([channel]) => channel)).toEqual(
+      expect.arrayContaining(['sessions:changed', 'dossiers:changed'])
+    )
+    setChangeEventSenderForTests(null)
   })
 
   it('stop verwirft Anfragen und beantwortet nichts mehr', async () => {

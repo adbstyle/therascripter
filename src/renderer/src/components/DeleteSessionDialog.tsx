@@ -1,7 +1,12 @@
 import type { Session } from '../../../shared/types'
 import type { DossierRef } from '../../../shared/types/Dossier'
 import { dossierIdentification, dossierListName } from '../utils/dossierFormat'
-import { sessionDeletionDetails } from '../../../shared/utils/sessionDeletionDetails'
+import {
+  aiNotesDeletionLine,
+  sessionDeletionDetails
+} from '../../../shared/utils/sessionDeletionDetails'
+import { useLiveQuery } from '../hooks/useLiveQuery'
+import type { AiNote } from '../../../shared/types/AiNote'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface DeleteSessionDialogProps {
@@ -37,12 +42,31 @@ export function DeleteSessionDialog({
     title.length > 0
       ? `«${title}» und alle zugehörigen Daten unwiderruflich löschen?`
       : 'Diese Transkription und alle zugehörigen Daten unwiderruflich löschen?'
+  // KI-Notizen dieser Sitzung verschwinden mit (#265), auch anderswo verknüpfte
+  const notes = useLiveQuery<AiNote[]>(
+    () => window.api.ai.notes({ sessionId: session.id }),
+    [
+      (cb) => window.api.sessions.onChanged(() => cb()),
+      (cb) => window.api.dossiers.onChanged(() => cb())
+    ],
+    []
+  )
+  const noteLines = notes.error
+    ? ['Verknüpfte KI-Notizen, falls vorhanden']
+    : notes.data.length > 0
+      ? [
+          aiNotesDeletionLine({
+            count: notes.data.length,
+            shared: notes.data.filter((note) => note.links > 1).length
+          })
+        ]
+      : []
 
   return (
     <ConfirmDialog
       title="Transkription löschen"
       message={message}
-      details={sessionDeletionDetails(session)}
+      details={[...sessionDeletionDetails(session), ...noteLines]}
       sections={[
         {
           heading:

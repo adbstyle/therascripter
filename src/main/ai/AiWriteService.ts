@@ -1,7 +1,12 @@
 import type Database from 'better-sqlite3'
 import { readFileSync } from 'fs'
+import { AiNoteRepository } from '../db/repositories/AiNoteRepository'
 import { AiReadRepository } from '../db/repositories/AiReadRepository'
-import { notifyExportOutdated } from '../services/ChangeEvents'
+import {
+  notifyDossiersChanged,
+  notifyExportOutdated,
+  notifySessionsChanged
+} from '../services/ChangeEvents'
 import { SessionDossierService } from '../services/SessionDossierService'
 import { SessionService } from '../services/SessionService'
 import { writeFileAtomic } from '../utils/file-ops'
@@ -9,6 +14,7 @@ import type { EntityMap, PlaceholderSnapshot, UpdateSessionInput } from '../../s
 import { countWords } from '../../shared/utils/countWords'
 import { tiptapToText } from '../../shared/utils/tiptapToText'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
+import { MAX_AI_NOTE_CHARS } from '../../shared/validation/ai-schemas'
 import { mergeSnapshot, restoreField } from './aiFieldRestore'
 import { cleanText, staysRedacted, type Redactor } from './aiRedaction'
 import type { AiReadService } from './AiReadService'
@@ -22,7 +28,7 @@ import {
 import { describeError } from './describeError'
 
 /**
- * Was eine KI-Anwendung ändern (#263) und zuordnen (#264) darf. Vollständig synchron: zwischen
+ * Was eine KI-Anwendung ändern (#263), zuordnen (#264) und als Notiz ablegen (#265) darf. Vollständig synchron: zwischen
  * Rechteprüfung, Abgleich mit dem gelesenen Text und Speichern liegt nie ein
  * `await`. Ein Aufruf gilt ganz oder gar nicht.
  */
@@ -62,6 +68,22 @@ export type AiAssignmentResult =
   | 'entry-read-only'
   | 'last-writable'
   | 'failed'
+
+export interface AiNoteInput {
+  text: string
+  entryIds: string[]
+  publicIds: string[]
+}
+
+export type AiNoteResult =
+  | { ok: true; entries: number; dossiers: number }
+  | { ok: false; reason: 'empty' | 'too-long' | 'failed' }
+  | {
+      ok: false
+      reason: 'entry-not-found' | 'dossier-not-found' | 'entry-read-only' | 'dossier-read-only'
+      /** Stelle in der Liste, wie sie geschickt wurde. */
+      index: number
+    }
 
 interface Field {
   /** Was die KI-Anwendung schickt und was sie gelesen hat, gleich normalisiert. */
@@ -113,6 +135,7 @@ export class AiWriteService {
   private repository: AiReadRepository
   private sessions: SessionService
   private assignments: SessionDossierService
+  private notes: AiNoteRepository
 
   constructor(
     private db: Database.Database,
@@ -122,6 +145,42 @@ export class AiWriteService {
     this.repository = new AiReadRepository(db)
     this.sessions = new SessionService(db)
     this.assignments = new SessionDossierService(db)
+    this.notes = new AiNoteRepository(db)
+  }
+
+  /**
+   * KI-Notiz ablegen (#265): nur, wenn alle Verknüpfungen änderbar sind, sonst
+   * nichts. Verborgen und unbekannt antworten gleich. Die Reihenfolge der
+   * Prüfungen nicht ändern: erst alle lesbar, dann alle änderbar.
+   */
+  addNote(connectionId: string, note: AiNoteInput): AiNoteResult {
+    try {
+      const { entryIds, publicIds } = note
+      let index = entryIds.findIndex((id) => !this.repository.entry(connectionId, id))
+      if (index >= 0) return { ok: false, reason: 'entry-not-found', index }
+      const dossiers = publicIds.map((id) => this.repository.dossier(connectionId, id))
+      index = dossiers.indexOf(null)
+      if (index >= 0) return { ok: false, reason: 'dossier-not-found', index }
+      index = entryIds.findIndex(
+        (id) => this.repository.writableDossierIds(connectionId, id).length === 0
+      )
+      if (index >= 0) return { ok: false, reason: 'entry-read-only', index }
+      index = dossiers.findIndex((dossier) => !dossier!.canWrite)
+      if (index >= 0) return { ok: false, reason: 'dossier-read-only', index }
+      // Erst nach dem Normalisieren messen: Ligaturen verlängern den Text
+      const text = normalizeLines(note.text).trim()
+      if (!text) return { ok: false, reason: 'empty' }
+      if (text.length > MAX_AI_NOTE_CHARS) return { ok: false, reason: 'too-long' }
+      const sessions = [...new Set(entryIds)]
+      const linked = [...new Set(dossiers.map((dossier) => dossier!.id))]
+      this.notes.insert(text, sessions, linked)
+      notifySessionsChanged()
+      notifyDossiersChanged()
+      return { ok: true, entries: sessions.length, dossiers: linked.length }
+    } catch (error) {
+      console.error(`[AI] Notiz nicht gespeichert: ${describeError(error)}`)
+      return { ok: false, reason: 'failed' }
+    }
   }
 
   /**

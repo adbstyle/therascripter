@@ -8,6 +8,7 @@ import type {
   AiSetRightsResult,
   AiSetUpResult
 } from '../AiConnection'
+import type { AiNote, AiNoteTarget } from '../AiNote'
 
 /** KI-Verbindungen (#260). */
 export interface AiApi {
@@ -23,6 +24,10 @@ export interface AiApi {
   setRights(connectionId: string, rights: AiDossierRight[]): Promise<AiSetRightsResult>
   /** Löscht nur die Verbindung, die Einrichtung bleibt. Unbekannte ID: kein Fehler. */
   deleteConnection(connectionId: string): Promise<void>
+  /** KI-Notizen eines Eintrags oder Patientendossiers, neueste zuerst (#265). */
+  notes(target: AiNoteTarget): Promise<AiNote[]>
+  /** Unbekannte ID: kein Fehler. */
+  deleteNote(noteId: string): Promise<void>
   /** Anfrage, Verbindung oder Einrichtung hat sich geändert. */
   onChanged(callback: () => void): () => void
 }

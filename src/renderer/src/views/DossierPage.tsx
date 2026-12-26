@@ -5,6 +5,7 @@ import { DossierHeader } from '../components/dossier/DossierHeader'
 import { DossierHeaderActions } from '../components/dossier/DossierHeaderActions'
 import { DossierTimeline } from '../components/dossier/DossierTimeline'
 import { DossierPeople } from '../components/dossier/DossierPeople'
+import { AiNotes } from '../components/ai/AiNotes'
 import { DossierMasterDataForm } from '../components/dossier/DossierMasterDataForm'
 import { ConsentBanner } from '../components/ConsentBanner'
 import { useRecordingState } from '../contexts/recording'
@@ -100,6 +101,11 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
           <div className="grid min-w-0 gap-5">
             {autosave && <DossierMasterDataForm autosave={autosave} />}
             <DossierPeople dossierId={dossierId} />
+            <AiNotes
+              key={dossierId}
+              target={{ dossierId }}
+              className="min-w-0 max-w-[380px] rounded-xl border border-border bg-surface-1 p-5"
+            />
           </div>
         </div>
       </div>

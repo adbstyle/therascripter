@@ -46,11 +46,11 @@ export default function AboutPage(): React.JSX.Element {
             Zusammenfassungen übermittelt TheraScript nie von sich aus. Verbinden Sie eine
             KI-Anwendung (Einstellungen → KI-Verbindungen), kann sie aus den Patientendossiers, die
             Sie freigeben, Zusammenfassungen und Transkripte pseudonymisiert lesen, dazu Diagnosen,
-            Medikation und Sprecherrollen; Titel erhält sie nie. Geben Sie ihr das Recht zum
-            Schreiben, kann sie Zusammenfassungen und Transkripte auch ändern, Titel neu setzen
-            sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen und Zuordnungen
-            lösen. Sie kann diese Inhalte an ihren Anbieter senden, auch ins Ausland. Was die
-            Pseudonymisierung nicht erfasst hat, geht im Klartext mit.
+            Medikation, Sprecherrollen und KI-Notizen; Titel erhält sie nie. Geben Sie ihr das Recht
+            zum Schreiben, kann sie Zusammenfassungen und Transkripte auch ändern, Titel neu setzen
+            sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen, Zuordnungen lösen
+            und KI-Notizen ablegen. Sie kann diese Inhalte an ihren Anbieter senden, auch ins
+            Ausland. Was die Pseudonymisierung nicht erfasst hat, geht im Klartext mit.
           </p>
           <p>
             Mit dem Internet verbindet sich TheraScript nur, um Sprachmodelle herunterzuladen (bei
@@ -208,6 +208,11 @@ export default function AboutPage(): React.JSX.Element {
             zugeordnet ist, bleibt erhalten.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
+            KI-Notizen bleiben lokal gespeichert, bis Sie sie, eine verknüpfte Sitzung, ein
+            verknüpftes PDF-Dokument oder ein verknüpftes Patientendossier löschen oder TheraScript
+            vollständig entfernen. Löschen Sie die KI-Verbindung, bleiben sie erhalten.
+          </p>
+          <p className="mt-1 text-sm text-text-secondary">
             Inhalte mit Aufbewahrungspflicht gehören weiterhin in Ihre rechtlich führende
             Praxissoftware.
           </p>
@@ -237,7 +242,7 @@ export default function AboutPage(): React.JSX.Element {
             'ML-Modelle (mehrere GB)',
             'Alle Transkriptionen und Audiodateien',
             'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
-            'KI-Verbindungen und die Einrichtung in KI-Anwendungen',
+            'KI-Notizen, KI-Verbindungen und die Einrichtung in KI-Anwendungen',
             'Suchindex und letzte Suchanfragen',
             'Sperrliste',
             'Einstellungen'

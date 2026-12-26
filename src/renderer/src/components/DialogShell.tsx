@@ -37,7 +37,11 @@ export function DialogShell({
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent): void {
-      if (e.key === 'Escape') onDismiss()
+      if (e.key === 'Escape') {
+        // Verbraucht: Esc-Handler auf `window` (Editor) gehen nicht auch zurück
+        e.preventDefault()
+        onDismiss()
+      }
       if (e.key === 'Tab') trapFocus(e, cardRef.current)
     }
     document.addEventListener('keydown', handleKeyDown)

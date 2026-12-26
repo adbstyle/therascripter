@@ -1,4 +1,5 @@
 import { dossierFullDistinction, dossierListName, pluralize } from './dossierFormat'
+import { aiNotesDeletionLine } from '../../../shared/utils/sessionDeletionDetails'
 import type { Dossier, DossierDeletePreview, DossierRef } from '../../../shared/types/Dossier'
 
 /** Höchstens so viele andere Dossiers werden mit Namen genannt. */
@@ -94,6 +95,7 @@ export function summarizeDeletion(
   deleted.push('Stammdaten, Diagnosen, Medikation und Notiz')
   const people = describePeople(preview.people)
   if (people) deleted.push(people)
+  if (preview.aiNotes.count > 0) deleted.push(aiNotesDeletionLine(preview.aiNotes))
   if (preview.search.recentQueries > 0) {
     deleted.push(
       `${pluralize(

@@ -91,7 +91,9 @@ describe('system:uninstall — Suchdaten (#209 PC 3)', () => {
       'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
     )
     expect(options.detail).toContain('Suchindex und letzte Suchanfragen')
-    expect(options.detail).toContain('KI-Verbindungen und die Einrichtung in KI-Anwendungen')
+    expect(options.detail).toContain(
+      'KI-Notizen, KI-Verbindungen und die Einrichtung in KI-Anwendungen'
+    )
     expect(stopAiGateway).not.toHaveBeenCalled()
   })
 

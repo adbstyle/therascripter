@@ -20,6 +20,7 @@ vi.mock('../ChangeEvents', () => ({
 
 import { DossierService } from '../DossierService'
 import { SessionService } from '../SessionService'
+import { AiNoteRepository } from '../../db/repositories/AiNoteRepository'
 import { DossierPeopleRepository } from '../../db/repositories/DossierPeopleRepository'
 import { DossierRepository } from '../../db/repositories/DossierRepository'
 import { DOSSIER_PUBLIC_ID_PATTERN } from '../../../shared/utils/dossier-id'
@@ -378,6 +379,22 @@ describe('DossierService', () => {
       expect(preview.exclusive).toEqual({ sessions: 0, pdfs: 0 })
       expect(preview.shared).toEqual({ sessions: 0, pdfs: 0, otherDossiers: [] })
       expect(service.deletePreview(anna.id)!.fingerprint).toBe(preview.fingerprint)
+    })
+
+    it('counts KI-Notizen; a note stored meanwhile changes the fingerprint (#265)', () => {
+      const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
+      const session = sessions.createSession('A', 'audio')
+      assign(session.id, anna.id)
+      const before = service.deletePreview(anna.id)!
+      expect(before.aiNotes).toEqual({ count: 0, shared: 0 })
+
+      new AiNoteRepository(db).insert('x', [session.id], [])
+
+      expect(service.deletePreview(anna.id)!.aiNotes).toEqual({ count: 1, shared: 0 })
+      expect(service.deleteDossier(anna.id, before.fingerprint)).toMatchObject({
+        ok: false,
+        reason: 'changed'
+      })
     })
 
     it('counts further people and sessions with an assignment to this dossier', () => {

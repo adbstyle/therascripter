@@ -259,3 +259,26 @@ describe('Herkunft jedes Zeichens (#263)', () => {
     expect(traced.locked[0]).toBe(false)
   })
 })
+
+describe('numbered: false (#265)', () => {
+  const source = {
+    document: {
+      content: [
+        {
+          type: 'placeholderChip',
+          attrs: { type: 'PERSON', number: 1, original: 'Anna' }
+        }
+      ]
+    },
+    entityMap: {},
+    snapshots: [],
+    blocklist: []
+  }
+
+  it('ersetzt ohne Nummer und lässt geschriebene Platzhalter stehen', () => {
+    expect(createRedactor(source)('Anna und [PERSON 1]')).toBe('[PERSON 1] und [PERSON 1]')
+    expect(createRedactor({ ...source, numbered: false })('Anna und [PERSON 1]')).toBe(
+      '[PERSON] und [PERSON 1]'
+    )
+  })
+})

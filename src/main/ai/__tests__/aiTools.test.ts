@@ -598,4 +598,73 @@ describe('AI-Werkzeuge', () => {
   function accept0(): void {
     connections.accept('claude-desktop', 'Praxis', [{ dossierId: dossier.id, right: 'read' }])
   }
+
+  describe('KI-Notizen (#265)', () => {
+    const connect = async (right: 'read' | 'write'): Promise<void> => {
+      const first = call('verbindung_anfragen')
+      accept(right)
+      await first
+    }
+
+    it('AK 1: legt ab und liest wieder', async () => {
+      await connect('write')
+      expect(
+        await call('notiz_ablegen', { text: 'Verlauf', dossier_ids: [dossier.publicId] })
+      ).toEqual({
+        text: AI_TOOL_TEXTS.noteSaved(0, 1),
+        isError: false
+      })
+      const answer = await call('notizen_lesen', { dossier_id: dossier.publicId.toLowerCase() })
+      expect(answer.isError).toBe(false)
+      expect(answer.text).toContain(`- Patientendossier ${dossier.publicId}\nText:\nVerlauf`)
+      expect(await call('notizen_lesen', { dossier_id: dossier.publicId, seite: 2 })).toEqual({
+        text: AI_TOOL_TEXTS.noSuchPage(1),
+        isError: true
+      })
+    })
+
+    it('nur mit Leserecht: abgelehnt mit der Stelle, keine Notiz', async () => {
+      await connect('read')
+      expect(await call('notiz_ablegen', { text: 'x', dossier_ids: [dossier.publicId] })).toEqual({
+        text: AI_TOOL_TEXTS.noteDossierReadOnly(1),
+        isError: true
+      })
+      expect(await call('notizen_lesen', { dossier_id: dossier.publicId })).toEqual({
+        text: AI_TOOL_TEXTS.noNotes,
+        isError: false
+      })
+    })
+
+    it('unbekannte Ziele', async () => {
+      await connect('write')
+      expect((await call('notizen_lesen', { eintrag_id: 'x' })).text).toBe(
+        AI_TOOL_TEXTS.entryNotFound
+      )
+      expect((await call('notizen_lesen', { dossier_id: 'x' })).text).toBe(
+        AI_TOOL_TEXTS.dossierNotFound
+      )
+      expect((await call('notiz_ablegen', { text: 'x', eintrag_ids: ['x'] })).text).toBe(
+        AI_TOOL_TEXTS.noteEntryNotFound(1)
+      )
+    })
+
+    it.each([
+      ['notiz_ablegen', { text: 'x' }, AI_TOOL_TEXTS.invalidNote],
+      ['notiz_ablegen', { text: 'x', eintrag_ids: [], dossier_ids: [] }, AI_TOOL_TEXTS.invalidNote],
+      ['notiz_ablegen', { text: 'x', eintrag_ids: Array(51).fill('a') }, AI_TOOL_TEXTS.invalidNote],
+      ['notiz_ablegen', { text: 'x\u0007', dossier_ids: ['a'] }, AI_TOOL_TEXTS.invalidNote],
+      ['notizen_lesen', {}, AI_TOOL_TEXTS.invalidNoteRead],
+      ['notizen_lesen', { eintrag_id: 'a', dossier_id: 'b' }, AI_TOOL_TEXTS.invalidNoteRead]
+    ])('weist %s mit %j ab', async (tool, args, expected) => {
+      expect(await call(tool, args)).toEqual({ text: expected, isError: true })
+      expect(requests.list()).toEqual([])
+    })
+
+    it('kein Werkzeug ändert oder löscht Notizen (OoS)', () => {
+      expect(Object.keys(AI_TOOL_HANDLERS).filter((name) => name.startsWith('notiz'))).toEqual([
+        'notiz_ablegen',
+        'notizen_lesen'
+      ])
+    })
+  })
 })

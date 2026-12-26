@@ -32,7 +32,7 @@ export const AI_SUMMARY_TEXTS = {
 
 /** Was an die KI-Anwendung geht; `dossiers` benennt die betroffenen Patientendossiers. */
 const dataNotice = (client: AiClientKey, dossiers: string): string =>
-  `Nicht erkannte Klartext-Angaben in Sitzungen und PDF-Dokumenten sowie Diagnosen, Medikation und selbst benannte Sprecherrollen ${dossiers} gehen unverändert an ${label(client)}. ${label(client)} kann sie an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${label(client)} sofort lesen, noch bevor Sie sie durchgesehen haben.`
+  `Nicht erkannte Klartext-Angaben in Sitzungen, PDF-Dokumenten und KI-Notizen sowie Diagnosen, Medikation und selbst benannte Sprecherrollen ${dossiers} gehen unverändert an ${label(client)}. ${label(client)} kann sie an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${label(client)} sofort lesen, noch bevor Sie sie durchgesehen haben.`
 
 export const AI_REQUEST_TEXTS = {
   title: (client: AiClientKey): string => `${label(client)} möchte sich mit Therascript verbinden`,
@@ -55,7 +55,7 @@ export const AI_REQUEST_TEXTS = {
   data: (client: AiClientKey): string => dataNotice(client, 'der gewählten Patientendossiers'),
   writeHeading: 'Was beim Schreiben geschieht',
   write: (client: AiClientKey): string =>
-    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und eigene Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen, und Zuordnungen lösen.`,
+    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und KI-Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen, und Zuordnungen lösen.`,
   scopeHeading: 'Für wen die Rechte gelten',
   scope: (client: AiClientKey): string =>
     client === 'claude-desktop'
@@ -136,6 +136,7 @@ export const AI_CONNECTION_TEXTS = {
   ): string =>
     [
       `${label(client)} kann danach über diese Verbindung nicht mehr auf Patientendossiers zugreifen.`,
+      'Bereits abgelegte KI-Notizen bleiben erhalten.',
       staysSetUp
         ? `Therascript bleibt in ${label(client)} eingerichtet, und ${label(client)} kann erneut eine Verbindung anfragen.`
         : '',
@@ -233,6 +234,7 @@ export const AI_SETUP_TEXTS = {
         ? `Damit löschen Sie auch die Verbindung «${name}» mit ihren Rechten.`
         : 'Damit löschen Sie auch die Verbindung mit ihren Rechten.',
       `${label(client)} kann danach nicht mehr auf Patientendossiers zugreifen.`,
+      'Bereits abgelegte KI-Notizen bleiben erhalten.',
       requestOpen ? 'Die offene Anfrage verfällt.' : ''
     ]
       .filter(Boolean)

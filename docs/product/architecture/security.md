@@ -143,7 +143,7 @@ The approval covers every file of the bundle, including the bundled ML tools, as
 
 **Safety net at runtime (Issue #168, ADR-009 decision 6).** `ToolHealthService` reads the quarantine mark (`/usr/bin/xattr -p com.apple.quarantine`) of every program file under `Contents/Resources/{whisper,crispasr,llama,bin,ml_sidecar}` (`TOOL_DIRS`; `whisper` and `crispasr` share the tool `asr`) — executables, `.so`, `.dylib` and read-only files (~600 of ~17'000 files, ~0.25 s, found via one `/usr/bin/find`) — in the background at startup; the task queue waits for it (`startToolCheck` → `TaskQueueService.holdUntil`, max. 10 s), the UI does not. A file whose mark lacks flag 0x40 (user approved) is blocked. If the app itself is approved (main executable carries 0x40 or no mark), the app restores the owner-write bit (`/bin/chmod u+w`) and deletes the mark (`xattr -d`) on exactly those files — never without the user's approval. Whatever stays blocked shows `ToolsBlockedBanner` (affected features, way without terminal: re-download, replace, «Dennoch öffnen»; the terminal command only behind «Hilft das nicht?»). At runtime a tool that ends with `SIGKILL` without our own timeout/abort (`SubprocessResult.exitSignal`) triggers a targeted recheck (`throwIfToolBlocked`); only a confirmed block turns into the readable message (`shared/tool-blocked.ts`) — an out-of-memory kill stays a normal error. Such failures do not count toward the 3-retry limit; a blocked summarization fails its task (session stays in review) and can be re-run from the Review editor (`summary:regenerate`). Only testable with a real browser download and Finder launch. Right-click → Open no longer bypasses the block on macOS 26. Details and the manual release check: ADR-009; end-user wording: `scripts/release-install-guide.md` and `website/installation.html`.
 
-## AI connections (Issues #260, #240, #261, #262, #263, #264)
+## AI connections (Issues #260, #240, #261, #262, #263, #264, #265)
 
 Claude Desktop and Claude Code reach the app through `therascript-mcp` and the Unix socket `~/.therascript/run/mcp.sock` (folder 0700, socket 0600). Before reading a request, the app checks the Apple signatures of the peer and of its parent processes (`src/main/ai/judge.ts`); what the peer says about itself does not count. A connection holds rights per patient dossier and is read on every call. So changed rights and a deleted connection (Settings → KI-Verbindungen) apply from the next call on. Deleting a connection withdraws its open request and leaves the entry in the AI application's settings, so the application can ask again. When a connection changes, the form of its open request restarts from the saved state, so accepting cannot bring back revoked rights.
 
@@ -180,6 +180,16 @@ Four tools read: `stammdaten_lesen` (diagnoses and medication, unchanged as reco
 - **No leak:** unknown and forbidden answer alike, and assignments to dossiers the connection may not read influence no answer. So unassigning is also refused when the entry would still lie in such a hidden dossier, without saying so.
 - **Residual risk:** assigning makes the entry readable for every connection that may read the target dossier, including clear text that was not recognised. The connection request says so.
 - **Lost on unassigning:** the speaker assignments of that dossier, and a Markdown file copied last that was made from the entry or the dossier is deleted. There is no undo.
+
+### Notes (#265)
+
+`notiz_ablegen` stores a note, `notizen_lesen` returns notes (4 per page, newest first). No tool changes or deletes one; the user deletes them in the app.
+
+- **Writing** needs the right to write for every linked object: each entry in at least one of its dossiers, each dossier itself. Otherwise nothing is stored; the answer names the position in the list, and hidden and unknown answer alike.
+- **Reading** returns a note only if the connection may read **all** its links (`AiReadRepository.noteIds`). Hidden notes are not counted and never mentioned.
+- **Redaction** happens at every read. Its source is the Sperrliste, every linked entry with its document and every readable entry of a linked dossier. The `entity_map` alone is not enough: variants of a name stand only in the document. New replacements never carry a number, because numbers hold only within one entry. If one source is broken, the text is held back.
+- The text is untrusted: the app shows it as plain text (no Markdown, no links, no resolved placeholders), and it is in no copy, Markdown file or search. It is never logged.
+- **Residual risks:** names known only from an entry that is not linked (or was unassigned since) are not redacted for other connections. Names never recognised stay in clear text, as do patient names typed into the chat; first and last name of a dossier are deliberately not used for redaction, because guessing and reading back would reveal them. Guessing through writing exists since #263; with notes it changes no entry but leaves visible notes. Placeholder numbers in an old note can mean another person after the entry changed.
 
 ## Preload Security
 

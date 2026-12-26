@@ -367,6 +367,8 @@ export class SessionRepository {
   /**
    * Phase 1 of a restart-proof deletion (Issue #202): durable before any file
    * is touched. Keeps an existing mark (a repeated delete does not reset it).
+   * The trigger of migration 025 removes the linked KI-Notizen in the same
+   * statement (#265).
    */
   markDeleting(id: string): boolean {
     const result = this.db

@@ -1,3 +1,4 @@
+import type { AiNoteCount } from './AiNote'
 import type { Session } from './Session'
 
 /**
@@ -99,6 +100,8 @@ export interface DossierDeletePreview {
    * Person dieses Dossiers zugeordnet ist (#257).
    */
   people: { others: number; assignedSessions: number }
+  /** KI-Notizen, die mitgelöscht werden (#265). */
+  aiNotes: AiNoteCount
   /** Eine exklusiv zugeordnete Sitzung wird gerade aufgenommen — Löschen gesperrt (#207 AK 2). */
   blockedByRecording: boolean
   /** Stand der Vorschau; `dossier:delete` löscht nur, wenn er noch stimmt (#207 AK 1). */

@@ -524,4 +524,86 @@ describe('AiWriteService', () => {
       }
     )
   })
+
+  describe('addNote (#265)', () => {
+    const add = (input: { text?: string; entryIds?: string[]; publicIds?: string[] }) =>
+      service.addNote(connectionId, {
+        text: input.text ?? 'Analyse',
+        entryIds: input.entryIds ?? [],
+        publicIds: input.publicIds ?? []
+      })
+    const links = (): number =>
+      (db.prepare('SELECT COUNT(*) AS n FROM ai_note_links').get() as { n: number }).n
+    const stored = (): string[] => db.prepare('SELECT text FROM ai_notes').pluck().all() as string[]
+
+    it('AK 1: verknüpft mit Eintrag, Dossier oder beidem, doppelte IDs einmal', () => {
+      const { id } = addEntry()
+      expect(add({ entryIds: [id, id] })).toEqual({ ok: true, entries: 1, dossiers: 0 })
+      expect(add({ publicIds: [publicIds.write] })).toEqual({
+        ok: true,
+        entries: 0,
+        dossiers: 1
+      })
+      expect(
+        add({ entryIds: [id], publicIds: [publicIds.write, publicIds.write2, publicIds.write] })
+      ).toEqual({ ok: true, entries: 1, dossiers: 2 })
+      expect(links()).toBe(5)
+    })
+
+    it('AK 1: eine unbrauchbare Verknüpfung speichert nichts und nennt ihre Stelle', () => {
+      const writable = addEntry().id
+      const readOnly = addEntry({ to: [dossiers.read] }).id
+      const hidden = addEntry({ to: [dossiers.foreign] }).id
+
+      expect(add({ entryIds: [writable, hidden] })).toEqual({
+        ok: false,
+        reason: 'entry-not-found',
+        index: 1
+      })
+      expect(add({ entryIds: ['unbekannt'] })).toEqual({
+        ok: false,
+        reason: 'entry-not-found',
+        index: 0
+      })
+      expect(add({ publicIds: [publicIds.write, publicIds.foreign] })).toEqual({
+        ok: false,
+        reason: 'dossier-not-found',
+        index: 1
+      })
+      expect(add({ entryIds: [writable, readOnly] })).toEqual({
+        ok: false,
+        reason: 'entry-read-only',
+        index: 1
+      })
+      expect(add({ entryIds: [writable], publicIds: [publicIds.read] })).toEqual({
+        ok: false,
+        reason: 'dossier-read-only',
+        index: 0
+      })
+      expect(stored()).toEqual([])
+    })
+
+    it('leer und zu lang, gemessen nach dem Normalisieren', () => {
+      const publicIdList = [publicIds.write]
+      expect(add({ text: ' \n\u200B ', publicIds: publicIdList })).toEqual({
+        ok: false,
+        reason: 'empty'
+      })
+      for (const text of ['x'.repeat(10_001), '\uFB03'.repeat(4_000)]) {
+        expect(add({ text, publicIds: publicIdList })).toEqual({ ok: false, reason: 'too-long' })
+      }
+      expect(add({ text: ' a\u200Bb\r\nc ', publicIds: publicIdList }).ok).toBe(true)
+      expect(stored()).toEqual(['ab\nc'])
+    })
+
+    it('ein zwischen zwei Aufrufen entzogenes Recht gilt sofort', () => {
+      const publicIdList = [publicIds.write]
+      expect(add({ publicIds: publicIdList }).ok).toBe(true)
+      new AiConnectionService(db).setRights(connectionId, [
+        { dossierId: dossiers.write, right: 'read' }
+      ])
+      expect(add({ publicIds: publicIdList })).toMatchObject({ reason: 'dossier-read-only' })
+      expect(stored()).toHaveLength(1)
+    })
+  })
 })

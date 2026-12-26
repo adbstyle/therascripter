@@ -21,6 +21,8 @@ export interface RedactionSource {
   /** Titel- und Zusammenfassungs-Snapshot: Token → Original. */
   snapshots: Record<string, unknown>[]
   blocklist: Pick<BlocklistEntry, 'term' | 'placeholderType'>[]
+  /** false: Ersatz immer ohne Nummer, die Quelle umfasst mehrere Einträge (#265). */
+  numbered?: boolean
 }
 
 export const TYPE_PATTERN = Object.keys(PLACEHOLDER_TYPES).join('|')
@@ -175,6 +177,7 @@ function collectTerms(source: RedactionSource): Map<string, Term> {
     const key = keyOf(original)
     if (!key) return
     if (type === 'PERSON' && rank <= ORIGINAL) personNames.push(cleanText(original))
+    if (source.numbered === false) token = null
     const known = terms.get(key)
     if (!known || rank < known.rank) {
       terms.set(key, { rank, type, token })

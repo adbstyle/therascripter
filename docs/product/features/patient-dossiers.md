@@ -117,6 +117,8 @@ A connected AI application reads a released dossier: diagnoses and medication as
 
 With the right to write, the application can also change title, summary and transcript of an entry (#263): see [security.md](../architecture/security.md) «Changing an entry».
 
+With the same right it can store AI notes linked with entries and patient dossiers (#265). The dossier page shows the notes linked with the dossier under «Personen» (collapsed, delete only; `components/ai/AiNotes.tsx`); notes linked with an entry show in the Review editor. A note is deleted with any linked object, so the delete dialogs of sessions and dossiers count them. See [security.md](../architecture/security.md) «Notes».
+
 With the same right it can assign an entry to another dossier and remove an assignment (#264), see [security.md](../architecture/security.md) «Changing the assignment». If an entry lies in only one dossier after that, deleting this dossier deletes the entry too.
 
 ## IPC

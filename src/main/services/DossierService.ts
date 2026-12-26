@@ -7,6 +7,7 @@ import {
 } from '../db/repositories/DossierRepository'
 import { DossierPeopleRepository } from '../db/repositories/DossierPeopleRepository'
 import { walCheckpointTruncate } from '../db/maintenance'
+import { AiNoteRepository } from '../db/repositories/AiNoteRepository'
 import { SearchRecentRepository } from '../db/repositories/SearchRecentRepository'
 import { SessionService } from './SessionService'
 import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
@@ -58,8 +59,8 @@ function checkBirthDate(value: string | null | undefined): string | null {
   return value
 }
 
-function fingerprintOf(exclusiveIds: string[], sharedIds: string[]): string {
-  const key = `${[...exclusiveIds].sort().join(',')}|${[...sharedIds].sort().join(',')}`
+function fingerprintOf(exclusiveIds: string[], sharedIds: string[], noteIds: string[]): string {
+  const key = [exclusiveIds, sharedIds, noteIds].map((ids) => [...ids].sort().join(',')).join('|')
   return createHash('sha256').update(key).digest('hex')
 }
 
@@ -278,6 +279,8 @@ export class DossierService {
     const shared = scope.filter((row) => row.otherCount > 0)
     const exclusiveIds = exclusive.map((row) => row.id)
     const activeSessionId = this.getActiveSessionId()
+    // Legt eine KI-Anwendung bei offenem Dialog eine Notiz ab, ändert sich der Fingerprint (#265)
+    const notes = new AiNoteRepository(this.db).deletedWith(id, exclusiveIds)
 
     return {
       exclusiveIds,
@@ -297,10 +300,12 @@ export class DossierService {
           )
         },
         people: this.people.deletionCounts(id),
+        aiNotes: { count: notes.ids.length, shared: notes.shared },
         blockedByRecording: activeSessionId !== null && exclusiveIds.includes(activeSessionId),
         fingerprint: fingerprintOf(
           exclusiveIds,
-          shared.map((row) => row.id)
+          shared.map((row) => row.id),
+          notes.ids
         )
       }
     }

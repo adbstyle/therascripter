@@ -158,12 +158,12 @@ describe('Update von Schema-Version 16 (Stand main) auf den Endstand von Epic #1
     return dir
   }
 
-  it('registriert 017–024 lückenlos und aufsteigend nach den 16 Migrationen von main', () => {
+  it('registriert 017–025 lückenlos und aufsteigend nach den 16 Migrationen von main', () => {
     expect(migrations.map((m) => m.version)).toEqual(
       Array.from({ length: migrations.length }, (_, i) => i + 1)
     )
     expect(migrations.filter((m) => m.version > MAIN_SCHEMA_VERSION).map((m) => m.version)).toEqual(
-      [17, 18, 19, 20, 21, 22, 23, 24]
+      [17, 18, 19, 20, 21, 22, 23, 24, 25]
     )
   })
 

@@ -226,6 +226,13 @@ Source: `src/main/ipc/search-handlers.ts`, service `src/main/search/SearchServic
 | `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
 | `recent:changed` | event | `RecentChangedSchema` — `{ deletedIds: [] }` | – | After a touch; `RecentList` also reloads on `sessions:changed`/`dossiers:changed` (titles, status, deletions) |
 
+### AI Note Handlers (#265)
+
+| Channel | Type | Payload | Description |
+|---|---|---|---|
+| `ai:notes` | invoke | `{ sessionId }` or `{ dossierId }` | AI notes linked directly with that session or dossier, newest first (`AiNote[]`) |
+| `ai:deleteNote` | invoke | `{ noteId }` | Deletes one note; an unknown ID is no error. Sends `sessions:changed` and `dossiers:changed` |
+
 ### Model Download Handlers
 
 Source: `src/main/ipc/model-download-handlers.ts`
