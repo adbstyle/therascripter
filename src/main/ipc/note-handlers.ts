@@ -1,4 +1,11 @@
-import { ipcMain } from 'electron'
+import { clipboard, ipcMain } from 'electron'
+import {
+  markdownExportDir,
+  putMarkdownFileOnClipboard,
+  type FileClipboard
+} from '../services/MarkdownExport'
+import { SessionDossierService } from '../services/SessionDossierService'
+import { NoteExportMarkdownFileSchema } from '../../shared/validation/review-schemas'
 import { getDatabase } from '../db/connection'
 import { NoteService } from '../services/NoteService'
 import { getNotePseudonymizationService } from '../services/NotePseudonymizationService'
@@ -30,10 +37,40 @@ type Service = Pick<
 
 type Pseudonymizer = Pick<NotePseudonymizationService, 'start' | 'cancel' | 'state'>
 
+/**
+ * Eine Notiz als Markdown-Datei in die Zwischenablage; die Datei enthält auch
+ * Stammdaten ihrer Patientendossiers und gehört deshalb auch zu ihnen.
+ */
+export async function exportNoteMarkdownFileToClipboard(
+  args: unknown,
+  notes: Pick<NoteService, 'get'>,
+  dossiers: Pick<SessionDossierService, 'exportSourcesExist'>,
+  exportDir: string,
+  board: FileClipboard
+): Promise<void> {
+  const { noteId, fileName, markdown } = NoteExportMarkdownFileSchema.parse(args)
+  const dossierIds = notes.get(noteId)?.dossiers.map((dossier) => dossier.id) ?? []
+  await putMarkdownFileOnClipboard(
+    { fileName, markdown, sources: { sessionIds: [], dossierIds, noteIds: [noteId] } },
+    exportDir,
+    board,
+    (sources) => notes.get(noteId) !== null && dossiers.exportSourcesExist(sources)
+  )
+}
+
 export function registerNoteHandlers(
   createService: () => Service = () => new NoteService(getDatabase()),
   pseudonymizer: () => Pseudonymizer = getNotePseudonymizationService
 ): void {
+  ipcMain.handle('note:exportMarkdownFile', (_event, args: unknown) =>
+    exportNoteMarkdownFileToClipboard(
+      args,
+      createService(),
+      new SessionDossierService(getDatabase()),
+      markdownExportDir(),
+      clipboard
+    )
+  )
   ipcMain.handle('note:pseudonymize', (_event, args: unknown) =>
     pseudonymizer().start(validateIpc(NoteIdSchema, args, 'note:pseudonymize').noteId)
   )

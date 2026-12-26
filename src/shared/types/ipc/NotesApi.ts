@@ -29,6 +29,8 @@ export interface NotesApi {
   discardIfEmpty(noteId: string): Promise<boolean>
   /** Notizen, die aus diesem Eintrag entstanden sind (Löschdialog). */
   countFromSession(sessionId: string): Promise<number>
+  /** Legt die Notiz als Markdown-Datei in die Zwischenablage (nur die Datei, kein Text). */
+  exportMarkdownFile(noteId: string, fileName: string, markdown: string): Promise<void>
   /** Pseudonymisierung anstossen; läuft nach dem laufenden Verarbeitungsschritt. */
   pseudonymize(noteId: string): Promise<NotePseudonymizeStartResult>
   cancelPseudonymize(noteId: string): Promise<void>

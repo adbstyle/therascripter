@@ -267,4 +267,41 @@ describe('NotePage (#265)', () => {
     await waitFor(() => expect(field).toHaveTextContent('Person 1'))
     expect(screen.queryByText('Von einer KI-Anwendung geändert')).toBeNull()
   })
+
+  it('zeigt die erste Zeile als Titel und nennt ungeprüften Text nie pseudonymisiert', async () => {
+    renderNote(chipNote({ unchecked: true }))
+    await textField()
+    expect(screen.getByRole('heading', { name: '[PERSON 1] kommt' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Text kopieren' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Text als Datei kopieren' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pseudonymisiert/ })).toBeNull()
+    act(() => setViewMode('plain'))
+    expect(screen.getByRole('heading', { name: 'Anna kommt' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Klartext als Datei kopieren' })).toBeInTheDocument()
+  })
+
+  it('kopiert die Notiz als Datei in der gewählten Ansicht', async () => {
+    const { user } = renderNote(chipNote())
+    await textField()
+    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert als Datei kopieren' }))
+    await waitFor(() => expect(window.api.notes.exportMarkdownFile).toHaveBeenCalled())
+    const [noteId, fileName, markdown] = vi.mocked(window.api.notes.exportMarkdownFile).mock
+      .calls[0]
+    expect(noteId).toBe('n1')
+    expect(fileName).toMatch(/^Notiz \d\d\.\d\d\.\d{4} \d\d\.\d\d\.md$/)
+    expect(markdown).toContain('Ansicht: pseudonymisiert')
+    expect(markdown).toContain('[PERSON 1] kommt')
+    expect(markdown).not.toContain('Anna')
+    expect(await screen.findByText('Datei in Zwischenablage kopiert')).toBeInTheDocument()
+  })
+
+  it('schliesst mit Esc zuerst nichts an der Übersicht daneben und geht zurück', async () => {
+    const { user } = renderNote(makeNote())
+    const toggle = await screen.findByRole('button', { name: 'Übersicht ein-/ausblenden' })
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(window.api.settings.set).toHaveBeenCalledWith('reviewPanelOpen', true)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onBack).toHaveBeenCalled()
+  })
 })

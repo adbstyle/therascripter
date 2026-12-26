@@ -2,11 +2,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import Database from 'better-sqlite3'
 
-const events = vi.hoisted(() => ({ notes: [] as string[][] }))
+const events = vi.hoisted(() => ({ notes: [] as string[][], outdated: [] as string[][] }))
 vi.mock('../ChangeEvents', () => ({
   notifyNotesChanged: (ids: string[] = []) => events.notes.push([...ids]),
   notifyDossiersChanged: () => {},
-  notifyRecentChanged: () => {}
+  notifyRecentChanged: () => {},
+  notifyExportOutdated: (_kind: string, ids: string[]) => events.outdated.push([...ids])
 }))
 vi.mock('electron', () => ({ app: {}, BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -82,6 +83,8 @@ describe('NoteService (#265)', () => {
     expect(service.save({ id, text: long, baseRev: 1 })).toEqual({ ok: false, reason: 'too-long' })
     new NoteRepository(db).updateContent(id, { text: long }, 'user')
     expect(service.save({ id, text: long.slice(1), baseRev: 2 })).toEqual({ ok: true, rev: 3 })
+    // Die kopierte Datei dieser Notiz gilt nicht mehr
+    expect(events.outdated).toContainEqual([id])
   })
 
   it('verwirft nur nie beschriebene Notizen, auch beim Start', () => {

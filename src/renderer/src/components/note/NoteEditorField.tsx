@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle } from 'react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { EditorContent, useEditor } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
 import type { EditorProps } from '@tiptap/pm/view'
@@ -39,6 +40,8 @@ interface NoteEditorFieldProps {
   focus?: SessionFocus
   /** Die Fundstelle ist gezeigt bzw. gemeldet; sie gilt nur einmal. */
   onFocusConsumed?: () => void
+  /** Platz in der Übersicht für die Liste «Pseudonymisierungen». */
+  panelHost: HTMLElement | null
 }
 
 const isPlainView = (): boolean => getViewMode() === 'plain'
@@ -49,7 +52,7 @@ const isPlainView = (): boolean => getViewMode() === 'plain'
  * Klartext-Ansicht nur lesbar.
  */
 export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps>(
-  function NoteEditorField({ draft, state, focus, onFocusConsumed }, ref) {
+  function NoteEditorField({ draft, state, focus, onFocusConsumed, panelHost }, ref) {
     const isPlain = useViewMode() === 'plain'
     const hasChips = useMemo(() => noteDocChips(state.document).length > 0, [state.document])
     const locked = isPlain && hasChips
@@ -89,7 +92,7 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
     const editorProps = useMemo(
       (): EditorProps => ({
         attributes: {
-          class: 'note-editor min-h-[50vh] p-4 focus:outline-none',
+          class: 'note-editor min-h-[50vh] px-6 py-4 focus:outline-none',
           role: 'textbox',
           'aria-multiline': 'true',
           'aria-label': 'Text der Notiz'
@@ -176,18 +179,15 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
     return (
       <ChipActionsContext.Provider value={placeholders.chipActions}>
         {markMissing && (
-          <p role="status" className="text-xs text-text-secondary">
+          <p role="status" className="px-6 pt-4 text-xs text-text-secondary">
             Die gefundene Stelle gibt es in dieser Notiz nicht mehr.
           </p>
         )}
-        <div
-          ref={containerRef}
-          className="relative w-full rounded-lg border border-border-strong bg-surface-0 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30"
-        >
+        <div ref={containerRef} className="relative w-full">
           {state.text === '' && (
             <span
               aria-hidden
-              className="pointer-events-none absolute left-4 top-4 text-sm leading-relaxed text-text-tertiary"
+              className="pointer-events-none absolute left-6 top-4 text-sm leading-relaxed text-text-tertiary"
             >
               Schreiben Sie hier Ihre Notiz …
             </span>
@@ -196,26 +196,27 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
         </div>
 
         {locked && (
-          <p className="text-xs text-text-secondary">
+          <p className="px-6 pb-4 text-xs text-text-secondary">
             Klartext – Bearbeiten in der pseudonymisierten Ansicht
           </p>
         )}
 
-        {overview.totalIdentities > 0 && (
-          <section
-            aria-label="Pseudonymisierungen"
-            className="rounded-lg border border-border bg-surface-0"
-          >
-            <h2 className="px-3 pt-3 text-sm font-medium text-text-primary">Pseudonymisierungen</h2>
-            <AnonymizationPanel
-              data={overview}
-              readOnly={isPlain}
-              onRevert={placeholders.handleBatchRemove}
-              onChangeType={placeholders.handleChipChangeType}
-              onAddToBlocklist={placeholders.handleChipAddToBlocklist}
-            />
-          </section>
-        )}
+        {panelHost &&
+          createPortal(
+            <section aria-label="Pseudonymisierungen">
+              <h2 className="px-3 pt-3 text-sm font-medium text-text-primary">
+                Pseudonymisierungen
+              </h2>
+              <AnonymizationPanel
+                data={overview}
+                readOnly={isPlain}
+                onRevert={placeholders.handleBatchRemove}
+                onChangeType={placeholders.handleChipChangeType}
+                onAddToBlocklist={placeholders.handleChipAddToBlocklist}
+              />
+            </section>,
+            panelHost
+          )}
 
         {toolbar.state && (
           <SelectionToolbar

@@ -121,7 +121,7 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
         {
           fileName,
           markdown: 'x'.repeat(200_000),
-          sources: { sessionIds: [sessionId], dossierIds: [] }
+          sources: { sessionIds: [sessionId], dossierIds: [], noteIds: [] }
         },
         exportDir,
         board(),
@@ -157,7 +157,7 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
         {
           fileName: `${'a'.repeat(300)}.md`,
           markdown: 'x',
-          sources: { sessionIds: ['s1'], dossierIds: [] }
+          sources: { sessionIds: ['s1'], dossierIds: [], noteIds: [] }
         },
         exportDir,
         b,

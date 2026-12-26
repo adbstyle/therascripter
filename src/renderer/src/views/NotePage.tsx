@@ -1,14 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Copy, ShieldCheck, Trash2 } from 'lucide-react'
+import { CalendarDays, NotebookPen, ShieldCheck } from 'lucide-react'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useNoteEditor } from '../hooks/useNoteEditor'
 import { useToast } from '../hooks/useToast'
 import { useViewMode } from '../viewMode/useViewMode'
-import { useScrollRestoration } from '../navigation/useScrollRestoration'
 import { isModalDialogOpen } from '../navigation/navigation'
 import { FULL_TIMESTAMP_FORMAT } from '../utils/sessionDates'
 import { noteHeadingAndExcerpt } from '../../../shared/utils/noteText'
-import { PageContainer, PageHeader } from '../components/shell/PageHeader'
+import { PageContainer } from '../components/shell/PageHeader'
+import { CopyButtons, DeleteButton, ItemHeader, PanelToggle } from '../components/review/ItemHeader'
+import { SidePanelFrame } from '../components/review/SidePanelFrame'
+import { useSidePanel } from '../hooks/useSidePanel'
+import { copyDetail } from '../utils/copyButton'
+import { getViewMode } from '../viewMode/viewModeStore'
+import { buildNoteMarkdown, noteMarkdownFileName } from '../../../shared/utils/sessionMarkdown'
 import { DossierBadges } from '../components/dossier/DossierBadges'
 import { DeleteNoteDialog } from '../components/note/DeleteNoteDialog'
 import { NoteEditorField, type NoteEditorHandle } from '../components/note/NoteEditorField'
@@ -30,7 +35,7 @@ interface NotePageProps {
 }
 
 const BUTTON =
-  'flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  'flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 const LINK =
   'text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
@@ -63,7 +68,9 @@ export default function NotePage({
   const wasBusy = useRef(false)
   const pseudonymization = useNotePseudonymization(noteId)
 
-  useScrollRestoration(!note.loading)
+  const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
+    useSidePanel()
+  const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null)
 
   const busy =
     pseudonymization.state.state === 'waiting' || pseudonymization.state.state === 'running'
@@ -80,11 +87,16 @@ export default function NotePage({
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       if (deleting || selectionOpen || isModalDialogOpen()) return
+      // Die Überlagerung schliesst zuerst; erst ein zweites Esc geht zurück.
+      if (overlay && panelShown) {
+        closeOverlay()
+        return
+      }
       onBack()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [deleting, selectionOpen, onBack])
+  }, [deleting, selectionOpen, onBack, overlay, panelShown, closeOverlay])
 
   if (!note.data || !draft) {
     return (
@@ -118,11 +130,21 @@ export default function NotePage({
   const plain = viewMode === 'plain'
   const hasChips = noteDocChips(state.document).length > 0
   const shownText = plain ? state.text : noteDocText(state.document, 'token')
+  // «Pseudonymisiert» nur, wenn der Text seit dem letzten Lauf unverändert ist
+  // Ungespeichertes ist noch nicht als geändert vermerkt
+  const pseudonymized = hasChips && !unchecked && state.status === 'saved'
   const copyLabel = plain
     ? 'Klartext kopieren'
-    : hasChips && !unchecked
+    : pseudonymized
       ? 'Pseudonymisiert kopieren'
       : 'Text kopieren'
+  const fileLabel = plain
+    ? 'Klartext als Datei kopieren'
+    : pseudonymized
+      ? 'Pseudonymisiert als Datei kopieren'
+      : 'Text als Datei kopieren'
+  const detail = plain || pseudonymized ? ` ${copyDetail(viewMode)}` : ''
+  const { heading } = noteHeadingAndExcerpt(shownText)
   /** Start und Abbrechen: der Fokus bleibt auf dem Knopf. */
   function withFocus(action: () => void): void {
     action()
@@ -138,6 +160,33 @@ export default function NotePage({
     }
   }
 
+  /** Die Notiz als Markdown-Datei, gelesen nach dem Speichern (wie bei Sitzungen). */
+  async function copyFile(): Promise<void> {
+    const mode = getViewMode()
+    try {
+      // Erst speichern: eine spätere Änderung nähme die Datei wieder weg
+      await editor.flush()
+      const latest = editor.getState()
+      // Frisch gelesen: das Speichern kann die Notiz eben erst als geändert vermerkt haben
+      const fresh = await window.api.notes.get(noteId)
+      const full = await Promise.all(dossiers.map((ref) => window.api.dossiers.get(ref.id)))
+      const markdown = buildNoteMarkdown({
+        createdAt,
+        viewMode: mode,
+        pseudonymized:
+          latest.status === 'saved' &&
+          fresh?.unchecked === false &&
+          noteDocChips(latest.document).length > 0,
+        text: mode === 'plain' ? latest.text : noteDocText(latest.document, 'token'),
+        dossiers: full.filter((d) => d !== null)
+      })
+      await window.api.notes.exportMarkdownFile(noteId, noteMarkdownFileName(createdAt), markdown)
+      toast.success('Datei in Zwischenablage kopiert')
+    } catch {
+      toast.error('Kopieren fehlgeschlagen')
+    }
+  }
+
   const status = state.externalText
     ? 'Von einer KI-Anwendung geändert'
     : !state.touched
@@ -148,10 +197,29 @@ export default function NotePage({
           ? 'Gespeichert'
           : 'Nicht gespeichert'
 
+  const aiHint = dossiers.length > 0 && unchecked && state.text.trim() !== ''
+
   return (
-    <PageContainer>
-      <PageHeader
-        title="Notiz"
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ItemHeader
+        titleProps={{ className: 'min-w-[8rem]' }}
+        title={
+          <>
+            <NotebookPen
+              className="h-5 w-5 shrink-0 text-text-tertiary"
+              strokeWidth={1.75}
+              role="img"
+              aria-label="Notiz"
+            />
+            {/* Die erste Zeile, wie auf der Karte; sie folgt dem Text */}
+            <h1
+              className="line-clamp-2 min-w-0 flex-1 break-words text-base font-semibold leading-5 text-text-primary"
+              title={heading}
+            >
+              {heading}
+            </h1>
+          </>
+        }
         actions={
           <>
             <button
@@ -168,94 +236,117 @@ export default function NotePage({
               <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
               {hasChips ? 'Erneut pseudonymisieren' : 'Pseudonymisieren'}
             </button>
-            <button type="button" onClick={() => void copy()} className={BUTTON}>
-              <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              {copyLabel}
-            </button>
-            <button type="button" onClick={() => setDeleting(true)} className={BUTTON}>
-              <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              Notiz löschen
-            </button>
+            <CopyButtons
+              viewMode={viewMode}
+              textLabel={copyLabel}
+              textTitle={`${copyLabel} — kopiert den Text${detail}`}
+              onCopyText={() => void copy()}
+              fileLabel={fileLabel}
+              fileTitle={`${fileLabel} — kopiert die Notiz als Markdown-Datei${detail}`}
+              onCopyFile={() => void copyFile()}
+            />
+            <DeleteButton label="Notiz löschen" onClick={() => setDeleting(true)} />
+            <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={toggleRef} />
           </>
         }
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-text-secondary">
-          Erstellt am{' '}
-          <time dateTime={createdAt}>{FULL_TIMESTAMP_FORMAT.format(new Date(createdAt))}</time>
-        </p>
-        <p role="status" className="text-xs text-text-tertiary">
-          {status}
-        </p>
-      </div>
-      <div className="pointer-events-none relative">
-        <DossierBadges
-          kind="note"
-          sessionId={noteId}
-          sessionLabel={noteHeadingAndExcerpt(shownText).heading}
-          dossiers={dossiers}
-          variant="editor"
-          onOpenDossier={onOpenDossier}
-          onOpenChange={setSelectionOpen}
-        />
-      </div>
-
-      {state.conflict && (
-        <div
-          role="alert"
-          className="flex flex-col items-start gap-2 rounded-lg border border-border-strong bg-surface-1 px-4 py-3"
-        >
-          <p className="text-sm text-text-primary">
-            Diese Notiz wurde inzwischen von einer KI-Anwendung geändert.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => resolveConflict(editor.keepMine)}
-              className={BUTTON}
-            >
-              Meine Fassung behalten
-            </button>
-            <button
-              type="button"
-              onClick={() => resolveConflict(editor.takeTheirs)}
-              className={BUTTON}
-            >
-              Geänderte Fassung übernehmen
-            </button>
+        meta={
+          <>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-text-secondary">
+              <CalendarDays className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden />
+              <time dateTime={createdAt}>{FULL_TIMESTAMP_FORMAT.format(new Date(createdAt))}</time>
+            </span>
+            <DossierBadges
+              kind="note"
+              sessionId={noteId}
+              sessionLabel={heading}
+              dossiers={dossiers}
+              variant="editor"
+              onOpenDossier={onOpenDossier}
+              onOpenChange={setSelectionOpen}
+            />
+          </>
+        }
+      >
+        {/* Zeile 3: alle Zustände an einer Stelle */}
+        <div className="flex items-start justify-between gap-4 pl-14 pr-6 text-xs text-text-secondary">
+          <div className="flex min-w-0 flex-wrap items-start gap-x-4">
+            {aiHint && (
+              <p className="pb-3">
+                Die KI-Anwendung sieht diese Notiz erst, wenn Sie sie pseudonymisiert haben.
+              </p>
+            )}
+            <NotePseudonymizationStatus
+              state={pseudonymization.state}
+              outdated={hasChips && unchecked && !busy}
+              // Das Ergebnis gilt nur, solange die Notiz noch so ist
+              current={
+                !unchecked && pseudonymization.state.count === noteDocChips(state.document).length
+              }
+              onCancel={() => withFocus(pseudonymization.cancel)}
+              onRetry={() => withFocus(pseudonymization.start)}
+            />
           </div>
+          <p role="status" className="shrink-0 pb-3 text-text-tertiary empty:pb-0">
+            {status}
+          </p>
         </div>
-      )}
-      {state.error && (
-        <div role="alert" className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-error-text">{state.error}</p>
-          <button type="button" onClick={editor.retry} className={LINK}>
-            Erneut versuchen
-          </button>
-        </div>
-      )}
+      </ItemHeader>
 
-      {dossiers.length > 0 && unchecked && state.text.trim() !== '' && (
-        <p className="text-xs text-text-secondary">
-          Die KI-Anwendung sieht diese Notiz erst, wenn Sie sie pseudonymisiert haben.
-        </p>
-      )}
-      <NotePseudonymizationStatus
-        state={pseudonymization.state}
-        outdated={hasChips && unchecked && !busy}
-        // Das Ergebnis gilt nur, solange die Notiz noch so ist
-        current={!unchecked && pseudonymization.state.count === noteDocChips(state.document).length}
-        onCancel={() => withFocus(pseudonymization.cancel)}
-        onRetry={() => withFocus(pseudonymization.start)}
-      />
-      <NoteEditorField
-        key={noteId}
-        ref={fieldRef}
-        draft={editor}
-        state={state}
-        focus={focus}
-        onFocusConsumed={onFocusConsumed}
-      />
+      <div ref={rowRef} className="relative flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-y-auto">
+          {state.conflict && (
+            <div
+              role="alert"
+              className="mx-6 mt-4 flex flex-col items-start gap-2 rounded-lg border border-border-strong bg-surface-1 px-4 py-3"
+            >
+              <p className="text-sm text-text-primary">
+                Diese Notiz wurde inzwischen von einer KI-Anwendung geändert.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => resolveConflict(editor.keepMine)}
+                  className={BUTTON}
+                >
+                  Meine Fassung behalten
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resolveConflict(editor.takeTheirs)}
+                  className={BUTTON}
+                >
+                  Geänderte Fassung übernehmen
+                </button>
+              </div>
+            </div>
+          )}
+          {state.error && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 px-6 pt-4">
+              <p className="text-sm text-error-text">{state.error}</p>
+              <button type="button" onClick={editor.retry} className={LINK}>
+                Erneut versuchen
+              </button>
+            </div>
+          )}
+          <NoteEditorField
+            key={noteId}
+            ref={fieldRef}
+            draft={editor}
+            state={state}
+            focus={focus}
+            onFocusConsumed={onFocusConsumed}
+            panelHost={panelHost}
+          />
+        </div>
+        <SidePanelFrame
+          isOpen={panelShown}
+          overlay={overlay}
+          onClose={closeOverlay}
+          panelRef={panelRef}
+        >
+          <div ref={setPanelHost} className="min-h-0 flex-1 overflow-y-auto" />
+        </SidePanelFrame>
+      </div>
 
       {deleting && (
         <DeleteNoteDialog
@@ -265,6 +356,6 @@ export default function NotePage({
           onDeleted={onBack}
         />
       )}
-    </PageContainer>
+    </div>
   )
 }

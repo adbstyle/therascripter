@@ -265,6 +265,7 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       delete: vi.fn().mockResolvedValue(undefined),
       discardIfEmpty: vi.fn().mockResolvedValue(false),
       countFromSession: vi.fn().mockResolvedValue(0),
+      exportMarkdownFile: vi.fn().mockResolvedValue(undefined),
       pseudonymize: vi.fn().mockResolvedValue({ ok: true }),
       cancelPseudonymize: vi.fn().mockResolvedValue(undefined),
       getPseudonymizeState: vi.fn().mockResolvedValue({ noteId: 'n1', state: 'idle', progress: 0 }),

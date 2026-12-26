@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
+  buildNoteMarkdown,
   buildSessionMarkdown,
+  noteMarkdownFileName,
   sessionMarkdownFileName,
   type MarkdownDossier,
   type SessionMarkdownInput
@@ -226,5 +228,31 @@ describe('sessionMarkdownFileName', () => {
     expect(
       sessionMarkdownFileName({ sessionType: 'pdf', createdAt, documentDate: '2025-03-04' })
     ).toBe('Dokument 04.03.2025.md')
+  })
+})
+
+describe('buildNoteMarkdown', () => {
+  const input = {
+    createdAt: new Date(2026, 11, 26, 21, 57).toISOString(),
+    viewMode: 'pseudonymized' as const,
+    pseudonymized: false,
+    text: 'Gespräch mit Ruth\nZweite Zeile',
+    dossiers: [RUTH]
+  }
+
+  it('never calls unprocessed text pseudonymized and omits identifying master data', () => {
+    const markdown = buildNoteMarkdown(input)
+    expect(markdown).toContain('# Notiz vom 26.12.2026')
+    expect(markdown).not.toContain('pseudonymisiert')
+    expect(markdown).not.toContain('Gerber')
+    expect(markdown).toContain('## Notiz\n\nGespräch mit Ruth\nZweite Zeile\n')
+    expect(buildNoteMarkdown({ ...input, pseudonymized: true })).toContain(
+      'Ansicht: pseudonymisiert'
+    )
+    expect(buildNoteMarkdown({ ...input, viewMode: 'plain' })).toContain('Ansicht: Klartext')
+  })
+
+  it('names the file by local time', () => {
+    expect(noteMarkdownFileName(input.createdAt)).toBe('Notiz 26.12.2026 21.57.md')
   })
 })

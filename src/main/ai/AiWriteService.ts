@@ -307,6 +307,7 @@ export class AiWriteService {
       return { ok: false, reason: 'failed' }
     }
     checkpointAfterDelete(this.db, 'AiWriteService')
+    notifyExportOutdated('noteIds', [noteId])
     notifyNotesChanged()
     const saved = this.repository.note(noteId)
     return { ok: true, changed: true, stand: noteStand(saved.rev, redact(saved.text)) }

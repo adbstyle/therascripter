@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ClipboardCopy, FileDown, FileText, Mic, PanelRight, Trash2 } from 'lucide-react'
+import { CalendarDays, FileText, Mic } from 'lucide-react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import { EditorState } from '@tiptap/pm/state'
 import type { EditorProps } from '@tiptap/pm/view'
@@ -46,7 +46,10 @@ import {
 import { importDayIso } from '../utils/sessionDates'
 import { serializeClipboardText } from '../utils/clipboardText'
 import { applyExternalDocument } from '../utils/applyExternalDocument'
-import { copyButtonClass, copyDetail, fileCopyLabel } from '../utils/copyButton'
+import { copyDetail, fileCopyLabel } from '../utils/copyButton'
+import { useSidePanel } from '../hooks/useSidePanel'
+import { CopyButtons, DeleteButton, ItemHeader, PanelToggle } from '../components/review/ItemHeader'
+import { FULL_TIMESTAMP_FORMAT } from '../utils/sessionDates'
 import { useAnonymizationOverview } from '../hooks/useAnonymizationOverview'
 import { useViewMode } from '../viewMode/useViewMode'
 import { getViewMode } from '../viewMode/viewModeStore'
@@ -100,16 +103,6 @@ const FOLLOW_LAYOUT_MS = 1500
 function isReadOnlyView(): boolean {
   return getViewMode() === 'plain'
 }
-
-/**
- * Breite der Zeile aus Textspalte und Übersicht, unter der die Übersicht (300 px)
- * der Textspalte weniger als ~420 px liessen: sie legt sich dann als
- * Überlagerung über den Text. Gemessen am Platz, nicht an der Fensterbreite —
- * die Seitenleiste ist ein- und ausklappbar.
- */
-const PANEL_OVERLAY_BELOW_PX = 720
-/** Hysterese: erst ab dieser Breite wird die Überlagerung wieder zur Spalte daneben (kein Flattern beim Ziehen). */
-const PANEL_OVERLAY_ABOVE_PX = 760
 
 interface ReviewEditorProps {
   sessionId: string
@@ -168,17 +161,17 @@ function ReviewEditor({
   }, [])
   const [deleteTarget, setDeleteTarget] = useState<SessionListItem | null>(null)
   const showDeleteDialog = deleteTarget !== null
-  // Sichtbarer Zustand der Übersicht. Er bleibt beim Wechsel zwischen «daneben»
-  // und «Überlagerung» erhalten; gespeichert wird nur, wenn der Nutzer daneben
-  // selbst umschaltet.
-  const [panelShown, setPanelShown] = useState(false)
-  const [overlay, setOverlay] = useState(false)
-  const overlayRef = useRef(false)
-  const measuredRef = useRef(false)
-  const focusAfterPanelRef = useRef<'panel' | 'toggle' | null>(null)
-  const panelRowRef = useRef<HTMLDivElement | null>(null)
-  const panelToggleRef = useRef<HTMLButtonElement | null>(null)
-  const panelFocusRef = useRef<HTMLDivElement | null>(null)
+  const {
+    panelShown,
+    setPanelShown,
+    overlay,
+    overlayRef,
+    togglePanel,
+    closeOverlay,
+    rowRef: panelRowRef,
+    toggleRef: panelToggleRef,
+    panelRef: panelFocusRef
+  } = useSidePanel()
   const saveVersionRef = useRef({ changed: 0, saved: 0 })
   const saveInflightRef = useRef<{ version: number; promise: Promise<void> } | null>(null)
   const entityMapRef = useRef<EntityMap>({})
@@ -195,61 +188,7 @@ function ReviewEditor({
   const onFocusConsumedRef = useRef(onFocusConsumed)
   onFocusConsumedRef.current = onFocusConsumed
 
-  useEffect(() => {
-    window.api.settings.get('reviewPanelOpen').then((val) => {
-      // In schmaler Spalte beginnt die Überlagerung geschlossen
-      if (typeof val === 'boolean' && !overlayRef.current) setPanelShown(val)
-    })
-  }, [])
-
   panelShownRef.current = panelShown
-
-  const togglePanel = useCallback(() => {
-    const next = !panelShown
-    setPanelShown(next)
-    if (overlay) {
-      focusAfterPanelRef.current = next ? 'panel' : 'toggle'
-    } else {
-      window.api.settings.set('reviewPanelOpen', next)
-    }
-  }, [overlay, panelShown])
-  const closeOverlay = useCallback(() => {
-    focusAfterPanelRef.current = 'toggle'
-    setPanelShown(false)
-  }, [])
-
-  // Der Platz neben der Textspalte wird gemessen; erst nach dem Laden ist die
-  // Zeile im DOM.
-  useEffect(() => {
-    const el = panelRowRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width
-      if (typeof width !== 'number') return
-      const next =
-        width < PANEL_OVERLAY_BELOW_PX
-          ? true
-          : width >= PANEL_OVERLAY_ABOVE_PX
-            ? false
-            : overlayRef.current
-      const first = !measuredRef.current
-      measuredRef.current = true
-      overlayRef.current = next
-      setOverlay(next)
-      // Erste Messung schmal: die gespeicherte Vorgabe «offen» würde sonst den Text verdecken
-      if (first && next) setPanelShown(false)
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [loading, loadError])
-
-  // Fokus nur nach Nutzeraktion (Knopf, Esc), nicht beim Überschreiten der Schwelle.
-  useEffect(() => {
-    const target = focusAfterPanelRef.current
-    focusAfterPanelRef.current = null
-    if (target === 'panel') panelFocusRef.current?.focus()
-    if (target === 'toggle') panelToggleRef.current?.focus()
-  }, [panelShown])
 
   /** Update entityMap in both state and ref, and trigger auto-save */
   const updateEntityMap = useCallback((updated: EntityMap) => {
@@ -884,18 +823,13 @@ function ReviewEditor({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Header */}
-      {/* Kein Schliessen-Knopf (Epic #192): zurück über ‹ in der Titelleiste, ⌘[ oder Esc */}
-      {/* Container-Query: der Kopf misst seinen eigenen Platz (Seitenleiste und Übersicht
-          nehmen dem Editor Breite, die Fensterbreite sagt darüber nichts). */}
-      <div className="@container border-b border-border">
-        <header className="flex items-center justify-between gap-4 px-6 py-4">
-          <div
-            className={`flex min-w-[14rem] flex-1 items-center gap-3 ${
-              fieldHit === 'title' ? 'search-hit-field' : ''
-            }`}
-            data-search-hit={fieldHit === 'title' ? 'true' : undefined}
-          >
+      <ItemHeader
+        titleProps={{
+          className: `min-w-[14rem] ${fieldHit === 'title' ? 'search-hit-field' : ''}`,
+          'data-search-hit': fieldHit === 'title' ? 'true' : undefined
+        }}
+        title={
+          <>
             {sessionType === 'audio' ? (
               <Mic className="h-5 w-5 shrink-0 text-text-tertiary" strokeWidth={1.75} aria-hidden />
             ) : (
@@ -905,6 +839,7 @@ function ReviewEditor({
                 aria-hidden
               />
             )}
+            {/* -9 px: Rand und Innenabstand des Felds, der Text beginnt bei 56 px */}
             <EditableSessionTitle
               sessionId={sessionId}
               title={sessionTitle}
@@ -914,77 +849,62 @@ function ReviewEditor({
                 setSessionTitle(next)
                 if (record) setTitleSnapshot(record.titleSnapshot)
               }}
-              className="min-w-0 flex-1 text-base font-semibold text-text-primary"
+              className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
             />
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Beide Kopier-Knöpfe nur als Symbol. Die Ansicht bleibt erkennbar — Name
-              im Tooltip und Screenreader, in Klartext zusätzlich der Farbakzent des
-              Umschalters (Warnfarbe). */}
-            <button
-              className={copyButtonClass(viewMode)}
-              onClick={handleExportClipboard}
-              aria-label={copyLabel}
-              title={`${copyLabel} — kopiert den Text ${copyDetail(viewMode)}`}
-            >
-              <ClipboardCopy className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-            </button>
-            <button
-              className={copyButtonClass(viewMode)}
-              onClick={handleExportMarkdownFile}
-              aria-label={fileCopyLabel(viewMode)}
-              title={`${fileCopyLabel(viewMode)} — kopiert den Text als Markdown-Datei ${copyDetail(viewMode)}`}
-            >
-              <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-            </button>
-            <button
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:border-error-border hover:bg-error-bg hover:text-error-text"
-              onClick={handleDeleteRequest}
-              aria-label="Transkription löschen"
-              title="Löschen"
-            >
-              <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-            </button>
-            <button
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong transition-colors hover:bg-surface-1 ${panelShown ? 'bg-surface-2 text-text-primary' : 'bg-surface-0 text-text-secondary'}`}
-              ref={panelToggleRef}
-              onClick={togglePanel}
-              aria-label="Übersicht ein-/ausblenden"
-              aria-pressed={panelShown}
-              title="Übersicht ein-/ausblenden"
-            >
-              <PanelRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-            </button>
-          </div>
-        </header>
-        {/* #205 — Patientendossiers (AK 5) und beim PDF das Dokumentdatum (AK 18/20).
-            Eingerückt auf die Titelspalte (Symbol 20 px + Abstand 12 px). */}
-        <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-3 pl-14 pr-6">
-          {sessionType === 'pdf' && createdAt && (
-            <DocumentDateButton
-              session={{ id: sessionId, createdAt, documentDate }}
+          </>
+        }
+        actions={
+          <>
+            <CopyButtons
+              viewMode={viewMode}
+              textLabel={copyLabel}
+              textTitle={`${copyLabel} — kopiert den Text ${copyDetail(viewMode)}`}
+              onCopyText={handleExportClipboard}
+              fileLabel={fileCopyLabel(viewMode)}
+              fileTitle={`${fileCopyLabel(viewMode)} — kopiert den Text als Markdown-Datei ${copyDetail(viewMode)}`}
+              onCopyFile={handleExportMarkdownFile}
+            />
+            <DeleteButton label="Transkription löschen" onClick={handleDeleteRequest} />
+            <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={panelToggleRef} />
+          </>
+        }
+        meta={
+          // #205 — Datum (beim PDF änderbar, AK 18/20) und Patientendossiers (AK 5)
+          <>
+            {sessionType === 'pdf' && createdAt && (
+              <DocumentDateButton
+                session={{ id: sessionId, createdAt, documentDate }}
+                sessionLabel={sessionLabel}
+                onSaved={setDocumentDate}
+                onOpenChange={setDateDialogOpen}
+              />
+            )}
+            {sessionType === 'audio' && createdAt && (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-text-secondary">
+                <CalendarDays className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden />
+                <time dateTime={createdAt}>
+                  {FULL_TIMESTAMP_FORMAT.format(new Date(createdAt))}
+                </time>
+              </span>
+            )}
+            <DossierBadges
+              sessionId={sessionId}
               sessionLabel={sessionLabel}
-              onSaved={setDocumentDate}
-              onOpenChange={setDateDialogOpen}
-            />
-          )}
-          <DossierBadges
-            sessionId={sessionId}
-            sessionLabel={sessionLabel}
-            dossiers={dossiers.data}
-            variant="editor"
-            onOpenDossier={onOpenDossier}
-            onOpenChange={setAssignOpen}
-          />
-          {showSpeakerScope && scopeDossierId && (
-            <SpeakerScopeSwitch
               dossiers={dossiers.data}
-              dossierId={scopeDossierId}
-              onChange={(id) => onDossierChange?.(id)}
+              variant="editor"
+              onOpenDossier={onOpenDossier}
+              onOpenChange={setAssignOpen}
             />
-          )}
-        </div>
-      </div>
+            {showSpeakerScope && scopeDossierId && (
+              <SpeakerScopeSwitch
+                dossiers={dossiers.data}
+                dossierId={scopeDossierId}
+                onChange={(id) => onDossierChange?.(id)}
+              />
+            )}
+          </>
+        }
+      />
 
       {/* Editor + Panel row */}
       <div ref={panelRowRef} className="relative flex min-h-0 flex-1">

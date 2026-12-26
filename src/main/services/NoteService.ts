@@ -2,7 +2,12 @@ import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { NoteRepository, storedContent, type NoteRow } from '../db/repositories/NoteRepository'
 import { checkpointAfterDelete } from '../db/maintenance'
-import { notifyDossiersChanged, notifyNotesChanged, notifyRecentChanged } from './ChangeEvents'
+import {
+  notifyDossiersChanged,
+  notifyExportOutdated,
+  notifyNotesChanged,
+  notifyRecentChanged
+} from './ChangeEvents'
 import { noteHeadingAndExcerpt } from '../../shared/utils/noteText'
 import { deriveNoteContent, textToNoteDoc } from '../../shared/utils/noteDocument'
 import { countWords } from '../../shared/utils/countWords'
@@ -87,6 +92,7 @@ export class NoteService {
     }
     this.notes.updateContent(id, content, 'user')
     checkpointAfterDelete(this.db, 'NoteService')
+    notifyExportOutdated('noteIds', [id])
     notifyNotesChanged()
     return { ok: true, rev: row.rev + 1 }
   }
@@ -105,6 +111,7 @@ export class NoteService {
     })()
     if (removed) {
       checkpointAfterDelete(this.db, 'NoteService')
+      notifyExportOutdated('noteIds', [noteId])
       this.notify()
     }
     return { ok: true }

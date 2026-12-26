@@ -11,7 +11,7 @@ interface Props {
 }
 
 const LINK =
-  'text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  'text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
 function doneText({ count = 0, added = 0 }: NotePseudonymizeState): string {
   if (count === 0) return 'Keine Namen oder Angaben gefunden. Bitte prüfen Sie den Text selbst.'
@@ -48,19 +48,19 @@ export function NotePseudonymizationStatus({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 empty:hidden">
-        <p role="status" aria-label="Pseudonymisierung" className="text-sm text-text-secondary">
+      <div className="flex flex-wrap items-center gap-x-3">
+        <p role="status" aria-label="Pseudonymisierung" className="pb-3 empty:pb-0">
           {message}
         </p>
         {busy && (
-          <button type="button" onClick={onCancel} className={LINK}>
+          <button type="button" onClick={onCancel} className={`${LINK} pb-3`}>
             Abbrechen
           </button>
         )}
       </div>
       {state.state === 'failed' && (
-        <div role="alert" className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-error-text">
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 pb-3">
+          <p className="text-error-text">
             Die Notiz konnte nicht pseudonymisiert werden. Ihr Text ist unverändert.
             {state.reason === 'tool-blocked' && ' Folgen Sie dem Hinweis oben in der App.'}
           </p>

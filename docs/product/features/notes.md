@@ -25,9 +25,19 @@ Story #265 (Epic #238). A note is plain text written by the user or by a connect
 | New note | «Neue Notiz» in «Transkriptionen», in the header of a dossier page and in the sidebar |
 | Lists | «Transkriptionen» and the dossier timeline, by date. On the same day: sessions, notes, PDF documents (`shared/utils/mergeNotes.ts`) |
 | Card in «Transkriptionen» | Laid out like a session card: notebook-with-pen icon, first line, time, one line of excerpt, «N Wörter · N Pseudonymisierungen» (counted in the main process as for sessions, a placeholder is one word), dossiers |
-| Edit | Route `note` (`views/NotePage.tsx`): autosave, «Text kopieren», assignment, «Notiz löschen», Esc goes back |
+| Edit | Route `note` (`views/NotePage.tsx`): autosave, header shared with sessions and documents (below), Esc closes an overlaid «Übersicht» first, then goes back |
 | Recently opened | Pseudonymized view: «Notiz vom TT.MM.JJJJ»; Klartext view: the first line |
 | Search | Hits in ⌘K and in the dossier search, see [search.md](search.md) «Notes» |
+
+**Page header** (`components/review/ItemHeader.tsx`, see [review-editor.md](review-editor.md#editor-header)):
+
+- Title: the first line, same rule and view handling as the card (`noteHeadingAndExcerpt`; «Leere Notiz»). It follows the text and is not edited separately.
+- Buttons: «Pseudonymisieren» / «Erneut pseudonymisieren», copy, copy as file, «Notiz löschen», «Übersicht ein-/ausblenden».
+- Copy labels: «Klartext …» in the Klartext view; «Pseudonymisiert …» only if the note has placeholders, is not `unchecked` and is saved; otherwise «Text kopieren» / «Text als Datei kopieren».
+- Row 2: creation date and time, dossiers. Row 3: AI hint, progress with «Abbrechen», result, «Seit der letzten Pseudonymisierung geändert.», save status on the right.
+- The list «Pseudonymisierungen» is in the right panel; its open state is the one of the session editor (`reviewPanelOpen`, `hooks/useSidePanel.ts`).
+
+**Copy as file** (`note:exportMarkdownFile`, `buildNoteMarkdown`): «Notiz TT.MM.JJJJ HH.MM.md» with date, the dossiers' master data (same rule as for sessions) and the text in the chosen view. «Ansicht: pseudonymisiert» is written only where the label says «Pseudonymisiert». Same folder and lifetime as the session file ([review-editor.md](review-editor.md#markdown-file-export)); it is also removed when the note is deleted (with its dossier too), its text or placeholders change, or a dossier is unassigned from it.
 
 A note that was never written disappears when the page is left (`note:discardIfEmpty`); leftovers are removed at startup.
 

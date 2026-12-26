@@ -25,6 +25,8 @@ export const notesApi: NotesApi = {
   delete: (noteId) => ipcRenderer.invoke('note:delete', { noteId }),
   discardIfEmpty: (noteId) => ipcRenderer.invoke('note:discardIfEmpty', { noteId }),
   countFromSession: (sessionId) => ipcRenderer.invoke('note:countFromSession', { sessionId }),
+  exportMarkdownFile: (noteId, fileName, markdown) =>
+    ipcRenderer.invoke('note:exportMarkdownFile', { noteId, fileName, markdown }),
   pseudonymize: (noteId) => ipcRenderer.invoke('note:pseudonymize', { noteId }),
   cancelPseudonymize: (noteId) => ipcRenderer.invoke('note:cancelPseudonymize', { noteId }),
   getPseudonymizeState: (noteId) => ipcRenderer.invoke('note:getPseudonymizeState', { noteId }),

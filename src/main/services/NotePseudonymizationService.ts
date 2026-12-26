@@ -6,7 +6,7 @@ import { BlocklistRepository } from '../db/repositories/BlocklistRepository'
 import { NoteRepository, storedContent } from '../db/repositories/NoteRepository'
 import { checkpointAfterDelete } from '../db/maintenance'
 import { getDataDir } from '../db/connection'
-import { notifyNotesChanged, onNotesDeleted } from './ChangeEvents'
+import { notifyExportOutdated, notifyNotesChanged, onNotesDeleted } from './ChangeEvents'
 import type { ExclusiveJob, TaskQueueService } from './TaskQueueService'
 import type { ExecutorRuntime } from './task-executors'
 import { detectEntities } from '../ml/detectEntities'
@@ -288,6 +288,7 @@ export class NotePseudonymizationService {
     )
     run.textChanged = !unchanged
     checkpointAfterDelete(this.db, 'NotePseudonymizationService')
+    notifyExportOutdated('noteIds', [run.noteId])
     notifyNotesChanged()
   }
 }

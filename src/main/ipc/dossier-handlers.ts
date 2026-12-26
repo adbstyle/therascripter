@@ -126,7 +126,7 @@ export async function handleDossierExportMarkdownFile(
     {
       fileName: DOSSIER_MARKDOWN_FILE_NAME,
       markdown: buildDossierMarkdown({ dossier, viewMode, entries }),
-      sources: { sessionIds, dossierIds: [dossierId] }
+      sources: { sessionIds, dossierIds: [dossierId], noteIds: [] }
     },
     exportDir,
     board,

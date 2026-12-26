@@ -1,6 +1,11 @@
 import { clipboard, ipcMain } from 'electron'
 import { getDatabase } from '../db/connection'
-import { onDossiersDeleted, onExportOutdated, onSessionsDeleted } from '../services/ChangeEvents'
+import {
+  onDossiersDeleted,
+  onExportOutdated,
+  onNotesDeleted,
+  onSessionsDeleted
+} from '../services/ChangeEvents'
 import {
   clearExportOfDeleted,
   clearMarkdownExport,
@@ -32,7 +37,7 @@ export async function exportMarkdownFileToClipboard(
   const { sessionId, fileName, markdown } = ReviewExportMarkdownFileSchema.parse(args)
   const dossierIds = assignments.listForSession(sessionId).map((dossier) => dossier.id)
   await putMarkdownFileOnClipboard(
-    { fileName, markdown, sources: { sessionIds: [sessionId], dossierIds } },
+    { fileName, markdown, sources: { sessionIds: [sessionId], dossierIds, noteIds: [] } },
     exportDir,
     board,
     (sources) => assignments.exportSourcesExist(sources)
@@ -46,6 +51,7 @@ export function registerReviewHandlers(): void {
   clearMarkdownExport(markdownExportDir())
   onSessionsDeleted((ids) => clearExportOfDeleted('sessionIds', ids, markdownExportDir()))
   onDossiersDeleted((ids) => clearExportOfDeleted('dossierIds', ids, markdownExportDir()))
+  onNotesDeleted((ids) => clearExportOfDeleted('noteIds', ids, markdownExportDir()))
   onExportOutdated((kind, ids) => clearExportOfDeleted(kind, ids, markdownExportDir()))
 
   ipcMain.handle('review:load', (_event, args: unknown) => {

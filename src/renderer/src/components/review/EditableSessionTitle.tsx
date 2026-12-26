@@ -100,7 +100,7 @@ export function EditableSessionTitle({
     return (
       <h2
         key="read-only"
-        className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border border-transparent px-4 py-[7px] leading-5 ${className ?? ''}`}
+        className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border border-transparent px-2 py-[7px] leading-5 ${className ?? ''}`}
         title={empty ? undefined : readOnlyText}
       >
         {empty ? <span className="text-text-tertiary">{fallback}</span> : readOnlyText}
@@ -122,7 +122,7 @@ export function EditableSessionTitle({
       // The contentEditable element shows a text caret on hover by
       // default — that is the discoverability hint, no extra hover chrome
       // needed.
-      className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border border-transparent px-4 py-[7px] leading-5 outline-none transition-colors focus:line-clamp-none focus:border-primary ${className ?? ''}`}
+      className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border border-transparent px-2 py-[7px] leading-5 outline-none transition-colors focus:line-clamp-none focus:border-primary ${className ?? ''}`}
       contentEditable
       suppressContentEditableWarning
       onBlur={onBlur}

@@ -15,6 +15,7 @@ import { registerReviewHandlers } from '../review-handlers'
 import {
   notifyDossiersChanged,
   notifyExportOutdated,
+  notifyNotesChanged,
   notifySessionsChanged
 } from '../../services/ChangeEvents'
 import { markdownExportDir, putMarkdownFileOnClipboard } from '../../services/MarkdownExport'
@@ -33,9 +34,11 @@ describe('registerReviewHandlers — Lebensdauer der kopierten Datei', () => {
       () => notifySessionsChanged(['s1']),
       () => notifyDossiersChanged(['d1']),
       () => notifyExportOutdated('sessionIds', ['s1']),
-      () => notifyExportOutdated('dossierIds', ['d1'])
+      () => notifyExportOutdated('dossierIds', ['d1']),
+      () => notifyNotesChanged(['n1']),
+      () => notifyExportOutdated('noteIds', ['n1'])
     ]) {
-      const sources = { sessionIds: ['s1'], dossierIds: ['d1'] }
+      const sources = { sessionIds: ['s1'], dossierIds: ['d1'], noteIds: ['n1'] }
       await putMarkdownFileOnClipboard(
         { fileName: 'Sitzung.md', markdown: 'Text', sources },
         markdownExportDir(),
