@@ -104,7 +104,8 @@ function addText(group: Group, text: string): void {
 
 /**
  * Gleiche Schreibweise, sonst bei Personen über den Namen — aber nur, wenn eine
- * Seite ein einzelnes Wort ist und genau eine Person passt.
+ * Seite ein einzelnes Wort ist und genau eine Person passt. Ein voller Name
+ * passt nie über den blossen Nachnamen zu jemandem, der schon einen anderen hat.
  */
 function findGroup(groups: Group[], found: Found): Group | null {
   const sameType = groups.filter((group) => group.type === found.type)
@@ -113,11 +114,13 @@ function findGroup(groups: Group[], found: Found): Group | null {
   if (found.type !== 'PERSON') return null
   const name = getCanonicalName(found.text)
   const single = (value: string): boolean => !/\s/.test(value)
-  const matches = sameType.filter((group) =>
-    group.names.some(
+  const matches = sameType.filter((group) => {
+    const full = group.names.filter((other) => !single(other))
+    const others = !single(name) && full.length > 0 ? full : group.names
+    return others.some(
       (other) => other === name || ((single(name) || single(other)) && namesMatch(name, other))
     )
-  )
+  })
   return matches.length === 1 ? matches[0] : null
 }
 

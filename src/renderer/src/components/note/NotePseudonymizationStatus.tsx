@@ -4,6 +4,8 @@ interface Props {
   state: NotePseudonymizeState
   /** Seit dem letzten Lauf geändert, und die Notiz hat Platzhalter. */
   outdated: boolean
+  /** Das Ergebnis des letzten Laufs beschreibt die Notiz noch. */
+  current: boolean
   onCancel: () => void
   onRetry: () => void
 }
@@ -21,6 +23,7 @@ function doneText({ count = 0, added = 0 }: NotePseudonymizeState): string {
 export function NotePseudonymizationStatus({
   state,
   outdated,
+  current,
   onCancel,
   onRetry
 }: Props): React.JSX.Element {
@@ -39,7 +42,7 @@ export function NotePseudonymizationStatus({
       'Der Text wurde währenddessen geändert. Pseudonymisieren Sie erneut, um alles zu prüfen.'
   } else if (outdated) {
     message = 'Seit der letzten Pseudonymisierung geändert.'
-  } else if (state.state === 'done') {
+  } else if (state.state === 'done' && current) {
     message = doneText(state)
   }
 

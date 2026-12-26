@@ -95,9 +95,15 @@ export function PlaceholderChipView({ node, selected }: NodeViewProps): React.JS
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         openMenu()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && actions) {
+        // Der Editor sieht Tasten eines fokussierten Chips nicht; der Browser
+        // löschte sonst nur diesen einen samt seinem Original
+        e.preventDefault()
+        e.stopPropagation()
+        actions.onUndo(entityId)
       }
     },
-    [openMenu]
+    [openMenu, actions, entityId]
   )
 
   // Chips no longer expose a right-click menu — actions are exclusively

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
 import NotePage from '../NotePage'
@@ -167,8 +167,11 @@ describe('NotePage (#265)', () => {
       })
     )
     expect(screen.getByText('Wird pseudonymisiert … 40 %')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pseudonymisieren' })).toBeDisabled()
+    const start = screen.getByRole('button', { name: 'Pseudonymisieren' })
+    expect(start).toHaveAttribute('aria-disabled', 'true')
+    expect(start).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(start).toHaveFocus()
     expect(window.api.notes.cancelPseudonymize).toHaveBeenCalledWith('n1')
     act(() =>
       emitApiEvent(window.api, 'notes.onPseudonymizeState', {
@@ -224,6 +227,37 @@ describe('NotePage (#265)', () => {
     act(() => setViewMode('plain'))
     expect(editor.isEditable).toBe(true)
   })
+
+  it('zeigt das Ergebnis eines Laufs nur, solange es die Notiz beschreibt', async () => {
+    renderNote(chipNote())
+    await textField()
+    const done = (count: number): void =>
+      act(() =>
+        emitApiEvent(window.api, 'notes.onPseudonymizeState', {
+          noteId: 'n1',
+          state: 'done',
+          progress: 1,
+          count,
+          added: count
+        })
+      )
+    done(1)
+    expect(screen.getByText('1 Stelle pseudonymisiert.')).toBeInTheDocument()
+    done(6)
+    expect(screen.queryByText('6 Stellen pseudonymisiert.')).toBeNull()
+  })
+
+  it.each(['Backspace', 'Delete'])(
+    'nimmt mit %s auf einem fokussierten Chip alle gleichen zurück, ohne Namen zu verlieren',
+    async (key) => {
+      renderNote(chipNote())
+      const { field } = await textField()
+      const chipButton = await screen.findByRole('button', { name: /Aktionen verfügbar/ })
+      fireEvent.keyDown(chipButton, { key })
+      await waitFor(() => expect(field).toHaveTextContent('Anna kommt'))
+      expect(screen.queryByRole('button', { name: /Aktionen verfügbar/ })).toBeNull()
+    }
+  )
 
   it('übernimmt das Ergebnis eines Laufs ohne Hinweis auf eine KI-Anwendung', async () => {
     renderNote(makeNote({ text: 'Anna kommt' }))

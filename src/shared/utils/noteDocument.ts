@@ -134,15 +134,24 @@ export function normalizeNoteDoc(value: unknown): TipTapDocument {
  * EntityMap passend zum Dokument: nur Einträge mit Platzhalter (kein Original
  * überlebt seinen letzten), fehlende werden aus dem Platzhalter ergänzt.
  * Reihenfolge wie im Dokument, damit gleiche Inhalte gleich gespeichert werden.
+ * Steht die gespeicherte Schreibweise in keinem Platzhalter mehr, gilt die
+ * längste der verbliebenen.
  */
 export function reconcileNoteEntityMap(document: TipTapDocument, entityMap: EntityMap): EntityMap {
   const result: EntityMap = {}
+  const spellings = new Map<string, string[]>()
+  for (const { attrs } of noteDocChips(document)) {
+    spellings.set(attrs.entityId, [...(spellings.get(attrs.entityId) ?? []), attrs.original])
+  }
   for (const { attrs } of noteDocChips(document)) {
     if (result[attrs.entityId]) continue
     const entry = entityMap[attrs.entityId]
+    const present = spellings.get(attrs.entityId)!
     result[attrs.entityId] = entry
       ? {
-          original: entry.original,
+          original: present.includes(entry.original)
+            ? entry.original
+            : present.reduce((a, b) => (b.length > a.length ? b : a)),
           placeholder: entry.placeholder,
           type: entry.type,
           source: entry.source

@@ -638,7 +638,7 @@ export class TaskQueueService {
         this.processing = false
         this.pendingCache = null
         this.notifyActivity()
-        if (!this.shouldStop && !this.pausedForRecording && current) {
+        if (!this.shouldStop && !this.pausedForRecording && (current || this.jobs.length > 0)) {
           setTimeout(() => this.scheduleNext(), 0)
         }
         return

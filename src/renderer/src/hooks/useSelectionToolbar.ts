@@ -20,6 +20,8 @@ interface UseSelectionToolbarOptions {
    * editor (e.g. UI text the user happens to drag-highlight).
    */
   containerRef: React.RefObject<HTMLElement | null>
+  /** Keine Leiste über mehrere Absätze: ein Platzhalter höbe die Umbrüche auf. */
+  singleParagraphOnly?: boolean
 }
 
 /**
@@ -37,7 +39,8 @@ interface UseSelectionToolbarOptions {
 export function useSelectionToolbar({
   editor,
   enabled,
-  containerRef
+  containerRef,
+  singleParagraphOnly = false
 }: UseSelectionToolbarOptions): {
   state: SelectionToolbarState | null
   hide: () => void
@@ -61,7 +64,7 @@ export function useSelectionToolbar({
 
     const compute = (): void => {
       cancelPending()
-      const next = readSelection(editor)
+      const next = readSelection(editor, singleParagraphOnly)
       setState(next)
     }
 
@@ -97,17 +100,25 @@ export function useSelectionToolbar({
       target.removeEventListener('keyup', handleKeyUp as EventListener)
       target.removeEventListener('keydown', handleKeyDown as EventListener)
     }
-  }, [editor, enabled, containerRef])
+  }, [editor, enabled, containerRef, singleParagraphOnly])
 
   const hide = (): void => setState(null)
 
   return { state, hide }
 }
 
-function readSelection(editor: Editor): SelectionToolbarState | null {
+function readSelection(editor: Editor, singleParagraphOnly: boolean): SelectionToolbarState | null {
   const { state } = editor
   const { selection } = state
   if (selection.empty) return null
+
+  if (singleParagraphOnly) {
+    let paragraphs = 0
+    state.doc.nodesBetween(selection.from, selection.to, (node) => {
+      if (node.isTextblock) paragraphs++
+    })
+    if (paragraphs > 1) return null
+  }
 
   // Walk the range once: count chips fully inside the selection vs. text length.
   let chipCount = 0

@@ -117,4 +117,16 @@ describe('noteDocument (#265)', () => {
       }).success
     ).toBe(false)
   })
+
+  it('behält keine Schreibweise, die in keinem Platzhalter mehr steht', () => {
+    const map = {
+      'person-1': {
+        original: 'Anna Müller',
+        placeholder: '[PERSON 1]',
+        type: 'PERSON' as const,
+        source: 'ner' as const
+      }
+    }
+    expect(reconcileNoteEntityMap(doc([chip('Anna')]), map)['person-1'].original).toBe('Anna')
+  })
 })

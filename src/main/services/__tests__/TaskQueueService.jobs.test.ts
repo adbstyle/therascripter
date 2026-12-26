@@ -164,4 +164,19 @@ describe('TaskQueueService — exklusive Jobs (#265)', () => {
     expect(JSON.stringify(error.mock.calls)).not.toContain('Geheimtext')
     error.mockRestore()
   })
+
+  it('lässt einen im Hook eingereihten Job nicht liegen, wenn der Task verschwindet', async () => {
+    let done: () => void = () => {}
+    queue.setBeforeTaskHook(() => new Promise<void>((resolve) => (done = resolve)))
+    queue.start()
+    enqueueSession()
+    await flush()
+    queue.enqueueJob(job('a'))
+    db.prepare('DELETE FROM sessions').run()
+    queue.setBeforeTaskHook(async () => {})
+    done()
+    await flush()
+    expect(log).toEqual(['a'])
+    await release()
+  })
 })

@@ -226,3 +226,35 @@ describe('useSelectionToolbar', () => {
     expect(result.current.state).toBeNull()
   })
 })
+
+describe('useSelectionToolbar über mehrere Absätze (Notiz)', () => {
+  const lines = ['Bahnhofstrasse 5', '8001 Zürich'].map((text) => ({
+    type: 'paragraph' as const,
+    content: [{ type: 'text' as const, text }]
+  }))
+
+  it.each([
+    [1, 25, false],
+    [1, 6, true]
+  ])('Auswahl %i bis %i', async (from, to, shown) => {
+    handle = createTestEditor({ type: 'doc', content: lines })
+    handle.editor.commands.setTextSelection({ from, to })
+    const { editor } = handle
+
+    const { result } = renderHook(() => {
+      const containerRef = useRef<HTMLElement | null>(null)
+      return useSelectionToolbar({
+        editor,
+        enabled: true,
+        containerRef,
+        singleParagraphOnly: true
+      })
+    })
+    act(() => fireMouseUp())
+    await act(async () => {
+      await flushTimers()
+    })
+
+    expect(result.current.state !== null).toBe(shown)
+  })
+})

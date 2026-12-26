@@ -49,12 +49,15 @@ function overlapsWithExisting(
  * - ORG entities from NER are ignored (Decision #5/#158)
  * - Whole-word boundary check applied to all
  * - Overlapping entities are skipped (first-come wins by priority)
+ * - `partialWords: 'expand'` widens a NER hit inside a word to the whole word
+ *   instead of dropping it (notes: a dropped name would reach the AI application)
  */
 export function mergeEntities(
   nerEntities: NerEntity[],
   regexEntities: RegexEntity[],
   blocklistEntries: BlocklistEntry[],
-  segments: TranscriptSegment[]
+  segments: TranscriptSegment[],
+  partialWords: 'drop' | 'expand' = 'drop'
 ): MergedEntity[] {
   const merged: MergedEntity[] = []
 
@@ -66,15 +69,21 @@ export function mergeEntities(
     const segText = segments[entity.segmentIndex]?.text
     if (!segText) continue
 
-    if (!isWholeWord(segText, entity.charStart, entity.charEnd)) continue
+    let { charStart, charEnd, text } = entity
+    if (!isWholeWord(segText, charStart, charEnd)) {
+      if (partialWords === 'drop') continue
+      while (charStart > 0 && !isWholeWord(segText, charStart, segText.length)) charStart--
+      while (charEnd < segText.length && !isWholeWord(segText, 0, charEnd)) charEnd++
+      text = segText.slice(charStart, charEnd)
+    }
 
     merged.push({
-      text: entity.text,
+      text,
       type: placeholderType,
       source: 'ner',
       segmentIndex: entity.segmentIndex,
-      charStart: entity.charStart,
-      charEnd: entity.charEnd
+      charStart,
+      charEnd
     })
   }
 

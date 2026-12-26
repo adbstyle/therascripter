@@ -26,6 +26,8 @@ export interface DetectEntitiesInput {
   onProgress: (progress: number) => void
   signal?: AbortSignal
   onHeartbeat?: () => void
+  /** Siehe `mergeEntities`; Standard: verwerfen. */
+  partialWords?: 'drop' | 'expand'
 }
 
 export async function detectEntities(input: DetectEntitiesInput): Promise<MergedEntity[]> {
@@ -43,7 +45,13 @@ export async function detectEntities(input: DetectEntitiesInput): Promise<Merged
   const blocklistEntries = input.loadBlocklist()
   onProgress(0.6)
   // Vorrang: NER > Sperrliste > Regex
-  const merged = mergeEntities(nerEntities, regexEntities, blocklistEntries, segments)
+  const merged = mergeEntities(
+    nerEntities,
+    regexEntities,
+    blocklistEntries,
+    segments,
+    input.partialWords
+  )
   onProgress(0.7)
   return merged
 }

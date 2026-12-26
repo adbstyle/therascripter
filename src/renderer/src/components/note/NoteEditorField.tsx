@@ -16,6 +16,7 @@ import { useAnonymizationOverview } from '../../hooks/useAnonymizationOverview'
 import { useSelectionToolbar } from '../../hooks/useSelectionToolbar'
 import { ChipActionsContext } from '../../contexts/ChipActionsContext'
 import { applyExternalDocument } from '../../utils/applyExternalDocument'
+import { createChipHistoryGuard } from '../../utils/chipHistoryGuard'
 import { useViewMode } from '../../viewMode/useViewMode'
 import { getViewMode } from '../../viewMode/viewModeStore'
 import { noteDocChips } from '../../../../shared/utils/noteDocument'
@@ -59,6 +60,7 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
     const shownSeq = useRef(state.documentSeq)
     const shownFocus = useRef<SessionFocus>(undefined)
     const [revision, setRevision] = useState(0)
+    const [historyGuard] = useState(createChipHistoryGuard)
     const [markMissing, setMarkMissing] = useState(false)
 
     const save = useCallback(
@@ -108,6 +110,7 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
       editable: !locked,
       onUpdate: ({ editor: current, transaction }) => {
         setMarkMissing(false)
+        historyGuard.remember(transaction.before)
         save(current)
         placeholders.reconcileAfterPaste(current, transaction)
         setRevision((n) => n + 1)
@@ -138,9 +141,12 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
       shownSeq.current = state.documentSeq
       const latest = draft.getState()
       entityMapRef.current = latest.entityMap
+      historyGuard.remember(editor.state.doc)
+      const before = editor.state.doc
       applyExternalDocument(editor, latest.document)
+      historyGuard.afterExternal(editor, before)
       setRevision((n) => n + 1)
-    }, [editor, draft, state.documentSeq])
+    }, [editor, draft, historyGuard, state.documentSeq])
 
     useEffect(() => {
       // Jede Fundstelle einmal: eine spätere Eingabe holt die Markierung nicht zurück
@@ -162,7 +168,9 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
     const toolbar = useSelectionToolbar({
       editor,
       enabled: !isPlain && !blocklistConfirm,
-      containerRef
+      containerRef,
+      // Eine Zeile ist ein Absatz: ein Platzhalter darüber hinaus verbände Zeilen
+      singleParagraphOnly: true
     })
 
     return (

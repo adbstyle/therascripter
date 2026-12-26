@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Copy, ShieldCheck, Trash2 } from 'lucide-react'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useNoteEditor } from '../hooks/useNoteEditor'
@@ -59,9 +59,22 @@ export default function NotePage({
   const [deleting, setDeleting] = useState(false)
   const [selectionOpen, setSelectionOpen] = useState(false)
   const fieldRef = useRef<NoteEditorHandle>(null)
+  const startRef = useRef<HTMLButtonElement>(null)
+  const wasBusy = useRef(false)
   const pseudonymization = useNotePseudonymization(noteId)
 
   useScrollRestoration(!note.loading)
+
+  const busy =
+    pseudonymization.state.state === 'waiting' || pseudonymization.state.state === 'running'
+
+  // «Abbrechen» verschwindet mit dem Lauf: der Fokus geht nicht verloren
+  useLayoutEffect(() => {
+    if (wasBusy.current && !busy && document.activeElement === document.body) {
+      startRef.current?.focus()
+    }
+    wasBusy.current = busy
+  }, [busy])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -110,8 +123,11 @@ export default function NotePage({
     : hasChips && !unchecked
       ? 'Pseudonymisiert kopieren'
       : 'Text kopieren'
-  const busy =
-    pseudonymization.state.state === 'waiting' || pseudonymization.state.state === 'running'
+  /** Start und Abbrechen: der Fokus bleibt auf dem Knopf. */
+  function withFocus(action: () => void): void {
+    action()
+    startRef.current?.focus()
+  }
 
   async function copy(): Promise<void> {
     try {
@@ -139,10 +155,15 @@ export default function NotePage({
         actions={
           <>
             <button
+              ref={startRef}
               type="button"
-              onClick={pseudonymization.start}
-              disabled={busy || state.text.trim() === ''}
-              className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50`}
+              onClick={() => {
+                if (!busy) withFocus(pseudonymization.start)
+              }}
+              disabled={state.text.trim() === ''}
+              // Während des Laufs nicht `disabled`: der Fokus bliebe nicht
+              aria-disabled={busy || undefined}
+              className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
             >
               <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
               {hasChips ? 'Erneut pseudonymisieren' : 'Pseudonymisieren'}
@@ -222,8 +243,10 @@ export default function NotePage({
       <NotePseudonymizationStatus
         state={pseudonymization.state}
         outdated={hasChips && unchecked && !busy}
-        onCancel={pseudonymization.cancel}
-        onRetry={pseudonymization.start}
+        // Das Ergebnis gilt nur, solange die Notiz noch so ist
+        current={!unchecked && pseudonymization.state.count === noteDocChips(state.document).length}
+        onCancel={() => withFocus(pseudonymization.cancel)}
+        onRetry={() => withFocus(pseudonymization.start)}
       />
       <NoteEditorField
         key={noteId}

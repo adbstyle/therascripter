@@ -219,6 +219,8 @@ export class NotePseudonymizationService {
       this.detect({
         transcriptPath,
         segments,
+        // Nichts Erkanntes still verwerfen: der Lauf gibt die Notiz frei
+        partialWords: 'expand',
         loadBlocklist: () => new BlocklistRepository(this.db).findAll(),
         signal,
         onHeartbeat: () => runtime.heartbeat(),

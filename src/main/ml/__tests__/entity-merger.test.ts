@@ -196,3 +196,22 @@ describe('mergeEntities', () => {
     expect(result[2].text).toBe('Anna')
   })
 })
+
+describe('mergeEntities mit Funden mitten im Wort', () => {
+  const hit: NerEntity = {
+    text: 'Meier',
+    type: 'PER',
+    segmentIndex: 0,
+    charStart: 5,
+    charEnd: 10,
+    confidence: 0.9
+  }
+
+  it('verwirft sie bei Sitzungen und dehnt sie bei Notizen auf das Wort aus', () => {
+    const segments = [seg('Frau MeierHuber kam')]
+    expect(mergeEntities([hit], [], [], segments)).toEqual([])
+    expect(mergeEntities([hit], [], [], segments, 'expand')).toEqual([
+      expect.objectContaining({ text: 'MeierHuber', charStart: 5, charEnd: 15 })
+    ])
+  })
+})

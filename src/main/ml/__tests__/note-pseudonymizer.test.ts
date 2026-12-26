@@ -88,4 +88,19 @@ describe('mergeIntoNote (#265)', () => {
       'Dr. [PERSON 1]'
     )
   })
+
+  it('ein späterer voller Name passt nicht über den Nachnamen zu einem anderen', () => {
+    const before = empty('Anna Müller kam. Müller war müde.')
+    const first = mergeIntoNote(before, {}, [
+      ...find(before, ['Anna Müller']),
+      { ...find(before, ['war'])[0], text: 'Müller', charStart: 17, charEnd: 23 }
+    ])
+    expect(token(first)).toBe('[PERSON 1] kam. [PERSON 1] war müde.')
+    const changed = {
+      type: 'doc' as const,
+      content: [...first.document.content, ...empty('Peter Müller rief an.').content]
+    }
+    const second = mergeIntoNote(changed, first.entityMap, find(changed, ['Peter Müller']))
+    expect(token(second)).toBe('[PERSON 1] kam. [PERSON 1] war müde.\n[PERSON 2] rief an.')
+  })
 })
