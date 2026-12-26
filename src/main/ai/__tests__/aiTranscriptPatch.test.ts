@@ -293,3 +293,48 @@ describe('patchTranscript: nie vertauschen, wer gemeint ist', () => {
     expect(patch('schlegt', 'schlägt', same, redactorFor(same, 'Anna'))).toMatchObject({ ok: true })
   })
 })
+
+describe('patchTranscript: Personen über Satz- und Zeilengrenzen', () => {
+  const attempt = (
+    stored: string,
+    ...corrections: Correction[]
+  ): ReturnType<typeof patchTranscript> => {
+    const document = doc(p(t(stored)))
+    return patch(corrections, '', document, redactorFor(document, 'Anna', 'Berta'))
+  }
+  const refused = { ok: false, problem: 'placeholder', index: null }
+
+  it('zwei Sätze tauschen: abgelehnt', () => {
+    expect(
+      attempt('Anna weinte vorher. Berta lachte nachher.', {
+        alt: '[PERSON] weinte vorher. [PERSON] lachte nachher.',
+        neu: '[PERSON] lachte nachher. [PERSON] weinte vorher.'
+      })
+    ).toEqual(refused)
+    expect(
+      attempt(
+        'Anna weinte vorher. Berta lachte nachher.',
+        { alt: 'weinte vorher', neu: 'lachte nachher' },
+        { alt: 'lachte nachher', neu: 'weinte vorher' }
+      )
+    ).toEqual(refused)
+  })
+
+  it.each([
+    ['Umbruch im Satz', 'Anna schlägt\nBerta.', 'schlägt', 'wird geschlagen von'],
+    [
+      'hart umbrochener PDF-Absatz',
+      'Gemäss Bericht hat Anna\nihre Schwester geschlagen, nämlich\nBerta.',
+      'ihre Schwester geschlagen, nämlich',
+      'Schläge erhalten, und zwar von'
+    ]
+  ])('%s: abgelehnt', (_name, stored, alt, neu) => {
+    expect(attempt(stored, { alt, neu })).toEqual(refused)
+  })
+
+  it('ein einzelner Satz mit einer Person lässt sich korrigieren', () => {
+    expect(
+      attempt('Anna weinte vorher. Berta lachte nachher.', { alt: 'weinte', neu: 'schrie' })
+    ).toMatchObject({ ok: true, changed: 1 })
+  })
+})

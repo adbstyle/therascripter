@@ -3,49 +3,66 @@ import { tokensOf, uniqueOriginalsByToken } from '../../shared/utils/resolvePlac
 import { TYPE_PATTERN, type Traced } from './aiRedaction'
 
 /**
- * Titel und Zusammenfassung, die eine KI-Anwendung zurückschreibt (#263): sie
- * kennt nur die geschwärzte Fassung. Was dort durch einen Platzhalter ersetzt
- * ist, bekommt beim Speichern wieder seinen Wortlaut (PC 4). Rein.
+ * Die Zusammenfassung, die eine KI-Anwendung zurückschreibt (#263): sie kennt
+ * nur die geschwärzte Fassung. Was dort durch einen Platzhalter ersetzt ist,
+ * bekommt beim Speichern wieder seinen Wortlaut (PC 4). Einen Titel liest sie
+ * nie: er läuft mit leerem altem Text hindurch, Platzhalter ohne Nummer werden
+ * abgelehnt, solche mit Nummer bleiben stehen. `rearranges` prüft die
+ * Korrekturen am Transkript. Rein.
  */
 
 const TOKEN = new RegExp(`\\[(?:${TYPE_PATTERN})(?: \\d+)?\\]|\\[Sprecher\\]:`, 'g')
 const NUMBERED = / \d+\]$/
 
 /**
- * Satzende: Umbruch, «!», «?», oder ein Punkt nach einem Platzhalter oder einem Wort ab
- * fünf Buchstaben. Lieber zu lange Sätze als eine Grenze bei «Dr.» oder «z. B.».
+ * Satzende: eine neue Sprecherzeile, «!», «?», oder ein Punkt nach einem Platzhalter
+ * oder einem Wort ab fünf Buchstaben. Ein Umbruch allein trennt keinen Satz (PDF-Text
+ * ist hart umbrochen). Lieber zu lange Sätze als eine Grenze bei «Dr.» oder «z. B.».
  */
-const SENTENCE_END = /\n|[!?](?=\s)|(?<=\]|\p{L}{5})\.(?=\s+[\p{Lu}[«])/gu
+const SENTENCE_END = new RegExp(
+  `\\n(?=\\s*\\[(?!(?:${TYPE_PATTERN})(?: \\d+)?\\])[^[\\]\\n]{1,60}\\]:)` +
+    '|[!?](?=\\s)|(?<=\\]|\\p{L}{5})\\.(?=\\s+[\\p{Lu}[«])',
+  'gu'
+)
 
 /** Wo ein Platzhalter steht: sein Satz und die Lage darin. */
-interface Place {
-  sentence: number
-  key: string
-}
-
-function placeFinder(text: string): (at: number) => Place {
+function placeFinder(text: string): (at: number) => string {
   const ends = [...text.matchAll(SENTENCE_END)].map((match) => match.index + match[0].length)
   return (at) => {
     let sentence = 0
     while (sentence < ends.length && ends[sentence] <= at) sentence++
-    const raw = text.slice(sentence === 0 ? 0 : ends[sentence - 1], ends[sentence] ?? text.length)
+    const from = sentence === 0 ? 0 : ends[sentence - 1]
+    const raw = text.slice(from, ends[sentence] ?? text.length)
     const lead = raw.length - raw.trimStart().length
-    const offset = at - (sentence === 0 ? 0 : ends[sentence - 1]) - lead
-    return { sentence, key: `${offset}\n${raw.trim()}` }
+    return `${at - from - lead}\n${raw.trim()}`
   }
 }
 
-/** Platzhalter ohne Nummer, hinter denen verschiedene Wortlaute stehen: Wortlaute der Reihe nach. */
-function mixedTokens(known: Occurrence[]): Map<string, Occurrence[]> {
-  const byToken = new Map<string, Occurrence[]>()
-  for (const entry of known) {
-    if (NUMBERED.test(entry.token)) continue
-    byToken.set(entry.token, [...(byToken.get(entry.token) ?? []), entry])
+/**
+ * Platzhalter, bei denen offen ist, wer gemeint ist: Token → seine Vorkommen in `known`.
+ * Ohne Nummer: verschiedene Wortlaute irgendwo im Eintrag (`known` oder `elsewhere`).
+ * Mit Nummer: ein stehen gebliebenes Token, das laut `snapshot` nicht (sicher) dieselbe
+ * Person meint wie der geschwärzte Klartext daneben (Nummern werden neu vergeben).
+ */
+function mixedTokens(
+  known: Occurrence[],
+  elsewhere: Occurrence[] = [],
+  snapshot: PlaceholderSnapshot | null = null
+): Map<string, Occurrence[]> {
+  const mixed = new Map<string, Occurrence[]>()
+  for (const token of new Set(known.map((entry) => entry.token))) {
+    const list = known.filter((entry) => entry.token === token)
+    const open = NUMBERED.test(token)
+      ? list.some((entry) => entry.wording === token) &&
+        list.some((entry) => entry.wording !== token && entry.wording !== snapshot?.[token])
+      : new Set(
+          [...list, ...elsewhere.filter((entry) => entry.token === token)].map(
+            (entry) => entry.wording
+          )
+        ).size > 1
+    if (open) mixed.set(token, list)
   }
-  for (const [token, list] of byToken) {
-    if (new Set(list.map((entry) => entry.wording)).size < 2) byToken.delete(token)
-  }
-  return byToken
+  return mixed
 }
 
 const positionsOf = (text: string, token: string): number[] =>
@@ -58,8 +75,8 @@ const positionsOf = (text: string, token: string): number[] =>
 function samePlaces(old: string, list: Occurrence[], next: string, token: string): boolean {
   const oldPlace = placeFinder(old)
   const newPlace = placeFinder(next)
-  const before = list.map((entry) => oldPlace(entry.at).key)
-  const after = positionsOf(next, token).map((at) => newPlace(at).key)
+  const before = list.map((entry) => oldPlace(entry.at))
+  const after = positionsOf(next, token).map(newPlace)
   return (
     after.length === before.length &&
     after.every((key, i) => key === before[i]) &&
@@ -71,23 +88,17 @@ function samePlaces(old: string, list: Occurrence[], next: string, token: string
 
 /**
  * Für das Transkript (#263): die Platzhalter bleiben dort in ihrer Reihenfolge, doch wer
- * mehrere verschiedene im selben Satz umstellt («A schlägt B» → «A wird von B geschlagen»),
- * vertauscht die Personen. Ein solcher Satz muss bleiben, wie er ist.
+ * die Sätze um sie herum umschreibt («A schlägt B» → «A wird von B geschlagen», oder zwei
+ * Sätze tauscht), vertauscht die Personen. Ein Aufruf darf deshalb nie Sätze mit
+ * verschiedenen Wortlauten hinter demselben Platzhalter ändern.
  */
 export function rearranges(old: Traced, next: string): boolean {
   const oldPlace = placeFinder(old.text)
   const newPlace = placeFinder(next)
   for (const [token, list] of mixedTokens(occurrences(old))) {
-    const before = list.map((entry) => oldPlace(entry.at))
     const after = positionsOf(next, token).map(newPlace)
-    const crowded = (all: Place[], i: number): boolean =>
-      all.some(
-        (other, j) => other.sentence === all[i].sentence && list[j]?.wording !== list[i].wording
-      )
-    const moved = before.some(
-      (place, i) => (crowded(before, i) || crowded(after, i)) && place.key !== after[i]?.key
-    )
-    if (moved) return true
+    const changed = list.filter((entry, i) => oldPlace(entry.at) !== after[i])
+    if (new Set(changed.map((entry) => entry.wording)).size > 1) return true
   }
   return false
 }
@@ -158,13 +169,20 @@ export interface Restored {
   spans: [number, number][]
 }
 
-/** null: Ein Platzhalter ohne Nummer lässt sich nicht zuordnen. Nie raten, wer gemeint ist. */
-export function restoreField(old: Traced, next: string): Restored | null {
+/**
+ * null: Ein Platzhalter lässt sich nicht zuordnen. Nie raten, wer gemeint ist.
+ * `elsewhere`: was die KI-Anwendung im selben Eintrag sonst noch liest (Transkript).
+ */
+export function restoreField(
+  old: Traced,
+  next: string,
+  elsewhere: Traced | null = null,
+  snapshot: PlaceholderSnapshot | null = null
+): Restored | null {
   const known = occurrences(old)
-  const mixed = mixedTokens(known)
+  const mixed = mixedTokens(known, elsewhere ? occurrences(elsewhere) : [], snapshot)
   for (const [token] of next.matchAll(TOKEN)) {
-    if (NUMBERED.test(token)) continue
-    if (!known.some((entry) => entry.token === token)) return null
+    if (!NUMBERED.test(token) && !known.some((entry) => entry.token === token)) return null
     const list = mixed.get(token)
     if (list && !samePlaces(old.text, list, next, token)) return null
   }
@@ -178,12 +196,11 @@ export function restoreField(old: Traced, next: string): Restored | null {
     const own = aligned[index++]?.wording
     const nth = seen.get(token) ?? 0
     seen.set(token, nth + 1)
-    // Mit Nummer: weitere Vorkommen bleiben Platzhalter. Ohne: ein einziger Wortlaut gilt
-    // überall, verschiedene nur an unveränderter Stelle (oben geprüft), der Reihe nach
+    // Offen, wer gemeint ist: nur an unveränderter Stelle (oben geprüft), der Reihe nach.
+    // Sonst mit Nummer: weitere Vorkommen bleiben Platzhalter; ohne: der eine Wortlaut überall
     const wording =
-      (NUMBERED.test(token)
-        ? own
-        : (mixed.get(token)?.[nth] ?? known.find((entry) => entry.token === token))!.wording) ??
+      mixed.get(token)?.[nth]?.wording ??
+      (NUMBERED.test(token) ? own : known.find((entry) => entry.token === token)!.wording) ??
       token
     if (wording !== token) spans.push([offset + shift, offset + shift + wording.length])
     shift += wording.length - token.length
@@ -193,9 +210,9 @@ export function restoreField(old: Traced, next: string): Restored | null {
 }
 
 /**
- * Snapshot nach einer Änderung der KI-Anwendung (PC 1): jedes Token bekommt
- * seine heutige Bedeutung, ausser es stand schon im alten Text mit einer
- * festgehaltenen. Alte Einträge bleiben, sie schwärzen weiterhin; ein
+ * Snapshot nach einer Änderung der KI-Anwendung (PC 1): jedes neue Token
+ * bekommt seine heutige Bedeutung. Was schon im alten Text stand, behält die
+ * festgehaltene und bleibt ohne eine solche unaufgelöst. Alte Einträge bleiben, sie schwärzen weiterhin; ein
  * verdrängter wandert unter `[PERSON 3]#1`, das kein Platzhalter trifft.
  */
 export function mergeSnapshot(
@@ -208,7 +225,7 @@ export function mergeSnapshot(
   const old = tokensOf(previousText ?? '')
   const snapshot: PlaceholderSnapshot = { ...previous }
   for (const token of tokensOf(text)) {
-    if (old.has(token) && typeof previous?.[token] === 'string') continue
+    if (old.has(token)) continue
     const original = current.get(token)
     if (original === undefined) continue
     const displaced = snapshot[token]

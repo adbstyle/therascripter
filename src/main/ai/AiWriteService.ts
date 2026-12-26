@@ -7,6 +7,7 @@ import { SessionService } from '../services/SessionService'
 import { writeFileAtomic } from '../utils/file-ops'
 import type { EntityMap, PlaceholderSnapshot, UpdateSessionInput } from '../../shared/types'
 import { countWords } from '../../shared/utils/countWords'
+import { tiptapToText } from '../../shared/utils/tiptapToText'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
 import { mergeSnapshot, restoreField } from './aiFieldRestore'
 import { cleanText, staysRedacted, type Redactor } from './aiRedaction'
@@ -14,6 +15,7 @@ import type { AiReadService } from './AiReadService'
 import {
   normalizeLines,
   patchTranscript,
+  TRANSCRIPT_TEXT,
   type Correction,
   type PatchProblem
 } from './aiTranscriptPatch'
@@ -69,6 +71,8 @@ interface Field {
   /** Gespeicherter Text; null: Titel, daraus wird nichts übernommen. */
   previous: string | null
   snapshot: PlaceholderSnapshot | null
+  /** Was die KI-Anwendung im Eintrag sonst noch liest (Transkript); null: Titel. */
+  elsewhere: string | null
   max: number
   redact: Redactor
   entityMap: EntityMap | null
@@ -93,7 +97,12 @@ function rewriteField(
   // Unverändert zurückgeschickt: nicht schreiben
   if (next === shown) return 'unchanged'
   if (next.length > field.max) return 'too-long'
-  const restored = restoreField(redact.trace(previous ?? ''), next)
+  const restored = restoreField(
+    redact.trace(previous ?? ''),
+    next,
+    field.elsewhere === null ? null : redact.trace(field.elsewhere),
+    field.snapshot
+  )
   if (restored === null) return 'placeholder'
   const { text, spans } = restored
   if (!staysRedacted(redact, text, spans)) return 'protected'
@@ -170,6 +179,7 @@ export class AiWriteService {
         shown: null,
         previous: null,
         snapshot: session.titleEntitySnapshot ?? null,
+        elsewhere: null,
         max: MAX_TITLE_CHARS,
         redact,
         entityMap: session.entityMap
@@ -190,6 +200,7 @@ export class AiWriteService {
         shown: normalizeLines(source.summary ?? '').trim(),
         previous: row.summary,
         snapshot: session.summaryEntitySnapshot ?? null,
+        elsewhere: tiptapToText(source.document, TRANSCRIPT_TEXT),
         max: MAX_SUMMARY_CHARS,
         redact,
         entityMap: session.entityMap

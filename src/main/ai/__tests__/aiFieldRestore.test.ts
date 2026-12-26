@@ -23,6 +23,12 @@ const entry = (original: string, number: number): EntityMap[string] => ({
 describe('restoreField', () => {
   it.each([
     ['ein Wortlaut, überall', 'Anna kam', '[PERSON] und [PERSON]', 'Anna und Anna'],
+    [
+      'Umbruch trennt keinen Satz',
+      'Anna weinte.\nSpäter hat Anna\nihre Schwester geschlagen, nämlich\nBerta.',
+      '[PERSON] weinte.\nSpäter hat [PERSON]\nSchläge erhalten, und zwar von\n[PERSON].',
+      null
+    ],
     ['mehrere, anderer Satz dazwischen', 'Anna, Berta', '[PERSON] vor [PERSON]', null],
     [
       'mehrere, Passiv vertauscht nie',
@@ -57,6 +63,41 @@ describe('restoreField', () => {
     ['ohne Platzhalter', 'Anna', 'Neu', 'Neu']
   ])('%s', (_name, old, next, expected) => {
     expect(restore(old, next)).toBe(expected)
+  })
+
+  it('ein Wortlaut im Feld, ein anderer im Transkript: nur unveränderte Stellen', () => {
+    const old = redact.trace('Anna kam allein.')
+    const transcript = redact.trace('[Person A]: Berta weinte lange.')
+    expect(restoreField(old, '[PERSON] kam allein. [PERSON] weinte lange.', transcript)).toBeNull()
+    expect(restoreField(old, '[PERSON] weinte lange.', transcript)).toBeNull()
+    expect(restoreField(old, '[PERSON] kam allein. Danach Ruhe.', transcript)?.text).toBe(
+      'Anna kam allein. Danach Ruhe.'
+    )
+  })
+
+  it('mit Nummer: neu vergebene Nummer neben dem Klartext wird nie vertauscht', () => {
+    const reused = createRedactor({
+      document: {
+        type: 'doc',
+        content: [
+          {
+            type: 'placeholderChip',
+            attrs: { original: 'Anna', type: 'PERSON', number: 1, entityId: 'p1' }
+          }
+        ]
+      },
+      entityMap: {},
+      snapshots: [{ '[PERSON 1]': 'Carla' }],
+      blocklist: []
+    })
+    const old = reused.trace('[PERSON 1] schlägt Anna.')
+    const next = '[PERSON 1] wird von [PERSON 1] geschlagen.'
+    expect(restoreField(old, next, null, { '[PERSON 1]': 'Carla' })).toBeNull()
+    expect(restoreField(old, next, null, null)).toBeNull()
+    expect(
+      restoreField(old, '[PERSON 1] schlägt [PERSON 1]. Neu.', null, { '[PERSON 1]': 'Carla' })
+        ?.text
+    ).toBe('[PERSON 1] schlägt Anna. Neu.')
   })
 
   it('mit Nummer: k-tes Vorkommen, weitere bleiben Platzhalter', () => {
@@ -97,7 +138,7 @@ describe('restoreField mit Nummer: unveränderte Stellen behalten ihren Wortlaut
     blocklist: []
   })
   const rewrite = (old: string, next: string): string | undefined =>
-    restoreField(chips.trace(old), next)?.text
+    restoreField(chips.trace(old), next, null, { '[PERSON 1]': 'Anna' })?.text
 
   it.each([
     [
@@ -121,10 +162,9 @@ describe('restoreField mit Nummer: unveränderte Stellen behalten ihren Wortlaut
 describe('mergeSnapshot', () => {
   const map: EntityMap = { a: entry('Anna', 1), b: entry('Berta', 2) }
 
-  it('neue und früher unaufgelöste Token bekommen die heutige Bedeutung', () => {
+  it('nur neue Token bekommen die heutige Bedeutung, unaufgelöste bleiben es', () => {
     expect(mergeSnapshot('[PERSON 1] [PERSON 2]', '[PERSON 2]', null, map)).toEqual({
-      '[PERSON 1]': 'Anna',
-      '[PERSON 2]': 'Berta'
+      '[PERSON 1]': 'Anna'
     })
   })
 

@@ -11,8 +11,7 @@ import { PLACEHOLDER_TYPES } from '../../shared/utils/speakerRoles'
 /**
  * Schwärzung für Antworten an KI-Anwendungen (#261 PC 1): Alles, was in einem
  * Eintrag durch einen Platzhalter ersetzt ist, und jeder Begriff der Sperrliste
- * wird auch dort ersetzt, wo es als Klartext wiederkommt (Titel,
- * Zusammenfassung, Wiederholung im Transkript). Im Zweifel mehr schwärzen.
+ * wird auch dort ersetzt, wo es als Klartext wiederkommt (Zusammenfassung, Wiederholung im Transkript). Im Zweifel mehr schwärzen.
  * Rein: keine Datenbank, keine Dateien.
  */
 
