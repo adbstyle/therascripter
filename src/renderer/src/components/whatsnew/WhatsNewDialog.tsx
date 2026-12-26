@@ -3,13 +3,14 @@ import { DialogShell } from '../DialogShell'
 import { HighlightList } from './HighlightList'
 import { RELEASE_HIGHLIGHTS } from '../../../../shared/release-highlights'
 import { highlightsFor } from '../../../../shared/utils/releaseHighlights'
-import { useNavigation } from '../../navigation/navigation'
+import { isModalDialogOpen, useNavigation } from '../../navigation/navigation'
 
 /**
  * Neuerungen der installierten Version, einmal nach jedem Versionswechsel
  * (#151). Liegt nur in der AppShell, erscheint also erst nach der Ersteinrichtung.
- * `ready`: die übrigen Start-Hinweise sind behandelt. Einmal offen, bleibt der
- * Dialog offen, auch wenn später ein Hinweis dazukommt.
+ * `ready`: die übrigen Start-Hinweise sind behandelt. Ein offener Dialog wird
+ * abgewartet. Einmal offen, bleibt der Dialog offen, auch wenn später ein Hinweis
+ * dazukommt.
  */
 export function WhatsNewDialog({ ready }: { ready: boolean }): React.JSX.Element | null {
   const [version, setVersion] = useState<string | null>(null)
@@ -32,7 +33,19 @@ export function WhatsNewDialog({ ready }: { ready: boolean }): React.JSX.Element
   }, [])
 
   const [opened, setOpened] = useState(false)
-  if (ready && !opened) setOpened(true)
+  useEffect(() => {
+    if (!ready || opened) return
+    if (!isModalDialogOpen()) {
+      setOpened(true)
+      return
+    }
+    // Nie über einen offenen Dialog: ein Esc schlösse beide
+    const observer = new MutationObserver(() => {
+      if (!isModalDialogOpen()) setOpened(true)
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [ready, opened])
 
   const release = opened && version ? highlightsFor(RELEASE_HIGHLIGHTS, version) : null
 
