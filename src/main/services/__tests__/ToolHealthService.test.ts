@@ -84,7 +84,7 @@ function addFile(rel: string, quarantine: string | null, writable = true): strin
 
 beforeEach(() => {
   resources = mkdtempSync(join(tmpdir(), 'tool-health-'))
-  for (const dir of ['whisper', 'crispasr', 'llama', 'bin', 'ml_sidecar']) {
+  for (const dir of ['whisper', 'crispasr', 'llama', 'bin', 'ml_sidecar', 'mcp']) {
     mkdirSync(join(resources, dir))
   }
   files = new Map()
@@ -96,6 +96,7 @@ beforeEach(() => {
   addFile('llama/bin/llama-cli', APPROVED)
   addFile('bin/vision-ocr', APPROVED)
   addFile('ml_sidecar/standalone/bin/python3', APPROVED)
+  addFile('mcp/therascript-mcp', APPROVED)
   setToolHealthService(null)
 })
 
@@ -141,6 +142,15 @@ describe('ToolHealthService (#168)', () => {
     const service = new ToolHealthService(deps())
     await service.check()
     expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['asr'] })
+  })
+
+  it('prüft auch das Hilfsprogramm der KI-Verbindungen', async () => {
+    mainMark = UNAPPROVED
+    addFile('mcp/therascript-mcp', UNAPPROVED)
+    const service = new ToolHealthService(deps())
+    await service.check()
+    expect(service.getState()).toMatchObject({ status: 'blocked', tools: ['ai'] })
+    await expect(service.recheck('ai')).resolves.toBe('blocked')
   })
 
   it('meldet, was sich nicht beheben lässt, mit den betroffenen Werkzeugen (AK 2, AK 5)', async () => {

@@ -45,6 +45,7 @@ import { dossierApi } from './api/dossiers'
 import { speakerApi } from './api/speakers'
 import { SKIP, createChannel } from './api/channelHub'
 import { pendingEditsApi } from './api/pendingEdits'
+import { aiApi } from './api/ai'
 
 /** Epic #192 — gespeicherte Seitenleiste vor dem ersten Render; im Zweifel eingeblendet. */
 function readInitialSidebarOpen(): boolean {
@@ -284,6 +285,7 @@ const api: IpcApi = {
   speakers: speakerApi,
   search: searchApi,
   recent: recentApi,
+  ai: aiApi,
   pendingEdits: pendingEditsApi,
   nav: {
     initialSidebarOpen: readInitialSidebarOpen(),

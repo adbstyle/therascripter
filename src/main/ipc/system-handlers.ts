@@ -6,6 +6,9 @@ import { release, totalmem } from 'os'
 import { getDatabase, getDataDir, closeDatabase } from '../db/connection'
 import { getSearchIndexService } from '../search/SearchIndexService'
 import { getSearchRuntime } from '../search/searchRuntime'
+import { aiConfigFile, removeFromAllAiApps } from '../ai/aiAppConfig'
+import { stopAiGateway } from '../ai/aiRuntime'
+import { AI_CLIENTS, MCP_SERVER_NAME } from '../../shared/ai/clients'
 import { OpenInFinderSchema } from '../../shared/validation/system-schemas'
 import type { AboutInfo } from '../../shared/types'
 
@@ -108,6 +111,7 @@ export function registerSystemHandlers(): void {
         '• Alle Transkriptionen und Audiodateien\n' +
         '• Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, ' +
         'Zuordnung der Sprecher sowie Personen mit ihrer Rolle)\n' +
+        '• KI-Verbindungen und die Einrichtung in KI-Anwendungen\n' +
         '• Suchindex und letzte Suchanfragen\n' +
         '• Sperrliste\n' +
         '• Einstellungen\n\n' +
@@ -126,6 +130,15 @@ export function registerSystemHandlers(): void {
     } catch {
       // DB may already be in error state
     }
+
+    // #260 PC 7 — keine Anfragen mehr, und keine KI-Anwendung behält den
+    // Eintrag zum Hilfsprogramm
+    stopAiGateway()
+    const home = app.getPath('home')
+    const aiErrors = removeFromAllAiApps(home).map(
+      (client) =>
+        `${AI_CLIENTS[client].label}: Eintrag «${MCP_SERVER_NAME}» in ${aiConfigFile(client, home)} bitte von Hand entfernen`
+    )
 
     // Epic #192 — keine Aufbereitung für die Suche mehr auf die gelöschte DB
     getSearchIndexService()?.stop()
@@ -150,12 +163,13 @@ export function registerSystemHandlers(): void {
       errors.push(`Einstellungen: ${(error as Error).message}`)
     }
 
-    if (errors.length > 0) {
+    if (errors.length > 0 || aiErrors.length > 0) {
+      const leftovers = errors.length > 0 ? '\n\nBitte manuell entfernen:\n' + dataDir : ''
       await dialog.showMessageBox({
         type: 'error',
         title: 'Deinstallation unvollständig',
         message: 'Einige Daten konnten nicht gelöscht werden:',
-        detail: errors.join('\n') + '\n\nBitte manuell entfernen:\n' + dataDir,
+        detail: [...errors, ...aiErrors].join('\n') + leftovers,
         buttons: ['OK']
       })
     }

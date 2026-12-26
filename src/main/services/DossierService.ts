@@ -26,7 +26,6 @@ import type {
   DossierDeletePreview,
   DossierListItem,
   DossierPatch,
-  DossierRef,
   UpdateDossierResult
 } from '../../shared/types/Dossier'
 
@@ -40,33 +39,10 @@ interface DeleteScope {
   exclusiveIds: string[]
 }
 
-/** «Nachname, Vorname» — wie in der Übersicht. */
-function listName(ref: Pick<DossierRef, 'firstName' | 'lastName'>): string {
-  return `${ref.lastName}, ${ref.firstName}`
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: unknown }).code === 'SQLITE_CONSTRAINT_UNIQUE'
-  )
-}
-
 function cleanName(value: string): string {
   if (hasControlChars(value)) throw new Error('Name enthält Steuerzeichen')
   if (isBlankDossierText(value)) throw new Error('Vor- und Nachname dürfen nicht leer sein')
   return cleanDossierText(value)
-}
-
-/**
- * Leere bzw. nur aus Leerraum oder unsichtbaren Zeichen bestehende
- * Dossier-ID wird als «keine ID» (NULL) gespeichert.
- */
-function cleanExternalId(value: string | null | undefined): string | null {
-  if (value == null) return null
-  if (hasControlChars(value)) throw new Error('Dossier-ID enthält Steuerzeichen')
-  return isBlankDossierText(value) ? null : cleanDossierText(value)
 }
 
 function checkFreeText(value: string): string {
@@ -85,6 +61,11 @@ function checkBirthDate(value: string | null | undefined): string | null {
 function fingerprintOf(exclusiveIds: string[], sharedIds: string[]): string {
   const key = `${[...exclusiveIds].sort().join(',')}|${[...sharedIds].sort().join(',')}`
   return createHash('sha256').update(key).digest('hex')
+}
+
+/** Die Dossier-ID in den Schreibweisen, in denen die Suche sie findet (#209 PC 4). */
+function publicIdSpellings(publicId: string): string[] {
+  return [publicId, publicId.replace('-', ''), publicId.replace('-', ' ')]
 }
 
 function countByType(rows: DossierSessionScopeRow[]): { sessions: number; pdfs: number } {
@@ -132,14 +113,7 @@ export class DossierService {
     const lastName = cleanName(input.lastName)
     const firstNameNorm = normalizeDossierKey(firstName)
     const lastNameNorm = normalizeDossierKey(lastName)
-    const externalId = cleanExternalId(input.externalId)
-    const externalIdNorm = externalId === null ? null : normalizeDossierKey(externalId)
     const birthDate = checkBirthDate(input.birthDate)
-
-    if (externalIdNorm !== null) {
-      const owner = this.repository.findByExternalIdNorm(externalIdNorm)
-      if (owner) return { ok: false, reason: 'external-id-taken', ownerName: listName(owner) }
-    }
 
     const duplicates = this.repository.findSameName(firstNameNorm, lastNameNorm)
     if (duplicates.length > 0 && input.confirmDuplicate !== true) {
@@ -147,44 +121,31 @@ export class DossierService {
     }
 
     const now = new Date().toISOString()
-    let dossier: Dossier
-    try {
-      dossier = this.db.transaction(() => {
-        const createdDossier = this.repository.create({
-          id: randomUUID(),
-          firstName,
-          lastName,
-          firstNameNorm,
-          lastNameNorm,
-          externalId,
-          externalIdNorm,
-          birthDate,
-          diagnoses: '',
-          medication: '',
-          note: '',
-          createdAt: now,
-          updatedAt: now,
-          roleSalt: randomBytes(16).toString('hex')
-        })
-        this.people.insertOwner(createdDossier.id, now)
-        return createdDossier
-      })()
-    } catch (error) {
-      // Zwei gleichzeitige Anfragen mit derselben ID: der Unique-Index entscheidet.
-      if (externalIdNorm !== null && isUniqueViolation(error)) {
-        return this.externalIdTaken(externalIdNorm)
-      }
-      throw error
-    }
+    const dossier = this.db.transaction(() => {
+      const createdDossier = this.repository.create({
+        id: randomUUID(),
+        firstName,
+        lastName,
+        firstNameNorm,
+        lastNameNorm,
+        publicId: this.repository.issuePublicId(),
+        birthDate,
+        diagnoses: '',
+        medication: '',
+        note: '',
+        createdAt: now,
+        updatedAt: now,
+        roleSalt: randomBytes(16).toString('hex')
+      })
+      this.people.insertOwner(createdDossier.id, now)
+      return createdDossier
+    })()
 
     notifyDossiersChanged()
     return { ok: true, dossier }
   }
 
-  /**
-   * Autosave pro Feld (#204 AK 10). Eine belegte Dossier-ID lehnt die ganze
-   * Änderung ab (AK 5); gleicher Name wird gespeichert und nur gemeldet (AK 6).
-   */
+  /** Autosave pro Feld (#204 AK 10). Gleicher Name wird gespeichert und nur gemeldet (AK 6). */
   update(id: string, patch: DossierPatch): UpdateDossierResult {
     const record: DossierRecordPatch = {}
     if (patch.firstName !== undefined) {
@@ -195,32 +156,12 @@ export class DossierService {
       record.lastName = cleanName(patch.lastName)
       record.lastNameNorm = normalizeDossierKey(record.lastName)
     }
-    if (patch.externalId !== undefined) {
-      record.externalId = cleanExternalId(patch.externalId)
-      record.externalIdNorm =
-        record.externalId === null ? null : normalizeDossierKey(record.externalId)
-    }
     if (patch.birthDate !== undefined) record.birthDate = checkBirthDate(patch.birthDate)
     if (patch.diagnoses !== undefined) record.diagnoses = checkFreeText(patch.diagnoses)
     if (patch.medication !== undefined) record.medication = checkFreeText(patch.medication)
     if (patch.note !== undefined) record.note = checkFreeText(patch.note)
 
-    if (!this.repository.findById(id)) return { ok: false, reason: 'not-found' }
-
-    if (record.externalIdNorm != null) {
-      const owner = this.repository.findByExternalIdNorm(record.externalIdNorm, id)
-      if (owner) return { ok: false, reason: 'external-id-taken', ownerName: listName(owner) }
-    }
-
-    let dossier: Dossier | null
-    try {
-      dossier = this.repository.update(id, record, new Date().toISOString())
-    } catch (error) {
-      if (record.externalIdNorm != null && isUniqueViolation(error)) {
-        return this.externalIdTaken(record.externalIdNorm)
-      }
-      throw error
-    }
+    const dossier = this.repository.update(id, record, new Date().toISOString())
     if (!dossier) return { ok: false, reason: 'not-found' }
 
     const duplicates = this.repository.findSameName(
@@ -233,7 +174,6 @@ export class DossierService {
     if (
       patch.firstName !== undefined ||
       patch.lastName !== undefined ||
-      patch.externalId !== undefined ||
       patch.birthDate !== undefined
     ) {
       notifyDossiersChanged()
@@ -290,7 +230,7 @@ export class DossierService {
         if (ref) {
           new SearchRecentRepository(this.db).forgetContaining(
             [ref.firstName, ref.lastName],
-            [ref.externalId]
+            publicIdSpellings(ref.publicId)
           )
         }
         this.repository.delete(id)
@@ -353,7 +293,7 @@ export class DossierService {
           exclusiveSearchable: exclusive.filter((row) => row.searchable === 1).length,
           recentQueries: new SearchRecentRepository(this.db).countContaining(
             [ref.firstName, ref.lastName],
-            [ref.externalId]
+            publicIdSpellings(ref.publicId)
           )
         },
         people: this.people.deletionCounts(id),
@@ -363,19 +303,6 @@ export class DossierService {
           shared.map((row) => row.id)
         )
       }
-    }
-  }
-
-  private externalIdTaken(externalIdNorm: string): {
-    ok: false
-    reason: 'external-id-taken'
-    ownerName: string
-  } {
-    const owner = this.repository.findByExternalIdNorm(externalIdNorm)
-    return {
-      ok: false,
-      reason: 'external-id-taken',
-      ownerName: owner ? listName(owner) : ''
     }
   }
 }

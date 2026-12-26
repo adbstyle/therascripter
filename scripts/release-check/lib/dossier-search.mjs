@@ -39,9 +39,15 @@ export function supportsDossierSeed(features) {
 export const SEED_DOSSIER = {
   firstName: 'Daniel',
   lastName: 'Brunner',
-  externalId: 'RC-SEED-001',
   birthDate: '1981-06-14'
 }
+/** Notiz im Seed — eine übernommene ID hängt darunter, dieser Text bleibt (#260 PC 4). */
+export const SEED_NOTE = 'Notiz aus dem Seed.'
+/** Vom USER vergebene ID; nur eine Vorversion, die sie noch kennt, legt sie an. */
+export const SEED_EXTERNAL_ID = 'RC-SEED-001'
+/** Spiegelt DOSSIER_PUBLIC_ID_PATTERN (`src/shared/utils/dossier-id.ts`). */
+export const DOSSIER_PUBLIC_ID_PATTERN =
+  /^[2-9BCDFGHJKMNPQRSTVWXYZ]{4}-[2-9BCDFGHJKMNPQRSTVWXYZ]{4}$/
 /** Dokumentdatum des Seed-PDFs — weit weg vom Importtag, damit es sichtbar wirkt. */
 export const SEED_DOCUMENT_DATE = '2024-03-15'
 /** Letzte Suchanfrage im Seed. */
@@ -67,11 +73,10 @@ export const EXACT_PROBES = [
 export const SEMANTIC_PROBE = 'Müdigkeit wegen der neuen Stelle'
 
 /** Dossier, das die Prüfung der neuen Version anlegt und wieder löscht. */
-export function lifecycleDossier(stamp) {
+export function lifecycleDossier() {
   return {
     firstName: 'Prüfung',
     lastName: 'Löschtest',
-    externalId: `RC-DEL-${stamp}`,
     birthDate: '1990-01-01'
   }
 }
@@ -85,11 +90,12 @@ export function lifecycleDossier(stamp) {
 export function buildDossierSeedExpectations(raw) {
   const { dossier, assignments, documentDates, recentQueries, recentItems, pdfId, audioId } = raw
   if (!dossier?.id) throw new Error('Seed: Dossier wurde nicht angelegt')
-  for (const key of Object.keys(SEED_DOSSIER)) {
-    if (dossier[key] !== SEED_DOSSIER[key]) {
-      throw new Error(
-        `Seed: Dossier-Feld ${key} ist «${dossier[key]}» statt «${SEED_DOSSIER[key]}»`
-      )
+  const wanted = { ...SEED_DOSSIER, note: SEED_NOTE }
+  // Welche Kennung die Vorversion führt, zeigt ihre Antwort
+  if ('externalId' in dossier) wanted.externalId = SEED_EXTERNAL_ID
+  for (const key of Object.keys(wanted)) {
+    if (dossier[key] !== wanted[key]) {
+      throw new Error(`Seed: Dossier-Feld ${key} ist «${dossier[key]}» statt «${wanted[key]}»`)
     }
   }
   const assigned = new Set(
@@ -132,6 +138,16 @@ function inOrder(sub, list) {
 }
 
 /**
+ * Was die neue Version vom Dossier der Vorversion zeigen muss: eine dort vom
+ * USER vergebene ID steht jetzt unter dem bisherigen Text in der Notiz (#260 PC 4).
+ */
+function expectedDossier({ externalId, ...dossier }) {
+  if (!externalId) return dossier
+  const line = `Bisherige Dossier-ID: ${externalId}`
+  return { ...dossier, note: dossier.note ? `${dossier.note}\n\n${line}` : line }
+}
+
+/**
  * Vergleicht den Dossier-Teil des Seeds mit dem, was die neue Version zeigt.
  * `actual`: { dossier (dossiers.get), assignments (Zeilen aus session_dossiers),
  * documentDates ({id: document_date}), recentQueries (search.recentList),
@@ -142,10 +158,14 @@ export function compareDossierSeed(expected, actual) {
   const results = []
   const add = (name, error) => results.push({ name, error: error ?? null })
 
-  const fields = Object.keys(expected.dossier)
-  const changed = fields.filter(
-    (k) => JSON.stringify(actual.dossier?.[k]) !== JSON.stringify(expected.dossier[k])
+  const dossier = expectedDossier(expected.dossier)
+  const changed = Object.keys(dossier).filter(
+    (k) => JSON.stringify(actual.dossier?.[k]) !== JSON.stringify(dossier[k])
   )
+  // Kannte die Vorversion noch keine Dossier-ID, hat die neue eine vergeben
+  if (!dossier.publicId && !DOSSIER_PUBLIC_ID_PATTERN.test(actual.dossier?.publicId ?? '')) {
+    changed.push('publicId (keine Dossier-ID vergeben)')
+  }
   add(
     'Patientendossier der Vorversion erhalten (alle Angaben)',
     !actual.dossier ? 'Dossier fehlt' : changed.length ? `Geändert: ${changed.join(', ')}` : null

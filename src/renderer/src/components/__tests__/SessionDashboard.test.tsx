@@ -247,7 +247,7 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
     id: 'd1',
     firstName: 'Lukas',
     lastName: 'Hofer',
-    externalId: 'PD-1188',
+    publicId: 'K7QF-2M9X',
     birthDate: '1978-02-03'
   }
 
@@ -299,7 +299,7 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
         list: vi.fn().mockResolvedValue([
           {
             ...makeSession({ id: 'a', title: 'Paargespräch' }),
-            dossiers: [hofer, { ...hofer, id: 'd2', firstName: 'Maria', externalId: null }]
+            dossiers: [hofer, { ...hofer, id: 'd2', firstName: 'Maria', publicId: 'B4RT-7HWD' }]
           }
         ])
       }
@@ -309,8 +309,8 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
     await user.click(screen.getByRole('button', { name: 'Transkription löschen' }))
     const dialog = screen.getByRole('dialog', { name: 'Transkription löschen' })
     expect(within(dialog).getByText('Verschwindet aus den Patientendossiers:')).toBeInTheDocument()
-    expect(within(dialog).getByText('Hofer, Lukas (PD-1188 · 03.02.1978)')).toBeInTheDocument()
-    expect(within(dialog).getByText('Hofer, Maria (03.02.1978)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Hofer, Lukas (03.02.1978 · K7QF-2M9X)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Hofer, Maria (03.02.1978 · B4RT-7HWD)')).toBeInTheDocument()
   })
 
   it('uses the singular for exactly one dossier', async () => {

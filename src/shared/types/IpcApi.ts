@@ -22,6 +22,7 @@ import type { SessionListItem, SetDocumentDateResult } from './Dossier'
 import type { SearchApi } from './ipc/SearchApi'
 import type { SearchModelState } from './Search'
 import type { RecentApi } from './ipc/RecentApi'
+import type { AiApi } from './ipc/AiApi'
 
 export interface SessionApi {
   /** #205 — mit den Patientendossiers jeder Sitzung (Plaketten). */
@@ -384,5 +385,6 @@ export interface IpcApi {
   speakers: SpeakerApi
   search: SearchApi
   recent: RecentApi
+  ai: AiApi
   pendingEdits: PendingEditsApi
 }

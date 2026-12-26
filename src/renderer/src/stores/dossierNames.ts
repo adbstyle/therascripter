@@ -8,8 +8,7 @@ import { AmbiguousDossierNames, ambiguousDossierNames } from '../utils/dossierFo
  * ersten Abonnenten, nachgeladen bei jedem `dossiers:changed`, freigegeben,
  * wenn niemand mehr zuhört (dann wird der Stand geleert). Hält die
  * normalisierten Namen (Nachname + Vorname nach `normalizeDossierKey`) der
- * mehrfach vergebenen Namen und, nur für gleichnamige Dossiers ohne ID und
- * Geburtsdatum, je Dossier-ID den Zusatz «angelegt am … · N Einträge».
+ * mehrfach vergebenen Namen und die darunter geteilten Geburtsdaten.
  */
 
 const EMPTY: ReadonlySet<string> = new Set()
@@ -32,12 +31,13 @@ function load(): void {
     .then((list) => {
       if (mine !== generation || !Array.isArray(list)) return
       const next = ambiguousDossierNames(list)
-      const prev = snapshot instanceof AmbiguousDossierNames ? snapshot.fallbacks : new Map()
+      const prev =
+        snapshot instanceof AmbiguousDossierNames ? snapshot.sharedBirthDates : new Set<string>()
       const same =
         next.size === snapshot.size &&
         [...next].every((key) => snapshot.has(key)) &&
-        next.fallbacks.size === prev.size &&
-        [...next.fallbacks].every(([id, text]) => prev.get(id) === text)
+        next.sharedBirthDates.size === prev.size &&
+        [...next.sharedBirthDates].every((key) => prev.has(key))
       if (same) return
       snapshot = next
       emit()

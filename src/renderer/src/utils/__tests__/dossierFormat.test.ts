@@ -15,18 +15,15 @@ const ref = (over: Partial<DossierRef> = {}): DossierRef => ({
   id: 'x',
   firstName: 'Maria',
   lastName: 'Hofer',
-  externalId: null,
+  publicId: 'K7QF-2M9X',
   birthDate: null,
   ...over
 })
 
 describe('dossierFormat', () => {
-  it('nennt ID und Geburtsdatum zur Unterscheidung', () => {
-    expect(dossierIdentification(ref({ externalId: 'PD-1', birthDate: '1978-02-03' }))).toBe(
-      'PD-1 · 03.02.1978'
-    )
-    expect(dossierIdentification(ref({ birthDate: '1978-02-03' }))).toBe('03.02.1978')
-    expect(dossierIdentification(ref())).toBe('')
+  it('nennt Geburtsdatum und Dossier-ID zur Unterscheidung', () => {
+    expect(dossierIdentification(ref({ birthDate: '1978-02-03' }))).toBe('03.02.1978 · K7QF-2M9X')
+    expect(dossierIdentification(ref())).toBe('K7QF-2M9X')
   })
 
   it('zählt Einträge', () => {
@@ -45,14 +42,11 @@ describe('dossierFormat', () => {
   })
 
   it('formuliert den Hinweis auf gleiche Namen', () => {
-    expect(duplicateNameText([ref({ externalId: 'PD-0412', birthDate: '1969-06-11' })])).toBe(
-      'Es gibt bereits ein Patientendossier mit diesem Namen (PD-0412 · 11.06.1969).'
+    expect(duplicateNameText([ref({ publicId: 'B4RT-7HWD', birthDate: '1969-06-11' })])).toBe(
+      'Es gibt bereits ein Patientendossier mit diesem Namen (11.06.1969 · B4RT-7HWD).'
     )
-    expect(duplicateNameText([ref(), ref({ externalId: 'PD-2' })])).toBe(
-      'Es gibt bereits 2 Patientendossiers mit diesem Namen (PD-2).'
-    )
-    expect(duplicateNameText([ref()])).toBe(
-      'Es gibt bereits ein Patientendossier mit diesem Namen.'
+    expect(duplicateNameText([ref(), ref({ publicId: 'C3NV-8KPS' })])).toBe(
+      'Es gibt bereits 2 Patientendossiers mit diesem Namen (K7QF-2M9X; C3NV-8KPS).'
     )
   })
 })
@@ -148,24 +142,24 @@ describe('summarizeDeletion (#204 AK 17, #207 AK 1)', () => {
     expect(s.sections[1].items[0]).toBe(text)
   })
 
-  it('nennt gleichnamige andere Dossiers mit «ID · Geburtsdatum»', () => {
-    const other = ref({ id: 'b', externalId: 'P-1001', birthDate: '1985-02-14' })
+  it('nennt gleichnamige andere Dossiers mit «Geburtsdatum · Dossier-ID»', () => {
+    const other = ref({ id: 'b', publicId: 'H2JK-5MNP', birthDate: '1985-02-14' })
     const ambiguous = ambiguousDossierNames([ref({ id: 'a' }), other])
     const s = summarizeDeletion(
       preview({ shared: { sessions: 0, pdfs: 1, otherDossiers: [other] } }),
       ambiguous
     )
     expect(s.sections[1].items[0]).toBe(
-      '1 PDF-Dokument, das auch im Dossier Hofer, Maria (P-1001 · 14.02.1985) liegt'
+      '1 PDF-Dokument, das auch im Dossier Hofer, Maria (14.02.1985 · H2JK-5MNP) liegt'
     )
   })
 })
 
 describe('gleichnamige Dossiers unterscheiden (Sichtprüfung)', () => {
-  const a = ref({ id: 'a', externalId: 'P-1001', birthDate: '1985-02-14' })
-  const b = ref({ id: 'b', externalId: null, birthDate: '1970-01-01' })
-  const c = ref({ id: 'c' })
-  const other = ref({ id: 'd', firstName: 'Nina', lastName: 'Keller', externalId: 'P-7' })
+  const a = ref({ id: 'a', publicId: 'H2JK-5MNP', birthDate: '1985-02-14' })
+  const b = ref({ id: 'b', publicId: 'B4RT-7HWD', birthDate: '1970-01-01' })
+  const c = ref({ id: 'c', publicId: 'C3NV-8KPS' })
+  const other = ref({ id: 'd', firstName: 'Nina', lastName: 'Keller', publicId: 'G7BC-3DFH' })
 
   it('erkennt mehrfach vergebene Namen nach der Dublettenregel (Umlaute, Gross/klein)', () => {
     const set = ambiguousDossierNames([
@@ -177,77 +171,42 @@ describe('gleichnamige Dossiers unterscheiden (Sichtprüfung)', () => {
     expect(dossierLabel(other, set)).toBe('Keller, Nina')
   })
 
-  it('Zusatz: ID, sonst Geburtsdatum, sonst keiner — nur bei gleichem Namen', () => {
+  it('Zusatz: Geburtsdatum, sonst Dossier-ID — nur bei gleichem Namen', () => {
     const set = ambiguousDossierNames([a, b, c, other])
-    expect(dossierDistinction(a, set)).toBe('P-1001')
-    expect(dossierDistinction(b, set)).toBe('01.01.1970')
-    expect(dossierDistinction(c, set)).toBe('')
+    expect(dossierDistinction(a, set)).toBe('14.02.1985')
+    expect(dossierDistinction(c, set)).toBe('C3NV-8KPS')
     expect(dossierDistinction(other, set)).toBe('')
-    expect(dossierLabel(a, set)).toBe('Hofer, Maria (P-1001)')
+    expect(dossierLabel(a, set)).toBe('Hofer, Maria (14.02.1985)')
     expect(dossierLabel(b, set)).toBe('Hofer, Maria (01.01.1970)')
-    expect(dossierLabel(c, set)).toBe('Hofer, Maria')
+    expect(dossierLabel(c, set)).toBe('Hofer, Maria (C3NV-8KPS)')
     expect(dossierLabel(other, set)).toBe('Keller, Nina')
   })
-})
 
-describe('gleichnamige Dossiers ohne ID und Geburtsdatum (dritte Sichtprüfung)', () => {
-  // Lokale Mittagszeit: der Anlagetag ist in jeder Zeitzone derselbe
-  const row = (id: string, createdAt: string, entryCount: number) => ({
-    ...ref({ id }),
-    createdAt,
-    entryCount
-  })
-  const first = row('a', '2026-11-03T12:00:00', 3)
-  const second = row('b', '2026-11-05T12:00:00', 0)
-  const withId = { ...row('c', '2026-11-06T12:00:00', 1), externalId: 'P-9' }
-  const unique = { ...row('d', '2026-11-07T12:00:00', 2), lastName: 'Keller' }
-
-  it('unterscheidet sie über Anlagetag und Anzahl Einträge', () => {
-    const set = ambiguousDossierNames([first, second, withId, unique])
-    expect(dossierLabel(first, set)).toBe('Hofer, Maria (angelegt am 03.11.2026 · 3 Einträge)')
-    expect(dossierLabel(second, set)).toBe('Hofer, Maria (angelegt am 05.11.2026 · keine Einträge)')
-    // Mit ID bleibt es bei der ID; ein eindeutiger Name bekommt keinen Zusatz
-    expect(dossierLabel(withId, set)).toBe('Hofer, Maria (P-9)')
-    expect(dossierLabel(unique, set)).toBe('Keller, Maria')
-  })
-
-  it('wirkt auch für Kurzformen (Plaketten, Treffer) mit derselben ID', () => {
-    const set = ambiguousDossierNames([first, second])
-    expect(dossierLabel(ref({ id: 'a' }), set)).toBe(
-      'Hofer, Maria (angelegt am 03.11.2026 · 3 Einträge)'
-    )
-    // Ohne ID (keine Übersichtszeile bekannt) kein Zusatz statt eines falschen
-    expect(dossierLabel({ ...ref(), id: undefined }, set)).toBe('Hofer, Maria')
+  it('teilen Gleichnamige auch das Geburtsdatum, kommt die Dossier-ID dazu', () => {
+    const twin = ref({ id: 'e', publicId: 'M8PQ-6RST', birthDate: '1985-02-14' })
+    // Ein anderer Name mit demselben Geburtsdatum zählt nicht
+    const unrelated = { ...other, birthDate: '1970-01-01' }
+    const set = ambiguousDossierNames([a, b, twin, unrelated])
+    expect(dossierDistinction(a, set)).toBe('14.02.1985 · H2JK-5MNP')
+    expect(dossierDistinction(twin, set)).toBe('14.02.1985 · M8PQ-6RST')
+    expect(dossierDistinction(b, set)).toBe('01.01.1970')
   })
 
   it('Löschdialog: der Titel unterscheidet gleichnamige Dossiers', () => {
-    const p: DossierDeletePreview = {
-      dossierId: 'a',
-      displayName: 'Maria Hofer',
-      exclusive: { sessions: 2, pdfs: 1 },
-      shared: { sessions: 0, pdfs: 0, otherDossiers: [] },
-      search: { exclusiveSearchable: 0, recentQueries: 0 },
-      people: { others: 0, assignedSessions: 0 },
-      blockedByRecording: false,
-      fingerprint: 'f'
-    }
-    const dossier = (over: Partial<DossierRef>) => ({
-      ...ref({ id: 'a', ...over }),
+    const p = preview({ dossierId: 'a', displayName: 'Maria Hofer' })
+    const self = {
+      ...a,
       diagnoses: '',
       medication: '',
       note: '',
       createdAt: '2026-11-03T12:00:00',
       updatedAt: '2026-11-03T12:00:00'
-    })
-    const set = ambiguousDossierNames([first, second])
-    expect(summarizeDeletion(p, set, dossier({})).title).toBe(
-      'Patientendossier Maria Hofer (angelegt am 03.11.2026 · 3 Einträge) löschen?'
+    }
+    expect(summarizeDeletion(p, ambiguousDossierNames([a, b]), self).title).toBe(
+      'Patientendossier Maria Hofer (14.02.1985 · H2JK-5MNP) löschen?'
     )
-    expect(
-      summarizeDeletion(p, set, dossier({ externalId: 'P-1', birthDate: '1985-02-14' })).title
-    ).toBe('Patientendossier Maria Hofer (P-1 · 14.02.1985) löschen?')
     // Eindeutiger Name: wie bisher
-    expect(summarizeDeletion(p, new Set(), dossier({ externalId: 'P-1' })).title).toBe(
+    expect(summarizeDeletion(p, new Set(), self).title).toBe(
       'Patientendossier Maria Hofer löschen?'
     )
   })

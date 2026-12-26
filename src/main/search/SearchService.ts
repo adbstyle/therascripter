@@ -8,7 +8,7 @@ import { buildHit } from './snippet'
 import { SearchWorkerUnavailableError, type SearchWorkerFailure } from './SearchWorker'
 import { VectorStoreCancelledError, type ScoredChunk, type VectorStore } from './VectorStore'
 import type { SearchModelInfo } from './searchModel'
-import { normalizeSearchText } from '../../shared/utils/search-normalize'
+import { dossierPublicIdQuery } from '../../shared/utils/dossier-id'
 import {
   SEARCH_MAX_DOCUMENT_RESULTS,
   SEARCH_MAX_DOSSIER_RESULTS,
@@ -89,7 +89,7 @@ interface DossierRow {
   id: string
   first_name: string
   last_name: string
-  external_id: string | null
+  public_id: string
   birth_date: string | null
 }
 
@@ -98,7 +98,7 @@ function rowToRef(row: DossierRow): DossierRef {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    externalId: row.external_id,
+    publicId: row.public_id,
     birthDate: row.birth_date
   }
 }
@@ -310,15 +310,15 @@ export class SearchService {
 
   /**
    * Patientendossiers (#209 AK 23–25): jedes Wort der Anfrage ist Teil des
-   * Vor- oder Nachnamens, oder die ganze Anfrage ist Teil der
-   * Patientendossier-ID. Sortiert wie die Übersicht, höchstens
-   * SEARCH_MAX_DOSSIER_RESULTS. ID und Geburtsdatum gehen mit, damit
-   * gleichnamige Dossiers unterscheidbar sind.
+   * Vor- oder Nachnamens, oder die ganze Anfrage ist Teil der Dossier-ID (ab
+   * vier Zeichen, wie `matchesDossierPublicId`). Sortiert wie die Übersicht,
+   * höchstens SEARCH_MAX_DOSSIER_RESULTS. ID und Geburtsdatum gehen mit,
+   * damit gleichnamige Dossiers unterscheidbar sind.
    */
   findDossiers(query: string): SearchDossierResult[] {
     const words = queryWords(query)
-    const whole = normalizeSearchText(query).trim()
-    if (words.length === 0 && whole.length === 0) return []
+    const idQuery = dossierPublicIdQuery(query)
+    if (words.length === 0 && idQuery === '') return []
     const nameClause =
       words.length > 0
         ? words
@@ -326,20 +326,20 @@ export class SearchService {
             .join(' AND ')
         : '0'
     const params: string[] = words.flatMap((w) => [w, w])
-    params.push(whole)
+    params.push(idQuery)
     const rows = this.db
       .prepare(
-        `SELECT d.id, d.first_name, d.last_name, d.external_id, d.birth_date,
+        `SELECT d.id, d.first_name, d.last_name, d.public_id, d.birth_date,
                 (SELECT COUNT(*) FROM session_dossiers sd
                    JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
                   WHERE sd.dossier_id = d.id) AS entry_count
          FROM dossiers d
          WHERE (${nameClause})
-            OR (? <> '' AND instr(COALESCE(d.external_id_norm, ''), ?) > 0)
+            OR (? <> '' AND instr(lower(replace(d.public_id, '-', '')), ?) > 0)
          ORDER BY d.last_name_norm, d.first_name_norm, d.id
          LIMIT ?`
       )
-      .all(...params, whole, SEARCH_MAX_DOSSIER_RESULTS) as Array<
+      .all(...params, idQuery, SEARCH_MAX_DOSSIER_RESULTS) as Array<
       DossierRow & { entry_count: number }
     >
     return rows.map((row) => ({ ...rowToRef(row), entryCount: row.entry_count }))
@@ -406,7 +406,7 @@ export class SearchService {
       const part = ids.slice(i, i + 500)
       const rows = this.db
         .prepare(
-          `SELECT sd.session_id, d.id, d.first_name, d.last_name, d.external_id, d.birth_date
+          `SELECT sd.session_id, d.id, d.first_name, d.last_name, d.public_id, d.birth_date
            FROM session_dossiers sd JOIN dossiers d ON d.id = sd.dossier_id
            WHERE sd.session_id IN (${part.map(() => '?').join(',')})
            ORDER BY d.last_name_norm, d.first_name_norm, d.id`

@@ -12,7 +12,7 @@ export function makeDossier(overrides: Partial<Dossier> = {}): Dossier {
     id: 'd1',
     firstName: 'Lukas',
     lastName: 'Hofer',
-    externalId: 'PD-1188',
+    publicId: 'K7QF-2M9X',
     birthDate: '1978-02-03',
     diagnoses: 'F32.1 Mittelgradige depressive Episode',
     medication: 'Sertralin 50 mg, morgens',
@@ -28,7 +28,7 @@ export function makeDossierListItem(overrides: Partial<DossierListItem> = {}): D
     id: 'd1',
     firstName: 'Lukas',
     lastName: 'Hofer',
-    externalId: 'PD-1188',
+    publicId: 'K7QF-2M9X',
     birthDate: '1978-02-03',
     entryCount: 0,
     lastEntryDay: null,
@@ -96,7 +96,7 @@ export function makeDossierRef(overrides: Partial<DossierRef> = {}): DossierRef 
     id: 'd1',
     firstName: 'Lukas',
     lastName: 'Hofer',
-    externalId: 'PD-1188',
+    publicId: 'K7QF-2M9X',
     birthDate: '1978-02-03',
     ...overrides
   }

@@ -4,7 +4,7 @@ import type { Session } from './Session'
  * Patientendossiers (Epic #192, Story #204).
  *
  * Datumsfelder sind ISO-Kalendertage (`YYYY-MM-DD`), Zeitstempel ISO-UTC.
- * Leere optionale Angaben: `externalId`/`birthDate` = null, Freitexte = ''.
+ * Leere optionale Angaben: `birthDate` = null, Freitexte = ''.
  */
 
 /** Alle Angaben eines Patientendossiers (Detailansicht). */
@@ -12,8 +12,11 @@ export interface Dossier {
   id: string
   firstName: string
   lastName: string
-  /** Patientendossier-ID, z. B. aus der Praxissoftware; eindeutig nach Normalisierung (#204 AK 5/7). */
-  externalId: string | null
+  /**
+   * Dossier-ID wie «K7QF-2M9X» (#260 PC 3): vom SYSTEM zufällig vergeben, fest,
+   * nie wiederverwendet. Siehe `shared/utils/dossier-id.ts`.
+   */
+  publicId: string
   birthDate: string | null
   diagnoses: string
   medication: string
@@ -27,7 +30,7 @@ export interface DossierRef {
   id: string
   firstName: string
   lastName: string
-  externalId: string | null
+  publicId: string
   birthDate: string | null
 }
 
@@ -40,10 +43,7 @@ export interface DossierListItem extends DossierRef {
   entryCount: number
   /** Tag des jüngsten Eintrags (`YYYY-MM-DD`, lokale Zeit) oder null ohne Einträge. */
   lastEntryDay: string | null
-  /**
-   * Angelegt (ISO-UTC). Unterscheidet gleichnamige Dossiers ohne ID und
-   * Geburtsdatum («angelegt am 05.11.2026 · 3 Einträge»).
-   */
+  /** Angelegt (ISO-UTC). */
   createdAt: string
 }
 
@@ -51,7 +51,6 @@ export interface DossierListItem extends DossierRef {
 export interface CreateDossierInput {
   firstName: string
   lastName: string
-  externalId?: string | null
   birthDate?: string | null
   /** true, nachdem der USER den Hinweis auf gleiche Namen gesehen hat (#204 AK 6). */
   confirmDuplicate?: boolean
@@ -61,20 +60,14 @@ export interface CreateDossierInput {
 export interface DossierPatch {
   firstName?: string
   lastName?: string
-  externalId?: string | null
   birthDate?: string | null
   diagnoses?: string
   medication?: string
   note?: string
 }
 
-/**
- * `ownerName` ist der Name des Dossiers, das die ID bereits trägt, als
- * «Nachname, Vorname» (wie in der Übersicht).
- */
 export type CreateDossierResult =
   | { ok: true; dossier: Dossier }
-  | { ok: false; reason: 'external-id-taken'; ownerName: string }
   | { ok: false; reason: 'duplicate-name'; duplicates: DossierRef[] }
 
 /**
@@ -84,7 +77,6 @@ export type CreateDossierResult =
 export type UpdateDossierResult =
   | { ok: true; dossier: Dossier; duplicates: DossierRef[] }
   | { ok: false; reason: 'not-found' }
-  | { ok: false; reason: 'external-id-taken'; ownerName: string }
 
 /** Was das Löschen eines Patientendossiers mitnimmt (#204 AK 17, #207). */
 export interface DossierDeletePreview {

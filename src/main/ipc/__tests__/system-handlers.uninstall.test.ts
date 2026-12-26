@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -30,6 +38,8 @@ vi.mock('../../search/SearchIndexService', () => ({
   getSearchIndexService: () => ({ stop: indexStop })
 }))
 vi.mock('../../search/searchRuntime', () => ({ getSearchRuntime: () => null }))
+const stopAiGateway = vi.hoisted(() => vi.fn())
+vi.mock('../../ai/aiRuntime', () => ({ stopAiGateway }))
 
 import { registerSystemHandlers } from '../system-handlers'
 import { closeDatabase, getDataDir, initDatabase, isDatabaseOpen } from '../../db/connection'
@@ -81,5 +91,45 @@ describe('system:uninstall — Suchdaten (#209 PC 3)', () => {
       'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
     )
     expect(options.detail).toContain('Suchindex und letzte Suchanfragen')
+    expect(options.detail).toContain('KI-Verbindungen und die Einrichtung in KI-Anwendungen')
+    expect(stopAiGateway).not.toHaveBeenCalled()
+  })
+
+  it('entfernt die Einrichtung aus allen KI-Anwendungen (#260 PC 7)', async () => {
+    const desktopDir = join(env.home, 'Library', 'Application Support', 'Claude')
+    mkdirSync(desktopDir, { recursive: true })
+    const desktop = join(desktopDir, 'claude_desktop_config.json')
+    const code = join(env.home, '.claude.json')
+    const config = JSON.stringify({ x: 1, mcpServers: { therascript: { command: '/a' }, b: {} } })
+    writeFileSync(desktop, config)
+    writeFileSync(code, config)
+    initDatabase()
+    dialogMock.showMessageBox.mockResolvedValue({ response: 1 })
+
+    await handlers.get('system:uninstall')!({})
+
+    expect(stopAiGateway).toHaveBeenCalled()
+    for (const file of [desktop, code]) {
+      expect(JSON.parse(readFileSync(file, 'utf-8'))).toEqual({ x: 1, mcpServers: { b: {} } })
+    }
+    expect(dialogMock.showMessageBox).toHaveBeenCalledTimes(1)
+  })
+
+  it('nennt eine KI-Anwendung, aus der die Einrichtung nicht entfernt werden konnte', async () => {
+    mkdirSync(env.home, { recursive: true })
+    const code = join(env.home, '.claude.json')
+    writeFileSync(code, 'kaputt')
+    initDatabase()
+    dialogMock.showMessageBox.mockResolvedValue({ response: 1 })
+
+    await handlers.get('system:uninstall')!({})
+
+    expect(readFileSync(code, 'utf-8')).toBe('kaputt')
+    const failure = dialogMock.showMessageBox.mock.calls[1][0] as { detail: string }
+    expect(failure.detail).toBe(
+      `Claude Code: Eintrag «therascript» in ${code} bitte von Hand entfernen`
+    )
+    // Die Daten sind trotzdem weg
+    expect(existsSync(getDataDir())).toBe(false)
   })
 })

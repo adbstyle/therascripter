@@ -48,7 +48,7 @@ interface Override {
  *
  * Zugeordnete Dossiers stehen oben (Stand beim Öffnen, damit die Liste beim
  * Anklicken nicht springt). Gleichnamige Dossiers unterscheidet die Zeile über
- * Dossier-ID und Geburtsdatum — auch im zugänglichen Namen der Checkbox.
+ * Geburtsdatum und Dossier-ID — auch im zugänglichen Namen der Checkbox.
  */
 export function AssignDossiersPopover({
   sessionId,
@@ -233,7 +233,7 @@ export function AssignDossiersPopover({
                   >
                     <input
                       type="checkbox"
-                      // Eindeutiger Name: «Meier, Anna (PD-0412 · 11.06.1969)»
+                      // Eindeutiger Name: «Meier, Anna (11.06.1969 · K7QF-2M9X)»
                       aria-label={
                         identification
                           ? `${dossierListName(dossier)} (${identification})`

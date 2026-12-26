@@ -23,7 +23,7 @@ import { exportMarkdownFileToClipboard } from '../review-handlers'
 /** Sitzungen, die einem Dossier d1 zugeordnet sind; nichts wurde gelöscht. */
 const assignments = {
   listForSession: vi.fn(() => [
-    { id: 'd1', firstName: 'Ruth', lastName: 'Gerber', externalId: null, birthDate: null }
+    { id: 'd1', firstName: 'Ruth', lastName: 'Gerber', publicId: 'K7QF-2M9X', birthDate: null }
   ]),
   exportSourcesExist: vi.fn(() => true)
 }

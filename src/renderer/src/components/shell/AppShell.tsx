@@ -13,6 +13,7 @@ import { useToolHealth } from '../../hooks/useToolHealth'
 import { useSidebarOpen } from '../../hooks/useSidebarOpen'
 import { useRecordingDossierIds } from '../../hooks/useRecordingDossierIds'
 import { useRememberOpenedRoute } from '../../hooks/useRememberOpenedRoute'
+import { useAiRequestNavigation } from '../../hooks/useAiRequestNavigation'
 import { pruneScrollPositions } from '../../navigation/useScrollRestoration'
 
 /**
@@ -29,6 +30,8 @@ export default function AppShell(): React.JSX.Element {
   const { sidebarOpen, toggleSidebar } = useSidebarOpen()
   // «Zuletzt geöffnet» (#213) — auch bei ausgeblendeter Seitenleiste
   useRememberOpenedRoute()
+  // Anfrage einer KI-Anwendung (#260)
+  useAiRequestNavigation()
   // Pro App-Lauf ausgeblendet; nach dem nächsten Start kommt der Hinweis wieder
   const [toolsHintDismissed, setToolsHintDismissed] = useState(false)
   const scrollPositions = useRef(new Map<number, number>())

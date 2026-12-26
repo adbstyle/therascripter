@@ -69,7 +69,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
         {
           ...self,
           id: 'd2',
-          externalId: 'PD-2001',
+          publicId: 'F5GH-2JZM',
           birthDate: null,
           entryCount: 0,
           lastEntryDay: null
@@ -78,7 +78,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     })
     expect(
       await screen.findByRole('dialog', {
-        name: 'Patientendossier Lukas Hofer (PD-1188 · 03.02.1978) löschen?'
+        name: 'Patientendossier Lukas Hofer (03.02.1978 · K7QF-2M9X) löschen?'
       })
     ).toBeInTheDocument()
   })
@@ -106,7 +106,13 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
             sessions: 1,
             pdfs: 0,
             otherDossiers: [
-              { id: 'd2', firstName: 'Maria', lastName: 'Hofer', externalId: null, birthDate: null }
+              {
+                id: 'd2',
+                firstName: 'Maria',
+                lastName: 'Hofer',
+                publicId: 'B4RT-7HWD',
+                birthDate: null
+              }
             ]
           }
         })

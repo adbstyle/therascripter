@@ -1,0 +1,19 @@
+{
+  "serverInstructions": "Therascript enthält pseudonymisierte Therapiesitzungen einer psychotherapeutischen Praxis. Patientendossiers haben nur eine neutrale Dossier-ID, nie einen Namen. Zugriff besteht nur, soweit ihn die Person in Therascript erteilt hat.",
+  "tools": [
+    {
+      "name": "verbindung_anfragen",
+      "title": "Verbindung anfragen",
+      "description": "Fragt in Therascript eine Verbindung an oder bittet bei bestehender Verbindung um andere Rechte. Die Person entscheidet in Therascript. Nur verwenden, wenn die Person sich verbinden oder die Rechte ändern will, nicht um eine Ablehnung zu wiederholen.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "dossiers_auflisten",
+      "title": "Patientendossiers auflisten",
+      "description": "Nennt die Dossier-IDs aller Patientendossiers, die diese Verbindung lesen darf, und ob sie sie auch ändern darf. Besteht noch keine Verbindung, fragt Therascript die Person zuerst.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    }
+  ]
+}

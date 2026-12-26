@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import { backfillPlainTexts } from './plainTexts'
 import { DossierPeopleRepository } from './repositories/DossierPeopleRepository'
+import { DossierRepository } from './repositories/DossierRepository'
 
 // Datenbank-Wartung ausserhalb der Migrations-Transaktionen (Issue #202).
 
@@ -50,7 +51,9 @@ export function checkpointAfterDelete(db: Database.Database, caller: string): vo
  *    mittendrin ab, läuft er beim nächsten Start erneut (VACUUM ist atomar).
  * 2. Immer: Dossiers ergänzen, die eine ältere App-Version auf dieser Datenbank
  *    angelegt hat (#257). Migration 022 gilt dann schon als angewendet.
- * 3. Immer: WAL-Checkpoint. Holt einen blockierten Checkpoint nach dem Löschen
+ * 3. Immer: Dossier-IDs vergeben, wo sie fehlen (#260 PC 3) — der Bestand nach
+ *    Migration 023 (SQL vergibt keine) und Dossiers einer älteren App-Version.
+ * 4. Immer: WAL-Checkpoint. Holt einen blockierten Checkpoint nach dem Löschen
  *    nach und schliesst die Lücke «Absturz zwischen Commit und Checkpoint».
  */
 export function runStartupMaintenance(db: Database.Database): void {
@@ -82,6 +85,12 @@ export function runStartupMaintenance(db: Database.Database): void {
     new DossierPeopleRepository(db).repairDossiers()
   } catch (error) {
     console.error('[DB] Patientendossiers konnten nicht ergänzt werden:', error)
+  }
+
+  try {
+    new DossierRepository(db).repairPublicIds()
+  } catch (error) {
+    console.error('[DB] Dossier-IDs konnten nicht vergeben werden:', error)
   }
 
   try {

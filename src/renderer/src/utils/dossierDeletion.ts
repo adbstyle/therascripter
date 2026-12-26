@@ -5,9 +5,8 @@ import type { Dossier, DossierDeletePreview, DossierRef } from '../../../shared/
 const MAX_NAMED_DOSSIERS = 3
 
 /**
- * Name eines anderen Dossiers; gleichnamige mit «ID · Geburtsdatum» in
- * Klammern (wie im Löschdialog einer Sitzung), ohne beides mit «angelegt am
- * … · N Einträge».
+ * Name eines anderen Dossiers; gleichnamige mit «Geburtsdatum · Dossier-ID» in
+ * Klammern (wie im Löschdialog einer Sitzung).
  */
 function otherName(ref: DossierRef, ambiguous: ReadonlySet<string>): string {
   const distinction = dossierFullDistinction(ref, ambiguous)
@@ -72,8 +71,8 @@ function describePeople({ others, assignedSessions }: DossierDeletePreview['peop
  * Was der Dialog nach aktuellem Stand nennt (#204 AK 17, #207 AK 1): was
  * gelöscht wird und was in anderen Dossiers erhalten bleibt — mit Zahlen.
  * `ambiguous`: mehrfach vergebene Namen (`stores/dossierNames`) — solche
- * Dossiers nennt der Dialog mit «ID · Geburtsdatum» (ohne beides «angelegt
- * am … · N Einträge»), das zu löschende (`self`) schon im Titel.
+ * Dossiers nennt der Dialog mit «Geburtsdatum · Dossier-ID», das zu löschende
+ * (`self`) schon im Titel.
  */
 export function summarizeDeletion(
   preview: DossierDeletePreview,
@@ -83,12 +82,7 @@ export function summarizeDeletion(
   const exclusiveCount = preview.exclusive.sessions + preview.exclusive.pdfs
   const sharedCount = preview.shared.sessions + preview.shared.pdfs
   // Gleichnamige Dossiers schon im Titel unterscheiden (Sichtprüfung)
-  const distinction = self
-    ? dossierFullDistinction(self, ambiguous, {
-        createdAt: self.createdAt,
-        entryCount: exclusiveCount + sharedCount
-      })
-    : ''
+  const distinction = self ? dossierFullDistinction(self, ambiguous) : ''
   const name = distinction ? `${preview.displayName} (${distinction})` : preview.displayName
   const deleted: string[] = []
   if (exclusiveCount > 0) {

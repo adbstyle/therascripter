@@ -29,6 +29,7 @@ vi.mock('electron', () => ({
 import { initDatabase, getDatabase, closeDatabase } from '../../db/connection'
 import { SessionService } from '../SessionService'
 import { DossierService } from '../DossierService'
+import { DossierRepository } from '../../db/repositories/DossierRepository'
 import { SessionDossierService } from '../SessionDossierService'
 import { RecentService } from '../RecentService'
 import { TaskRepository } from '../../db/repositories/TaskRepository'
@@ -336,15 +337,15 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
     const dm = {
       firstName: 'Kxqvan',
       lastName: 'Zxqbert',
-      externalId: 'PD-QX81',
+      // Eigene ID aus einer älteren App-Version; sie landet in der Notiz (#260 PC 4)
+      previousId: 'PD-QX81',
       diagnoses: 'Dqxzdiag',
       medication: 'Mqxzmedi',
       note: 'Nqxznotiz'
     }
     const target = dossiers.create({
       firstName: dm.firstName,
-      lastName: dm.lastName,
-      externalId: dm.externalId
+      lastName: dm.lastName
     })
     const other = dossiers.create({ firstName: 'Andere', lastName: 'Person' })
     if (!target.ok || !other.ok) throw new Error('create')
@@ -354,6 +355,17 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
       medication: `Medikation ${dm.medication}`,
       note: `Notiz ${dm.note}`
     })
+    db.prepare('UPDATE dossiers SET external_id = ?, external_id_norm = ? WHERE id = ?').run(
+      dm.previousId,
+      'pd-qx81',
+      dossierId
+    )
+    new DossierRepository(db).repairPublicIds()
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    // Die normalisierte Form der alten ID steht schon vor dem Löschen nirgends mehr
+    expect(bytesContaining(dbPath, ['pd-qx81'])).toEqual([])
+    // Die Dossier-ID selbst bleibt als vergeben gespeichert; die Anfrage nach ihr nicht
+    const typedId = dossiers.get(dossierId)!.publicId.toLowerCase()
     const audio = markersFor('c')
     const pdf = markersFor('d')
     const shared = markersFor('e')
@@ -366,7 +378,7 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
     new RecentService(db).touch({ kind: 'dossier', id: dossierId })
     const recent = new SearchRecentRepository(db)
     recent.remember('Kxqvan Schlaf')
-    recent.remember('pd-qx81')
+    recent.remember(typedId)
     recent.remember('Zxqbert')
     recent.remember('Velofahrt')
     splitAcrossDbAndWal(audioId)
@@ -374,7 +386,7 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
       ...Object.values(dm),
       'kxqvan',
       'zxqbert',
-      'pd-qx81',
+      typedId,
       'Kxqvan Schlaf',
       dossierId
     ]

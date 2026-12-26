@@ -15,6 +15,7 @@ import {
   waitUntilProcessed
 } from './app-actions.mjs'
 import {
+  DOSSIER_PUBLIC_ID_PATTERN,
   EXACT_PROBES,
   FEATURES_EXPRESSION,
   SEMANTIC_PROBE,
@@ -229,10 +230,13 @@ function searchModelDir() {
 async function checkDossierLifecycle(page, sessionId, record, log) {
   const name = 'Neues Dossier: anlegen, zuordnen, Verlauf, mit exklusiver Sitzung löschen'
   log('Dossier anlegen, zuordnen, löschen …')
-  const input = lifecycleDossier(Date.now().toString(36))
+  const input = lifecycleDossier()
   const created = await page.eval(`window.api.dossiers.create(${json(input)})`)
   if (!created?.ok) return record(name, `Anlegen gescheitert: ${json(created)}`)
   const dossierId = created.dossier.id
+  if (!DOSSIER_PUBLIC_ID_PATTERN.test(created.dossier.publicId ?? '')) {
+    return record(name, `Ohne gültige Dossier-ID angelegt: ${json(created.dossier.publicId)}`)
+  }
 
   const assigned = await page.eval(
     `window.api.dossiers.assign(${json(sessionId)}, ${json(dossierId)})`

@@ -37,7 +37,9 @@ const TOOL_DIRS: Record<BlockedTool, string[]> = {
   asr: ['whisper', 'crispasr'],
   python: ['ml_sidecar'],
   llama: ['llama'],
-  ocr: ['bin']
+  ocr: ['bin'],
+  // Die KI-Anwendung startet es selbst — blockiert, bliebe nur ihre Fehlermeldung
+  ai: ['mcp']
 }
 
 export interface RunResult {

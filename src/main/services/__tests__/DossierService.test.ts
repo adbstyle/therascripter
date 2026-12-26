@@ -21,6 +21,8 @@ vi.mock('../ChangeEvents', () => ({
 import { DossierService } from '../DossierService'
 import { SessionService } from '../SessionService'
 import { DossierPeopleRepository } from '../../db/repositories/DossierPeopleRepository'
+import { DossierRepository } from '../../db/repositories/DossierRepository'
+import { DOSSIER_PUBLIC_ID_PATTERN } from '../../../shared/utils/dossier-id'
 import { SessionSpeakerRepository } from '../../db/repositories/SessionSpeakerRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import type { Dossier } from '../../../shared/types/Dossier'
@@ -66,7 +68,6 @@ describe('DossierService', () => {
       expect(dossier).toMatchObject({
         firstName: 'Anna',
         lastName: 'Müller',
-        externalId: null,
         birthDate: null,
         diagnoses: '',
         medication: '',
@@ -111,37 +112,37 @@ describe('DossierService', () => {
       expect(events.dossiers).toEqual([])
     })
 
-    it('stores external id and birth date; an empty id is stored as none (AK 3)', () => {
-      const withId = created(
-        service.create({
-          firstName: 'Anna',
-          lastName: 'Meier',
-          externalId: ' PD-1188 ',
-          birthDate: '1978-02-03'
-        })
+    it('gives every new dossier a unique dossier id (#260 PC 3)', () => {
+      const ids = ['Anna', 'Ben', 'Cleo'].map(
+        (firstName) =>
+          created(service.create({ firstName, lastName: 'Huber', birthDate: '1978-02-03' }))
+            .publicId
       )
-      expect(withId.externalId).toBe('PD-1188')
-      expect(withId.birthDate).toBe('1978-02-03')
-
-      const blank = created(
-        service.create({ firstName: 'Ben', lastName: 'Huber', externalId: ' ' })
-      )
-      expect(blank.externalId).toBeNull()
-      // Mehrere Dossiers ohne ID sind erlaubt
-      const second = created(service.create({ firstName: 'Cleo', lastName: 'Huber' }))
-      expect(second.externalId).toBeNull()
+      for (const publicId of ids) expect(publicId).toMatch(DOSSIER_PUBLIC_ID_PATTERN)
+      expect(new Set(ids).size).toBe(3)
+      expect(
+        db.prepare('SELECT public_id FROM issued_dossier_ids ORDER BY 1').pluck().all()
+      ).toEqual([...ids].sort())
+      expect(
+        service
+          .list()
+          .map((d) => d.publicId)
+          .sort()
+      ).toEqual([...ids].sort())
     })
 
-    it('rejects an external id another dossier already has — case, whitespace and umlauts ignored (AK 5/7)', () => {
-      created(service.create({ firstName: 'Anna', lastName: 'Meier', externalId: 'Müller-01' }))
-      for (const externalId of ['müller-01', ' MUELLER-01 ', 'Mu\u0308ller-01']) {
-        expect(service.create({ firstName: 'Ben', lastName: 'Huber', externalId })).toEqual({
-          ok: false,
-          reason: 'external-id-taken',
-          ownerName: 'Meier, Anna'
-        })
-      }
-      expect(service.list()).toHaveLength(1)
+    it('keeps the dossier id across changes and never reuses it after deletion (#260 PC 3)', () => {
+      const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
+      service.update(anna.id, { lastName: 'Huber', note: 'x', birthDate: '1980-01-01' })
+      expect(service.get(anna.id)!.publicId).toBe(anna.publicId)
+      service.deleteDossier(anna.id, service.deletePreview(anna.id)!.fingerprint)
+
+      // Ein Zufall, der zuerst dieselbe ID würfelt: sie ist weiterhin vergeben
+      const alphabet = '23456789BCDFGHJKMNPQRSTVWXYZ'
+      const rolls = [...anna.publicId.replace('-', '')].map((c) => alphabet.indexOf(c))
+      const next = new DossierRepository(db).issuePublicId(() => rolls.shift() ?? 0)
+      expect(rolls).toEqual([])
+      expect(next).toBe('2222-2222')
     })
 
     it('warns about the same name and creates it after confirmation (AK 6/7)', () => {
@@ -164,24 +165,6 @@ describe('DossierService', () => {
       expect(service.create({ firstName: 'Anne', lastName: 'Meier' }).ok).toBe(true)
     })
 
-    it('reports a concurrent unique violation as external-id-taken', () => {
-      created(service.create({ firstName: 'Anna', lastName: 'Meier', externalId: 'PD-1' }))
-      // Simuliert: die Vorprüfung sah die ID noch frei, der Unique-Index entscheidet.
-      const repo = (service as unknown as { repository: { findByExternalIdNorm: () => unknown } })
-        .repository
-      const original = repo.findByExternalIdNorm.bind(repo)
-      let calls = 0
-      vi.spyOn(repo, 'findByExternalIdNorm').mockImplementation((...args: unknown[]) => {
-        calls++
-        return calls === 1 ? null : (original as (...a: unknown[]) => unknown)(...args)
-      })
-      expect(service.create({ firstName: 'Ben', lastName: 'Huber', externalId: 'pd-1' })).toEqual({
-        ok: false,
-        reason: 'external-id-taken',
-        ownerName: 'Meier, Anna'
-      })
-    })
-
     it('rejects an invalid or future birth date (AK 8)', () => {
       expect(() =>
         service.create({ firstName: 'A', lastName: 'B', birthDate: '2023-02-29' })
@@ -194,11 +177,8 @@ describe('DossierService', () => {
 
   // Review #217: der Service prüft dieselben Regeln wie die Schemas
   describe('control and invisible characters', () => {
-    it('rejects control characters in names, id and free text', () => {
+    it('rejects control characters in names and free text', () => {
       expect(() => service.create({ firstName: 'An\u0000na', lastName: 'M' })).toThrow()
-      expect(() =>
-        service.create({ firstName: 'A', lastName: 'M', externalId: 'PD\u00071' })
-      ).toThrow()
       const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
       expect(() => service.update(anna.id, { note: 'x\u0000y' })).toThrow()
       expect(service.update(anna.id, { note: 'Zeile 1\nZeile 2\tTab' }).ok).toBe(true)
@@ -210,10 +190,6 @@ describe('DossierService', () => {
       expect(anna.firstName).toBe('Anna')
       const dup = service.create({ firstName: 'Anna\u200D', lastName: 'Meier' })
       expect(dup.ok === false && dup.reason).toBe('duplicate-name')
-      const blankId = created(
-        service.create({ firstName: 'Ben', lastName: 'Huber', externalId: '\u200B ' })
-      )
-      expect(blankId.externalId).toBeNull()
     })
   })
 
@@ -221,7 +197,7 @@ describe('DossierService', () => {
     let anna: Dossier
 
     beforeEach(() => {
-      anna = created(service.create({ firstName: 'Anna', lastName: 'Meier', externalId: 'PD-1' }))
+      anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
       events.dossiers.length = 0
     })
 
@@ -232,7 +208,7 @@ describe('DossierService', () => {
       expect(stored).toMatchObject({
         firstName: 'Anna',
         lastName: 'Meier',
-        externalId: 'PD-1',
+        publicId: anna.publicId,
         diagnoses: 'F32.1\nF41.1',
         medication: '',
         note: ''
@@ -247,25 +223,6 @@ describe('DossierService', () => {
       service.update(anna.id, { lastName: 'Huber' })
       service.update(anna.id, { birthDate: '1980-01-01' })
       expect(events.dossiers).toHaveLength(2)
-    })
-
-    it('rejects an external id of another dossier and saves nothing (AK 5)', () => {
-      created(service.create({ firstName: 'Ben', lastName: 'Huber', externalId: 'PD-2' }))
-      expect(service.update(anna.id, { externalId: 'pd-2' })).toEqual({
-        ok: false,
-        reason: 'external-id-taken',
-        ownerName: 'Huber, Ben'
-      })
-      expect(service.get(anna.id)?.externalId).toBe('PD-1')
-    })
-
-    it('allows re-saving the own id in another spelling and clearing it', () => {
-      expect(service.update(anna.id, { externalId: 'pd-1' }).ok).toBe(true)
-      expect(service.get(anna.id)?.externalId).toBe('pd-1')
-      expect(service.update(anna.id, { externalId: null }).ok).toBe(true)
-      expect(service.get(anna.id)?.externalId).toBeNull()
-      expect(service.update(anna.id, { externalId: '' }).ok).toBe(true)
-      expect(service.get(anna.id)?.externalId).toBeNull()
     })
 
     it('saves a duplicate name and reports it (AK 6)', () => {
@@ -339,14 +296,13 @@ describe('DossierService', () => {
       expect(Object.keys(list[0]).sort()).toEqual(
         [
           'birthDate',
-          // Zur Unterscheidung gleichnamiger Dossiers ohne ID und Geburtsdatum
           'createdAt',
           'entryCount',
-          'externalId',
           'firstName',
           'id',
           'lastEntryDay',
-          'lastName'
+          'lastName',
+          'publicId'
         ].sort()
       )
     })
@@ -354,8 +310,8 @@ describe('DossierService', () => {
     it('lists 500 dossiers without noticeable delay (AK 15)', () => {
       const insert = db.prepare(
         `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
-           external_id, external_id_norm, diagnoses, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           public_id, diagnoses, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       db.transaction(() => {
         for (let i = 0; i < 500; i++) {
@@ -366,8 +322,7 @@ describe('DossierService', () => {
             last,
             `vorname${i}`,
             last.toLowerCase(),
-            `PD-${i}`,
-            `pd-${i}`,
+            `K7QF-${i}`,
             'Diagnose '.repeat(200),
             'x',
             'x'

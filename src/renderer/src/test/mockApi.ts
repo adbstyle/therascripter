@@ -2,6 +2,11 @@ import { vi } from 'vitest'
 import type { IpcApi } from '../../../shared/types/IpcApi'
 import type { AppUpdateState } from '../../../shared/types/AppUpdate'
 import type { Session } from '../../../shared/types'
+import type {
+  AiConnection,
+  AiConnectionRequest,
+  AiOverview
+} from '../../../shared/types/AiConnection'
 
 /**
  * Vollständiges `window.api` für Renderer-Tests (Epic #192). Jede Methode ist
@@ -228,6 +233,14 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
     pendingEdits: {
       onFlushRequest: on('pendingEdits.onFlushRequest')
     },
+    ai: {
+      overview: vi.fn().mockResolvedValue(makeAiOverview()),
+      setUp: vi.fn().mockResolvedValue({ ok: true }),
+      remove: vi.fn().mockResolvedValue({ ok: true }),
+      accept: vi.fn().mockResolvedValue({ ok: true, connection: makeAiConnection() }),
+      decline: vi.fn().mockResolvedValue(undefined),
+      onChanged: on('ai.onChanged')
+    },
     viewMode: {
       initial: 'pseudonymized',
       set: vi.fn().mockResolvedValue(undefined)
@@ -278,6 +291,43 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
     retryCount: 0,
     pdfHasScannedPages: null,
     processedWithModels: null,
+    ...overrides
+  }
+}
+
+/** KI-Verbindungen (#260): ohne Anfrage und Verbindung, nichts eingerichtet. */
+export function makeAiOverview(overrides: Partial<AiOverview> = {}): AiOverview {
+  return {
+    canSetUp: true,
+    apps: [
+      { client: 'claude-desktop', state: 'not-set-up' },
+      { client: 'claude-code', state: 'not-set-up' }
+    ],
+    connections: [],
+    requests: [],
+    ...overrides
+  }
+}
+
+export function makeAiConnection(overrides: Partial<AiConnection> = {}): AiConnection {
+  return {
+    id: 'c1',
+    client: 'claude-desktop',
+    name: 'Claude Desktop',
+    rights: [],
+    createdAt: '2026-11-20T10:00:00.000Z',
+    updatedAt: '2026-11-20T10:00:00.000Z',
+    ...overrides
+  }
+}
+
+export function makeAiRequest(overrides: Partial<AiConnectionRequest> = {}): AiConnectionRequest {
+  return {
+    id: 'r1',
+    client: 'claude-desktop',
+    requestedAt: '2026-11-20T10:00:00.000Z',
+    existing: null,
+    suggestedName: 'Claude Desktop',
     ...overrides
   }
 }

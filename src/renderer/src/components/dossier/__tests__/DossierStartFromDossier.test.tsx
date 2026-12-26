@@ -92,7 +92,15 @@ function setup(options: { assigned: boolean }) {
       timeline: vi.fn(async () => (rec.recording && options.assigned ? [liveEntry] : [])),
       listForSession: vi.fn(async (sessionId: string) =>
         rec.recording && options.assigned && sessionId === 'rec-1'
-          ? [{ id: 'd1', firstName: 'Lukas', lastName: 'Hofer', externalId: null, birthDate: null }]
+          ? [
+              {
+                id: 'd1',
+                firstName: 'Lukas',
+                lastName: 'Hofer',
+                publicId: 'K7QF-2M9X',
+                birthDate: null
+              }
+            ]
           : []
       )
     }

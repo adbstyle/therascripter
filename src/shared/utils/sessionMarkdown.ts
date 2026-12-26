@@ -18,7 +18,7 @@ import { tiptapToText } from './tiptapToText'
 
 export type MarkdownDossier = Pick<
   Dossier,
-  'firstName' | 'lastName' | 'externalId' | 'birthDate' | 'diagnoses' | 'medication' | 'note'
+  'firstName' | 'lastName' | 'publicId' | 'birthDate' | 'diagnoses' | 'medication' | 'note'
 >
 
 export interface SessionMarkdownInput {
@@ -52,7 +52,7 @@ function dossierHeading(dossier: MarkdownDossier, index: number, count: number, 
 export function masterDataBody(dossier: MarkdownDossier, plain: boolean): string {
   const fields = plain
     ? [
-        field('Patientendossier-ID', dossier.externalId),
+        field('Dossier-ID', dossier.publicId),
         field('Geburtsdatum', dossier.birthDate ? formatSwissDate(dossier.birthDate) : null),
         field('Diagnosen', dossier.diagnoses),
         field('Medikation', dossier.medication),

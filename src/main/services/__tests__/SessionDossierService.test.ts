@@ -60,8 +60,8 @@ describe('SessionDossierService', () => {
   let sessions: SessionService
   let dossiers: DossierService
 
-  function dossier(firstName: string, lastName: string, externalId?: string): string {
-    const result = dossiers.create({ firstName, lastName, externalId, confirmDuplicate: true })
+  function dossier(firstName: string, lastName: string): string {
+    const result = dossiers.create({ firstName, lastName, confirmDuplicate: true })
     if (!result.ok) throw new Error(result.reason)
     return result.dossier.id
   }

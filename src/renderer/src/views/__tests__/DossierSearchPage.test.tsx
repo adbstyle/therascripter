@@ -39,7 +39,7 @@ const DOSSIER: Dossier = {
   id: 'd1',
   firstName: 'Lukas',
   lastName: 'Hofer',
-  externalId: 'PD-1188',
+  publicId: 'K7QF-2M9X',
   birthDate: '1978-02-03',
   diagnoses: '',
   medication: '',

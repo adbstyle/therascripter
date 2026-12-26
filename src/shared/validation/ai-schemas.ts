@@ -1,0 +1,31 @@
+import { z } from 'zod'
+import { AI_CLIENT_KEYS } from '../ai/clients'
+import { hasControlChars, isBlankDossierText } from '../utils/dossier-normalize'
+import { DossierIdSchema } from './dossier-schemas'
+
+export const MAX_AI_CONNECTION_NAME_LENGTH = 60
+
+export const AiClientKeySchema = z.enum(AI_CLIENT_KEYS)
+
+export const AiConnectionNameSchema = z
+  .string()
+  .max(MAX_AI_CONNECTION_NAME_LENGTH)
+  .refine((s) => !hasControlChars(s), { message: 'Name enthält Steuerzeichen' })
+  .refine((s) => !isBlankDossierText(s), { message: 'Name darf nicht leer sein' })
+
+export const AiDossierRightsSchema = z
+  .array(z.object({ dossierId: DossierIdSchema, right: z.enum(['read', 'write']) }).strict())
+  .max(10_000)
+
+export const AiSetUpSchema = z.object({ client: AiClientKeySchema }).strict()
+export const AiRemoveSchema = z
+  .object({ client: AiClientKeySchema, confirmed: z.boolean() })
+  .strict()
+export const AiAcceptSchema = z
+  .object({
+    requestId: z.string().min(1).max(64),
+    name: AiConnectionNameSchema,
+    rights: AiDossierRightsSchema
+  })
+  .strict()
+export const AiDeclineSchema = z.object({ requestId: z.string().min(1).max(64) }).strict()

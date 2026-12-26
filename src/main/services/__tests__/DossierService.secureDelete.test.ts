@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
 import { initDatabase, getDatabase, closeDatabase } from '../../db/connection'
 import { DossierService } from '../DossierService'
 import { SessionService } from '../SessionService'
+import { DossierRepository } from '../../db/repositories/DossierRepository'
 import { normalizeDossierKey } from '../../../shared/utils/dossier-normalize'
 
 const MARKER = 'ZQX-Dossier-Geheimnis-4417'
@@ -47,11 +48,7 @@ describe('DossierService.deleteDossier — nothing recoverable on disk', () => {
     sessionId: string
     audioPath: string
   } {
-    const result = service.create({
-      firstName: 'Hanna',
-      lastName: 'Muster',
-      externalId: 'PD-4417'
-    })
+    const result = service.create({ firstName: 'Hanna', lastName: 'Muster' })
     if (!result.ok) throw new Error('create failed')
     const dossierId = result.dossier.id
     // > eine Seite (4 KiB), damit die Zeile in Overflow-Seiten reicht
@@ -86,21 +83,21 @@ describe('DossierService.deleteDossier — nothing recoverable on disk', () => {
     const markers = {
       firstName: 'VorQX-Ä-7781',
       lastName: 'NachQX-Ö-7782',
-      externalId: 'IDQX-Ü-7783',
+      // Eigene ID aus einer älteren App-Version; sie landet in der Notiz (#260 PC 4)
+      previousId: 'IDQX-Ü-7783',
       diagnoses: 'DiagQX-7784',
       medication: 'MediQX-7785',
       note: 'NotizQX-7786'
     }
-    // Normalisiert gespeichert werden nur Namen und Dossier-ID (*_norm-Spalten)
+    // Normalisiert gespeichert sind nur Namen und die frühere ID (*_norm-Spalten)
     const needles = [
       ...Object.values(markers),
-      ...[markers.firstName, markers.lastName, markers.externalId].map(normalizeDossierKey)
+      ...[markers.firstName, markers.lastName, markers.previousId].map(normalizeDossierKey)
     ]
 
     const result = service.create({
       firstName: markers.firstName,
-      lastName: markers.lastName,
-      externalId: markers.externalId
+      lastName: markers.lastName
     })
     if (!result.ok) throw new Error('create failed')
     const id = result.dossier.id
@@ -109,12 +106,16 @@ describe('DossierService.deleteDossier — nothing recoverable on disk', () => {
       medication: `Medikation ${markers.medication}`,
       note: `Notiz ${markers.note} `.repeat(300)
     })
+    getDatabase()
+      .prepare('UPDATE dossiers SET external_id = ?, external_id_norm = ? WHERE id = ?')
+      .run(markers.previousId, normalizeDossierKey(markers.previousId), id)
     // Inhalt in der Datenbankdatei UND ältere Fassungen im WAL
     getDatabase().pragma('wal_checkpoint(TRUNCATE)')
+    new DossierRepository(getDatabase()).repairPublicIds()
+    expect(service.get(id)!.note).toContain(`Bisherige Dossier-ID: ${markers.previousId}`)
     service.update(id, {
       firstName: `${markers.firstName}b`,
       lastName: `${markers.lastName}b`,
-      externalId: `${markers.externalId}b`,
       diagnoses: `Neu ${markers.diagnoses}`,
       medication: `Neu ${markers.medication}`,
       note: `Neu ${markers.note}`

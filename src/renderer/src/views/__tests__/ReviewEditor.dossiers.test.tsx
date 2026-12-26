@@ -30,7 +30,12 @@ function reviewData(overrides: Partial<ReviewData> = {}): ReviewData {
 }
 
 const HOFER = makeDossierRef()
-const MARIA = makeDossierRef({ id: 'd2', firstName: 'Maria', externalId: null, birthDate: null })
+const MARIA = makeDossierRef({
+  id: 'd2',
+  firstName: 'Maria',
+  publicId: 'B4RT-7HWD',
+  birthDate: null
+})
 
 async function openEditor(
   options: { data?: Partial<ReviewData>; dossiers?: ReturnType<typeof vi.fn> } = {}
@@ -44,12 +49,15 @@ async function openEditor(
     },
     dossiers: {
       listForSession,
-      list: vi
-        .fn()
-        .mockResolvedValue([
-          makeDossierListItem(),
-          makeDossierListItem({ id: 'd2', firstName: 'Maria', externalId: null, birthDate: null })
-        ])
+      list: vi.fn().mockResolvedValue([
+        makeDossierListItem(),
+        makeDossierListItem({
+          id: 'd2',
+          firstName: 'Maria',
+          publicId: 'B4RT-7HWD',
+          birthDate: null
+        })
+      ])
     },
     sessions: {
       list: vi.fn().mockResolvedValue([
@@ -86,7 +94,7 @@ describe('ReviewEditor — Patientendossiers im Kopf (#205 AK 5)', () => {
   it('shows the dossiers and opens one on click', async () => {
     const { onOpenDossier, user } = await openEditor()
     const badge = await screen.findByRole('button', {
-      name: 'Patientendossier Hofer, Lukas (PD-1188 · 03.02.1978) öffnen'
+      name: 'Patientendossier Hofer, Lukas (03.02.1978 · K7QF-2M9X) öffnen'
     })
     await user.click(badge)
     expect(onOpenDossier).toHaveBeenCalledWith('d1')
@@ -117,8 +125,8 @@ describe('ReviewEditor — Patientendossiers im Kopf (#205 AK 5)', () => {
     const { user } = await openEditor()
     await user.click(screen.getByRole('button', { name: 'Transkription löschen' }))
     const dialog = await screen.findByRole('dialog', { name: 'Transkription löschen' })
-    expect(within(dialog).getByText('Hofer, Lukas (PD-1188 · 03.02.1978)')).toBeInTheDocument()
-    expect(within(dialog).getByText('Hofer, Maria')).toBeInTheDocument()
+    expect(within(dialog).getByText('Hofer, Lukas (03.02.1978 · K7QF-2M9X)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Hofer, Maria (B4RT-7HWD)')).toBeInTheDocument()
   })
 })
 

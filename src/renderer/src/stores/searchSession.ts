@@ -163,7 +163,14 @@ function resultMentions(result: SearchQueryResult | null, deleted: ReadonlySet<s
 
 /** Normalisierte Schlüssel eines Dossiers wie bei #209 PC 4 (Vorname, Nachname, ID). */
 function dossierKeys(ref: DossierRef): string[] {
-  return [ref.firstName, ref.lastName, ref.externalId ?? '']
+  const { publicId } = ref
+  return [
+    ref.firstName,
+    ref.lastName,
+    publicId,
+    publicId.replace('-', ''),
+    publicId.replace('-', ' ')
+  ]
     .map((v) => normalizeSearchText(v).trim())
     .filter((v) => v.length > 0)
 }

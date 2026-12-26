@@ -123,8 +123,8 @@ describe('SearchService — exact search', () => {
     seed()
     db.prepare(
       `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
-         external_id, external_id_norm, birth_date, created_at, updated_at)
-       VALUES ('d1', 'Sandra', 'Meier', 'sandra', 'meier', 'PD-1', 'pd-1', '1990-05-01', 'x', 'x')`
+         public_id, birth_date, created_at, updated_at)
+       VALUES ('d1', 'Sandra', 'Meier', 'sandra', 'meier', 'K7QF-2M9X', '1990-05-01', 'x', 'x')`
     ).run()
     db.prepare(
       `INSERT INTO session_dossiers (session_id, dossier_id, assigned_at) VALUES ('meier', 'd1', 'x')`
@@ -139,7 +139,7 @@ describe('SearchService — exact search', () => {
       title: 'Erstgespräch [PERSON 1]',
       titlePlain: 'Erstgespräch Sandra Meier',
       sortDay: '2026-03-04',
-      dossiers: [{ id: 'd1', externalId: 'PD-1', birthDate: '1990-05-01' }]
+      dossiers: [{ id: 'd1', publicId: 'K7QF-2M9X', birthDate: '1990-05-01' }]
     })
     const body = meier.hits.find((h) => h.field === 'body')!
     expect(body.label).toEqual({ speaker: 'Person B', timestamp: '00:00:12' })
@@ -221,12 +221,12 @@ describe('SearchService — dossiers (#209 AK 23–25)', () => {
     service = new SearchService(db)
     const insert = db.prepare(
       `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
-         external_id, external_id_norm, birth_date, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'x', 'x')`
+         public_id, birth_date, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'x', 'x')`
     )
-    insert.run('d1', 'Anna', 'Müller', 'anna', 'mueller', 'PD-4417', 'pd-4417', '1980-01-02')
-    insert.run('d2', 'Anna', 'Müller', 'anna', 'mueller', null, null, '1975-07-08')
-    insert.run('d3', 'Jürg', 'Annen', 'juerg', 'annen', 'X-9', 'x-9', null)
+    insert.run('d1', 'Anna', 'Müller', 'anna', 'mueller', 'K7QF-2M9X', '1980-01-02')
+    insert.run('d2', 'Anna', 'Müller', 'anna', 'mueller', 'B4RT-7HWD', '1975-07-08')
+    insert.run('d3', 'Jürg', 'Annen', 'juerg', 'annen', 'G7BC-3DFH', null)
   })
 
   afterEach(() => db.close())
@@ -241,10 +241,13 @@ describe('SearchService — dossiers (#209 AK 23–25)', () => {
     expect(ids('anna jürg')).toEqual([])
   })
 
-  it('finds dossiers by (a part of) their patient dossier ID', () => {
-    expect(ids('pd-44')).toEqual(['d1'])
-    expect(ids('4417')).toEqual(['d1'])
-    expect(ids('x-9')).toEqual(['d3'])
+  it('finds dossiers by (a part of) their dossier ID from four characters on', () => {
+    for (const query of ['K7QF-2M9X', 'k7qf2m9x', 'k7qf 2m9x', '2m9x', 'qf-2m']) {
+      expect(ids(query), query).toEqual(['d1'])
+    }
+    expect(ids('3dfh')).toEqual(['d3'])
+    // Kürzer enthielte eine zufällige ID fast jede Eingabe
+    expect(ids('2m9')).toEqual([])
   })
 
   it('returns ID and birth date to tell same-named dossiers apart, and comes first in the answer', () => {
@@ -254,7 +257,7 @@ describe('SearchService — dossiers (#209 AK 23–25)', () => {
         id: 'd1',
         firstName: 'Anna',
         lastName: 'Müller',
-        externalId: 'PD-4417',
+        publicId: 'K7QF-2M9X',
         birthDate: '1980-01-02',
         entryCount: 0
       },
@@ -262,7 +265,7 @@ describe('SearchService — dossiers (#209 AK 23–25)', () => {
         id: 'd2',
         firstName: 'Anna',
         lastName: 'Müller',
-        externalId: null,
+        publicId: 'B4RT-7HWD',
         birthDate: '1975-07-08',
         entryCount: 0
       }

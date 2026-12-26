@@ -1,0 +1,231 @@
+// @vitest-environment node
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import Database from 'better-sqlite3'
+import tools from '../../../shared/ai/tools.json'
+import {
+  AI_TOOL_HANDLERS,
+  AI_TOOL_TEXTS,
+  callAiTool,
+  DECISION_WAIT_MS,
+  type AiToolContext,
+  type AiToolResult
+} from '../aiTools'
+import { AiConnectionService } from '../AiConnectionService'
+import { AiRequestService, DECLINE_COOLDOWN_MS } from '../AiRequestService'
+import { DossierService } from '../../services/DossierService'
+import { applyTestSchema } from '../../db/__tests__/test-utils'
+
+describe('tools.json und Handler', () => {
+  it('decken sich', () => {
+    expect(tools.tools.map((t) => t.name).sort()).toEqual(Object.keys(AI_TOOL_HANDLERS).sort())
+  })
+
+  it('kein Werkzeug nimmt Angaben entgegen', () => {
+    for (const tool of tools.tools) {
+      expect(tool.inputSchema).toEqual({
+        type: 'object',
+        properties: {},
+        additionalProperties: false
+      })
+    }
+  })
+})
+
+describe('AI-Werkzeuge', () => {
+  let db: Database.Database
+  let connections: AiConnectionService
+  let requests: AiRequestService
+  let newRequests: ReturnType<typeof vi.fn<() => void>>
+  let ready: boolean
+  let dossier: { id: string; publicId: string }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    applyTestSchema(db)
+    connections = new AiConnectionService(db)
+    newRequests = vi.fn<() => void>()
+    requests = new AiRequestService(newRequests)
+    ready = true
+    const created = new DossierService(db).create({ firstName: 'Annelise', lastName: 'Zumsteg' })
+    if (!created.ok) throw new Error(created.reason)
+    dossier = created.dossier
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    db.close()
+  })
+
+  const context = (): AiToolContext => ({
+    client: 'claude-desktop',
+    setupComplete: () => ready,
+    connections,
+    requests
+  })
+  const call = (tool: string, args: Record<string, unknown> = {}): Promise<AiToolResult> =>
+    callAiTool(context(), tool, args)
+
+  const accept = (right: 'read' | 'write' | null = 'read'): void => {
+    const [request] = requests.list()
+    connections.accept(request.client, 'Praxis', right ? [{ dossierId: dossier.id, right }] : [])
+    requests.settle(request.id, 'accepted')
+  }
+  const decline = (): void => {
+    requests.settle(requests.list()[0].id, 'declined')
+  }
+
+  it('unbekannte Werkzeuge, auch mit Namen aus Object', async () => {
+    for (const name of ['x', 'constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(await call(name)).toEqual({ text: AI_TOOL_TEXTS.unknownTool, isError: true })
+    }
+    expect(newRequests).not.toHaveBeenCalled()
+  })
+
+  it('Angaben werden abgewiesen', async () => {
+    expect(await call('dossiers_auflisten', { dossier: 'x' })).toEqual({
+      text: AI_TOOL_TEXTS.unexpectedArguments,
+      isError: true
+    })
+    expect(newRequests).not.toHaveBeenCalled()
+  })
+
+  it.each(['verbindung_anfragen', 'dossiers_auflisten'])(
+    '%s: vor Ende der Ersteinrichtung keine Anfrage',
+    async (tool) => {
+      ready = false
+      expect(await call(tool)).toEqual({ text: AI_TOOL_TEXTS.notSetUp, isError: true })
+      expect(requests.list()).toEqual([])
+    }
+  )
+
+  it('verbindung_anfragen wartet auf den Entscheid', async () => {
+    const answer = call('verbindung_anfragen')
+    expect(requests.list()).toHaveLength(1)
+    accept('write')
+    const result = await answer
+    expect(result.isError).toBe(false)
+    expect(result.text).toContain('Lesbare Patientendossiers: 1, davon auch änderbar: 1')
+  })
+
+  it('verbindung_anfragen fragt auch bei bestehender Verbindung', async () => {
+    connections.accept('claude-desktop', 'Praxis', [])
+    const answer = call('verbindung_anfragen')
+    expect(newRequests).toHaveBeenCalledTimes(1)
+    decline()
+    expect(await answer).toEqual({ text: AI_TOOL_TEXTS.declined, isError: true })
+  })
+
+  it('nach 45 s ohne Entscheid bleibt die Anfrage offen', async () => {
+    let result: AiToolResult | null = null
+    void call('verbindung_anfragen').then((r) => (result = r))
+    await vi.advanceTimersByTimeAsync(DECISION_WAIT_MS - 1)
+    expect(result).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(result).toEqual({ text: AI_TOOL_TEXTS.pending, isError: false })
+    expect(requests.list()).toHaveLength(1)
+  })
+
+  it('mehrere Aufrufe hängen sich an dieselbe Anfrage', async () => {
+    const first = call('verbindung_anfragen')
+    const second = call('dossiers_auflisten')
+    expect(requests.list()).toHaveLength(1)
+    expect(newRequests).toHaveBeenCalledTimes(1)
+    accept()
+    expect((await first).isError).toBe(false)
+    expect((await second).text).toContain(dossier.publicId)
+  })
+
+  it('dossiers_auflisten ohne Verbindung fragt und liefert nach dem Annehmen', async () => {
+    const answer = call('dossiers_auflisten')
+    accept('read')
+    expect(await answer).toEqual({
+      text: `Diese Verbindung hat Zugriff auf diese Dossier-IDs:\n- ${dossier.publicId}: lesen`,
+      isError: false
+    })
+  })
+
+  it('nennt weder Namen noch interne IDs', async () => {
+    connections.accept('claude-desktop', 'Praxis', [{ dossierId: dossier.id, right: 'write' }])
+    const { text } = await call('dossiers_auflisten')
+    expect(text).toContain(`${dossier.publicId}: lesen und schreiben`)
+    expect(text).not.toContain('Annelise')
+    expect(text).not.toContain('Zumsteg')
+    expect(text).not.toContain(dossier.id)
+    expect(newRequests).not.toHaveBeenCalled()
+  })
+
+  it('liest die Rechte bei jedem Aufruf frisch (PC 1)', async () => {
+    connections.accept('claude-desktop', 'Praxis', [{ dossierId: dossier.id, right: 'read' }])
+    expect((await call('dossiers_auflisten')).text).toContain(dossier.publicId)
+    connections.accept('claude-desktop', 'Praxis', [])
+    expect(await call('dossiers_auflisten')).toEqual({
+      text: AI_TOOL_TEXTS.noDossiers,
+      isError: false
+    })
+    connections.remove('claude-desktop')
+    const again = call('dossiers_auflisten')
+    expect(requests.list()).toHaveLength(1)
+    decline()
+    expect((await again).text).toBe(AI_TOOL_TEXTS.declined)
+  })
+
+  it('die Verbindung einer anderen KI-Anwendung gilt nicht', async () => {
+    connections.accept('claude-code', 'Code', [{ dossierId: dossier.id, right: 'write' }])
+    const answer = call('dossiers_auflisten')
+    expect(requests.list().map((r) => r.client)).toEqual(['claude-desktop'])
+    decline()
+    expect((await answer).text).not.toContain(dossier.publicId)
+  })
+
+  it('nach einer Ablehnung 60 s lang keine neue Anfrage durch Zugriffe', async () => {
+    const first = call('dossiers_auflisten')
+    decline()
+    await first
+    newRequests.mockClear()
+
+    await vi.advanceTimersByTimeAsync(DECLINE_COOLDOWN_MS - 1)
+    expect(await call('dossiers_auflisten')).toEqual({
+      text: AI_TOOL_TEXTS.declined,
+      isError: true
+    })
+    expect(newRequests).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    void call('dossiers_auflisten')
+    expect(newRequests).toHaveBeenCalledTimes(1)
+  })
+
+  it('verbindung_anfragen fragt auch in dieser Zeit; Zugriffe hängen sich dann an', async () => {
+    const first = call('dossiers_auflisten')
+    decline()
+    await first
+    const connect = call('verbindung_anfragen')
+    const list = call('dossiers_auflisten')
+    expect(requests.list()).toHaveLength(1)
+    accept()
+    expect((await connect).isError).toBe(false)
+    expect((await list).text).toContain(dossier.publicId)
+  })
+
+  it('eine abgelehnte Rechte-Änderung lässt die bestehende Verbindung nutzbar', async () => {
+    connections.accept('claude-desktop', 'Praxis', [{ dossierId: dossier.id, right: 'read' }])
+    const change = call('verbindung_anfragen')
+    decline()
+    await change
+    expect((await call('dossiers_auflisten')).text).toContain(dossier.publicId)
+  })
+
+  it('eine verworfene Anfrage liefert nichts', async () => {
+    const answer = call('dossiers_auflisten')
+    requests.clear()
+    expect(await answer).toEqual({ text: AI_TOOL_TEXTS.withdrawn, isError: true })
+  })
+
+  it('Annehmen, das die Verbindung nicht (mehr) hinterlässt, liefert nichts', async () => {
+    const answer = call('dossiers_auflisten')
+    requests.settle(requests.list()[0].id, 'accepted')
+    expect(await answer).toEqual({ text: AI_TOOL_TEXTS.withdrawn, isError: true })
+  })
+})

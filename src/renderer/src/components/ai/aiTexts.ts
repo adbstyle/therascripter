@@ -1,0 +1,175 @@
+import { AI_CLIENTS, type AiClientKey } from '../../../../shared/ai/clients'
+import type { AiAppState } from '../../../../shared/types/AiConnection'
+import { pluralize } from '../../utils/dossierFormat'
+
+/** Alle Texte der KI-Verbindungen (#260) an einer Stelle. */
+
+const label = (client: AiClientKey): string => AI_CLIENTS[client].label
+
+/** Der Satz, den der USER in der KI-Anwendung absendet. */
+export const AI_CONNECT_SENTENCE =
+  'Verbinde dich mit Therascript und zeig mir meine Patientendossiers.'
+
+const NOT_IN_APPLICATIONS =
+  'Therascript liegt nicht im Programme-Ordner. Ziehen Sie Therascript in den Ordner «Programme» und öffnen Sie es von dort neu. Danach können Sie es hier einrichten.'
+
+export const AI_PAGE_TEXTS = {
+  intro:
+    'Verbinden Sie eine KI-Anwendung auf diesem Mac mit Therascript. Sie legen für jedes Patientendossier fest, ob die KI-Anwendung es gar nicht, nur lesen oder lesen und schreiben darf.',
+  loading: 'Wird geladen…',
+  loadFailed: 'Die KI-Verbindungen konnten nicht geladen werden.',
+  retry: 'Erneut versuchen'
+}
+
+export const AI_SUMMARY_TEXTS = {
+  requestOpen: (clients: AiClientKey[]): string =>
+    clients.length === 1
+      ? `Anfrage von ${label(clients[0])} offen`
+      : `${clients.length} Anfragen offen`,
+  connections: (count: number): string =>
+    count === 0 ? 'Keine Verbindung' : pluralize(count, 'Verbindung', 'Verbindungen')
+}
+
+export const AI_REQUEST_TEXTS = {
+  title: (client: AiClientKey): string => `${label(client)} möchte sich mit Therascript verbinden`,
+  noConnection: (client: AiClientKey): string =>
+    `Für ${label(client)} besteht noch keine Verbindung.`,
+  hasConnection: (client: AiClientKey, name: string): string =>
+    `Für ${label(client)} besteht bereits die Verbindung «${name}». Wenn Sie annehmen, läuft sie mit dem Namen und den Rechten von hier weiter.`,
+  nameLabel: 'Name für die Verbindung',
+  nameEmpty: 'Geben Sie der Verbindung einen Namen.',
+  nameInvalid: 'Der Name enthält unzulässige Zeichen.',
+  nameTaken: (name: string): string =>
+    `Eine andere Verbindung trägt bereits den Namen «${name}». Wählen Sie einen anderen.`,
+  rightsHeading: 'Rechte pro Patientendossier',
+  beforeHeading: 'Bevor Sie annehmen',
+  dataHeading: 'Was an die KI-Anwendung geht',
+  data: (client: AiClientKey): string =>
+    `Nicht erkannte Klartext-Angaben in Sitzungen und PDF-Dokumenten sowie Diagnosen, Medikation und selbst benannte Sprecherrollen der gewählten Patientendossiers gehen unverändert an ${label(client)}. ${label(client)} kann sie an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${label(client)} sofort lesen, noch bevor Sie sie durchgesehen haben.`,
+  writeHeading: 'Was beim Schreiben geschieht',
+  write: (client: AiClientKey): string =>
+    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und eigene Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen.`,
+  scopeHeading: 'Für wen die Rechte gelten',
+  scope: (client: AiClientKey): string =>
+    `Die Rechte gelten nur für diese Verbindung, und zwar für alle Bereiche von ${label(client)}, auch für Sessions in der Cloud, die mit Ihrem Mac verbunden sind.`,
+  filesHeading: 'Wovor diese Rechte nicht schützen',
+  files:
+    'Ein Programm, das Dateien auf Ihrem Mac lesen darf, kann alle Daten von Therascript im Klartext lesen. Das gilt auch für eine KI-Anwendung.',
+  accept: 'Annehmen',
+  decline: 'Ablehnen',
+  accepted: (client: AiClientKey, name: string): string =>
+    `Verbindung «${name}» gespeichert. ${label(client)} hat jetzt die gewählten Rechte.`,
+  declined: 'Anfrage abgelehnt.',
+  declinedKeeps: (name: string): string =>
+    `Anfrage abgelehnt. Die bestehende Verbindung «${name}» gilt unverändert weiter.`,
+  gone: (client: AiClientKey): string => `Die Anfrage von ${label(client)} ist nicht mehr offen.`,
+  acceptFailed:
+    'Die Anfrage konnte nicht angenommen werden. Ihre Eingaben bleiben erhalten. Bitte versuchen Sie es erneut.',
+  declineFailed: 'Die Anfrage konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut.'
+}
+
+export const AI_RIGHTS_TEXTS = {
+  tableLabel: 'Rechte pro Patientendossier',
+  name: 'Patientendossier',
+  dossierId: 'Dossier-ID',
+  read: 'Lesen',
+  write: 'Schreiben',
+  all: 'Alle',
+  allRead: 'Alle Patientendossiers lesen',
+  allWrite: 'Alle Patientendossiers schreiben',
+  readOne: (dossier: string): string => `Lesen: ${dossier}`,
+  writeOne: (dossier: string): string => `Schreiben: ${dossier}`,
+  hint: 'Schreiben gibt es nur zusammen mit Lesen: Schreiben ankreuzen gibt beides, Lesen abwählen entzieht beides. «Alle» gilt nur für die Patientendossiers, die es jetzt gibt.',
+  loading: 'Patientendossiers werden geladen…',
+  loadFailed:
+    'Die Patientendossiers konnten nicht geladen werden. Annehmen ist erst möglich, wenn sie angezeigt werden.',
+  empty:
+    'Noch keine Patientendossiers. Sie können die Verbindung trotzdem annehmen. Sie gibt dann auf kein Patientendossier Zugriff.'
+}
+
+export const AI_CONNECTION_TEXTS = {
+  heading: 'Verbindungen',
+  empty: 'Keine Verbindung vorhanden.',
+  counts: (readable: number, writable: number): string =>
+    `Patientendossiers: ${readable} lesbar, ${writable} schreibbar`
+}
+
+export const AI_SETUP_TEXTS = {
+  heading: 'So verbinden Sie eine KI-Anwendung',
+  setUpTitle: 'Therascript in der KI-Anwendung einrichten',
+  setUpText:
+    'Therascript trägt sich in ihre Einstellungen ein. Zugriff auf Patientendossiers erhält sie dadurch noch nicht.',
+  appsLabel: 'KI-Anwendungen auf diesem Mac',
+  restartTitle: 'KI-Anwendung neu starten',
+  restartText:
+    'Beenden Sie Claude Desktop ganz und öffnen Sie es wieder. In Claude Code starten Sie eine neue Session.',
+  sentenceTitle: 'Diesen Satz in einen Chat einfügen und senden',
+  copy: 'Satz kopieren',
+  copied: 'Kopiert',
+  copiedStatus: 'Satz kopiert',
+  copyFailed: 'Der Satz konnte nicht kopiert werden. Bitte markieren und kopieren Sie ihn selbst.',
+  rightsTitle: 'Hier die Rechte festlegen',
+  rightsText: 'Therascript öffnet sich mit der Anfrage.',
+  notInApplications: NOT_IN_APPLICATIONS,
+  setUp: 'Einrichten',
+  setUpAgain: 'Erneut einrichten',
+  remove: 'Entfernen',
+  actionLabel: (action: string, client: AiClientKey): string => `${action}: ${label(client)}`,
+  status: (
+    client: AiClientKey,
+    state: AiAppState,
+    connectionName: string | null,
+    requestOpen: boolean
+  ): string => {
+    if (state === 'absent') return 'Auf diesem Mac nicht gefunden.'
+    if (state === 'unreadable') {
+      return `Die Einstellungsdatei von ${label(client)} lässt sich nicht lesen. Therascript ändert sie nicht. Korrigieren Sie die Datei und öffnen Sie diese Seite erneut.`
+    }
+    if (state === 'other-copy') return 'Eingerichtet für eine andere Kopie von Therascript.'
+    if (state === 'not-set-up') return 'Nicht eingerichtet.'
+    if (requestOpen) return 'Eingerichtet, Anfrage offen.'
+    return connectionName
+      ? `Eingerichtet, verbunden als «${connectionName}».`
+      : 'Eingerichtet, noch nicht verbunden.'
+  },
+  setUpDone: (client: AiClientKey): string =>
+    client === 'claude-code'
+      ? 'Therascript ist in Claude Code eingerichtet. Starten Sie dort eine neue Session.'
+      : `Therascript ist in ${label(client)} eingerichtet. Beenden Sie ${label(client)} ganz und öffnen Sie es wieder.`,
+  setUpFailed: (
+    client: AiClientKey,
+    reason: 'not-in-applications' | 'app-absent' | 'unreadable' | 'write-failed'
+  ): string => {
+    switch (reason) {
+      case 'not-in-applications':
+        return NOT_IN_APPLICATIONS
+      case 'app-absent':
+        return `${label(client)} wurde auf diesem Mac nicht gefunden.`
+      case 'unreadable':
+        return `Die Einstellungsdatei von ${label(client)} lässt sich nicht lesen. Therascript hat nichts geändert.`
+      case 'write-failed':
+        return `Die Einstellungsdatei von ${label(client)} liess sich nicht speichern. Bitte versuchen Sie es erneut.`
+    }
+  },
+  removeFailed: (client: AiClientKey, reason: 'unreadable' | 'write-failed'): string =>
+    reason === 'unreadable'
+      ? `Die Einstellungsdatei von ${label(client)} lässt sich nicht lesen. Therascript hat nichts geändert.`
+      : `Die Einstellungsdatei von ${label(client)} liess sich nicht speichern. Bitte versuchen Sie es erneut.`,
+  actionFailed: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
+  removed: (client: AiClientKey, connectionName: string | null): string =>
+    connectionName
+      ? `Therascript aus ${label(client)} entfernt und Verbindung «${connectionName}» gelöscht.`
+      : `Therascript aus ${label(client)} entfernt.`,
+  confirmTitle: (client: AiClientKey): string => `Therascript aus ${label(client)} entfernen?`,
+  confirmText: (client: AiClientKey, name: string | null, requestOpen: boolean): string =>
+    [
+      name
+        ? `Damit löschen Sie auch die Verbindung «${name}» mit ihren Rechten.`
+        : 'Damit löschen Sie auch die Verbindung mit ihren Rechten.',
+      `${label(client)} kann danach nicht mehr auf Patientendossiers zugreifen.`,
+      requestOpen ? 'Die offene Anfrage verfällt.' : ''
+    ]
+      .filter(Boolean)
+      .join(' '),
+  confirm: 'Entfernen und löschen'
+}

@@ -318,16 +318,14 @@ describe('DossierService.deleteDossier — Mitlöschen (#207)', () => {
       const docs = new Map<string, unknown>()
       addIndexedSession(db, docs, { id: 'fertig', title: 'Fertig' }, [{ text: 'Text' }])
       indexAll(createIndexService(db, docs))
-      const anna = created(
-        service.create({ firstName: 'Anna', lastName: 'Meier', externalId: 'PD-7' })
-      )
+      const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
       const processing = sessions.createSession('Wird verarbeitet', 'pdf')
       assign('fertig', anna.id)
       assign(processing.id, anna.id)
 
       const recent = new SearchRecentRepository(db)
       recent.remember('Meier Schlaf')
-      recent.remember('pd-7')
+      recent.remember(anna.publicId.toLowerCase())
       recent.remember('Prüfungsangst')
 
       expect(service.deletePreview(anna.id)!.search).toEqual({

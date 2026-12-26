@@ -178,8 +178,7 @@ describe('search index — nothing recoverable after deletion (#209 PC 1)', () =
     const dossiers = new DossierService(getDatabase())
     const created = dossiers.create({
       firstName: 'Kxqvan',
-      lastName: 'Zxqbert',
-      externalId: 'PD-QX81'
+      lastName: 'Zxqbert'
     })
     if (!created.ok) throw new Error('create')
     getDatabase()
@@ -189,9 +188,10 @@ describe('search index — nothing recoverable after deletion (#209 PC 1)', () =
       .run(id, created.dossier.id, new Date().toISOString())
     const recent = new SearchRecentRepository(getDatabase())
     recent.remember('Kxqvan Schlaf')
-    recent.remember('pd-qx81')
+    const typedId = created.dossier.publicId.toLowerCase()
+    recent.remember(typedId)
     recent.remember('Zxqbert')
-    const queryNeedles = ['Kxqvan Schlaf', 'kxqvan schlaf', 'pd-qx81', 'Zxqbert', 'zxqbert']
+    const queryNeedles = ['Kxqvan Schlaf', 'kxqvan schlaf', typedId, 'Zxqbert', 'zxqbert']
     expect(filesContaining(dbPath, queryNeedles).length).toBeGreaterThan(0)
 
     const { fingerprint } = dossiers.deletePreview(created.dossier.id)!

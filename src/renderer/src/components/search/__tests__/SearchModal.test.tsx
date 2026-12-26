@@ -246,8 +246,8 @@ describe('Treffer in zwei Stufen', () => {
     const list = await screen.findByRole('listbox', { name: 'Treffer' })
     const dossiers = await within(list).findByRole('group', { name: 'Patientendossiers' })
     // Gleichnamige Dossiers unterscheidbar über ID · Geburtsdatum (AK 25)
-    expect(within(dossiers).getByText('PD-1188 · 03.02.1978')).toBeTruthy()
-    expect(within(dossiers).getByText('PD-2001 · 12.07.1990')).toBeTruthy()
+    expect(within(dossiers).getByText('03.02.1978 · K7QF-2M9X')).toBeTruthy()
+    expect(within(dossiers).getByText('12.07.1990 · F5GH-2JZM')).toBeTruthy()
     expect(screen.getByText('Sitzungen und PDF-Dokumente · 2 Treffer')).toBeTruthy()
     // Ladeanzeige nur für die Suche nach Bedeutung
     expect(screen.getByTestId('semantic-pending')).toBeTruthy()
@@ -537,7 +537,7 @@ describe('Treffer öffnen und zurückkehren (#209 AK 11/12, AK 26)', () => {
     act(() => emitApiEvent(window.api, 'dossiers.onChanged', { deletedIds: ['d-lukas'] }))
     expect(screen.getByRole('combobox')).toHaveValue('')
     expect(screen.queryByText(/Brändli/)).toBeNull()
-    expect(screen.queryByText('PD-1188 · 03.02.1978')).toBeNull()
+    expect(screen.queryByText('03.02.1978 · K7QF-2M9X')).toBeNull()
   })
 })
 

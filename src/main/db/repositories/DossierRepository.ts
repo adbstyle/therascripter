@@ -1,6 +1,9 @@
 import type Database from 'better-sqlite3'
+import { randomInt } from 'crypto'
+import { generateDossierPublicId } from '../../../shared/utils/dossier-id'
 import type { Dossier, DossierListItem, DossierRef } from '../../../shared/types/Dossier'
 import type { SessionStatus, SessionType } from '../../../shared/types'
+import { MAX_DOSSIER_NOTE_LENGTH } from '../../../shared/validation/dossier-schemas'
 
 interface DossierRow {
   id: string
@@ -8,8 +11,7 @@ interface DossierRow {
   last_name: string
   first_name_norm: string
   last_name_norm: string
-  external_id: string | null
-  external_id_norm: string | null
+  public_id: string
   birth_date: string | null
   diagnoses: string
   medication: string
@@ -20,7 +22,7 @@ interface DossierRow {
 
 type DossierRefRow = Pick<
   DossierRow,
-  'id' | 'first_name' | 'last_name' | 'external_id' | 'birth_date'
+  'id' | 'first_name' | 'last_name' | 'public_id' | 'birth_date'
 >
 
 interface DossierListRow extends DossierRefRow {
@@ -40,8 +42,7 @@ export interface DossierRecord {
   lastName: string
   firstNameNorm: string
   lastNameNorm: string
-  externalId: string | null
-  externalIdNorm: string | null
+  publicId: string
   birthDate: string | null
   diagnoses: string
   medication: string
@@ -52,14 +53,12 @@ export interface DossierRecord {
   roleSalt: string
 }
 
-/** Spalten-Patch; Namen und Dossier-ID immer zusammen mit ihrem Norm-Wert. */
+/** Spalten-Patch; Namen immer zusammen mit ihrem Norm-Wert. Die Dossier-ID ändert sich nie. */
 export interface DossierRecordPatch {
   firstName?: string
   firstNameNorm?: string
   lastName?: string
   lastNameNorm?: string
-  externalId?: string | null
-  externalIdNorm?: string | null
   birthDate?: string | null
   diagnoses?: string
   medication?: string
@@ -84,8 +83,6 @@ const COLUMN_OF: Record<keyof DossierRecordPatch, string> = {
   firstNameNorm: 'first_name_norm',
   lastName: 'last_name',
   lastNameNorm: 'last_name_norm',
-  externalId: 'external_id',
-  externalIdNorm: 'external_id_norm',
   birthDate: 'birth_date',
   diagnoses: 'diagnoses',
   medication: 'medication',
@@ -97,7 +94,7 @@ function rowToDossier(row: DossierRow): Dossier {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    externalId: row.external_id,
+    publicId: row.public_id,
     birthDate: row.birth_date,
     diagnoses: row.diagnoses,
     medication: row.medication,
@@ -112,13 +109,17 @@ function rowToRef(row: DossierRefRow): DossierRef {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    externalId: row.external_id,
+    publicId: row.public_id,
     birthDate: row.birth_date
   }
 }
 
-const REF_COLUMNS = 'd.id, d.first_name, d.last_name, d.external_id, d.birth_date'
+const REF_COLUMNS = 'd.id, d.first_name, d.last_name, d.public_id, d.birth_date'
 const NAME_ORDER = 'd.last_name_norm, d.first_name_norm, d.id'
+
+/** Notiz mit der früher vom USER vergebenen ID darunter — Wortlaut wie Migration 023. */
+const NOTE_WITH_PREVIOUS_ID = `CASE WHEN note = '' THEN 'Bisherige Dossier-ID: ' || external_id
+  ELSE note || char(10) || char(10) || 'Bisherige Dossier-ID: ' || external_id END`
 
 export class DossierRepository {
   constructor(private db: Database.Database) {}
@@ -127,9 +128,9 @@ export class DossierRepository {
     this.db
       .prepare(
         `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
-           external_id, external_id_norm, birth_date, diagnoses, medication, note,
+           public_id, birth_date, diagnoses, medication, note,
            created_at, updated_at, role_salt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
@@ -137,8 +138,7 @@ export class DossierRepository {
         record.lastName,
         record.firstNameNorm,
         record.lastNameNorm,
-        record.externalId,
-        record.externalIdNorm,
+        record.publicId,
         record.birthDate,
         record.diagnoses,
         record.medication,
@@ -148,6 +148,44 @@ export class DossierRepository {
         record.roleSalt
       )
     return this.findById(record.id)!
+  }
+
+  /**
+   * Neue Dossier-ID (#260 PC 3). Sie ist damit für immer vergeben, auch nach dem
+   * Löschen des Dossiers. In derselben Transaktion verwenden, die sie speichert.
+   */
+  issuePublicId(randomIndex: (max: number) => number = (max) => randomInt(max)): string {
+    const insert = this.db.prepare(
+      'INSERT OR IGNORE INTO issued_dossier_ids (public_id) VALUES (?)'
+    )
+    for (;;) {
+      const publicId = generateDossierPublicId(randomIndex)
+      if (insert.run(publicId).changes > 0) return publicId
+    }
+  }
+
+  /**
+   * Beim Start: Dossiers ohne Dossier-ID bekommen eine (Bestand nach Migration
+   * 023 bzw. von einer älteren App-Version angelegt), eine dort erfasste eigene
+   * ID wandert in die Notiz (#260 PC 4). Fehlt nichts, wird nichts geschrieben.
+   * Passt die ID nicht mehr in die Notiz, bleibt sie in ihrer Spalte.
+   */
+  repairPublicIds(): void {
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          `UPDATE dossiers SET note = ${NOTE_WITH_PREVIOUS_ID},
+             external_id = NULL, external_id_norm = NULL
+           WHERE external_id IS NOT NULL AND length(${NOTE_WITH_PREVIOUS_ID}) <= ?`
+        )
+        .run(MAX_DOSSIER_NOTE_LENGTH)
+      const missing = this.db
+        .prepare(`SELECT id FROM dossiers WHERE public_id = ''`)
+        .pluck()
+        .all() as string[]
+      const set = this.db.prepare('UPDATE dossiers SET public_id = ? WHERE id = ?')
+      for (const id of missing) set.run(this.issuePublicId(), id)
+    })()
   }
 
   findById(id: string): Dossier | null {
@@ -184,16 +222,6 @@ export class DossierRepository {
   /** Zuordnungen und «Zuletzt»-Einträge gehen per ON DELETE CASCADE mit. */
   delete(id: string): boolean {
     return this.db.prepare('DELETE FROM dossiers WHERE id = ?').run(id).changes > 0
-  }
-
-  findByExternalIdNorm(externalIdNorm: string, excludeId?: string): DossierRef | null {
-    const row = this.db
-      .prepare(
-        `SELECT ${REF_COLUMNS} FROM dossiers d
-         WHERE d.external_id_norm = ? AND d.id IS NOT ?`
-      )
-      .get(externalIdNorm, excludeId ?? null) as DossierRefRow | undefined
-    return row ? rowToRef(row) : null
   }
 
   findSameName(firstNameNorm: string, lastNameNorm: string, excludeId?: string): DossierRef[] {

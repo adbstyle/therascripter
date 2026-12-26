@@ -101,16 +101,19 @@ One row per patient dossier (#204). Stored only locally and kept without time li
 | `id` | TEXT | PRIMARY KEY | UUID |
 | `first_name`, `last_name` | TEXT | NOT NULL, 1–100 characters | Display form: NFC-composed and trimmed |
 | `first_name_norm`, `last_name_norm` | TEXT | NOT NULL | Comparison key (see below) |
-| `external_id` | TEXT | nullable, 1–50 characters | Patient dossier ID (e.g. from the practice software); an empty input is stored as `NULL` |
-| `external_id_norm` | TEXT | nullable, UNIQUE where not `NULL` | Comparison key of `external_id`; `NULL` exactly when `external_id` is `NULL` |
+| `public_id` | TEXT | NOT NULL DEFAULT `''`, UNIQUE where not `''` | Dossier ID like `K7QF-2M9X` (#260), never changed; `''` only until the next start for a dossier written by an older app version |
+| `external_id`, `external_id_norm` | TEXT | nullable | No longer used (#260): empty since migration 023, which moved the value into `note`. Kept because the table CHECK names them and an older app version reads them |
 | `birth_date` | TEXT | nullable, CHECK `YYYY-MM-DD` | Valid calendar day, not after today (validated in Zod and `DossierService`) |
-| `diagnoses`, `medication`, `note` | TEXT | NOT NULL DEFAULT `''`, ≤ 20 000 characters | Multi-line free text |
+| `diagnoses`, `medication` | TEXT | NOT NULL DEFAULT `''`, ≤ 20 000 characters | Multi-line free text |
+| `note` | TEXT | NOT NULL DEFAULT `''`, ≤ 20 100 characters | Multi-line free text; the input field stops at 20 000, the rest is room for «Bisherige Dossier-ID: …» |
 | `created_at`, `updated_at` | TEXT | NOT NULL | ISO 8601 UTC |
 | `role_salt` | TEXT | NOT NULL DEFAULT `''` | Random value per dossier for `role_key` (migration 022, see «People and speakers»); never sent to the renderer |
 
-Indexes: `idx_dossiers_external_id_norm` (partial unique), `idx_dossiers_name_norm` on `(last_name_norm, first_name_norm)` — the sort order of the overview.
+Indexes: `idx_dossiers_public_id` and `idx_dossiers_external_id_norm` (both partial unique), `idx_dossiers_name_norm` on `(last_name_norm, first_name_norm)` — the sort order of the overview.
 
-**Equality rule (#204 AK 7).** Names and dossier IDs are equal when they differ only in case, leading/trailing whitespace or the spelling of umlauts. The comparison key is `normalizeDossierKey()` (`src/shared/utils/dossier-normalize.ts`): NFC (macOS delivers some input decomposed), trim, lowercase (`de-CH`), then ä→ae, ö→oe, ü→ue, ß→ss (so ẞ → ß → ss). Only `DossierService` writes the `*_norm` columns; SQL never normalizes on its own, so there is one implementation. The overview sorts by `last_name_norm, first_name_norm, id` — ä sorts as ae, consistent with the equality rule.
+**Dossier IDs (migration 023).** `issued_dossier_ids` (`public_id` primary key, `WITHOUT ROWID`) holds every ID ever assigned, without a reference to a dossier: the row stays after deletion, so an ID is never assigned twice. Only JavaScript assigns IDs (`DossierRepository.issuePublicId`), for new dossiers in the transaction that stores them and at every start in `runStartupMaintenance` for rows with `public_id = ''` (`repairPublicIds`, which also moves an ID an older app version recorded into the note).
+
+**Equality rule (#204 AK 7).** Names are equal when they differ only in case, leading/trailing whitespace or the spelling of umlauts. The comparison key is `normalizeDossierKey()` (`src/shared/utils/dossier-normalize.ts`): NFC (macOS delivers some input decomposed), trim, lowercase (`de-CH`), then ä→ae, ö→oe, ü→ue, ß→ss (so ẞ → ß → ss). Only `DossierService` writes the `*_norm` columns; SQL never normalizes on its own, so there is one implementation. The overview sorts by `last_name_norm, first_name_norm, id` — ä sorts as ae, consistent with the equality rule.
 
 ### `session_dossiers`
 

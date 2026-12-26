@@ -104,7 +104,6 @@ export function DossierMasterDataForm({ autosave }: DossierMasterDataFormProps):
       <div className="grid grid-cols-2 gap-2.5">
         <DossierFormField label="Vorname" required {...field('firstName')} />
         <DossierFormField label="Nachname" required {...field('lastName')} />
-        <DossierFormField label="Dossier-ID" {...field('externalId')} />
         <DossierFormField
           label="Geburtsdatum"
           placeholder="TT.MM.JJJJ"
