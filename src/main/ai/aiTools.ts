@@ -1,7 +1,9 @@
 import { z, type ZodType } from 'zod'
 import { SEARCH_MAX_QUERY_LENGTH } from '../../shared/search-config'
 import type { AiClientKey } from '../../shared/ai/clients'
+import type { AiAccessObjects } from '../../shared/types/AiAccess'
 import type { AiConnection } from '../../shared/types/AiConnection'
+import type { AiAccessRepository } from '../db/repositories/AiAccessRepository'
 import type { AiConnectionService } from './AiConnectionService'
 import {
   formatEntry,
@@ -11,7 +13,7 @@ import {
   formatSearch
 } from './aiReadFormat'
 import { createMatcher } from './aiSearch'
-import type { AiReadService } from './AiReadService'
+import type { AiReadableEntry, AiReadService } from './AiReadService'
 import type { AiDecision, AiRequestService } from './AiRequestService'
 import type {
   AiAssignmentAction,
@@ -19,7 +21,8 @@ import type {
   AiEntryChange,
   AiNoteResult,
   AiWriteResult,
-  AiWriteService
+  AiWriteService,
+  RecordChange
 } from './AiWriteService'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
 import { MAX_AI_NOTE_CHARS, MAX_AI_NOTE_LINKS } from '../../shared/validation/ai-schemas'
@@ -50,6 +53,7 @@ export interface AiToolContext {
     'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult' | 'notes'
   >
   writer: Pick<AiWriteService, 'change' | 'changeAssignment' | 'addNote'>
+  accesses: Pick<AiAccessRepository, 'add' | 'markUnchanged'>
   /** Speichert ausstehende Eingaben im offenen Editor; wirft nie. */
   flushEdits: () => Promise<unknown>
 }
@@ -154,8 +158,22 @@ export const AI_TOOL_TEXTS = {
   noNotes: 'Hier gibt es keine Notiz, die diese Verbindung lesen darf.'
 } as const
 
-const done = (text: string): AiToolResult => ({ text, isError: false })
-const failed = (text: string): AiToolResult => ({ text, isError: true })
+/**
+ * Antwort samt dem, was sie betrifft, für das Zugriffsprotokoll (#266): jedes
+ * Objekt, das die Rechteprüfung bestanden hat und zu dem die Antwort etwas
+ * sagt. Nie eine ungeprüfte ID aus den Angaben, das wäre freier Text.
+ */
+type Answer = AiToolResult & { objects: AiAccessObjects }
+
+const NOTHING: AiAccessObjects = {}
+const done = (text: string, objects: AiAccessObjects): Answer => ({
+  text,
+  isError: false,
+  objects
+})
+const failed = (text: string, objects = NOTHING): Answer => ({ text, isError: true, objects })
+const publicIdsOf = (view: AiReadableEntry): string[] =>
+  view.dossiers.map((dossier) => dossier.publicId)
 
 async function decisionWithin(decision: Promise<AiDecision>): Promise<AiDecision | 'pending'> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -170,28 +188,29 @@ async function decisionWithin(decision: Promise<AiDecision>): Promise<AiDecision
 }
 
 /** Fragt die Person; null bei Annahme, sonst die Antwort an die KI-Anwendung. */
-async function ask(context: AiToolContext): Promise<AiToolResult | null> {
+async function ask(context: AiToolContext): Promise<Answer | null> {
   const decision = await decisionWithin(context.requests.open(context.client).decision)
   if (decision === 'accepted') return null
-  if (decision === 'pending') return done(AI_TOOL_TEXTS.pending)
+  if (decision === 'pending') return done(AI_TOOL_TEXTS.pending, NOTHING)
   return failed(AI_TOOL_TEXTS[decision])
 }
 
-async function requestConnection(context: AiToolContext): Promise<AiToolResult> {
+async function requestConnection(context: AiToolContext): Promise<Answer> {
   const answer = await ask(context)
   if (answer) return answer
   const access = context.connections.dossierAccess(context.client)
   if (!access) return failed(AI_TOOL_TEXTS.withdrawn)
   const writable = access.filter((entry) => entry.canWrite).length
   return done(
-    `Die Verbindung mit Therascript besteht. Lesbare Patientendossiers: ${access.length}, davon auch änderbar: ${writable}. dossiers_auflisten nennt ihre Dossier-IDs.`
+    `Die Verbindung mit Therascript besteht. Lesbare Patientendossiers: ${access.length}, davon auch änderbar: ${writable}. dossiers_auflisten nennt ihre Dossier-IDs.`,
+    NOTHING
   )
 }
 
 /** Die Verbindung dieser KI-Anwendung; ohne sie wird zuerst die Person gefragt. */
 async function connected(
   context: AiToolContext
-): Promise<{ connection: AiConnection } | { answer: AiToolResult }> {
+): Promise<{ connection: AiConnection } | { answer: Answer }> {
   const { client, connections, requests } = context
   const existing = connections.findByClient(client)
   if (existing) return { connection: existing }
@@ -204,16 +223,18 @@ async function connected(
   return connection ? { connection } : { answer: failed(AI_TOOL_TEXTS.withdrawn) }
 }
 
-async function listDossiers(context: AiToolContext): Promise<AiToolResult> {
+async function listDossiers(context: AiToolContext): Promise<Answer> {
   const found = await connected(context)
   if ('answer' in found) return found.answer
   const access = context.connections.dossierAccess(context.client)
   if (!access) return failed(AI_TOOL_TEXTS.withdrawn)
-  if (access.length === 0) return done(AI_TOOL_TEXTS.noDossiers)
+  if (access.length === 0) return done(AI_TOOL_TEXTS.noDossiers, NOTHING)
   const lines = access.map(
     (entry) => `- ${entry.publicId}: ${entry.canWrite ? 'lesen und schreiben' : 'lesen'}`
   )
-  return done(`Diese Verbindung hat Zugriff auf diese Dossier-IDs:\n${lines.join('\n')}`)
+  return done(`Diese Verbindung hat Zugriff auf diese Dossier-IDs:\n${lines.join('\n')}`, {
+    dossiers: access.map((entry) => entry.publicId)
+  })
 }
 
 /**
@@ -222,8 +243,8 @@ async function listDossiers(context: AiToolContext): Promise<AiToolResult> {
  */
 async function reading(
   context: AiToolContext,
-  read: (connectionId: string) => AiToolResult
-): Promise<AiToolResult> {
+  read: (connectionId: string) => Answer
+): Promise<Answer> {
   const found = await connected(context)
   return 'answer' in found ? found.answer : read(found.connection.id)
 }
@@ -235,7 +256,7 @@ async function reading(
 async function searchEntries(
   context: AiToolContext,
   args: { suchtext: string; dossier_id?: string; fortsetzung?: string }
-): Promise<AiToolResult> {
+): Promise<Answer> {
   const found = await connected(context)
   if ('answer' in found) return found.answer
   const { id } = found.connection
@@ -246,19 +267,28 @@ async function searchEntries(
     from: args.fortsetzung ?? null
   })
   if (scan === 'dossier-not-found') return failed(AI_TOOL_TEXTS.dossierNotFound)
-  if (scan === 'cursor-gone') return failed(AI_TOOL_TEXTS.searchCursorGone)
-  if (context.connections.findByClient(context.client)?.id !== id) {
-    return failed(AI_TOOL_TEXTS.withdrawn)
+  // Das begrenzende Dossier ist geprüft, sobald `scan` es gefunden hat
+  const scope = args.dossier_id !== undefined ? [args.dossier_id] : []
+  const current = (): boolean => context.connections.findByClient(context.client)?.id === id
+  if (scan === 'cursor-gone') {
+    return failed(AI_TOOL_TEXTS.searchCursorGone, current() ? { dossiers: scope } : NOTHING)
   }
+  if (!current()) return failed(AI_TOOL_TEXTS.withdrawn)
   const result = context.reader.searchResult(id, scan)
   if (!result) return failed(AI_TOOL_TEXTS.dossierNotFound)
   if (result.total === 0) {
-    return done(args.dossier_id ? AI_TOOL_TEXTS.noEntries : AI_TOOL_TEXTS.nothingToSearch)
+    return done(args.dossier_id ? AI_TOOL_TEXTS.noEntries : AI_TOOL_TEXTS.nothingToSearch, {
+      dossiers: scope
+    })
   }
-  return done(formatSearch(result))
+  return done(formatSearch(result), {
+    entries: result.hits.map(({ view }) => view.id),
+    dossiers: [...scope, ...result.hits.flatMap(({ view }) => publicIdsOf(view))]
+  })
 }
 
-function changeAnswer(result: AiWriteResult): AiToolResult {
+function changeAnswer(result: AiWriteResult, entryId: string): Answer {
+  const target: AiAccessObjects = { entries: [entryId] }
   if (result.ok) {
     const { corrections } = result
     const parts = [
@@ -268,48 +298,52 @@ function changeAnswer(result: AiWriteResult): AiToolResult {
         ? [`${corrections} ${corrections === 1 ? 'Korrektur' : 'Korrekturen'} im Transkript`]
         : [])
     ]
-    return done(parts.length > 0 ? AI_TOOL_TEXTS.saved(parts) : AI_TOOL_TEXTS.unchanged)
+    return done(parts.length > 0 ? AI_TOOL_TEXTS.saved(parts) : AI_TOOL_TEXTS.unchanged, target)
   }
   switch (result.reason) {
     case 'not-found':
       return failed(AI_TOOL_TEXTS.changeNotFound)
     case 'unreadable':
-      return failed(AI_TOOL_TEXTS.changeUnreadable)
+      return failed(AI_TOOL_TEXTS.changeUnreadable, target)
     case 'read-only':
-      return failed(AI_TOOL_TEXTS.readOnly)
+      return failed(AI_TOOL_TEXTS.readOnly, target)
     case 'summarizing':
-      return failed(AI_TOOL_TEXTS.summarizing)
+      return failed(AI_TOOL_TEXTS.summarizing, target)
     case 'title-empty':
     case 'summary-empty':
-      return failed(AI_TOOL_TEXTS.empty)
+      return failed(AI_TOOL_TEXTS.empty, target)
     case 'title-too-long':
-      return failed(AI_TOOL_TEXTS.titleTooLong)
+      return failed(AI_TOOL_TEXTS.titleTooLong, target)
     case 'summary-too-long':
-      return failed(AI_TOOL_TEXTS.summaryTooLong)
+      return failed(AI_TOOL_TEXTS.summaryTooLong, target)
     case 'placeholder':
-      return failed(AI_TOOL_TEXTS.placeholder)
+      return failed(AI_TOOL_TEXTS.placeholder, target)
     case 'failed':
-      return failed(AI_TOOL_TEXTS.saveFailed)
+      return failed(AI_TOOL_TEXTS.saveFailed, target)
     case 'uncertain':
-      return failed(AI_TOOL_TEXTS.saveUncertain)
+      return failed(AI_TOOL_TEXTS.saveUncertain, target)
     case 'text-not-found':
-      return failed(AI_TOOL_TEXTS.textNotFound((result.index ?? 0) + 1))
+      return failed(AI_TOOL_TEXTS.textNotFound((result.index ?? 0) + 1), target)
     case 'ambiguous':
-      return failed(AI_TOOL_TEXTS.ambiguous((result.index ?? 0) + 1))
+      return failed(AI_TOOL_TEXTS.ambiguous((result.index ?? 0) + 1), target)
     case 'overlap':
-      return failed(AI_TOOL_TEXTS.overlap((result.index ?? 0) + 1))
+      return failed(AI_TOOL_TEXTS.overlap((result.index ?? 0) + 1), target)
     case 'structure':
-      return failed(AI_TOOL_TEXTS.structure(result.index === null ? null : result.index + 1))
+      return failed(
+        AI_TOOL_TEXTS.structure(result.index === null ? null : result.index + 1),
+        target
+      )
     case 'protected':
     case 'not-editable':
-      return failed(AI_TOOL_TEXTS.protectedPlace)
+      return failed(AI_TOOL_TEXTS.protectedPlace, target)
   }
 }
 
 async function changeEntry(
   context: AiToolContext,
-  args: AiEntryChange & { eintrag_id: string }
-): Promise<AiToolResult> {
+  args: AiEntryChange & { eintrag_id: string },
+  record: RecordChange
+): Promise<Answer> {
   const found = await connected(context)
   if ('answer' in found) return found.answer
   const { id } = found.connection
@@ -318,51 +352,58 @@ async function changeEntry(
   if (context.connections.findByClient(context.client)?.id !== id) {
     return failed(AI_TOOL_TEXTS.withdrawn)
   }
-  return changeAnswer(context.writer.change(id, args.eintrag_id, args))
+  return changeAnswer(context.writer.change(id, args.eintrag_id, args, record), args.eintrag_id)
 }
 
 /** Nur Texte nach bestandener Prüfung nennen die Dossier-ID, Ablehnungen nie. */
 function assignmentAnswer(
   result: AiAssignmentResult,
   action: AiAssignmentAction,
-  publicId: string
-): AiToolResult {
+  publicId: string,
+  entryId: string
+): Answer {
   const assign = action === 'assign'
+  const target: AiAccessObjects = { entries: [entryId], dossiers: [publicId] }
   switch (result) {
     case 'changed':
-      return done((assign ? AI_TOOL_TEXTS.assigned : AI_TOOL_TEXTS.unassigned)(publicId))
+      return done((assign ? AI_TOOL_TEXTS.assigned : AI_TOOL_TEXTS.unassigned)(publicId), target)
     case 'unchanged':
-      return done((assign ? AI_TOOL_TEXTS.alreadyAssigned : AI_TOOL_TEXTS.notAssigned)(publicId))
+      return done(
+        (assign ? AI_TOOL_TEXTS.alreadyAssigned : AI_TOOL_TEXTS.notAssigned)(publicId),
+        target
+      )
     case 'entry-not-found':
       return failed(AI_TOOL_TEXTS.assignEntryNotFound)
     case 'dossier-not-found':
       return failed(AI_TOOL_TEXTS.assignDossierNotFound)
     case 'dossier-read-only':
-      return failed(AI_TOOL_TEXTS.dossierReadOnly)
+      return failed(AI_TOOL_TEXTS.dossierReadOnly, target)
     case 'entry-read-only':
-      return failed(AI_TOOL_TEXTS.assignReadOnly)
+      return failed(AI_TOOL_TEXTS.assignReadOnly, target)
     case 'last-writable':
-      return failed(AI_TOOL_TEXTS.lastWritable)
+      return failed(AI_TOOL_TEXTS.lastWritable, target)
     case 'failed':
       return failed(AI_TOOL_TEXTS.assignFailed)
   }
 }
 
-function noteAnswer(result: AiNoteResult): AiToolResult {
-  if (result.ok) return done(AI_TOOL_TEXTS.noteSaved(result.entries, result.dossiers))
+/** `checked`: die verlangten Verknüpfungen; gültig erst, wenn alle lesbar sind. */
+function noteAnswer(result: AiNoteResult, checked: AiAccessObjects): Answer {
+  // Eine gespeicherte Notiz hat `record` bereits protokolliert
+  if (result.ok) return done(AI_TOOL_TEXTS.noteSaved(result.entries, result.dossiers), checked)
   switch (result.reason) {
     case 'entry-not-found':
       return failed(AI_TOOL_TEXTS.noteEntryNotFound(result.index + 1))
     case 'dossier-not-found':
       return failed(AI_TOOL_TEXTS.noteDossierNotFound(result.index + 1))
     case 'entry-read-only':
-      return failed(AI_TOOL_TEXTS.noteEntryReadOnly(result.index + 1))
+      return failed(AI_TOOL_TEXTS.noteEntryReadOnly(result.index + 1), checked)
     case 'dossier-read-only':
-      return failed(AI_TOOL_TEXTS.noteDossierReadOnly(result.index + 1))
+      return failed(AI_TOOL_TEXTS.noteDossierReadOnly(result.index + 1), checked)
     case 'empty':
-      return failed(AI_TOOL_TEXTS.noteEmpty)
+      return failed(AI_TOOL_TEXTS.noteEmpty, checked)
     case 'too-long':
-      return failed(AI_TOOL_TEXTS.noteTooLong)
+      return failed(AI_TOOL_TEXTS.noteTooLong, checked)
     case 'failed':
       return failed(AI_TOOL_TEXTS.noteFailed)
   }
@@ -372,15 +413,15 @@ export interface AiToolHandler {
   args: ZodType<object>
   /** Antwort, wenn die Angaben nicht passen. */
   invalid: string
-  run(context: AiToolContext, args: unknown): Promise<AiToolResult>
+  run(context: AiToolContext, args: unknown, record: RecordChange): Promise<Answer>
 }
 
 function tool<T extends object>(
   args: ZodType<T>,
-  run: (context: AiToolContext, args: T) => Promise<AiToolResult>,
+  run: (context: AiToolContext, args: T, record: RecordChange) => Promise<Answer>,
   invalid: string = AI_TOOL_TEXTS.invalidArguments
 ): AiToolHandler {
-  return { args, invalid, run: (context, parsed) => run(context, parsed as T) }
+  return { args, invalid, run: (context, parsed, record) => run(context, parsed as T, record) }
 }
 
 const NO_ARGS = z.object({}).strict()
@@ -426,12 +467,19 @@ const noteTarget = z
 const assignmentTool = (action: AiAssignmentAction): AiToolHandler =>
   tool(
     assignment,
-    (context, args) =>
+    (context, args, record) =>
       reading(context, (connectionId) =>
         assignmentAnswer(
-          context.writer.changeAssignment(connectionId, args.eintrag_id, args.dossier_id, action),
+          context.writer.changeAssignment(
+            connectionId,
+            args.eintrag_id,
+            args.dossier_id,
+            action,
+            record
+          ),
           action,
-          args.dossier_id
+          args.dossier_id,
+          args.eintrag_id
         )
       ),
     AI_TOOL_TEXTS.invalidAssignment
@@ -444,7 +492,7 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
     reading(context, (connectionId) => {
       const data = context.reader.masterData(connectionId, args.dossier_id)
       return data
-        ? done(formatMasterData(args.dossier_id, data))
+        ? done(formatMasterData(args.dossier_id, data), { dossiers: [args.dossier_id] })
         : failed(AI_TOOL_TEXTS.dossierNotFound)
     })
   ),
@@ -454,18 +502,27 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
       reading(context, (connectionId) => {
         const result = context.reader.entries(connectionId, args.dossier_id, args.seite)
         if (!result) return failed(AI_TOOL_TEXTS.dossierNotFound)
-        if (result.total === 0) return done(AI_TOOL_TEXTS.noEntries)
-        if (args.seite > result.pages) return failed(AI_TOOL_TEXTS.noSuchPage(result.pages))
-        return done(formatEntryList(args.dossier_id, args.seite, result))
+        const dossier = { dossiers: [args.dossier_id] }
+        if (result.total === 0) return done(AI_TOOL_TEXTS.noEntries, dossier)
+        if (args.seite > result.pages) {
+          return failed(AI_TOOL_TEXTS.noSuchPage(result.pages), dossier)
+        }
+        return done(formatEntryList(args.dossier_id, args.seite, result), {
+          ...dossier,
+          entries: result.items.map((item) => item.id)
+        })
       })
   ),
   eintrag_lesen: tool(z.object({ eintrag_id: entryId, seite: page }).strict(), (context, args) =>
     reading(context, (connectionId) => {
       const view = context.reader.entry(connectionId, args.eintrag_id)
       if (!view) return failed(AI_TOOL_TEXTS.entryNotFound)
-      if (!view.readable) return failed(AI_TOOL_TEXTS.entryUnreadable)
+      const entry = { entries: [args.eintrag_id] }
+      if (!view.readable) return failed(AI_TOOL_TEXTS.entryUnreadable, entry)
       const text = formatEntry(view, args.seite)
-      return typeof text === 'string' ? done(text) : failed(AI_TOOL_TEXTS.noSuchPage(text.lastPage))
+      return typeof text === 'string'
+        ? done(text, { ...entry, dossiers: publicIdsOf(view) })
+        : failed(AI_TOOL_TEXTS.noSuchPage(text.lastPage), entry)
     })
   ),
   eintraege_durchsuchen: tool(
@@ -484,16 +541,15 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
   zuordnung_loesen: assignmentTool('unassign'),
   notiz_ablegen: tool(
     newNote,
-    (context, args) =>
-      reading(context, (connectionId) =>
-        noteAnswer(
-          context.writer.addNote(connectionId, {
-            text: args.text,
-            entryIds: args.eintrag_ids ?? [],
-            publicIds: args.dossier_ids ?? []
-          })
+    (context, args, record) =>
+      reading(context, (connectionId) => {
+        const entryIds = args.eintrag_ids ?? []
+        const publicIds = args.dossier_ids ?? []
+        return noteAnswer(
+          context.writer.addNote(connectionId, { text: args.text, entryIds, publicIds }, record),
+          { entries: entryIds, dossiers: publicIds }
         )
-      ),
+      }),
     AI_TOOL_TEXTS.invalidNote
   ),
   notizen_lesen: tool(
@@ -510,23 +566,79 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
             'entryId' in target ? AI_TOOL_TEXTS.entryNotFound : AI_TOOL_TEXTS.dossierNotFound
           )
         }
-        if (result.total === 0) return done(AI_TOOL_TEXTS.noNotes)
-        if (args.seite > result.pages) return failed(AI_TOOL_TEXTS.noSuchPage(result.pages))
-        return done(formatNotes(args.seite, result))
+        const asked: AiAccessObjects =
+          target.entryId !== undefined
+            ? { entries: [target.entryId] }
+            : { dossiers: [target.publicId] }
+        if (result.total === 0) return done(AI_TOOL_TEXTS.noNotes, asked)
+        if (args.seite > result.pages) {
+          return failed(AI_TOOL_TEXTS.noSuchPage(result.pages), asked)
+        }
+        // Auch bei zurückgehaltenem Text gehen Datum und IDs hinaus
+        return done(formatNotes(args.seite, result), {
+          notes: result.items.map((note) => note.id),
+          entries: [
+            ...(asked.entries ?? []),
+            ...result.items.flatMap((note) => note.entries.map((entry) => entry.id))
+          ],
+          dossiers: [...(asked.dossiers ?? []), ...result.items.flatMap((note) => note.publicIds)]
+        })
       }),
     AI_TOOL_TEXTS.invalidNoteRead
   )
 }
 
+/** Prüfung der Angaben, Einrichtung, Ausführung. */
+async function answerTool(
+  context: AiToolContext,
+  handler: AiToolHandler,
+  args: Record<string, unknown>,
+  record: RecordChange
+): Promise<Answer> {
+  const parsed = handler.args.safeParse(args)
+  if (!parsed.success) return failed(handler.invalid)
+  if (!context.setupComplete()) return failed(AI_TOOL_TEXTS.notSetUp)
+  return handler.run(context, parsed.data, record)
+}
+
+/**
+ * Die einzige Stelle, die ins Zugriffsprotokoll schreibt (#266): genau eine
+ * Zeile pro Aufruf, bevor die Antwort hinausgeht.
+ */
 export async function callAiTool(
   context: AiToolContext,
   tool: string,
   args: Record<string, unknown>
 ): Promise<AiToolResult> {
-  if (!Object.hasOwn(AI_TOOL_HANDLERS, tool)) return failed(AI_TOOL_TEXTS.unknownTool)
-  const handler = AI_TOOL_HANDLERS[tool]
-  const parsed = handler.args.safeParse(args)
-  if (!parsed.success) return failed(handler.invalid)
-  if (!context.setupComplete()) return failed(AI_TOOL_TEXTS.notSetUp)
-  return handler.run(context, parsed.data)
+  // Der Name ist freier Text der KI-Anwendung und kommt nie ins Protokoll (#266 PC 1)
+  if (!Object.hasOwn(AI_TOOL_HANDLERS, tool)) {
+    return { text: AI_TOOL_TEXTS.unknownTool, isError: true }
+  }
+  /** null: ohne Verbindung gibt es kein Protokoll. */
+  const log = (objects: AiAccessObjects, changed: boolean): number | null => {
+    const connection = context.connections.findByClient(context.client)
+    return connection ? context.accesses.add(connection.id, tool, objects, changed) : null
+  }
+  let recorded = false
+  const record: RecordChange = (objects) => {
+    const access = log(objects, true)
+    if (access === null) throw new Error('Verbindung fehlt')
+    recorded = true
+    return () => context.accesses.markUnchanged(access)
+  }
+  let answer: Answer
+  try {
+    answer = await answerTool(context, AI_TOOL_HANDLERS[tool], args, record)
+  } catch (error) {
+    if (!recorded) log(NOTHING, false)
+    throw error
+  }
+  const { text, isError, objects } = answer
+  // Ab hier kein `await`: ohne Protokollzeile geht kein Inhalt hinaus (#266 AK 1)
+  if (!recorded && log(objects, false) === null) {
+    if (Object.values(objects).some((ids) => ids.length > 0)) {
+      return { text: AI_TOOL_TEXTS.withdrawn, isError: true }
+    }
+  }
+  return { text, isError }
 }

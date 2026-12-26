@@ -248,6 +248,13 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       deleteConnection: vi.fn().mockResolvedValue(undefined),
       notes: vi.fn().mockResolvedValue([]),
       deleteNote: vi.fn().mockResolvedValue(undefined),
+      accessLog: vi.fn().mockResolvedValue({
+        accesses: [],
+        hasOlder: false,
+        entries: [],
+        dossiers: [],
+        notes: []
+      }),
       onChanged: on('ai.onChanged')
     },
     viewMode: {

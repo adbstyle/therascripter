@@ -68,6 +68,8 @@ export type AiReadableEntry = Extract<AiEntryView, { readable: true }>
 
 /** Eine KI-Notiz (#265); `readable: false`: nicht sicher zu schwärzen. */
 export type AiNoteItem = {
+  /** Nur für das Zugriffsprotokoll (#266); geht nicht an die KI-Anwendung. */
+  id: string
   day: string
   entries: EntryHead[]
   publicIds: string[]
@@ -252,7 +254,7 @@ export class AiReadService {
           return row ? [headOf(row)] : []
         })
         .sort((a, b) => a.day.localeCompare(b.day))
-      const head = { day: note.day, entries, publicIds: note.publicIds }
+      const head = { id: noteId, day: note.day, entries, publicIds: note.publicIds }
       try {
         const sourceIds = new Set(note.entryIds)
         for (const publicId of note.publicIds) {

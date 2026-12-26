@@ -213,6 +213,14 @@ export default function AboutPage(): React.JSX.Element {
             vollständig entfernen. Löschen Sie die KI-Verbindung, bleiben sie erhalten.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
+            Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art
+            des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, KI-Notizen und
+            Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt
+            erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen
+            Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel
+            und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt.
+          </p>
+          <p className="mt-1 text-sm text-text-secondary">
             Inhalte mit Aufbewahrungspflicht gehören weiterhin in Ihre rechtlich führende
             Praxissoftware.
           </p>
@@ -242,7 +250,7 @@ export default function AboutPage(): React.JSX.Element {
             'ML-Modelle (mehrere GB)',
             'Alle Transkriptionen und Audiodateien',
             'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
-            'KI-Notizen, KI-Verbindungen und die Einrichtung in KI-Anwendungen',
+            'KI-Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen',
             'Suchindex und letzte Suchanfragen',
             'Sperrliste',
             'Einstellungen'

@@ -14,6 +14,7 @@ import {
   type AiToolContext,
   type AiToolResult
 } from '../aiTools'
+import { AiAccessRepository } from '../../db/repositories/AiAccessRepository'
 import { AiConnectionService } from '../AiConnectionService'
 import { AiReadService } from '../AiReadService'
 import { AiRequestService, DECLINE_COOLDOWN_MS } from '../AiRequestService'
@@ -93,6 +94,7 @@ describe('AI-Werkzeuge', () => {
     requests,
     reader,
     writer: new AiWriteService(db, reader, onSaved),
+    accesses: new AiAccessRepository(db),
     flushEdits: () => flush()
   })
   const call = (tool: string, args: Record<string, unknown> = {}): Promise<AiToolResult> =>

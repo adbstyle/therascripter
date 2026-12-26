@@ -36,6 +36,11 @@ export const AiRenameSchema = z.object({ connectionId, name: AiConnectionNameSch
 export const AiSetRightsSchema = z.object({ connectionId, rights: AiDossierRightsSchema }).strict()
 export const AiDeleteConnectionSchema = z.object({ connectionId }).strict()
 
+/** Zugriffsprotokoll (#266); `before`: die ID, ab der ältere Zugriffe folgen. */
+export const AiAccessLogSchema = z
+  .object({ connectionId, before: z.number().int().positive().nullable() })
+  .strict()
+
 /** KI-Notizen (#265). */
 export const MAX_AI_NOTE_CHARS = 10_000
 export const MAX_AI_NOTE_LINKS = 50

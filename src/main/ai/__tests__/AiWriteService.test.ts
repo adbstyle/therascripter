@@ -21,7 +21,7 @@ vi.mock('../../utils/file-ops', async (original) => {
 
 import { AiConnectionService } from '../AiConnectionService'
 import { AiReadService } from '../AiReadService'
-import { AiWriteService, type AiEntryChange } from '../AiWriteService'
+import { AiWriteService, type AiEntryChange, type RecordChange } from '../AiWriteService'
 import { DossierService } from '../../services/DossierService'
 import { onExportOutdated, setChangeEventSenderForTests } from '../../services/ChangeEvents'
 import { SessionSpeakerService } from '../../services/SessionSpeakerService'
@@ -59,6 +59,8 @@ describe('AiWriteService', () => {
   let outdated: ReturnType<typeof vi.fn>
   let unsubscribe: () => void
   let count: number
+  let undo: ReturnType<typeof vi.fn<() => void>>
+  let record: ReturnType<typeof vi.fn<RecordChange>>
   type Key = 'write' | 'write2' | 'read' | 'foreign'
   const dossiers: Record<Key, string> = { write: '', write2: '', read: '', foreign: '' }
   const publicIds: Record<Key, string> = { write: '', write2: '', read: '', foreign: '' }
@@ -72,6 +74,8 @@ describe('AiWriteService', () => {
     sessions = new SessionRepository(db)
     reader = new AiReadService(db)
     onSaved = vi.fn()
+    undo = vi.fn<() => void>()
+    record = vi.fn<RecordChange>(() => undo)
     service = new AiWriteService(db, reader, onSaved)
     outdated = vi.fn()
     unsubscribe = onExportOutdated(outdated)
@@ -127,7 +131,7 @@ describe('AiWriteService', () => {
   }
 
   const change = (id: string, input: AiEntryChange): ReturnType<AiWriteService['change']> =>
-    service.change(connectionId, id, input)
+    service.change(connectionId, id, input, record)
   const row = (id: string): Record<string, unknown> =>
     db.prepare('SELECT * FROM sessions WHERE id = ?').get(id) as Record<string, unknown>
   const snapshot = (id: string, path: string): string =>
@@ -343,6 +347,76 @@ describe('AiWriteService', () => {
     expect(snapshot(id, path)).toBe(before)
   })
 
+  describe('record (#266)', () => {
+    it('läuft vor der Änderung', () => {
+      const { id, path } = addEntry()
+      const before = snapshot(id, path)
+      record.mockImplementation(() => {
+        expect(snapshot(id, path)).toBe(before)
+        return undo
+      })
+      expect(change(id, { titel: 'Neu' })).toMatchObject({ ok: true })
+      expect(record).toHaveBeenCalledWith({ entries: [id] })
+      expect(undo).not.toHaveBeenCalled()
+    })
+
+    it('läuft nicht bei unverändert oder Ablehnung', () => {
+      const { id } = addEntry()
+      const readOnly = addEntry({ to: [dossiers.read] })
+      expect(change(id, { zusammenfassung: '[PERSON 1] war da.' })).toMatchObject({ ok: true })
+      record.mockClear()
+      expect(change(id, { zusammenfassung: '[PERSON 1] war da.' })).toMatchObject({ ok: true })
+      expect(change(readOnly.id, { titel: 'Neu' })).toMatchObject({ ok: false })
+      expect(record).not.toHaveBeenCalled()
+    })
+
+    it('wirft record, ist nichts geschrieben', () => {
+      const { id, path } = addEntry()
+      const before = snapshot(id, path)
+      record.mockImplementation(() => {
+        throw new Error('voll')
+      })
+      expect(() => change(id, { titel: 'Neu' })).toThrow('voll')
+      expect(snapshot(id, path)).toBe(before)
+    })
+
+    it('undo bei «failed»', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { id } = addEntry()
+      failWrite.on = true
+      const korrekturen = [{ alt: 'traurig', neu: 'froh' }]
+      expect(change(id, { korrekturen })).toEqual({ ok: false, reason: 'failed' })
+      expect(undo).toHaveBeenCalledTimes(1)
+    })
+
+    it('kein undo bei «uncertain»', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { id } = addEntry()
+      // Die Datei wird ersetzt, der COMMIT und das Zurückschreiben scheitern
+      vi.spyOn(db, 'transaction').mockImplementation(((run: () => void) => () => {
+        run()
+        failWrite.on = true
+        throw new Error('COMMIT')
+      }) as unknown as typeof db.transaction)
+      const korrekturen = [{ alt: 'traurig', neu: 'froh' }]
+      expect(change(id, { korrekturen })).toEqual({ ok: false, reason: 'uncertain' })
+      expect(undo).not.toHaveBeenCalled()
+    })
+
+    it('eine Ausnahme der Zuordnung nimmt die Zeile nicht zurück', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { id } = addEntry()
+      vi.spyOn(SessionDossierRepository.prototype, 'assign').mockImplementation(() => {
+        throw new Error('voll')
+      })
+      expect(service.changeAssignment(connectionId, id, publicIds.write2, 'assign', record)).toBe(
+        'failed'
+      )
+      expect(record).toHaveBeenCalledWith({ entries: [id], dossiers: [publicIds.write2] })
+      expect(undo).not.toHaveBeenCalled()
+    })
+  })
+
   describe('changeAssignment', () => {
     let events: ReturnType<typeof vi.fn<(channel: string) => void>>
 
@@ -356,9 +430,9 @@ describe('AiWriteService', () => {
     afterEach(() => setChangeEventSenderForTests(null))
 
     const assign = (id: string, key: Key): string =>
-      service.changeAssignment(connectionId, id, publicIds[key], 'assign')
+      service.changeAssignment(connectionId, id, publicIds[key], 'assign', record)
     const unassign = (id: string, key: Key): string =>
-      service.changeAssignment(connectionId, id, publicIds[key], 'unassign')
+      service.changeAssignment(connectionId, id, publicIds[key], 'unassign', record)
     const assignments = (): unknown[] =>
       db.prepare('SELECT * FROM session_dossiers ORDER BY session_id, dossier_id').all()
     const dossiersOf = (id: string): string[] =>
@@ -406,7 +480,7 @@ describe('AiWriteService', () => {
       async (action) => {
         const { id } = addEntry({ to: [dossiers.write, dossiers.read, dossiers.foreign] })
         const run = (publicId: string) => (): string =>
-          service.changeAssignment(connectionId, id, publicId, action)
+          service.changeAssignment(connectionId, id, publicId, action, record)
         await unchanged(run(publicIds.read), 'dossier-read-only')
         await unchanged(run(publicIds.foreign), 'dossier-not-found')
         await unchanged(run('ZZZZ-ZZZZ'), 'dossier-not-found')
@@ -516,7 +590,7 @@ describe('AiWriteService', () => {
         })
         const key = action === 'assign' ? 'write2' : 'write'
         await unchanged(
-          () => service.changeAssignment(connectionId, id, publicIds[key], action),
+          () => service.changeAssignment(connectionId, id, publicIds[key], action, record),
           'failed'
         )
         expect(log).toHaveBeenCalledTimes(1)
@@ -527,11 +601,15 @@ describe('AiWriteService', () => {
 
   describe('addNote (#265)', () => {
     const add = (input: { text?: string; entryIds?: string[]; publicIds?: string[] }) =>
-      service.addNote(connectionId, {
-        text: input.text ?? 'Analyse',
-        entryIds: input.entryIds ?? [],
-        publicIds: input.publicIds ?? []
-      })
+      service.addNote(
+        connectionId,
+        {
+          text: input.text ?? 'Analyse',
+          entryIds: input.entryIds ?? [],
+          publicIds: input.publicIds ?? []
+        },
+        record
+      )
     const links = (): number =>
       (db.prepare('SELECT COUNT(*) AS n FROM ai_note_links').get() as { n: number }).n
     const stored = (): string[] => db.prepare('SELECT text FROM ai_notes').pluck().all() as string[]

@@ -3,6 +3,7 @@ import { getAiRuntime, type AiRuntime } from '../ai/aiRuntime'
 import { validateIpc } from '../utils/ipc-helpers'
 import {
   AiAcceptSchema,
+  AiAccessLogSchema,
   AiDeclineSchema,
   AiDeleteConnectionSchema,
   AiDeleteNoteSchema,
@@ -27,6 +28,7 @@ type Service = Pick<
   | 'deleteConnection'
   | 'notes'
   | 'deleteNote'
+  | 'accessLog'
 >
 
 export function registerAiHandlers(getService: () => Service = getAiRuntime): void {
@@ -66,5 +68,9 @@ export function registerAiHandlers(getService: () => Service = getAiRuntime): vo
   ipcMain.handle('ai:deleteNote', (_event, args: unknown) => {
     const { noteId } = validateIpc(AiDeleteNoteSchema, args, 'ai:deleteNote')
     getService().deleteNote(noteId)
+  })
+  ipcMain.handle('ai:accessLog', (_event, args: unknown) => {
+    const { connectionId, before } = validateIpc(AiAccessLogSchema, args, 'ai:accessLog')
+    return getService().accessLog(connectionId, before)
   })
 }

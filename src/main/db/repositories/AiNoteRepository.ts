@@ -10,8 +10,12 @@ import type { AiNote, AiNoteTarget } from '../../../shared/types/AiNote'
 export class AiNoteRepository {
   constructor(private db: Database.Database) {}
 
-  insert(text: string, sessionIds: string[], dossierIds: string[]): void {
-    const id = randomUUID()
+  insert(
+    text: string,
+    sessionIds: string[],
+    dossierIds: string[],
+    id: string = randomUUID()
+  ): void {
     const link = this.db.prepare(
       'INSERT INTO ai_note_links (note_id, session_id, dossier_id) VALUES (?, ?, ?)'
     )

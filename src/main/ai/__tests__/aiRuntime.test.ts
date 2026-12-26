@@ -228,6 +228,46 @@ describe('AiRuntime', () => {
     expect(runtime.overview().connections).toHaveLength(1)
   })
 
+  it('das Zugriffsprotokoll geht erst mit der Verbindung (#266 PC 2)', async () => {
+    const logged = (connectionId: string): number =>
+      runtime.accessLog(connectionId, null).accesses.length
+    runtime.setUp('claude-code')
+    const id = await connect()
+    const sessions = new SessionRepository(db)
+    const entry = sessions.create({ title: 'Sitzung', type: 'audio' }).id
+    await call('dossiers_auflisten')
+    const before = logged(id)
+    expect(before).toBeGreaterThan(0)
+
+    // Annehmen über die bestehende, Umbenennen, neue Rechte
+    void call('verbindung_anfragen').catch(() => {})
+    runtime.accept(await openRequest(), 'Praxis', [])
+    runtime.rename(id, 'Neu')
+    runtime.setRights(id, [])
+    // Gelöschte Inhalte
+    const notes = new AiNoteRepository(db)
+    notes.insert('x', [entry], [], 'n1')
+    runtime.deleteNote('n1')
+    sessions.markDeleting(entry)
+    db.prepare('DELETE FROM dossiers WHERE id = ?').run(dossier.id)
+    // Einrichtung lässt sich nicht entfernen
+    writeFileSync(aiConfigFile('claude-code', home), 'kaputt')
+    expect(runtime.remove('claude-code', true).ok).toBe(false)
+    expect(logged(id)).toBeGreaterThanOrEqual(before)
+
+    runtime.deleteConnection(id)
+    expect(logged(id)).toBe(0)
+    expect(db.prepare('SELECT COUNT(*) FROM ai_accesses').pluck().get()).toBe(0)
+  })
+
+  it('mit der Einrichtung geht auch das Zugriffsprotokoll (#266 PC 2)', async () => {
+    runtime.setUp('claude-code')
+    await connect()
+    await call('dossiers_auflisten')
+    expect(runtime.remove('claude-code', true)).toEqual({ ok: true })
+    expect(db.prepare('SELECT COUNT(*) FROM ai_accesses').pluck().get()).toBe(0)
+  })
+
   it('hängt einen Eintrag über den Socket um (#264)', async () => {
     const target = new DossierService(db).create({ firstName: 'Ben', lastName: 'Muster' })
     if (!target.ok) throw new Error(target.reason)

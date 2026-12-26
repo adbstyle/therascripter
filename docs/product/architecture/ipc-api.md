@@ -232,6 +232,7 @@ Source: `src/main/ipc/search-handlers.ts`, service `src/main/search/SearchServic
 |---|---|---|---|
 | `ai:notes` | invoke | `{ sessionId }` or `{ dossierId }` | AI notes linked directly with that session or dossier, newest first (`AiNote[]`) |
 | `ai:deleteNote` | invoke | `{ noteId }` | Deletes one note; an unknown ID is no error. Sends `sessions:changed` and `dossiers:changed` |
+| `ai:accessLog` | invoke | `{ connectionId, before }` (`before`: access ID or `null`) | Access log of one connection (#266), 50 per page, newest first (`AiAccessPage`); an unknown ID gives an empty page |
 
 ### Model Download Handlers
 

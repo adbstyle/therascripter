@@ -2,9 +2,10 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from '
 import { AI_CLIENTS } from '../../../../shared/ai/clients'
 import type { AiConnection } from '../../../../shared/types/AiConnection'
 import { useToast } from '../../hooks/useToast'
+import { AiAccessLog } from './AiAccessLog'
 import { AiConnectionRights } from './AiConnectionRights'
 import { toRightsList, toRightsMap, type AiRightsMap } from './aiRights'
-import { AI_CONNECTION_TEXTS as T } from './aiTexts'
+import { AI_ACCESS_TEXTS, AI_CONNECTION_TEXTS as T } from './aiTexts'
 
 const BUTTON =
   'rounded-lg border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
@@ -30,6 +31,8 @@ export function AiConnectionCard({
   const toast = useToast()
   const rightsId = useId()
   const [expanded, setExpanded] = useState(false)
+  const logId = useId()
+  const [logOpen, setLogOpen] = useState(false)
   const { id, client, name } = connection
 
   // Die Rechte liegen in der Karte: Zuklappen verliert nichts
@@ -109,6 +112,16 @@ export function AiConnectionCard({
         >
           {T.editRights}
         </button>
+        <button
+          type="button"
+          className={`${BUTTON} text-text-secondary`}
+          aria-label={T.actionLabel(AI_ACCESS_TEXTS.button, name)}
+          aria-expanded={logOpen}
+          aria-controls={logId}
+          onClick={() => setLogOpen((open) => !open)}
+        >
+          {AI_ACCESS_TEXTS.button}
+        </button>
         {button(T.rename, () => onRename(connection), 'text-text-secondary')}
         {button(T.delete, () => onDelete(connection), 'text-error-text')}
       </div>
@@ -116,6 +129,9 @@ export function AiConnectionCard({
         {expanded && (
           <AiConnectionRights client={client} name={name} rights={shown} onChange={change} />
         )}
+      </div>
+      <div id={logId} hidden={!logOpen}>
+        {logOpen && <AiAccessLog connectionId={id} name={name} />}
       </div>
     </li>
   )

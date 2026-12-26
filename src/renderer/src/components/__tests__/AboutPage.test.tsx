@@ -101,7 +101,9 @@ describe('AboutPage', () => {
     render(<AboutPage />)
     fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
     expect(
-      screen.getByText('KI-Notizen, KI-Verbindungen und die Einrichtung in KI-Anwendungen')
+      screen.getByText(
+        'KI-Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen'
+      )
     ).toBeInTheDocument()
   })
 })

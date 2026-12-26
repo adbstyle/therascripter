@@ -127,7 +127,9 @@ describe('KI-Anwendung einrichten und entfernen', () => {
     const dialog = await screen.findByRole('dialog', {
       name: 'Therascript aus Claude Desktop entfernen?'
     })
-    expect(dialog).toHaveTextContent('die Verbindung «Praxis» mit ihren Rechten')
+    expect(dialog).toHaveTextContent(
+      'die Verbindung «Praxis» mit ihren Rechten und ihrem Zugriffsprotokoll'
+    )
     expect(dialog).toHaveTextContent('nicht mehr auf Patientendossiers zugreifen')
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))

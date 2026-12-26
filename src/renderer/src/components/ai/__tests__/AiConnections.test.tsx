@@ -363,3 +363,20 @@ describe('Verbindung löschen (#240 AK 5)', () => {
     }
   })
 })
+
+describe('Zugriffsprotokoll (#266)', () => {
+  it('lädt erst beim Aufklappen; die Löschbestätigung nennt es (AK 2)', async () => {
+    show()
+    const toggle = await button('Zugriffsprotokoll: Praxis')
+    expect(window.api.ai.accessLog).not.toHaveBeenCalled()
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByText('Noch kein Zugriff.')).toBeInTheDocument()
+    expect(window.api.ai.accessLog).toHaveBeenCalledWith('c1', null)
+
+    await userEvent.click(await button('Löschen: Praxis'))
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Das Zugriffsprotokoll dieser Verbindung wird ebenfalls gelöscht.'
+    )
+  })
+})

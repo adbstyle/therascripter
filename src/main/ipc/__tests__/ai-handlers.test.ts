@@ -23,7 +23,8 @@ const service = {
   setRights: vi.fn(),
   deleteConnection: vi.fn(),
   notes: vi.fn(),
-  deleteNote: vi.fn()
+  deleteNote: vi.fn(),
+  accessLog: vi.fn()
 }
 
 const invoke = (channel: string, args?: unknown): unknown => handlers.get(channel)!({}, args)
@@ -79,6 +80,24 @@ describe('ai-handlers', () => {
   ])('%s weist %j ab', (channel, args) => {
     expect(() => invoke(channel, args)).toThrow(/ungültige Argumente/)
     for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('prüft das Zugriffsprotokoll (#266)', () => {
+    invoke('ai:accessLog', { connectionId: 'c1', before: null })
+    invoke('ai:accessLog', { connectionId: 'c1', before: 7 })
+    expect(service.accessLog).toHaveBeenNthCalledWith(1, 'c1', null)
+    expect(service.accessLog).toHaveBeenNthCalledWith(2, 'c1', 7)
+
+    for (const args of [
+      { connectionId: 'c1' },
+      { connectionId: '', before: null },
+      { connectionId: 'c1', before: 0 },
+      { connectionId: 'c1', before: 1.5 },
+      { connectionId: 'c1', before: null, extra: 1 }
+    ]) {
+      expect(() => invoke('ai:accessLog', args)).toThrow(/ungültige Argumente/)
+    }
+    expect(service.accessLog).toHaveBeenCalledTimes(2)
   })
 
   it('prüft KI-Notizen (#265): genau ein Ziel, keine weiteren Felder', () => {

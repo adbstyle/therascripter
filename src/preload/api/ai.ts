@@ -16,5 +16,6 @@ export const aiApi: AiApi = {
   deleteConnection: (connectionId) => ipcRenderer.invoke('ai:deleteConnection', { connectionId }),
   notes: (target) => ipcRenderer.invoke('ai:notes', target),
   deleteNote: (noteId) => ipcRenderer.invoke('ai:deleteNote', { noteId }),
+  accessLog: (connectionId, before) => ipcRenderer.invoke('ai:accessLog', { connectionId, before }),
   onChanged: (callback) => onAiChanged(() => callback())
 }

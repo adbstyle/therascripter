@@ -136,6 +136,7 @@ export const AI_CONNECTION_TEXTS = {
   ): string =>
     [
       `${label(client)} kann danach über diese Verbindung nicht mehr auf Patientendossiers zugreifen.`,
+      'Das Zugriffsprotokoll dieser Verbindung wird ebenfalls gelöscht.',
       'Bereits abgelegte KI-Notizen bleiben erhalten.',
       staysSetUp
         ? `Therascript bleibt in ${label(client)} eingerichtet, und ${label(client)} kann erneut eine Verbindung anfragen.`
@@ -150,6 +151,52 @@ export const AI_CONNECTION_TEXTS = {
   deleted: (name: string): string => `Verbindung «${name}» gelöscht.`,
   deleteFailed:
     'Die Verbindung konnte nicht gelöscht werden. Sie gilt weiter. Bitte versuchen Sie es erneut.'
+}
+
+/** Art eines Zugriffs; die Grundform behauptet keinen Erfolg. */
+export const AI_ACCESS_KINDS: Record<string, { label: string; writes?: true }> = {
+  verbindung_anfragen: { label: 'Verbindung anfragen' },
+  dossiers_auflisten: { label: 'Patientendossiers auflisten' },
+  stammdaten_lesen: { label: 'Diagnosen und Medikation lesen' },
+  eintraege_auflisten: { label: 'Einträge mit Zusammenfassung auflisten' },
+  eintrag_lesen: { label: 'Eintrag lesen' },
+  eintraege_durchsuchen: { label: 'Einträge durchsuchen' },
+  notizen_lesen: { label: 'KI-Notizen lesen' },
+  eintrag_aendern: { label: 'Eintrag ändern', writes: true },
+  eintrag_zuordnen: { label: 'Eintrag zuordnen', writes: true },
+  zuordnung_loesen: { label: 'Zuordnung lösen', writes: true },
+  notiz_ablegen: { label: 'KI-Notiz ablegen', writes: true }
+}
+
+/** Zugriffsprotokoll (#266). */
+export const AI_ACCESS_TEXTS = {
+  button: 'Zugriffsprotokoll',
+  heading: (name: string): string => `Zugriffsprotokoll von «${name}»`,
+  intro:
+    'Hier steht jeder Zugriff über diese Verbindung, der neueste zuerst: mit den Einträgen, KI-Notizen und Patientendossiers, zu denen die KI-Anwendung Angaben erhalten oder die sie geändert hat. Bei einer Suche sind das die Einträge mit Treffern. Gelesene, gesuchte und geschriebene Texte hält Therascript hier nicht fest. Das Protokoll bleibt, bis Sie die Verbindung löschen.',
+  empty: 'Noch kein Zugriff.',
+  loading: 'Wird geladen…',
+  loadFailed: 'Das Zugriffsprotokoll konnte nicht geladen werden.',
+  retry: 'Erneut versuchen',
+  newer: 'Neuere Zugriffe',
+  older: 'Ältere Zugriffe',
+  otherKind: 'Anderer Zugriff',
+  changed: 'Geändert:',
+  received: 'Angaben erhalten zu:',
+  unchanged: 'Nichts geändert. Angaben erhalten zu:',
+  none: 'Keine Inhalte erhalten oder geändert.',
+  deletedEntry: 'Gelöschter Eintrag',
+  deletedNote: 'Gelöschte KI-Notiz',
+  deletedDossier: (publicId: string): string => `Gelöschtes Patientendossier (${publicId})`,
+  note: (createdAt: string): string => `KI-Notiz vom ${createdAt}`,
+  counts: (entries: number, dossiers: number, notes: number): string =>
+    [
+      entries > 0 ? pluralize(entries, 'Eintrag', 'Einträge') : '',
+      dossiers > 0 ? pluralize(dossiers, 'Patientendossier', 'Patientendossiers') : '',
+      notes > 0 ? pluralize(notes, 'KI-Notiz', 'KI-Notizen') : ''
+    ]
+      .filter(Boolean)
+      .join(', ')
 }
 
 /** Wo die Person die Einstellungsdatei findet. */
@@ -231,8 +278,8 @@ export const AI_SETUP_TEXTS = {
   confirmText: (client: AiClientKey, name: string | null, requestOpen: boolean): string =>
     [
       name
-        ? `Damit löschen Sie auch die Verbindung «${name}» mit ihren Rechten.`
-        : 'Damit löschen Sie auch die Verbindung mit ihren Rechten.',
+        ? `Damit löschen Sie auch die Verbindung «${name}» mit ihren Rechten und ihrem Zugriffsprotokoll.`
+        : 'Damit löschen Sie auch die Verbindung mit ihren Rechten und ihrem Zugriffsprotokoll.',
       `${label(client)} kann danach nicht mehr auf Patientendossiers zugreifen.`,
       'Bereits abgelegte KI-Notizen bleiben erhalten.',
       requestOpen ? 'Die offene Anfrage verfällt.' : ''

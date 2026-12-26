@@ -92,7 +92,7 @@ describe('system:uninstall — Suchdaten (#209 PC 3)', () => {
     )
     expect(options.detail).toContain('Suchindex und letzte Suchanfragen')
     expect(options.detail).toContain(
-      'KI-Notizen, KI-Verbindungen und die Einrichtung in KI-Anwendungen'
+      'KI-Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen'
     )
     expect(stopAiGateway).not.toHaveBeenCalled()
   })

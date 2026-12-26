@@ -8,6 +8,7 @@ import type {
   AiSetRightsResult,
   AiSetUpResult
 } from '../AiConnection'
+import type { AiAccessPage } from '../AiAccess'
 import type { AiNote, AiNoteTarget } from '../AiNote'
 
 /** KI-Verbindungen (#260). */
@@ -28,6 +29,8 @@ export interface AiApi {
   notes(target: AiNoteTarget): Promise<AiNote[]>
   /** Unbekannte ID: kein Fehler. */
   deleteNote(noteId: string): Promise<void>
+  /** Zugriffsprotokoll einer Verbindung, neueste zuerst (#266). */
+  accessLog(connectionId: string, before: number | null): Promise<AiAccessPage>
   /** Anfrage, Verbindung oder Einrichtung hat sich geändert. */
   onChanged(callback: () => void): () => void
 }

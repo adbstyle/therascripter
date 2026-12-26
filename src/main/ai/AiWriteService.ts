@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { readFileSync } from 'fs'
 import { AiNoteRepository } from '../db/repositories/AiNoteRepository'
@@ -10,6 +11,7 @@ import {
 import { SessionDossierService } from '../services/SessionDossierService'
 import { SessionService } from '../services/SessionService'
 import { writeFileAtomic } from '../utils/file-ops'
+import type { AiAccessObjects } from '../../shared/types/AiAccess'
 import type { EntityMap, PlaceholderSnapshot, UpdateSessionInput } from '../../shared/types'
 import { countWords } from '../../shared/utils/countWords'
 import { tiptapToText } from '../../shared/utils/tiptapToText'
@@ -85,6 +87,12 @@ export type AiNoteResult =
       index: number
     }
 
+/**
+ * Protokolliert unmittelbar vor dem Speichern (#266); wirft, wenn das nicht geht.
+ * Das Ergebnis nimmt «geändert» zurück, nur wenn sicher nichts gespeichert ist.
+ */
+export type RecordChange = (objects: AiAccessObjects) => () => void
+
 interface Field {
   /** Was die KI-Anwendung schickt und was sie gelesen hat, gleich normalisiert. */
   next: string
@@ -153,7 +161,7 @@ export class AiWriteService {
    * nichts. Verborgen und unbekannt antworten gleich. Die Reihenfolge der
    * Prüfungen nicht ändern: erst alle lesbar, dann alle änderbar.
    */
-  addNote(connectionId: string, note: AiNoteInput): AiNoteResult {
+  addNote(connectionId: string, note: AiNoteInput, record: RecordChange): AiNoteResult {
     try {
       const { entryIds, publicIds } = note
       let index = entryIds.findIndex((id) => !this.repository.entry(connectionId, id))
@@ -173,7 +181,14 @@ export class AiWriteService {
       if (text.length > MAX_AI_NOTE_CHARS) return { ok: false, reason: 'too-long' }
       const sessions = [...new Set(entryIds)]
       const linked = [...new Set(dossiers.map((dossier) => dossier!.id))]
-      this.notes.insert(text, sessions, linked)
+      const id = randomUUID()
+      const undo = record({ entries: sessions, dossiers: publicIds, notes: [id] })
+      try {
+        this.notes.insert(text, sessions, linked, id)
+      } catch (error) {
+        undo()
+        throw error
+      }
       notifySessionsChanged()
       notifyDossiersChanged()
       return { ok: true, entries: sessions.length, dossiers: linked.length }
@@ -192,7 +207,8 @@ export class AiWriteService {
     connectionId: string,
     entryId: string,
     publicId: string,
-    action: AiAssignmentAction
+    action: AiAssignmentAction,
+    record: RecordChange
   ): AiAssignmentResult {
     try {
       if (!this.repository.entry(connectionId, entryId)) return 'entry-not-found'
@@ -203,14 +219,23 @@ export class AiWriteService {
       if (writable.includes(target.id) === (action === 'assign')) return 'unchanged'
       if (action === 'assign' && writable.length === 0) return 'entry-read-only'
       if (action === 'unassign' && writable.length < 2) return 'last-writable'
-      return this.assignments[action](entryId, target.id).ok ? 'changed' : 'failed'
+      // Eine Ausnahme nimmt die Zeile nicht zurück: sie kann nach dem COMMIT entstanden sein
+      const undo = record({ entries: [entryId], dossiers: [publicId] })
+      if (this.assignments[action](entryId, target.id).ok) return 'changed'
+      undo()
+      return 'failed'
     } catch (error) {
       console.error(`[AI] Zuordnung nicht geändert: ${describeError(error)}`)
       return 'failed'
     }
   }
 
-  change(connectionId: string, entryId: string, change: AiEntryChange): AiWriteResult {
+  change(
+    connectionId: string,
+    entryId: string,
+    change: AiEntryChange,
+    record: RecordChange
+  ): AiWriteResult {
     const source = this.reader.editable(connectionId, entryId)
     if (!source) return { ok: false, reason: 'not-found' }
     // Erst nach dem Lesen: nie verraten, dass es einen unsichtbaren Eintrag gibt
@@ -295,8 +320,13 @@ export class AiWriteService {
       return { ok: true, title, summary, corrections }
     }
 
+    const undo = record({ entries: [entryId] })
     const failure = this.save(entryId, input, row.anonymizedPath!, patched)
-    if (failure) return { ok: false, reason: failure }
+    if (failure) {
+      // «uncertain» bleibt als Änderung stehen
+      if (failure === 'failed') undo()
+      return { ok: false, reason: failure }
+    }
     // In der kopierten Datei stehen Zusammenfassung und Transkript, nie der Titel
     if (summary || patched !== null) notifyExportOutdated('sessionIds', [entryId])
     this.onSaved(entryId)
