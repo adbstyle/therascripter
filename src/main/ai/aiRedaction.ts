@@ -94,7 +94,8 @@ const NOT_A_NAME = new Set(
 )
 
 /** Ohne Breite, Richtungszeichen und weiches Trennzeichen: sie zerteilten Namen unsichtbar. */
-const INVISIBLE_CHARS = '\\u00AD\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF'
+export const INVISIBLE_CHARS =
+  '\\u00AD\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF'
 const INVISIBLE = new RegExp(`[${INVISIBLE_CHARS}]`, 'g')
 /** Ein Zeichen samt Kombinationszeichen und Unsichtbarem danach. */
 const CLUSTER = new RegExp(`\\P{M}[\\p{M}${INVISIBLE_CHARS}]*`, 'gu')
@@ -497,7 +498,10 @@ export function createRedactor(source: RedactionSource): Redactor {
   const regexes = patterns([...terms.keys()])
   const originals = collectOriginals(source)
   let trie: Node | null = null
-  /** So weit vor einem Platzhalter beginnt ein Begriff, der ihn erreicht, höchstens. */
+  /**
+   * So weit vor einem Platzhalter beginnt ein Begriff, der ihn erreicht, höchstens;
+   * eine Folge von Trennern zählt dabei als ein Zeichen, wie im Muster.
+   */
   const reach = 2 * [...terms.keys()].reduce((max, key) => Math.max(max, key.length), 0) + 8
 
   const termHits = (text: string): (Hit & { type: PlaceholderType })[] => {
@@ -560,6 +564,12 @@ export function createRedactor(source: RedactionSource): Redactor {
     const addresses = [...text.matchAll(ADDRESS)].map((m) => [m.index, m.index + m[0].length])
     const literals = segments.filter((segment) => !segment.token)
     const hits: Hit[] = []
+    /** Stelle im Text, wenn jede Folge von Trennern nur ein Zeichen wäre. */
+    const collapsed = new Uint32Array(text.length + 1)
+    for (let i = 0; i < text.length; i++) {
+      const repeated = i > 0 && SEPARATOR.test(text[i]) && SEPARATOR.test(text[i - 1])
+      collapsed[i + 1] = collapsed[i] + (repeated ? 0 : 1)
+    }
 
     const lasts = (i: number): string[] =>
       i < 0 ? [''] : segments[i].variants.map((variant) => variant.raw.slice(-1))
@@ -640,9 +650,9 @@ export function createRedactor(source: RedactionSource): Redactor {
         while (upcoming < segments.length && (upcoming <= i || !segments[upcoming].token)) {
           upcoming++
         }
-        const near = segments[upcoming]?.start ?? -Infinity
+        const near = segments[upcoming]?.start
         states = walk(i, segment.variants[0], states, (at) =>
-          near - (segment.start + at) <= reach
+          near !== undefined && collapsed[near] - collapsed[segment.start + at] <= reach
             ? { start: segment.start + at, crossed: false }
             : null
         )

@@ -612,15 +612,21 @@ def _timed_load(Classifier, source, label):
     return tagger
 
 
-# flair entfernt bzw. ersetzt diese Zeichen vor der Erkennung
-# (Sentence._handle_problem_characters); ohne Ersatz verschöben sich alle
-# folgenden Fundstellen.
-_FLAIR_PROBLEM_CHARS = re.compile("[\u0080-\u0099\u200b\u200c\u2028\u2029\ufe0f\ufeff]")
+# Unsichtbare Zeichen (wie INVISIBLE_CHARS in aiRedaction.ts, dazu U+FE0F). Sie
+# zerteilten Namen, und flair entfernt einige selbst: ohne Rückrechnung
+# verschöben sich alle folgenden Fundstellen.
+_REMOVED_CHARS = re.compile(
+    "[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufe0f]"
+)
+_LINE_SEPARATORS = re.compile("[\u2028\u2029]")
 
 
 def detection_text(text: str) -> str:
-    """Gleich lang wie `text`, ohne Zeichen, die flair entfernen würde."""
-    return _FLAIR_PROBLEM_CHARS.sub(" ", text)
+    """`text` ohne unsichtbare Zeichen, die einen Namen für die Erkennung zerteilen.
+
+    Zeilentrenner werden zu Leerschlägen; flair würde sie sonst entfernen.
+    """
+    return _LINE_SEPARATORS.sub(" ", _REMOVED_CHARS.sub("", text))
 
 
 def utf16_offset(text: str, offset: int) -> int:
@@ -629,12 +635,12 @@ def utf16_offset(text: str, offset: int) -> int:
 
 
 def entity_position(text: str, entity_text: str, start: int, end: int) -> dict:
-    """Wortlaut und Stelle eines Funds, bezogen auf den ursprünglichen Text."""
-    original = text[start:end]
+    """Wortlaut und Stelle eines Funds; `start`/`end` zählen in `detection_text(text)`."""
+    positions = [i for i, char in enumerate(text) if not _REMOVED_CHARS.match(char)]
     return {
-        "text": original if _FLAIR_PROBLEM_CHARS.search(original) else entity_text,
-        "charStart": utf16_offset(text, start),
-        "charEnd": utf16_offset(text, end),
+        "text": entity_text,
+        "charStart": utf16_offset(text, positions[start]),
+        "charEnd": utf16_offset(text, positions[end - 1] + 1),
     }
 
 

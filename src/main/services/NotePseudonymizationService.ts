@@ -11,6 +11,7 @@ import type { ExclusiveJob, TaskQueueService } from './TaskQueueService'
 import type { ExecutorRuntime } from './task-executors'
 import { detectEntities } from '../ml/detectEntities'
 import { mergeIntoNote } from '../ml/note-pseudonymizer'
+import { INVISIBLE_CHARS } from '../ai/aiRedaction'
 import { removeFile } from '../utils/file-ops'
 import { flushRendererEdits, sendToRenderer } from '../utils/ipc-helpers'
 import { isToolBlockedMessage } from '../../shared/tool-blocked'
@@ -47,15 +48,42 @@ interface Run {
   gone: boolean
 }
 
+/** Unsichtbar: sie zerteilten einen Namen für NER, Regex und Sperrliste. */
+const REMOVED = new RegExp(`[${INVISIBLE_CHARS}\\uFE0F]`)
+
+interface DetectionLine {
+  text: string
+  /** Pro Zeichen (UTF-16) von `text` die Stelle in der Zeile. */
+  positions: number[]
+}
+
 /**
- * Zeichen ausserhalb der BMP zählt Python als eines, JavaScript als zwei:
- * ohne Ersatz lägen die gefundenen Stellen daneben. Ebenso bei den Zeichen, die
- * flair vor der Erkennung entfernt oder umsetzt (`Sentence._handle_problem_characters`).
+ * Die Zeile für die Erkennung: ohne unsichtbare Zeichen, Zeilentrenner als
+ * Leerschlag. Zeichen ausserhalb der BMP zählt Python als eines, JavaScript als
+ * zwei: ohne Ersatz lägen die gefundenen Stellen daneben.
  */
-function detectionText(line: string): string {
-  return line
-    .replace(/[\u{10000}-\u{10FFFF}]/gu, '  ')
-    .replace(/[\u0080-\u0099\u200B\u200C\u2028\u2029\uFEFF]|\uFE0F/g, ' ')
+function detectionLine(line: string): DetectionLine {
+  const positions: number[] = []
+  let text = ''
+  for (let i = 0; i < line.length; i++) {
+    if (REMOVED.test(line[i])) continue
+    positions.push(i)
+    text += line[i]
+  }
+  text = text.replace(/[\u{10000}-\u{10FFFF}]/gu, '  ').replace(/[\u2028\u2029]/g, ' ')
+  return { text, positions }
+}
+
+/** Stellen aus den Erkennungszeilen zurück auf die Zeilen der Notiz. */
+function toNoteOffsets(entities: MergedEntity[], lines: DetectionLine[]): MergedEntity[] {
+  return entities.map((entity) => {
+    const { positions } = lines[entity.segmentIndex]
+    return {
+      ...entity,
+      charStart: positions[entity.charStart],
+      charEnd: positions[entity.charEnd - 1] + 1
+    }
+  })
 }
 
 /** Funde aus dem gelesenen Stand auf Zeilen mit gleichem Klartext übertragen. */
@@ -211,8 +239,9 @@ export class NotePseudonymizationService {
       return
     }
     const lines = read.text.split('\n')
-    const segments: TranscriptSegment[] = lines.map((line) => ({
-      text: detectionText(line),
+    const detection = lines.map(detectionLine)
+    const segments: TranscriptSegment[] = detection.map(({ text }) => ({
+      text,
       start: 0,
       end: 0
     }))
@@ -244,7 +273,7 @@ export class NotePseudonymizationService {
     await this.flush()
     signal.throwIfAborted()
     // Ab hier kein await: nichts kommt zwischen Lesen und Speichern
-    this.apply(run, lines, entities)
+    this.apply(run, lines, toNoteOffsets(entities, detection))
   }
 
   private async withInputFile<T>(

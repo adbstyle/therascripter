@@ -125,16 +125,19 @@ describe('NotePseudonymizationService (#265)', () => {
     expect(notes.get('n')!.rev).toBe(2)
   })
 
-  it('Zeichen, die flair entfernt, verschieben keine Fundstelle', async () => {
-    const odd = '\u200b\u200c\ufe0f\ufeff\u2028\u2029\u0080\u0099'
-    add('n', `✔️✔️✔️✔️✔️ Anruf an Bea wegen Termin\n${odd} Anna`)
+  it('unsichtbare Zeichen zerteilen keinen Namen und verschieben keine Fundstelle', async () => {
+    const odd = '\u200b\u200c\ufe0f\ufeff'
+    add('n', `✔️✔️✔️✔️✔️ Anruf an Be\u200bat wegen Termin\n${odd}\u2028 An\u00adna`)
     await run('n')
 
-    expect(inputs[0].segments).toEqual([
-      '✔ ✔ ✔ ✔ ✔  Anruf an Bea wegen Termin',
-      `${' '.repeat(odd.length)} Anna`
+    expect(inputs[0].segments).toEqual(['✔✔✔✔✔ Anruf an Beat wegen Termin', '  Anna'])
+    const note = new NoteRepository(db).find('n')!
+    expect(note.pseudoText).toContain('an [PERSON 1] wegen')
+    expect(note.pseudoText).toContain(`${odd}\u2028 [PERSON 2]`)
+    expect(Object.values(notes.get('n')!.entityMap!).map((e) => e.original)).toEqual([
+      'Be\u200bat',
+      'An\u00adna'
     ])
-    expect(new NoteRepository(db).find('n')!.pseudoText).toContain(`${odd} [PERSON 1]`)
   })
 
   it('nur Platzhalter-Aktionen lassen «geprüft», geänderter Klartext nicht', async () => {

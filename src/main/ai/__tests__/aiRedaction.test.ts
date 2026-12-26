@@ -314,6 +314,17 @@ describe('Begriffe, in denen schon ein Platzhalter steht', () => {
   })
 })
 
+describe('lange Folgen von Trennern vor einem Platzhalter', () => {
+  it.each([' ', '_', '-', '\n'])('zählt als ein Zeichen: %j', (separator) => {
+    const redact = redactor({
+      snapshots: [{ '[PERSON 1]': 'Sonnenberg' }],
+      blocklist: blocked('Praxis Sonnenberg')
+    })
+    const run = separator.repeat(200)
+    expect(redact(`Praxis${run}[PERSON 1]`)).toBe(`[PERSON]${run}[PERSON 1]`)
+  })
+})
+
 describe('Platzhalter mit vielen Wortlauten', () => {
   const others = (prefix: string, count: number): Record<string, unknown>[] =>
     Array.from({ length: count }, (_, i) => ({ '[PERSON 1]': `${prefix}${i}` }))
