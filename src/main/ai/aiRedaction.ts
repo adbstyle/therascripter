@@ -251,6 +251,9 @@ function patterns(keys: string[]): RegExp[] {
   )
 }
 
+/** E-Mail- und Web-Adressen: dort stehen Namen klein geschrieben. */
+const ADDRESS = /[^\s<>()]*@[^\s<>()]+|(?:https?:\/\/|www\.)[^\s<>()]+/giu
+
 interface Hit {
   start: number
   end: number
@@ -264,6 +267,8 @@ export function createRedactor(source: RedactionSource): (text: string) => strin
 
   const replaceTerms = (text: string): string => {
     const haystack = normalizeWithMap(text)
+    const addresses = [...text.matchAll(ADDRESS)].map((m) => [m.index, m.index + m[0].length])
+    const inAddress = (at: number): boolean => addresses.some(([from, to]) => at >= from && at < to)
     const hits: Hit[] = []
     for (const regex of regexes) {
       for (const match of foldApostrophes(haystack.normalized).matchAll(regex)) {
@@ -272,10 +277,11 @@ export function createRedactor(source: RedactionSource): (text: string) => strin
         const term = terms.get(key)
         if (!term) continue
         const start = haystack.toOriginal[match.index]
-        // Namensteile und einzelne Buchstaben nur gross geschrieben
+        // Namensteile und einzelne Buchstaben nur gross geschrieben, ausser in Adressen
         if (
           (term.rank === NAME_PART || /^\p{L}$/u.test(key)) &&
-          !/^\p{Lu}/u.test(text.slice(start))
+          !/^\p{Lu}/u.test(text.slice(start)) &&
+          !(term.rank === NAME_PART && inAddress(start))
         ) {
           continue
         }

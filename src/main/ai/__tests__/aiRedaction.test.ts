@@ -75,6 +75,18 @@ describe('Quellen und Ränge', () => {
 })
 
 describe('Namen in anderer Form', () => {
+  it('klein geschrieben in E-Mail- und Web-Adressen', () => {
+    const redact = createRedactor({
+      document: {},
+      entityMap: { a: { original: 'Anna Müller', type: 'PERSON' } },
+      snapshots: [],
+      blocklist: []
+    })
+    expect(redact('anna.mueller@bluewin.ch')).toBe('[PERSON].[PERSON]@bluewin.ch')
+    expect(redact('www.mueller-praxis.ch')).toBe('www.[PERSON]-praxis.ch')
+    expect(redact('der müller, a@b.ch')).toBe('der müller, a@b.ch')
+  })
+
   it('nur im Genitiv erfasst: die Grundform gilt auch', () => {
     const redact = redactor({ document: doc(chip('Annas', 'PERSON', 1)) })
     expect(redact('Konflikt mit Anna, Annas Mutter')).toBe(
