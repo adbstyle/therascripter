@@ -5,6 +5,8 @@ import {
   normalizeWithMap,
   originalEnd
 } from '../../shared/utils/search-normalize'
+import { escapeRegExp } from '../../shared/utils/escapeRegExp'
+import { PLACEHOLDER_TYPES } from '../../shared/utils/speakerRoles'
 
 /**
  * Schwärzung für Antworten an KI-Anwendungen (#261 PC 1): Alles, was in einem
@@ -22,17 +24,7 @@ export interface RedactionSource {
   blocklist: Pick<BlocklistEntry, 'term' | 'placeholderType'>[]
 }
 
-/** Ein neuer Platzhaltertyp muss hier stehen, sonst meldet es der Compiler. */
-const TYPES: Record<PlaceholderType, true> = {
-  PERSON: true,
-  ORT: true,
-  DATUM: true,
-  KONTAKT: true,
-  ORGANISATION: true,
-  MEDIZINISCH: true,
-  SONSTIGES: true
-}
-const TYPE_PATTERN = Object.keys(TYPES).join('|')
+const TYPE_PATTERN = Object.keys(PLACEHOLDER_TYPES).join('|')
 
 /** Ränge: je kleiner, desto verlässlicher die Zuordnung zu einem Platzhalter. */
 const CHIP = 1
@@ -78,7 +70,24 @@ const NOT_A_NAME = new Set(
     'Die',
     'Das',
     'Den',
-    'Und'
+    'Und',
+    'Dr',
+    'St',
+    'Jr',
+    'Sr',
+    'Mr',
+    'Ms',
+    'De',
+    'Da',
+    'Di',
+    'Du',
+    'Le',
+    'La',
+    'El',
+    'Al',
+    'Zu',
+    'Am',
+    'Im'
   ].map(normalizeSearchText)
 )
 
@@ -93,6 +102,13 @@ function clean(text: string): string {
     .normalize('NFC')
 }
 
+/** Apostroph-Varianten zählen beim Vergleich als einer; die Länge bleibt gleich. */
+const APOSTROPHES = /[\u2018\u2019\u02BC\u2032\u00B4\u0060\uFF07]/g
+
+function foldApostrophes(text: string): string {
+  return text.replace(APOSTROPHES, "'")
+}
+
 /** Eingefügt aus einer anderen Sitzung: Sicht-Zeile (in Klartext mit Patientennamen). */
 const SCOPE_NOTE =
   /Sprechernamen aus der Sicht (?:von «Patientendossier[^»]*»|eines von \d+ Patientendossiers)\.\n?/g
@@ -101,20 +117,28 @@ const PASTED_SPEAKER = new RegExp(
   `\\[(?!(?:${TYPE_PATTERN}) \\d)[^[\\]\\n]{1,60} \\d{1,4}\\]:`,
   'g'
 )
-/** Bleibt unberührt; absichtlich eng, `[MÜLLER 1]` wird geprüft. */
-const PROTECTED = new RegExp(`(\\[(?:${TYPE_PATTERN})(?: \\d{1,4})?\\]|\\[Person [A-Z]{1,2}\\]:)`)
+/**
+ * Bleibt unberührt; absichtlich eng, `[MÜLLER 1]` wird geprüft. Sprecher-Labels
+ * auch ohne Klammer (Legende, Zusammenfassung), sonst träfe die Initiale «B.» das
+ * «B» in «Person B». Mit Punkt («Person B.») wird geprüft.
+ */
+const PROTECTED = new RegExp(
+  `(\\[(?:${TYPE_PATTERN})(?: \\d{1,4})?\\]|\\[Person [A-Z]{1,2}\\]:|` +
+    `(?<![\\p{L}\\p{N}])Person [A-Z]{1,2}(?![\\p{L}\\p{N}.]))`,
+  'u'
+)
 
 const SEPARATORS = '[\\s_\\-\\u2010-\\u2015]+'
 const SEPARATOR_RUN = new RegExp(SEPARATORS, 'g')
 
 function keyOf(term: string): string {
-  return normalizeSearchText(clean(term))
+  return normalizeSearchText(foldApostrophes(clean(term)))
     .replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')
     .replace(SEPARATOR_RUN, ' ')
 }
 
 function isType(value: unknown): value is PlaceholderType {
-  return typeof value === 'string' && Object.hasOwn(TYPES, value)
+  return typeof value === 'string' && Object.hasOwn(PLACEHOLDER_TYPES, value)
 }
 
 function typeOfToken(token: unknown): PlaceholderType {
@@ -181,12 +205,20 @@ function collectTerms(source: RedactionSource): Map<string, Term> {
   }
   for (const entry of source.blocklist) add(entry.term, BLOCKLIST, entry.placeholderType)
 
+  const addNamePart = (part: string): void => {
+    if (!NOT_A_NAME.has(normalizeSearchText(part))) add(part, NAME_PART, 'PERSON')
+  }
   for (const name of personNames) {
-    const words = name.split(/[^\p{L}\p{M}]+/u).filter(Boolean)
-    if (words.length < 2) continue
-    for (const word of words) {
-      if (word.length < 3 || !/^\p{Lu}/u.test(word)) continue
-      if (!NOT_A_NAME.has(normalizeSearchText(word))) add(word, NAME_PART, 'PERSON')
+    const words = foldApostrophes(name)
+      .split(/[^\p{L}\p{M}]+/u)
+      .filter(Boolean)
+    const parts =
+      words.length < 2 ? [] : words.filter((word) => word.length >= 2 && /^\p{Lu}/u.test(word))
+    parts.forEach(addNamePart)
+    // Steht ein Name nur im Genitiv da («Annas»), gilt auch die Grundform
+    for (const candidate of [name.replace(/[^\p{L}\p{M}]+$/u, ''), ...parts]) {
+      const stem = /^(.{3,})s$/su.exec(candidate)?.[1]
+      if (stem) addNamePart(stem)
     }
   }
   return terms
@@ -194,10 +226,7 @@ function collectTerms(source: RedactionSource): Map<string, Term> {
 
 /** Ein Schlüssel als Alternative samt Ende: Wortgrenze, Genitiv, keine weitere Ziffer. */
 function alternative(key: string): string {
-  const body = key
-    .split(' ')
-    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join(SEPARATORS)
+  const body = key.split(' ').map(escapeRegExp).join(SEPARATORS)
   if (/\p{N}$/u.test(key)) return `${body}(?!\\p{N})`
   if (key.length < 3) return `${body}(?![\\p{L}\\p{M}])`
   return `${body}(?=(?:e?s)?(?![\\p{L}\\p{M}]))`
@@ -232,7 +261,7 @@ export function createRedactor(source: RedactionSource): (text: string) => strin
     const haystack = normalizeWithMap(text)
     const hits: Hit[] = []
     for (const regex of regexes) {
-      for (const match of haystack.normalized.matchAll(regex)) {
+      for (const match of foldApostrophes(haystack.normalized).matchAll(regex)) {
         const found = match[1]
         const key = found.replace(SEPARATOR_RUN, ' ')
         const term = terms.get(key)

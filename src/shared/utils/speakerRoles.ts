@@ -26,7 +26,7 @@ export const MAX_ROLE_LENGTH = 40
 export type RoleProblem = 'empty' | 'too-long' | 'invalid-chars' | 'reserved'
 
 /** Ein neuer Platzhaltertyp muss hier stehen, sonst meldet es der Compiler. */
-const PLACEHOLDER_TYPES: Record<PlaceholderType, true> = {
+export const PLACEHOLDER_TYPES: Record<PlaceholderType, true> = {
   PERSON: true,
   ORT: true,
   DATUM: true,

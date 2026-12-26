@@ -26,16 +26,21 @@ interface EntryHead {
   dayIsImport: boolean
 }
 
+interface EntryTexts {
+  readable: true
+  title: string
+  summary: string | null
+}
+
+export type AiListItem = EntryHead & ({ readable: false } | EntryTexts)
+
 export type AiEntryView = EntryHead &
   (
     | { readable: false }
-    | {
-        readable: true
-        title: string
-        summary: string | null
+    | (EntryTexts & {
         transcript: string
         dossiers: { publicId: string; speakers: { label: string; role: string | null }[] }[]
-      }
+      })
   )
 
 export type AiReadableEntry = Extract<AiEntryView, { readable: true }>
@@ -43,7 +48,7 @@ export type AiReadableEntry = Extract<AiEntryView, { readable: true }>
 export interface AiEntryPage {
   total: number
   pages: number
-  items: AiEntryView[]
+  items: AiListItem[]
 }
 
 /** NULL → leer; kaputt oder kein Objekt → wirft (der Eintrag wird verweigert). */
@@ -113,7 +118,7 @@ export class AiReadService {
       pages: Math.ceil(ids.length / ENTRIES_PER_PAGE),
       items: ids.slice(start, start + ENTRIES_PER_PAGE).flatMap((id) => {
         const row = this.repository.entry(connectionId, id)
-        return row ? [this.view(connectionId, row, blocklist)] : []
+        return row ? [this.listItem(row, blocklist)] : []
       })
     }
   }
@@ -123,27 +128,17 @@ export class AiReadService {
     return row ? this.view(connectionId, row, this.blocklist.findAll()) : null
   }
 
+  /** Nur Titel und Zusammenfassung: die Liste braucht weder Transkript noch Sprecher. */
+  private listItem(row: AiEntryRow, blocklist: BlocklistEntry[]): AiListItem {
+    return this.guarded(row, (head) => {
+      const { title, summary } = this.texts(row, blocklist)
+      return { ...head, readable: true as const, title, summary }
+    })
+  }
+
   private view(connectionId: string, row: AiEntryRow, blocklist: BlocklistEntry[]): AiEntryView {
-    const head: EntryHead = {
-      id: row.id,
-      type: row.type,
-      day: row.sortDay,
-      dayIsImport: row.dayIsImport
-    }
-    try {
-      const document = readDocument(row.anonymizedPath)
-      const redact = createRedactor({
-        document,
-        entityMap: parseObject(row.entityMapJson),
-        snapshots: [parseObject(row.titleSnapshotJson), parseObject(row.summarySnapshotJson)],
-        blocklist
-      })
-      // #261 PC 2 — der Dateiname eines PDFs geht nie hinaus
-      const neutral = entryDateLabel(row.type, row.sortDay)
-      const title =
-        row.type === 'pdf' && !row.titleReplaced
-          ? neutral
-          : redact(row.title).replace(/\s+/g, ' ').trim() || neutral
+    return this.guarded(row, (head) => {
+      const { document, redact, title, summary } = this.texts(row, blocklist)
       const transcript = redact(
         tiptapToText(document, {
           includeSpeakers: true,
@@ -167,18 +162,44 @@ export class AiReadService {
           }))
         }
       })
-      return {
-        ...head,
-        readable: true,
-        title,
-        summary: (row.summary && redact(row.summary)) || null,
-        transcript,
-        dossiers
-      }
+      return { ...head, readable: true as const, title, summary, transcript, dossiers }
+    })
+  }
+
+  private guarded<T>(
+    row: AiEntryRow,
+    build: (head: EntryHead) => T
+  ): T | (EntryHead & { readable: false }) {
+    const head: EntryHead = {
+      id: row.id,
+      type: row.type,
+      day: row.sortDay,
+      dayIsImport: row.dayIsImport
+    }
+    try {
+      return build(head)
     } catch (error) {
       // Nie error.message: JSON.parse zitiert Inhalt, fs nennt den Pfad
       console.error(`[AI] Eintrag nicht lesbar: ${describeError(error)}`)
       return { ...head, readable: false }
     }
+  }
+
+  /** Dokument und Schwärzung eines Eintrags samt geschwärztem Titel und Zusammenfassung. */
+  private texts(row: AiEntryRow, blocklist: BlocklistEntry[]) {
+    const document = readDocument(row.anonymizedPath)
+    const redact = createRedactor({
+      document,
+      entityMap: parseObject(row.entityMapJson),
+      snapshots: [parseObject(row.titleSnapshotJson), parseObject(row.summarySnapshotJson)],
+      blocklist
+    })
+    // #261 PC 2 — der Dateiname eines PDFs geht nie hinaus
+    const neutral = entryDateLabel(row.type, row.sortDay)
+    const title =
+      row.type === 'pdf' && !row.titleReplaced
+        ? neutral
+        : redact(row.title).replace(/\s+/g, ' ').trim() || neutral
+    return { document, redact, title, summary: (row.summary && redact(row.summary)) || null }
   }
 }

@@ -74,6 +74,39 @@ describe('Quellen und Ränge', () => {
   })
 })
 
+describe('Namen in anderer Form', () => {
+  it('nur im Genitiv erfasst: die Grundform gilt auch', () => {
+    const redact = redactor({ document: doc(chip('Annas', 'PERSON', 1)) })
+    expect(redact('Konflikt mit Anna, Annas Mutter')).toBe(
+      'Konflikt mit [PERSON], [PERSON 1] Mutter'
+    )
+    const full = redactor({ document: doc(chip('Hans Müllers', 'PERSON', 1)) })
+    expect(full('Müller und Hans Müller')).toBe('[PERSON] und [PERSON]')
+  })
+
+  it('Namensteile mit zwei Buchstaben, Titel und Partikel nicht', () => {
+    const redact = redactor({ document: doc(chip('Dr De Mai Vu', 'PERSON', 1)) })
+    expect(redact('Erstgespräch Vu, Dr De und vu')).toBe('Erstgespräch [PERSON], Dr De und vu')
+  })
+
+  it.each(["'", '\u2019', '\u2018', '\u02bc'])('Apostroph %j in beide Richtungen', (mark) => {
+    const typed = redactor({ blocklist: blocked("D'Angelo") })
+    expect(typed(`mit D${mark}Angelo.`)).toBe('mit [PERSON].')
+    const found = redactor({ document: doc(chip(`D${mark}Angelo`, 'PERSON', 1)) })
+    expect(found("D'Angelo")).toBe('[PERSON 1]')
+  })
+
+  it('Sprecher-Labels bleiben, «Person B.» wird geprüft', () => {
+    const redact = redactor({
+      document: doc(chip('B.', 'PERSON', 1)),
+      blocklist: blocked('Person')
+    })
+    expect(redact('[Person B]: Person B berichtet')).toBe('[Person B]: Person B berichtet')
+    expect(redact('Frau B. kommt')).toBe('Frau [PERSON 1]. kommt')
+    expect(redact('Person B.')).toBe('[PERSON] [PERSON 1].')
+  })
+})
+
 describe('Treffer', () => {
   const anna = redactor({ blocklist: blocked('Anna Müller', 'Anna') })
 

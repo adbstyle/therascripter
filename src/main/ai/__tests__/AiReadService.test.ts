@@ -131,6 +131,7 @@ describe('AiReadService', () => {
 
     const list = service.entries(connectionId, dossiers.own.publicId, 1)!
     expect(list.items.map((item) => item.id)).toEqual([readable])
+    expect(list.items[0]).not.toHaveProperty('transcript')
     for (const id of [...hidden, deleting]) expect(service.entry(connectionId, id)).toBeNull()
     expect(service.entry('andere', readable)).toBeNull()
     expect(service.entries('andere', dossiers.own.publicId, 1)).toBeNull()
@@ -191,6 +192,19 @@ describe('AiReadService', () => {
     })
     new BlocklistRepository(db).create('Brändli', 'PERSON')
     expect(read(id).summary).toBe('[PERSON 1] und [PERSON]')
+  })
+
+  it('PC 6: eine Initiale «B.» ändert die Sprecher-Legende nicht', () => {
+    const chip = { ...ANNA, attrs: { ...ANNA.attrs, original: 'B.' } }
+    const id = addEntry({
+      summary: 'Person B berichtet.',
+      content: [paragraph(speaker('B'), text(' Frau '), chip)]
+    })
+    expect(read(id)).toMatchObject({
+      summary: 'Person B berichtet.',
+      transcript: '[Person B]: Frau [PERSON 1]',
+      dossiers: [{ speakers: [{ label: 'Person B', role: null }] }]
+    })
   })
 
   it('PC 2: der Dateiname eines PDFs geht erst nach dem Umbenennen hinaus', () => {

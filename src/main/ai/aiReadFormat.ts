@@ -1,6 +1,6 @@
 import { formatSwissDate } from '../../shared/utils/calendar-date'
 import { entryDateLabel } from '../../shared/utils/sessionMarkdown'
-import type { AiEntryPage, AiEntryView, AiReadableEntry } from './AiReadService'
+import type { AiEntryPage, AiListItem, AiReadableEntry } from './AiReadService'
 
 /** Antworttexte der lesenden Werkzeuge (#261). Rein; alles ist bereits geschwärzt. */
 
@@ -51,7 +51,7 @@ export function formatMasterData(
   ].join('\n\n')
 }
 
-function listEntry(view: AiEntryView): string {
+function listEntry(view: AiListItem): string {
   const label = `${entryDateLabel(view.type, view.day)}${view.dayIsImport ? IMPORT_DAY : ''}`
   const id = `Eintrags-ID: ${view.id}`
   if (!view.readable) return [label, id, UNREADABLE].join('\n')
