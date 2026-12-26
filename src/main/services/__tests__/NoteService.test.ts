@@ -83,8 +83,8 @@ describe('NoteService (#265)', () => {
     expect(service.save({ id, text: long, baseRev: 1 })).toEqual({ ok: false, reason: 'too-long' })
     new NoteRepository(db).updateContent(id, { text: long }, 'user')
     expect(service.save({ id, text: long.slice(1), baseRev: 2 })).toEqual({ ok: true, rev: 3 })
-    // Die kopierte Datei dieser Notiz gilt nicht mehr
-    expect(events.outdated).toContainEqual([id])
+    // Speichern durch den User nimmt die kopierte Datei nicht weg
+    expect(events.outdated).toEqual([])
   })
 
   it('verwirft nur nie beschriebene Notizen, auch beim Start', () => {

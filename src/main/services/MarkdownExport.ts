@@ -38,7 +38,8 @@ let queue: Promise<unknown> = Promise.resolve()
  * Patientendossier, Notiz), wie Finder ⌘C eine Datei kopiert. Der Export-Ordner hält
  * nur die letzte Datei: er wird vor jedem Export geleert, beim Start und wenn
  * eine Sitzung, ein Patientendossier oder eine Notiz aus der Datei gelöscht
- * oder etwas darin (Rolle, Zuordnung, Text einer Notiz) entfernt oder ersetzt wird. Er liegt unter
+ * oder etwas darin (Rolle, Zuordnung, Text einer Notiz durch Pseudonymisierung oder
+ * KI-Anwendung) entfernt oder ersetzt wird. Er liegt unter
  * ~/.therascript (von Spotlight ausgeschlossen, mit der App deinstalliert). In
  * die Zwischenablage kommt nur die Datei-URL (`public.file-url`) — Chromium
  * (Claude) und Finder lesen sie, eine Textfassung gibt es bewusst nicht

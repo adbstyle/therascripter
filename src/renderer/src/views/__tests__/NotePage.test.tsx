@@ -10,6 +10,7 @@ import { makeDossierRef } from '../../test/dossierFixtures'
 import { makeNote } from '../../test/noteFixtures'
 import { resetNoteDrafts } from '../../stores/noteDrafts'
 import type { Note } from '../../../../shared/types/Note'
+import { PageScrollContext } from '../../navigation/useScrollRestoration'
 
 const onBack = vi.fn()
 
@@ -125,6 +126,29 @@ describe('NotePage (#265)', () => {
       await waitFor(() => expect(field).toHaveFocus())
     }
   )
+
+  it('merkt die Position im Text je Verlaufseintrag und stellt sie wieder her', async () => {
+    window.api = createMockApi({ notes: { get: vi.fn().mockResolvedValue(makeNote()) } })
+    const positions = new Map([[7, 320]])
+    renderWithProviders(
+      <PageScrollContext.Provider
+        value={{ entryId: 7, anchorId: undefined, element: null, positions }}
+      >
+        <NotePage noteId="n1" onBack={onBack} onOpenDossier={vi.fn()} />
+      </PageScrollContext.Provider>,
+      { route: { kind: 'note', noteId: 'n1' } }
+    )
+    const area = await screen.findByTestId('note-scroll')
+    expect(area.scrollTop).toBe(320)
+    fireEvent.scroll(area, { target: { scrollTop: 150 } })
+    expect(positions.get(7)).toBe(150)
+  })
+
+  it('nennt «Erneut pseudonymisieren» auch mit gekürztem sichtbarem Text', async () => {
+    renderNote(chipNote())
+    const button = await screen.findByRole('button', { name: 'Erneut pseudonymisieren' })
+    expect(button).toHaveAttribute('title', 'Erneut pseudonymisieren')
+  })
 
   it('kopiert den Text (AK 7)', async () => {
     const { user } = renderNote(makeNote())

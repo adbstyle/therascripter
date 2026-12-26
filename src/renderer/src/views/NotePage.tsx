@@ -4,6 +4,7 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useNoteEditor } from '../hooks/useNoteEditor'
 import { useToast } from '../hooks/useToast'
 import { useViewMode } from '../viewMode/useViewMode'
+import { useOwnScrollRestoration } from '../navigation/useScrollRestoration'
 import { isModalDialogOpen } from '../navigation/navigation'
 import { FULL_TIMESTAMP_FORMAT } from '../utils/sessionDates'
 import { noteHeadingAndExcerpt } from '../../../shared/utils/noteText'
@@ -65,6 +66,7 @@ export default function NotePage({
   const [selectionOpen, setSelectionOpen] = useState(false)
   const fieldRef = useRef<NoteEditorHandle>(null)
   const startRef = useRef<HTMLButtonElement>(null)
+  const textScroll = useOwnScrollRestoration()
   const wasBusy = useRef(false)
   const pseudonymization = useNotePseudonymization(noteId)
 
@@ -129,6 +131,7 @@ export default function NotePage({
   const { dossiers, createdAt, unchecked } = note.data
   const plain = viewMode === 'plain'
   const hasChips = noteDocChips(state.document).length > 0
+  const startLabel = hasChips ? 'Erneut pseudonymisieren' : 'Pseudonymisieren'
   const shownText = plain ? state.text : noteDocText(state.document, 'token')
   // «Pseudonymisiert» nur, wenn der Text seit dem letzten Lauf unverändert ist
   // Ungespeichertes ist noch nicht als geändert vermerkt
@@ -164,7 +167,7 @@ export default function NotePage({
   async function copyFile(): Promise<void> {
     const mode = getViewMode()
     try {
-      // Erst speichern: eine spätere Änderung nähme die Datei wieder weg
+      // Erst speichern: die Datei soll den Stand der Seite enthalten
       await editor.flush()
       const latest = editor.getState()
       // Frisch gelesen: das Speichern kann die Notiz eben erst als geändert vermerkt haben
@@ -231,10 +234,20 @@ export default function NotePage({
               disabled={state.text.trim() === ''}
               // Während des Laufs nicht `disabled`: der Fokus bliebe nicht
               aria-disabled={busy || undefined}
+              aria-label={startLabel}
+              title={startLabel}
               className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
             >
               <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              {hasChips ? 'Erneut pseudonymisieren' : 'Pseudonymisieren'}
+              {/* Schmaler Kopf: ohne «Erneut», sonst passen die Knöpfe nicht in die Zeile */}
+              {hasChips ? (
+                <>
+                  <span className="@max-[36rem]:hidden">{startLabel}</span>
+                  <span className="hidden @max-[36rem]:inline">Pseudonymisieren</span>
+                </>
+              ) : (
+                startLabel
+              )}
             </button>
             <CopyButtons
               viewMode={viewMode}
@@ -293,7 +306,7 @@ export default function NotePage({
       </ItemHeader>
 
       <div ref={rowRef} className="relative flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        <div {...textScroll} data-testid="note-scroll" className="min-w-0 flex-1 overflow-y-auto">
           {state.conflict && (
             <div
               role="alert"

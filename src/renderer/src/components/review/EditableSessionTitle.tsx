@@ -100,7 +100,7 @@ export function EditableSessionTitle({
     return (
       <h2
         key="read-only"
-        className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border border-transparent px-2 py-[7px] leading-5 ${className ?? ''}`}
+        className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border-x border-y-8 border-transparent px-2 leading-5 ${className ?? ''}`}
         title={empty ? undefined : readOnlyText}
       >
         {empty ? <span className="text-text-tertiary">{fallback}</span> : readOnlyText}
@@ -115,14 +115,15 @@ export function EditableSessionTitle({
       // Standard inline-edit-title pattern (Linear/Notion/Figma):
       // - Filled (default): looks like a plain bold heading. Wraps to at most
       //   two lines (line-clamp-2, ellipsis after that) so a narrow editor
-      //   column does not cut the title after a few words; the transparent
-      //   border reserves space so focus does not shift the layout.
+      //   column does not cut the title after a few words.
+      // - The vertical space is a transparent border, not padding: the clamp
+      //   clips at the padding box, so a third line would show in padding.
       // - Focused: the clamp is lifted so the user edits the whole title; the
-      //   border becomes primary (the only other visual change).
+      //   frame (an outline, the border is 8px high) becomes primary.
       // The contentEditable element shows a text caret on hover by
       // default — that is the discoverability hint, no extra hover chrome
       // needed.
-      className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border border-transparent px-2 py-[7px] leading-5 outline-none transition-colors focus:line-clamp-none focus:border-primary ${className ?? ''}`}
+      className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border-x border-y-8 border-transparent px-2 leading-5 outline-none transition-colors focus:line-clamp-none focus:outline-1 focus:-outline-offset-1 focus:outline-primary focus:outline-solid ${className ?? ''}`}
       contentEditable
       suppressContentEditableWarning
       onBlur={onBlur}

@@ -32,12 +32,12 @@ Story #265 (Epic #238). A note is plain text written by the user or by a connect
 **Page header** (`components/review/ItemHeader.tsx`, see [review-editor.md](review-editor.md#editor-header)):
 
 - Title: the first line, same rule and view handling as the card (`noteHeadingAndExcerpt`; «Leere Notiz»). It follows the text and is not edited separately.
-- Buttons: «Pseudonymisieren» / «Erneut pseudonymisieren», copy, copy as file, «Notiz löschen», «Übersicht ein-/ausblenden».
+- Buttons: «Pseudonymisieren» / «Erneut pseudonymisieren» (header narrower than 36rem: visible text «Pseudonymisieren», name and tooltip unchanged), copy, copy as file, «Notiz löschen», «Übersicht ein-/ausblenden».
 - Copy labels: «Klartext …» in the Klartext view; «Pseudonymisiert …» only if the note has placeholders, is not `unchecked` and is saved; otherwise «Text kopieren» / «Text als Datei kopieren».
 - Row 2: creation date and time, dossiers. Row 3: AI hint, progress with «Abbrechen», result, «Seit der letzten Pseudonymisierung geändert.», save status on the right.
 - The list «Pseudonymisierungen» is in the right panel; its open state is the one of the session editor (`reviewPanelOpen`, `hooks/useSidePanel.ts`).
 
-**Copy as file** (`note:exportMarkdownFile`, `buildNoteMarkdown`): «Notiz TT.MM.JJJJ HH.MM.md» with date, the dossiers' master data (same rule as for sessions) and the text in the chosen view. «Ansicht: pseudonymisiert» is written only where the label says «Pseudonymisiert». Same folder and lifetime as the session file ([review-editor.md](review-editor.md#markdown-file-export)); it is also removed when the note is deleted (with its dossier too), its text or placeholders change, or a dossier is unassigned from it.
+**Copy as file** (`note:exportMarkdownFile`, `buildNoteMarkdown`): «Notiz TT.MM.JJJJ HH.MM.md» with date, the dossiers' master data (same rule as for sessions) and the text in the chosen view. «Ansicht: pseudonymisiert» is written only where the label says «Pseudonymisiert». Same folder and lifetime as the session file ([review-editor.md](review-editor.md#markdown-file-export)); it is also removed when the note is deleted (with its dossier too), a pseudonymization run or an AI application changes it, or a dossier is unassigned from it. Saving the user's own edits keeps the file, as for sessions.
 
 A note that was never written disappears when the page is left (`note:discardIfEmpty`); leftovers are removed at startup.
 

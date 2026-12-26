@@ -92,7 +92,7 @@ export class NoteService {
     }
     this.notes.updateContent(id, content, 'user')
     checkpointAfterDelete(this.db, 'NoteService')
-    notifyExportOutdated('noteIds', [id])
+    // Die kopierte Datei bleibt, wie bei Sitzungen beim Speichern im Editor
     notifyNotesChanged()
     return { ok: true, rev: row.rev + 1 }
   }
