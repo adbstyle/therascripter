@@ -24,9 +24,10 @@ const AHV_NUMMER: PatternDef = {
   regexType: 'AHV'
 }
 
-// Email
+// Email, umlauts included: «anna.müller@…» must not be replaced from «ller» on
 const EMAIL: PatternDef = {
-  pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+  pattern:
+    /(?<![\p{L}\p{M}\p{N}._%+-])[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.\p{L}{2,}(?![\p{L}\p{M}\p{N}_])/gu,
   regexType: 'EMAIL'
 }
 
@@ -131,7 +132,8 @@ export function runRegexEngine(segments: TranscriptSegment[]): RegexEntity[] {
   // Sort by segment index, then position
   results.sort((a, b) => {
     if (a.segmentIndex !== b.segmentIndex) return a.segmentIndex - b.segmentIndex
-    return a.charStart - b.charStart
+    // Same start: the longer match, e.g. an address that begins with a phone number
+    return a.charStart - b.charStart || b.charEnd - a.charEnd
   })
 
   // Remove overlapping matches (keep the longer/earlier one)

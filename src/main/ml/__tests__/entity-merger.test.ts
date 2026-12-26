@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mergeEntities, normalizeUmlaut, isWholeWord } from '../entity-merger'
+import { runRegexEngine } from '../regex-patterns'
 import type { TranscriptSegment } from '../../../shared/types'
 import type { NerEntity, RegexEntity, BlocklistEntry } from '../../../shared/types/NerTypes'
 
@@ -213,5 +214,62 @@ describe('mergeEntities mit Funden mitten im Wort', () => {
     expect(mergeEntities([hit], [], [], segments, 'expand')).toEqual([
       expect.objectContaining({ text: 'MeierHuber', charStart: 5, charEnd: 15 })
     ])
+  })
+})
+
+describe('mergeEntities und E-Mail-Adressen', () => {
+  const term: BlocklistEntry = {
+    id: '1',
+    term: 'Müller',
+    placeholderType: 'PERSON',
+    createdAt: ''
+  }
+  const merge = (text: string, ner: NerEntity[] = []): string[] => {
+    const segments = [seg(text)]
+    return mergeEntities(ner, runRegexEngine(segments), [term], segments).map(
+      (e) => `${e.type}:${e.text}`
+    )
+  }
+
+  it.each([
+    'anna.mueller@praxis.ch',
+    'anna.müller@praxis.ch',
+    'anna-mueller@praxis.ch',
+    'anna_mueller@praxis.ch',
+    'mueller_anna@praxis-mueller.ch',
+    '0791234567.mueller@praxis.ch',
+    '0791234567@mueller.ch'
+  ])('ersetzt %s ganz', (address) => {
+    expect(merge(`Mail an ${address} senden`)).toEqual([`KONTAKT:${address}`])
+  })
+
+  it('ersetzt auch einen NER-Fund in der Adresse mit der ganzen Adresse', () => {
+    const text = 'anna.mueller@praxis.ch'
+    const hit: NerEntity = {
+      text: 'praxis',
+      type: 'LOC',
+      segmentIndex: 0,
+      charStart: 13,
+      charEnd: 19,
+      confidence: 0.9
+    }
+    expect(merge(text, [hit])).toEqual([`KONTAKT:${text}`])
+  })
+
+  it('fasst einen überstehenden Fund mit der Adresse zusammen', () => {
+    const hit: NerEntity = {
+      text: 'Frau anna',
+      type: 'PER',
+      segmentIndex: 0,
+      charStart: 0,
+      charEnd: 9,
+      confidence: 0.9
+    }
+    expect(merge('Frau anna @ anna@x.ch', [])).toEqual(['KONTAKT:anna@x.ch'])
+    expect(merge('Frau anna@x.ch', [hit])).toEqual(['KONTAKT:Frau anna@x.ch'])
+  })
+
+  it.each(['Müller-Huber', 'Müller_Akte'])('findet den Begriff weiter in %s', (word) => {
+    expect(merge(`Siehe ${word} hier`)).toEqual(['PERSON:Müller'])
   })
 })

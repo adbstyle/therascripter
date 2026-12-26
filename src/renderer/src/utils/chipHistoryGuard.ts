@@ -1,12 +1,14 @@
 import { EditorState } from '@tiptap/pm/state'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/core'
+import { keepCopyAsText } from '../extensions/chipClipboard'
 
 /**
  * Eine von aussen übernommene Fassung steht nicht im Rückgängig-Verlauf und
  * kennt die dort liegenden Platzhalter nicht: sie kann die Nummer eines im
  * Editor gelöschten an eine andere Angabe vergeben (#265). Cmd+Z brächte dann
  * zwei unter einer Nummer zurück; in diesem Fall wird der Verlauf verworfen.
+ * Vorher Ausgeschnittenes bleibt einfügbar, dann als Klartext.
  */
 
 function chipsById(doc: PMNode): Map<string, Set<string>> {
@@ -43,6 +45,7 @@ export function createChipHistoryGuard(): {
       })
       if (reused) {
         const { doc, selection, plugins } = editor.state
+        keepCopyAsText(editor.state)
         editor.view.updateState(EditorState.create({ doc, selection, plugins }))
         seen.clear()
       }

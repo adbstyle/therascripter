@@ -26,10 +26,13 @@ interface SetupOpts {
   selected?: boolean
   occurrenceCount?: number
   withActions?: boolean
+  /** Editor-Auswahl; der Chip steht an Position 1. */
+  selection?: { from: number; to: number }
 }
 
 function setup(opts: SetupOpts = {}) {
   const node = {
+    nodeSize: 1,
     attrs: {
       entityId: 'person-1',
       type: opts.type ?? 'PERSON',
@@ -38,9 +41,14 @@ function setup(opts: SetupOpts = {}) {
       original: 'Anna'
     }
   }
-  const props = { node, selected: opts.selected ?? false } as unknown as Parameters<
-    typeof PlaceholderChipView
-  >[0]
+  const { from, to } = opts.selection ?? { from: 0, to: 0 }
+  const view = { focus: vi.fn(), someProp: vi.fn() }
+  const props = {
+    node,
+    selected: opts.selected ?? false,
+    getPos: () => 1,
+    editor: { state: { selection: { from, to, empty: from === to } }, view }
+  } as unknown as Parameters<typeof PlaceholderChipView>[0]
 
   const actions: ChipActions = {
     onUndo: vi.fn(),
@@ -59,7 +67,7 @@ function setup(opts: SetupOpts = {}) {
     )
   )
 
-  return { ...utils, actions }
+  return { ...utils, actions, view }
 }
 
 beforeEach(() => {
@@ -182,5 +190,25 @@ describe('PlaceholderChipView — tooltip not selectable (#203 AK 9)', () => {
     setup()
     fireEvent.focus(screen.getByRole('button', { name: /Person 1/ }))
     expect(await screen.findByRole('tooltip')).toHaveClass('select-none')
+  })
+})
+
+describe('PlaceholderChipView, Entf und Rücktaste', () => {
+  it.each([
+    ['ohne Auswahl', { from: 3, to: 3 }],
+    ['auf der Auswahl dieses Chips', { from: 1, to: 2 }]
+  ])('nimmt den Platzhalter %s zurück', (_name, selection) => {
+    const { actions, view } = setup({ selection })
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'Backspace' })
+    expect(actions.onUndo).toHaveBeenCalledWith('person-1')
+    expect(view.someProp).not.toHaveBeenCalled()
+  })
+
+  it('überlässt die Taste bei einem ausgewählten Bereich dem Editor', () => {
+    const { actions, view } = setup({ selection: { from: 1, to: 9 } })
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'Delete' })
+    expect(actions.onUndo).not.toHaveBeenCalled()
+    expect(view.focus).toHaveBeenCalled()
+    expect(view.someProp).toHaveBeenCalledWith('handleKeyDown', expect.any(Function))
   })
 })
