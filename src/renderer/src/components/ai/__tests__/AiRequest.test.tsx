@@ -77,7 +77,7 @@ describe('Anfrage einer KI-Anwendung', () => {
     expect(
       screen.getByText('Für Claude Desktop besteht noch keine Verbindung.')
     ).toBeInTheDocument()
-    expect(heading).toHaveFocus()
+    await waitFor(() => expect(heading).toHaveFocus()) // Fokus folgt in einem Effekt nach dem Rendern
     expect(nameField()).toHaveValue('Claude Desktop')
     await ready()
     for (const checkbox of screen.getAllByRole('checkbox')) expect(checkbox).not.toBeChecked()
