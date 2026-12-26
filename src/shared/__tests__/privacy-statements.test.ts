@@ -31,13 +31,18 @@ function section(path: string, start: string, end: string): string {
   return normalize(text.slice(from, to))
 }
 
+const readmeSection = (): string => section('README.md', `### ${AI_DISCLOSURE_HEADING}`, '\n## ')
+
+const faqSection = (): string =>
+  section('website/index.html', '<details id="faq-ki">', '</details>')
+
 const SURFACES: [string, () => string][] = [
   [
     'Über-Seite und Ersteinrichtung',
     () => AI_DISCLOSURE.map(({ heading, text }) => `${heading} ${text}`).join(' ')
   ],
-  ['README', () => section('README.md', '### KI-Anwendungen und Schutz Ihrer Daten', '\n## ')],
-  ['Startseite', () => section('website/index.html', '<details id="faq-ki">', '</details>')],
+  ['README', readmeSection],
+  ['Startseite', faqSection],
   [
     'Datenschutzerklärung',
     () =>
@@ -80,8 +85,18 @@ describe.each(SURFACES)('Datenschutzaussagen: %s', (_name, surface) => {
   })
 })
 
-it('die App-Aussagen haben eine Überschrift', () => {
-  expect(AI_DISCLOSURE_HEADING).toBeTruthy()
+describe('README und Startseite übernehmen die App-Aussagen wörtlich', () => {
+  const entries = AI_DISCLOSURE.map(({ heading, text }) => `${heading}: ${text}`)
+
+  it('README', () => {
+    const expected = [`### ${AI_DISCLOSURE_HEADING}`, ...entries.map((entry) => `- ${entry}`)]
+    expect(readmeSection().trim()).toBe(expected.join(' ').replace(/TheraScript/g, 'Therascript'))
+  })
+
+  it('Startseite', () => {
+    const question = 'Was erhält eine KI-Anwendung, die ich verbinde?'
+    expect(faqSection().trim()).toBe([question, ...entries].join(' '))
+  })
 })
 
 const markdownIn = (dir: string): string[] =>
@@ -111,6 +126,8 @@ const FORBIDDEN: RegExp[] = [
   /ausschlie(ss|\u00DF)lich lokal/i,
   /bleiben lokal auf (diesem|Ihrem) Mac(?! gespeichert)/,
   /Inhalte (der Suche )?sendet sie nie weg/,
+  /Suchindex (verlassen Ihren Mac nicht|bleiben auf dem Mac)/,
+  /Suchanfragen verlassen ihn nicht/,
   /no data leaves the machine/i,
   /all data stays on-device/i,
   /nothing leaves the mac/i

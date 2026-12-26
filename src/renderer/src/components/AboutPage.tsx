@@ -47,7 +47,7 @@ export default function AboutPage(): React.JSX.Element {
             Transkription, Pseudonymisierung, Zusammenfassung und Suche laufen auf Ihrem Mac.
             Aufnahmen, Transkripte, PDFs und Zusammenfassungen übermittelt TheraScript nie von sich
             aus. Eine KI-Anwendung, die Sie selbst verbinden, kann freigegebene Inhalte an ihren
-            Anbieter senden (siehe «KI-Anwendungen und Schutz Ihrer Daten»).
+            Anbieter senden (siehe «{AI_DISCLOSURE_HEADING}»).
           </p>
           <p>
             Mit dem Internet verbindet sich TheraScript nur, um Sprachmodelle herunterzuladen (bei
@@ -198,10 +198,10 @@ export default function AboutPage(): React.JSX.Element {
             Löschen Sie eine Sitzung, entfernt TheraScript auch ihre Einträge im Suchindex.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
-            Die Suche (⌘K) läuft nur auf Ihrem Mac; Suchanfragen verlassen ihn nicht. Ausschnitte in
-            den Treffern stehen immer im Klartext, auch in der pseudonymisierten Ansicht. Die fünf
-            letzten Suchanfragen bleiben lokal gespeichert, bis Sie sie mit «Verlauf löschen»
-            entfernen.
+            Die Suche (⌘K) läuft auf Ihrem Mac; Suchanfragen in der App übermittelt TheraScript nie.
+            Ausschnitte in den Treffern stehen immer im Klartext, auch in der pseudonymisierten
+            Ansicht. Die fünf letzten Suchanfragen bleiben lokal gespeichert, bis Sie sie mit
+            «Verlauf löschen» entfernen.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Patientendossiers mit Stammdaten, Diagnosen, Medikation, Notiz, der Zuordnung der

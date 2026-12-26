@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AiClientKey } from '../../../../shared/ai/clients'
+import { AI_RESPONSIBILITY } from '../../../../shared/ai/disclosure'
 import { AI_REQUEST_TEXTS as T } from './aiTexts'
 
 /** Ein Hinweis im Warnkasten vor oder über den Rechten einer Verbindung. */
@@ -34,7 +35,7 @@ export function AiNotices({
       <AiNotice heading={T.writeHeading} text={T.write(client)} />
       <AiNotice heading={T.scopeHeading} text={T.scope(client)} />
       {children}
-      <AiNotice heading={T.responsibilityHeading} text={T.responsibility} />
+      <AiNotice {...AI_RESPONSIBILITY} />
     </div>
   )
 }

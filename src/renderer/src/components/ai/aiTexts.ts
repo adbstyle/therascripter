@@ -66,9 +66,6 @@ export const AI_REQUEST_TEXTS = {
   filesHeading: 'Wovor diese Rechte nicht schützen',
   files:
     'Ein Programm, das Dateien auf Ihrem Mac lesen darf, kann alle Daten von Therascript im Klartext lesen. Das gilt auch für eine KI-Anwendung.',
-  responsibilityHeading: 'Ihre Verantwortung',
-  responsibility:
-    'Sie entscheiden und verantworten selbst, ob Sie die KI-Anbindung in Ihrem Beruf und unter Ihrer Gesetzeslage einsetzen dürfen.',
   accept: 'Annehmen',
   decline: 'Ablehnen',
   accepted: (client: AiClientKey, name: string): string =>

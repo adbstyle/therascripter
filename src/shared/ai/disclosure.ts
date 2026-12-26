@@ -5,6 +5,12 @@
  */
 export const AI_DISCLOSURE_HEADING = 'KI-Anwendungen und Schutz Ihrer Daten'
 
+/** Auch im Anfrage-Dialog und bei «Rechte ändern». */
+export const AI_RESPONSIBILITY = {
+  heading: 'Ihre Verantwortung',
+  text: 'Sie entscheiden und verantworten selbst, ob Sie die KI-Anbindung in Ihrem Beruf und unter Ihrer Gesetzeslage einsetzen dürfen.'
+}
+
 export const AI_DISCLOSURE: readonly { heading: string; text: string }[] = [
   {
     heading: 'Nur mit Ihrer Freigabe',
@@ -30,8 +36,5 @@ export const AI_DISCLOSURE: readonly { heading: string; text: string }[] = [
     heading: 'Wovor Ihre Daten auf dem Mac geschützt sind',
     text: 'Andere Benutzerkonten ohne Administratorrechte können die gespeicherten Inhalte nicht öffnen. Ist FileVault aktiv, die Festplattenverschlüsselung von macOS, sind sie auf dem ausgeschalteten Mac ohne Passwort oder Wiederherstellungsschlüssel nicht lesbar. TheraScript selbst verschlüsselt sie nicht. Nicht geschützt sind sie vor Programmen, die unter Ihrem Benutzerkonto Dateien lesen dürfen: Diese können alle Daten von TheraScript im Klartext lesen, auch eine KI-Anwendung ohne Freigabe.'
   },
-  {
-    heading: 'Ihre Verantwortung',
-    text: 'Sie entscheiden und verantworten selbst, ob Sie die KI-Anbindung in Ihrem Beruf und unter Ihrer Gesetzeslage einsetzen dürfen.'
-  }
+  AI_RESPONSIBILITY
 ]
