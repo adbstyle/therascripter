@@ -105,6 +105,17 @@ Part of the background loop in `SearchIndexService`, asynchronous next to the sl
 | Dossier search: the query itself is restricted to the sections of the sessions assigned to the dossier **at query time** — **before** the limits of 2'000 sections and 500 scanned sessions, so hits of the dossier are never cut off by other dossiers (#211 AK 1). Same comparison function as the search over everything: as long as no limit applies (`truncated` false), these are exactly the hits of the search over everything from this dossier, in the same order (#211 AK 3). **Beyond a limit** the search over everything shows only documents whose best sections are among the 2'000 best (resp. sessions among the newest 500), while the dossier search applies the limit within the dossier — it can then show additional documents the search over everything cut off, and a document may show more hits than there; the relative order of the documents both show stays the same. The same holds for the cap of 100 documents per answer (`SEARCH_MAX_DOCUMENT_RESULTS`, exact and by meaning): it is applied after the dossier filter, so with more than 100 documents in the search over everything the dossier search can show documents that answer cut off (both mark `truncated`) | `findExactCandidates`, `filterAndLimit` |
 | No hits → `results: []` (#209 AK 10) | — |
 
+## Notes
+
+[Notes](notes.md) (#265) appear in the exact search and in the search by meaning, across all content and within one dossier.
+
+- `search/noteIndex.ts` writes a note's sections (`note_chunks`, one line counts as a paragraph) in the same transaction as its text, for user and AI writes alike. Notes carried over by migration 027 are indexed by the background loop. Vectors follow after the quiet window, only while no session is waiting; unchanged sections keep theirs.
+- `noteSearch.ts` and `NoteVectorStore.ts` feed the same ranking; section IDs are negative so they cannot collide with `search_chunks.id`. Exact note hits have no bm25 score: without the search model they rank after sessions with exact hits, and very common words can push them past the result limit.
+- A hit opens the note page with the passage marked, or says that it no longer exists. Snippets show the note as stored.
+- Deleted notes leave the vector store at once and drop out of remembered results.
+
+The AI applications' search (`eintraege_durchsuchen`) does not look into notes.
+
 ## Patient dossiers among the hits
 
 Only in the search over everything (#209 AK 23–26): every query word is part of the normalized first or last name, or the whole query, without spaces and hyphens and at least four characters long, is part of the dossier ID (upper or lower case). Sorted like the overview, at most 20, returned separately in `dossiers` (the renderer shows them before the content hits) as `DossierRef` with dossier ID and birth date to tell same-named dossiers apart.

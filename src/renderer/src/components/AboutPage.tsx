@@ -195,7 +195,8 @@ export default function AboutPage(): React.JSX.Element {
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Der Suchindex liegt nur lokal auf Ihrem Mac (bis ~0.7&nbsp;GB bei 2&apos;000 Sitzungen).
-            Löschen Sie eine Sitzung, entfernt TheraScript auch ihre Einträge im Suchindex.
+            Löschen Sie eine Sitzung oder eine Notiz, entfernt TheraScript auch ihre Einträge im
+            Suchindex.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Die Suche (⌘K) läuft auf Ihrem Mac; Suchanfragen in der App übermittelt TheraScript nie.
@@ -209,16 +210,20 @@ export default function AboutPage(): React.JSX.Element {
             oder TheraScript vollständig entfernen. TheraScript nur in den Papierkorb zu legen,
             löscht sie nicht. Löschen Sie ein Patientendossier, löscht TheraScript die Sitzungen und
             PDF-Dokumente mit, die nur ihm zugeordnet sind; was auch einem anderen Dossier
-            zugeordnet ist, bleibt erhalten.
+            zugeordnet ist, bleibt erhalten. Dasselbe gilt für Notizen.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
-            KI-Notizen bleiben lokal gespeichert, bis Sie sie, eine verknüpfte Sitzung, ein
-            verknüpftes PDF-Dokument oder ein verknüpftes Patientendossier löschen oder TheraScript
-            vollständig entfernen. Löschen Sie die KI-Verbindung, bleiben sie erhalten.
+            Notizen sind reiner Text, den Sie oder eine KI-Anwendung mit Ihrer Freigabe schreiben;
+            eine verbundene KI-Anwendung kann sie mit den passenden Rechten lesen und ändern.
+            Notizen bleiben lokal gespeichert, bis Sie sie löschen oder TheraScript vollständig
+            entfernen. Löschen Sie eine Sitzung oder ein PDF-Dokument, bleiben die daraus
+            entstandenen Notizen erhalten. Löschen Sie ein Patientendossier, löscht TheraScript auch
+            die Notizen, die nur ihm zugeordnet sind. Löschen Sie die KI-Verbindung, bleiben sie
+            erhalten.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art
-            des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, KI-Notizen und
+            des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen und
             Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt
             erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen
             Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel
@@ -253,8 +258,8 @@ export default function AboutPage(): React.JSX.Element {
           details={[
             'ML-Modelle (mehrere GB)',
             'Alle Transkriptionen und Audiodateien',
-            'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
-            'KI-Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen',
+            'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
+            'Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen',
             'Suchindex und letzte Suchanfragen',
             'Sperrliste',
             'Einstellungen'

@@ -109,9 +109,9 @@ export function registerSystemHandlers(): void {
       detail:
         '• ML-Modelle (mehrere GB)\n' +
         '• Alle Transkriptionen und Audiodateien\n' +
-        '• Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, ' +
+        '• Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, ' +
         'Zuordnung der Sprecher sowie Personen mit ihrer Rolle)\n' +
-        '• KI-Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen\n' +
+        '• Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen\n' +
         '• Suchindex und letzte Suchanfragen\n' +
         '• Sperrliste\n' +
         '• Einstellungen\n\n' +

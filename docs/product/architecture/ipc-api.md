@@ -223,15 +223,29 @@ Source: `src/main/ipc/search-handlers.ts`, service `src/main/search/SearchServic
 | Channel | Type | Payload | Returns | Description |
 |---|---|---|---|---|
 | `recent:list` | invoke | _(none)_ | `RecentEntry[]` | At most eight entries, newest first; the running recording (`getActiveSessionId`) always first, even if it fell out of the eight. `{kind:'dossier', dossier: DossierRef}` or `{kind:'session', session: Session (list projection incl. `titlePlain`), recording}`. Sessions with `deleting_at` are never listed |
-| `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
+| `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session'\|'note', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
 | `recent:changed` | event | `RecentChangedSchema` — `{ deletedIds: [] }` | – | After a touch; `RecentList` also reloads on `sessions:changed`/`dossiers:changed` (titles, status, deletions) |
 
-### AI Note Handlers (#265)
+### Note Handlers (#265)
+
+Source: `src/main/ipc/note-handlers.ts`, schemas in `shared/validation/note-schemas.ts`, preload `window.api.notes`.
 
 | Channel | Type | Payload | Description |
 |---|---|---|---|
-| `ai:notes` | invoke | `{ sessionId }` or `{ dossierId }` | AI notes linked directly with that session or dossier, newest first (`AiNote[]`) |
-| `ai:deleteNote` | invoke | `{ noteId }` | Deletes one note; an unknown ID is no error. Sends `sessions:changed` and `dossiers:changed` |
+| `note:list` | invoke | `{ dossierId? }` | Notes, newest first (`NoteListItem[]`) |
+| `note:get` | invoke | `{ noteId }` | `Note \| null` |
+| `note:create` | invoke | `{ dossierId? }` | Empty note; `null` if the dossier does not exist |
+| `note:save` | invoke | `{ id, text, baseRev, force? }` | Saves; `conflict` with the stored note if `baseRev` is old, `too-long`, `not-found` |
+| `note:assign` / `note:unassign` | invoke | `{ noteId, dossierId }` | Assignment to a patient dossier |
+| `note:delete` | invoke | `{ noteId }` | Final; an unknown ID is no error |
+| `note:discardIfEmpty` | invoke | `{ noteId }` | Deletes a note that was never written |
+| `note:countFromSession` | invoke | `{ sessionId }` | Notes made from this entry (delete dialog) |
+| `notes:changed` | event | `{ deletedIds }` | After every change of a note |
+
+### AI Access Log
+
+| Channel | Type | Payload | Description |
+|---|---|---|---|
 | `ai:accessLog` | invoke | `{ connectionId, before }` (`before`: access ID or `null`) | Access log of one connection (#266), 50 per page, newest first (`AiAccessPage`); an unknown ID gives an empty page |
 
 ### Model Download Handlers

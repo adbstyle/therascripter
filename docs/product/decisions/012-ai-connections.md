@@ -21,10 +21,10 @@ dem Mac kann alles, was sie liest, an ihren Anbieter senden.
 2. **Zweck der Anbindung.** Die Psychotherapeutin kann Claude Desktop und Claude Code verbinden und
    ihnen pro Patientendossier Lesen oder Lesen und Schreiben erlauben. Ohne Verbindung und Freigabe
    gibt Therascript keine Inhalte heraus. Neue Dossiers sind nie automatisch freigegeben.
-3. **Was hinausgeht.** Zusammenfassung, Transkript, Sprecherrollen und KI-Notizen, beim Lesen
+3. **Was hinausgeht.** Zusammenfassung, Transkript, Sprecherrollen und Notizen, beim Lesen
    geschwärzt; Diagnosen und Medikation unverändert; Datum, Art und ID der Einträge, Dossier-ID.
    Nie: Titel, Name, Geburtsdatum, Notiz der Stammdaten, Audio, Original-PDF.
-4. **Schreiben.** Änderungen gelten sofort, ohne Kennzeichnung am Eintrag und ohne Rückweg. Ein
+4. **Schreiben.** Seit #265 gehört dazu, den Text von Notizen zu ändern, auch von selbst geschriebenen. Änderungen gelten sofort, ohne Kennzeichnung am Eintrag und ohne Rückweg. Ein
    lokales Zugriffsprotokoll hält Zeitpunkt, Art und IDs fest, nie Text.
 5. **Verantwortung.** Die Psychotherapeutin entscheidet und verantwortet, ob sie die Anbindung in
    ihrem Beruf und unter ihrer Gesetzeslage einsetzen darf. Therascript beurteilt das nicht. Es sagt

@@ -88,7 +88,7 @@ describe('AboutPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
     expect(
       screen.getByText(
-        'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
+        'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
       )
     ).toBeInTheDocument()
   })
@@ -104,7 +104,7 @@ describe('AboutPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
     expect(
       screen.getByText(
-        'KI-Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen'
+        'Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen'
       )
     ).toBeInTheDocument()
   })

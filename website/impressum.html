@@ -238,10 +238,10 @@
 
           <h4 id="ki-verbindungen">KI-Verbindungen</h4>
           <p><strong>Nur mit Freigabe:</strong> Ohne Freigabe durch die nutzende Person gibt die App keine Inhalte an eine KI-Anwendung heraus. Die nutzende Person verbindet Claude Desktop oder Claude Code selbst (Einstellungen → KI-Verbindungen) und legt für jedes Patientendossier fest, ob die KI-Anwendung es lesen oder auch ändern darf.</p>
-          <p><strong>Was die KI-Anwendung erhält:</strong> Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, KI-Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie sie erfasst sind. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen und Patientendossiers. Nicht heraus gibt die App die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.</p>
-          <p><strong>Was damit geschehen kann:</strong> Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in KI-Notizen und selbst benannten Sprecherrollen. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor die nutzende Person sie durchgesehen hat.</p>
+          <p><strong>Was die KI-Anwendung erhält:</strong> Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie sie erfasst sind. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen, Notizen und Patientendossiers. Notizen sind reiner Text, den die nutzende Person oder eine KI-Anwendung schreiben. Die KI-Anwendung liest eine Notiz nur, wenn sie alle Patientendossiers der Notiz lesen darf, und nie eine Notiz ohne Patientendossier. In Notizen verdeckt die App die Begriffe der Sperrliste, Namen und Geburtsdatum aus den Stammdaten und selbst benannte Rollen der Personen ihrer Patientendossiers sowie Klartext, der in den Einträgen dieser Patientendossiers durch einen Platzhalter ersetzt ist. Nicht heraus gibt die App die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.</p>
+          <p><strong>Was damit geschehen kann:</strong> Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in Notizen und selbst benannten Sprecherrollen. Notizen werden nicht pseudonymisiert: Was nicht wie oben beschrieben verdeckt ist, geht im Klartext mit. Das gilt auch für Namen aus einer gelöschten Sitzung, die die nutzende Person in eine Notiz geschrieben hat: die App verdeckt sie nur, wenn sie in der Sperrliste stehen oder in einem anderen Eintrag der Patientendossiers der Notiz ersetzt sind, und die KI-Anwendung liest die Notiz weiterhin. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor die nutzende Person sie durchgesehen hat.</p>
           <p><strong>Wofür eine Freigabe gilt:</strong> Eine Freigabe gilt für alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud, die mit dem Gerät verbunden sind. Ist TheraScript in Claude Desktop eingerichtet, gelten dessen Rechte auch im Bereich «Code» der Claude-Desktop-App.</p>
-          <p><strong>Was die KI-Anwendung ändern kann:</strong> Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen. Die App kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge, aber weder den früheren noch den neuen Text.</p>
+          <p><strong>Was die KI-Anwendung ändern kann:</strong> Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen, Notizen ablegen und den Text von Notizen ändern, auch von Notizen, die die nutzende Person selbst geschrieben hat, wenn die KI-Anwendung alle Patientendossiers der Notiz ändern darf. Die App kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge und Notizen, aber weder den früheren noch den neuen Text.</p>
           <p><strong>Wovor die gespeicherten Daten geschützt sind:</strong> Andere Benutzerkonten ohne Administratorrechte können die gespeicherten Inhalte nicht öffnen. Ist FileVault aktiv, die Festplattenverschlüsselung von macOS, sind sie auf dem ausgeschalteten Gerät ohne Passwort oder Wiederherstellungsschlüssel nicht lesbar. Die App selbst verschlüsselt sie nicht. Nicht geschützt sind sie vor Programmen, die unter dem Benutzerkonto der nutzenden Person Dateien lesen dürfen: Diese können alle Daten der App im Klartext lesen, auch eine KI-Anwendung ohne Freigabe.</p>
           <p><strong>Verantwortung:</strong> Die nutzende Person entscheidet und verantwortet selbst, ob sie die KI-Anbindung in ihrem Beruf und unter ihrer Gesetzeslage einsetzen darf.</p>
 
@@ -261,14 +261,15 @@
             führende Praxissoftware.
           </p>
           <p>
-            KI-Notizen bleiben lokal auf dem Gerät gespeichert, bis die nutzende Person sie, eine
-            verknüpfte Sitzung, ein verknüpftes PDF-Dokument oder ein verknüpftes Patientendossier
-            löscht oder TheraScript vollständig entfernt. Löscht sie die KI-Verbindung, bleiben sie
-            erhalten.
+            Notizen sind reiner Text, den die nutzende Person oder eine KI-Anwendung schreibt. Sie bleiben
+            lokal auf dem Gerät gespeichert, bis die nutzende Person sie löscht oder TheraScript
+            vollständig entfernt. Löscht sie eine Sitzung oder ein PDF-Dokument, bleiben die daraus
+            entstandenen Notizen erhalten. Löscht sie ein Patientendossier, löscht die App auch die
+            Notizen, die nur ihm zugeordnet sind. Löscht sie die KI-Verbindung, bleiben sie erhalten.
           </p>
           <p>
             Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt,
-            Art des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, KI-Notizen und
+            Art des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen und
             Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt
             erhalten, bis die nutzende Person die Verbindung löscht oder TheraScript vollständig
             entfernt. Löscht sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das
@@ -276,7 +277,7 @@
             vermerkt.
           </p>
           <p>
-            <strong>Suche:</strong> Die App durchsucht Sitzungen, PDF-Dokumente und
+            <strong>Suche:</strong> Die App durchsucht Sitzungen, PDF-Dokumente, Notizen und
             Patientendossiers lokal auf dem Gerät; Suchanfragen in der App sendet sie nie weg. Eine
             verbundene KI-Anwendung kann freigegebene Patientendossiers ebenfalls durchsuchen und
             erhält Ausschnitte mit Platzhaltern an Stelle der erkannten Angaben. Die Ausschnitte in
@@ -296,9 +297,9 @@
             gespeichert, bis die nutzende Person sie löscht oder die App über «TheraScript
             vollständig entfernen» (Einstellungen → Über) entfernt. Beim Löschen eines
             Patientendossiers entfernt die App seine Angaben aus ihren Dateien und löscht die
-            Sitzungen und PDF-Dokumente mit, die ausschliesslich diesem Patientendossier zugeordnet
-            sind (samt ihren Einträgen im Suchindex); Sitzungen und PDF-Dokumente, die auch einem
-            anderen Patientendossier zugeordnet sind, bleiben erhalten. Kopien in Backups des Geräts
+            Sitzungen, PDF-Dokumente und Notizen mit, die ausschliesslich diesem Patientendossier
+            zugeordnet sind (samt ihren Einträgen im Suchindex); Sitzungen, PDF-Dokumente und
+            Notizen, die auch einem anderen Patientendossier zugeordnet sind, bleiben erhalten. Kopien in Backups des Geräts
             entfernt sie nicht. Die App nur in den Papierkorb zu legen, löscht die Patientendossiers
             nicht.
           </p>

@@ -55,7 +55,16 @@ const SURFACES: [string, () => string][] = [
 ]
 
 const REQUIRED: [string, RegExp][] = [
-  ['AC2', /Zusammenfassungen, Transkripte, KI-Notizen und die Rollen der Sprecher/],
+  ['#265', /reiner Text, den (Sie|die nutzende Person) oder eine KI-Anwendung schreiben/],
+  ['#265', /alle Patientendossiers der Notiz lesen darf, und nie eine Notiz ohne Patientendossier/],
+  ['#265', /Begriffe der Sperrliste, Namen und Geburtsdatum aus den Stammdaten/],
+  [
+    '#265',
+    /Klartext, der in den Einträgen dieser Patientendossiers durch einen Platzhalter ersetzt/
+  ],
+  ['#265', /Namen aus einer gelöschten Sitzung.*die KI-Anwendung liest die Notiz weiterhin/],
+  ['#265', /den Text von Notizen ändern/],
+  ['AC2', /Zusammenfassungen, Transkripte, Notizen und die Rollen der Sprecher/],
   ['AC2', /Diagnosen und Medikation erhält sie unverändert/],
   [
     'AC2',

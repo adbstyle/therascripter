@@ -88,11 +88,11 @@ describe('system:uninstall — Suchdaten (#209 PC 3)', () => {
     expect(result).toBe(false)
     const options = dialogMock.showMessageBox.mock.calls[0][0] as { detail: string }
     expect(options.detail).toContain(
-      'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
+      'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
     )
     expect(options.detail).toContain('Suchindex und letzte Suchanfragen')
     expect(options.detail).toContain(
-      'KI-Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen'
+      'Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen'
     )
     expect(stopAiGateway).not.toHaveBeenCalled()
   })

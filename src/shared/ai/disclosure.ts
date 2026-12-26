@@ -18,11 +18,11 @@ export const AI_DISCLOSURE: readonly { heading: string; text: string }[] = [
   },
   {
     heading: 'Was sie erhält',
-    text: 'Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, KI-Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie Sie sie erfasst haben. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen und Patientendossiers. Nicht heraus gibt TheraScript die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.'
+    text: 'Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie Sie sie erfasst haben. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen, Notizen und Patientendossiers. Notizen sind reiner Text, den Sie oder eine KI-Anwendung schreiben. Die KI-Anwendung liest eine Notiz nur, wenn sie alle Patientendossiers der Notiz lesen darf, und nie eine Notiz ohne Patientendossier. In Notizen verdeckt TheraScript die Begriffe der Sperrliste, Namen und Geburtsdatum aus den Stammdaten und selbst benannte Rollen der Personen ihrer Patientendossiers sowie Klartext, der in den Einträgen dieser Patientendossiers durch einen Platzhalter ersetzt ist. Nicht heraus gibt TheraScript die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.'
   },
   {
     heading: 'Was damit geschehen kann',
-    text: 'Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in KI-Notizen und selbst benannten Sprecherrollen. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor Sie sie durchgesehen haben.'
+    text: 'Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in Notizen und selbst benannten Sprecherrollen. Notizen werden nicht pseudonymisiert: Was nicht wie oben beschrieben verdeckt ist, geht im Klartext mit. Das gilt auch für Namen aus einer gelöschten Sitzung, die Sie in eine Notiz geschrieben haben: TheraScript verdeckt sie nur, wenn sie in der Sperrliste stehen oder in einem anderen Eintrag der Patientendossiers der Notiz ersetzt sind, und die KI-Anwendung liest die Notiz weiterhin. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor Sie sie durchgesehen haben.'
   },
   {
     heading: 'Wofür eine Freigabe gilt',
@@ -30,7 +30,7 @@ export const AI_DISCLOSURE: readonly { heading: string; text: string }[] = [
   },
   {
     heading: 'Was sie ändern kann',
-    text: 'Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen. TheraScript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge, aber weder den früheren noch den neuen Text.'
+    text: 'Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen, Notizen ablegen und den Text von Notizen ändern, auch von Notizen, die Sie selbst geschrieben haben, wenn die KI-Anwendung alle Patientendossiers der Notiz ändern darf. TheraScript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge und Notizen, aber weder den früheren noch den neuen Text.'
   },
   {
     heading: 'Wovor Ihre Daten auf dem Mac geschützt sind',

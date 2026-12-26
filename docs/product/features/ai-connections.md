@@ -31,23 +31,24 @@ Source: `src/shared/ai/tools.json`.
 | `eintraege_auflisten` | read | Date, summary and ID of each entry |
 | `eintrag_lesen` | read | Summary, speakers and transcript of one entry |
 | `eintraege_durchsuchen` | read | Hits for an exact wording |
-| `notizen_lesen` | read on every link | AI notes |
+| `notizen_lesen` | read on all dossiers of the note | Notes of one dossier with note ID and `stand` |
 | `eintrag_aendern` | write | Changes title, summary or transcript |
 | `eintrag_zuordnen` | write on the new and one current dossier | Assigns the entry to a further dossier |
 | `zuordnung_loesen` | write on this and one remaining dossier | Removes an assignment |
-| `notiz_ablegen` | write on every link | Stores an AI note |
+| `notiz_ablegen` | write on every linked entry and dossier | Stores a note |
+| `notiz_aendern` | write on all dossiers of the note | Replaces the text of a note, also one the user wrote |
 
 ## What goes out
 
 | Redacted on every read | As recorded | Never |
 |------------------------|-------------|-------|
-| Summary, transcript, custom speaker roles, AI notes | Diagnoses, medication; date, kind and ID of entries; dossier ID | Titles, name, birth date, note of the master data, audio, original PDF |
+| Summary, transcript, custom speaker roles, notes | Diagnoses, medication; date, kind and ID of entries; dossier and note ID | Titles, name, birth date, note of the master data, audio, original PDF, notes without a dossier |
 
-Custom speaker roles and notes are redacted with what was recognised in their entries and with the Sperrliste. There is no new recognition run.
+Custom speaker roles are redacted with what was recognised in their entry and with the Sperrliste. [Notes](notes.md) are plain text the user or an AI application wrote; they are redacted with the Sperrliste, name and birth date of their dossiers, self-defined roles of their people and what is replaced in the entries of their dossiers or in the entries they were made from. There is no new recognition run, so anything else goes out as written, including names from a deleted session the user typed into a note.
 
 ## In the app
 
-- AI notes on the dossier page and in the Review editor.
+- Notes written or changed by the application appear like any other [note](notes.md).
 - Access log per connection.
 - An open editor reloads when the application changes its entry ([review-editor.md](review-editor.md)).
 

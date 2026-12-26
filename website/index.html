@@ -450,8 +450,8 @@
           <div class="feature-text">
             <h3>Alles durchsuchen</h3>
             <p>
-              Mit ⌘K oder «Suchen» in der Seitenleiste durchsuchen Sie alle Sitzungen und
-              PDF-Dokumente: nach genauen Begriffen und Wortteilen, nach den Klarnamen hinter den
+              Mit ⌘K oder «Suchen» in der Seitenleiste durchsuchen Sie alle Sitzungen, PDF-Dokumente
+              und Notizen: nach genauen Begriffen und Wortteilen, nach den Klarnamen hinter den
               Platzhaltern und nach Bedeutung. Patientendossiers finden Sie über Namen oder
               Dossier-ID. Ein Klick auf einen Treffer öffnet die Fundstelle hervorgehoben; «Im
               Dossier suchen» beschränkt die Suche auf ein Patientendossier. Suchanfragen in der
@@ -637,14 +637,14 @@
               Start und alle 6 Stunden, solange die App läuft); schlägt die Verarbeitung fehl, bleiben sie erhalten, bis Sie
               die Sitzung selbst löschen. Inhalte mit Aufbewahrungspflicht gehören weiterhin in Ihre
               rechtlich führende Praxissoftware.
-              KI-Notizen bleiben lokal gespeichert, bis Sie sie, eine verknüpfte Sitzung, ein verknüpftes PDF-Dokument oder ein verknüpftes Patientendossier löschen oder TheraScript vollständig entfernen. Löschen Sie die KI-Verbindung, bleiben sie erhalten.
-              Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, KI-Notizen und Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt.
+              Notizen bleiben lokal gespeichert, bis Sie sie löschen oder TheraScript vollständig entfernen. Löschen Sie eine Sitzung oder ein PDF-Dokument, bleiben die daraus entstandenen Notizen erhalten. Löschen Sie ein Patientendossier, löscht TheraScript auch die Notizen, die nur ihm zugeordnet sind. Löschen Sie die KI-Verbindung, bleiben sie erhalten.
+              Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen und Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt.
             </p>
           </article>
           <article>
             <h3>Suche auf Ihrem Mac</h3>
             <p>
-              Mit ⌘K durchsuchen Sie alle Sitzungen und PDF-Dokumente nach Bedeutung, nach genauen
+              Mit ⌘K durchsuchen Sie alle Sitzungen, PDF-Dokumente und Notizen nach Bedeutung, nach genauen
               Begriffen und nach den Klarnamen pseudonymisierter Angaben, und Sie finden
               Patientendossiers über Name oder Dossier-ID; «Im Dossier suchen» bleibt in einem
               Patientendossier. Suchanfragen in der App und den Suchindex übermittelt TheraScript nie. Die Ausschnitte
@@ -663,7 +663,7 @@
               entfernen» von Ihrem Mac entfernen. Die App nur in den Papierkorb zu legen, löscht sie
               nicht. Löschen Sie ein Patientendossier, löscht TheraScript die Sitzungen und
               PDF-Dokumente mit, die nur ihm zugeordnet sind; was auch einem anderen Dossier
-              zugeordnet ist, bleibt erhalten. Diagnosen und Medikation kann eine KI-Anwendung
+              zugeordnet ist, bleibt erhalten; dasselbe gilt für Notizen. Diagnosen und Medikation kann eine KI-Anwendung
               lesen, der Sie das Patientendossier freigeben.
             </p>
           </article>
@@ -730,7 +730,7 @@
             <code>~/.therascript/</code>). Patientendossiers bleiben erhalten, bis Sie sie löschen
             oder TheraScript in den Einstellungen unter «Über» vollständig entfernen; die App nur in
             den Papierkorb zu legen, löscht sie nicht. Auch der Suchindex (bis ~0.7 GB bei 2'000
-            Sitzungen) liegt nur auf Ihrem Mac und wird mit der Sitzung gelöscht. KI-Notizen bleiben lokal gespeichert, bis Sie sie, eine verknüpfte Sitzung, ein verknüpftes PDF-Dokument oder ein verknüpftes Patientendossier löschen oder TheraScript vollständig entfernen. Löschen Sie die KI-Verbindung, bleiben sie erhalten. Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, KI-Notizen und Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt. TheraScript
+            Sitzungen) liegt nur auf Ihrem Mac und wird mit der Sitzung oder Notiz gelöscht. Notizen bleiben lokal gespeichert, bis Sie sie löschen oder TheraScript vollständig entfernen. Löschen Sie eine Sitzung oder ein PDF-Dokument, bleiben die daraus entstandenen Notizen erhalten. Löschen Sie ein Patientendossier, löscht TheraScript auch die Notizen, die nur ihm zugeordnet sind. Löschen Sie die KI-Verbindung, bleiben sie erhalten. Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen und Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt. TheraScript
             übermittelt Inhalte aus Ihren Sitzungen nie von sich aus. Was eine
             KI-Anwendung erhält, die Sie verbinden, steht unter
             <a href="#faq-ki">«Was erhält eine KI-Anwendung, die ich verbinde?»</a>.
@@ -741,10 +741,10 @@
           <summary>Was erhält eine KI-Anwendung, die ich verbinde?</summary>
           <div>
             <p><strong>Nur mit Ihrer Freigabe:</strong> Ohne Ihre Freigabe gibt TheraScript keine Inhalte an eine KI-Anwendung heraus. Sie verbinden Claude Desktop oder Claude Code selbst (Einstellungen → KI-Verbindungen) und legen für jedes Patientendossier fest, ob die KI-Anwendung es lesen oder auch ändern darf.</p>
-            <p><strong>Was sie erhält:</strong> Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, KI-Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie Sie sie erfasst haben. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen und Patientendossiers. Nicht heraus gibt TheraScript die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.</p>
-            <p><strong>Was damit geschehen kann:</strong> Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in KI-Notizen und selbst benannten Sprecherrollen. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor Sie sie durchgesehen haben.</p>
+            <p><strong>Was sie erhält:</strong> Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie Sie sie erfasst haben. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen, Notizen und Patientendossiers. Notizen sind reiner Text, den Sie oder eine KI-Anwendung schreiben. Die KI-Anwendung liest eine Notiz nur, wenn sie alle Patientendossiers der Notiz lesen darf, und nie eine Notiz ohne Patientendossier. In Notizen verdeckt TheraScript die Begriffe der Sperrliste, Namen und Geburtsdatum aus den Stammdaten und selbst benannte Rollen der Personen ihrer Patientendossiers sowie Klartext, der in den Einträgen dieser Patientendossiers durch einen Platzhalter ersetzt ist. Nicht heraus gibt TheraScript die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.</p>
+            <p><strong>Was damit geschehen kann:</strong> Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in Notizen und selbst benannten Sprecherrollen. Notizen werden nicht pseudonymisiert: Was nicht wie oben beschrieben verdeckt ist, geht im Klartext mit. Das gilt auch für Namen aus einer gelöschten Sitzung, die Sie in eine Notiz geschrieben haben: TheraScript verdeckt sie nur, wenn sie in der Sperrliste stehen oder in einem anderen Eintrag der Patientendossiers der Notiz ersetzt sind, und die KI-Anwendung liest die Notiz weiterhin. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor Sie sie durchgesehen haben.</p>
             <p><strong>Wofür eine Freigabe gilt:</strong> Eine Freigabe gilt für alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud, die mit Ihrem Mac verbunden sind. Ist TheraScript in Claude Desktop eingerichtet, gelten dessen Rechte auch im Bereich «Code» der Claude-Desktop-App.</p>
-            <p><strong>Was sie ändern kann:</strong> Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen. TheraScript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge, aber weder den früheren noch den neuen Text.</p>
+            <p><strong>Was sie ändern kann:</strong> Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen, Notizen ablegen und den Text von Notizen ändern, auch von Notizen, die Sie selbst geschrieben haben, wenn die KI-Anwendung alle Patientendossiers der Notiz ändern darf. TheraScript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge und Notizen, aber weder den früheren noch den neuen Text.</p>
             <p><strong>Wovor Ihre Daten auf dem Mac geschützt sind:</strong> Andere Benutzerkonten ohne Administratorrechte können die gespeicherten Inhalte nicht öffnen. Ist FileVault aktiv, die Festplattenverschlüsselung von macOS, sind sie auf dem ausgeschalteten Mac ohne Passwort oder Wiederherstellungsschlüssel nicht lesbar. TheraScript selbst verschlüsselt sie nicht. Nicht geschützt sind sie vor Programmen, die unter Ihrem Benutzerkonto Dateien lesen dürfen: Diese können alle Daten von TheraScript im Klartext lesen, auch eine KI-Anwendung ohne Freigabe.</p>
             <p><strong>Ihre Verantwortung:</strong> Sie entscheiden und verantworten selbst, ob Sie die KI-Anbindung in Ihrem Beruf und unter Ihrer Gesetzeslage einsetzen dürfen.</p>
           </div>
@@ -838,7 +838,7 @@
           <summary>Wie funktioniert die Suche?</summary>
           <p>
             Mit ⌘K oder «Suchen» in der Seitenleiste öffnen Sie das Suchfenster. TheraScript
-            durchsucht Sitzungen und PDF-Dokumente nach Bedeutung, nach genauen Begriffen (auch
+            durchsucht Sitzungen, PDF-Dokumente und Notizen nach Bedeutung, nach genauen Begriffen (auch
             Wortteilen, unabhängig von Gross- und Kleinschreibung und der Schreibweise von Umlauten)
             und nach den Klarnamen hinter den Platzhaltern. Patientendossiers finden Sie über Teile
             des Namens oder die Dossier-ID. Index und Suchanfragen speichert TheraScript lokal auf Ihrem Mac. Das
@@ -853,8 +853,8 @@
             Ja. Eine Sitzung oder ein PDF-Dokument lässt sich mehreren Patientendossiers zuordnen,
             etwa bei Paar- oder Familiengesprächen, und jederzeit wieder lösen. Zuordnen können Sie
             in der Liste «Transkriptionen», im Editor oder bei einer laufenden Aufnahme. Löschen
-            Sie ein Patientendossier, löscht TheraScript nur die Inhalte mit, die sonst keinem
-            anderen Dossier zugeordnet sind.
+            Sie ein Patientendossier, löscht TheraScript nur die Inhalte und Notizen mit, die sonst
+            keinem anderen Dossier zugeordnet sind.
           </p>
         </details>
 

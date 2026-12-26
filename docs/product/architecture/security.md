@@ -187,13 +187,18 @@ Four tools read: `stammdaten_lesen` (diagnoses and medication, unchanged as reco
 
 ### Notes (#265)
 
-`notiz_ablegen` stores a note, `notizen_lesen` returns notes (4 per page, newest first). No tool changes or deletes one; the user deletes them in the app.
+A [note](../features/notes.md) is plain text the user or a connected AI application wrote. `notiz_ablegen` stores one, `notizen_lesen` returns the notes of one dossier (2 per page, newest first), `notiz_aendern` replaces the text of one, also of a note the user wrote. No tool deletes a note or changes its assignment. A change cannot be undone; the access log records it without any text.
 
-- **Writing** needs the right to write for every linked object: each entry in at least one of its dossiers, each dossier itself. Otherwise nothing is stored; the answer names the position in the list, and hidden and unknown answer alike.
-- **Reading** returns a note only if the connection may read **all** its links (`AiReadRepository.noteIds`). Hidden notes are not counted and never mentioned.
-- **Redaction** happens at every read. Its source is the Sperrliste, every linked entry with its document and every readable entry of a linked dossier. The `entity_map` alone is not enough: variants of a name stand only in the document. New replacements never carry a number, because numbers hold only within one entry. If one source is broken, the text is held back.
-- The text is untrusted: the app shows it as plain text (no Markdown, no links, no resolved placeholders), and it is in no copy, Markdown file or search. It is never logged.
-- **Residual risks:** names known only from an entry that is not linked (or was unassigned since) are not redacted for other connections. Names never recognised stay in clear text, as do patient names typed into the chat; first and last name of a dossier are deliberately not used for redaction, because guessing and reading back would reveal them. Guessing through writing exists since #263; with notes it changes no entry but leaves visible notes. Placeholder numbers in an old note can mean another person after the entry changed.
+- **Storing** needs the right to write for every linked object: each entry in at least one of its dossiers, each dossier itself. Otherwise nothing is stored; the answer names the position in the list, and hidden and unknown answer alike.
+- **Reading** returns a note only if it has at least one dossier and the connection may read **all** of them (`AiReadRepository.noteIds`). Hidden notes are not counted and never mentioned. **Changing** needs the right to write on all of them (`noteAccess`).
+- **Redaction** (`ai/noteRedaction.ts`) happens at every read. Sources: the Sperrliste; first, last and full name and the birth date (usual spellings) from the master data of the note's dossiers; self-defined roles of their people; every value replaced in the entries of those dossiers and in the entries the note was made from or once shared a dossier with (`note_sources`). Replacements never carry a number. If a source cannot be read, the text is held back.
+- **No overwriting of unseen text:** `notiz_aendern` needs the `stand` returned by the read (revision plus a hash of the redacted text, so a changed Sperrliste or source also makes it stale). The open editor saves first; after that there is no `await` up to saving. Hidden clear text is put back into the new text or the change is refused; every placeholder that hides text must stay. A note from which redaction removes text without leaving a placeholder cannot be changed.
+- The text is untrusted: the app shows it as plain text (no Markdown, no links, no resolved placeholders) and never logs it.
+- **Residual risks:**
+  - Names from a deleted session or PDF document that the user typed into a note reach the AI application, unless they are in the Sperrliste or replaced in another entry of the note's dossiers. The note stays readable (decision of the publisher).
+  - Names never recognised and not among the sources stay in clear text, as do names typed into the chat.
+  - **Guessing through writing:** a connection with the right to write can store a note with guessed values and read back which ones turn into a placeholder. This covers Sperrliste terms and replaced values from other entries, and also **name and birth date of the dossier**, which no tool returns directly. A list of candidate dates fits into one note. The notes stay visible to the user, who can delete them, and the access log records each call.
+  - A note made before redaction knew a source can have been read earlier with that value in clear text.
 
 ### Access log (#266)
 

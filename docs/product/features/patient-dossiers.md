@@ -31,7 +31,7 @@ This page describes the backend (main process, shared code, preload) and the use
 
 `dossier:deletePreview` returns what a deletion takes along; `dossier:delete` deletes only if the preview the user confirmed still matches (fingerprint). Sessions assigned only to this dossier are deleted with it via the session deletion of #202; sessions also assigned to another dossier stay. This deliberately extends #202 OOS 3 («nicht mehrere Sitzungen in einem Schritt löschen»): one confirmation deletes every exclusive session and PDF document of the dossier; the dialog names their number first. While an exclusively assigned session is being recorded, deleting is refused. The dossier row is deleted with `secure_delete` and followed by a WAL checkpoint, so it is neither findable nor recoverable in the app's files (#204 PC 4); an interrupted deletion of the sessions is completed at the next start (PC 5). Sequence: [storage.md](../architecture/storage.md) «Deleting a patient dossier».
 
-Both confirmation dialogs of «TheraScript vollständig entfernen» — the in-app `ConfirmDialog` in `AboutPage.tsx` and the native one in `system-handlers.ts` — list «Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)» (AK 18).
+Both confirmation dialogs of «TheraScript vollständig entfernen» — the in-app `ConfirmDialog` in `AboutPage.tsx` and the native one in `system-handlers.ts` — list «Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)» (AK 18).
 
 ## User interface
 
@@ -113,7 +113,7 @@ Tests: `022-dossier-people.test.ts`, `speakerRepositories.test.ts`, `DossierPeop
 
 ## AI applications
 
-A connected AI application can read a released patient dossier and, with the right to write, change entries, assignments and AI notes: see [ai-connections.md](ai-connections.md). The notes linked with a dossier show on its page under «Personen» (`components/ai/AiNotes.tsx`), and the delete dialogs count them. If an entry lies in only one dossier after an assignment was removed, deleting this dossier deletes the entry too.
+A connected AI application can read a released patient dossier and, with the right to write, change entries, assignments and notes: see [ai-connections.md](ai-connections.md). [Notes](notes.md) assigned to a dossier stand in its timeline between sessions and PDF documents; those assigned only to it are deleted with it. The free field «Notiz» in the master data is something else and never goes to an AI application. If an entry lies in only one dossier after an assignment was removed, deleting this dossier deletes the entry too.
 
 ## IPC
 
