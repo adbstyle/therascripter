@@ -113,7 +113,7 @@ ZUSAMMENFASSUNG-Parser, der am llama-cli Spinner-ASCII gescheitert ist) in
 
 ## Privacy
 
-- Ausschließlich lokal. Keine Netzwerk-Calls, kein Telemetrie.
+- Die Zusammenfassung entsteht lokal, ohne Netzwerk-Aufrufe und ohne Telemetrie.
 - Anonymisierter Text wird verarbeitet — Roh-Transkripte erreichen das Modell
   nie. Platzhalter wie `[PERSON 1]` werden im Prompt verbatim erhalten.
 

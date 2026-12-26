@@ -60,3 +60,10 @@ export function sessionDeletionDetails(session: SessionDeletionInput): string[] 
 
   return details
 }
+
+/** Was der Löschdialog als erhalten nennt (#265 PC 2); nur bei `count` > 0. */
+export function keptNotesLine(count: number): string {
+  return count === 1
+    ? '1 Notiz, die daraus entstanden ist'
+    : `${count} Notizen, die daraus entstanden sind`
+}

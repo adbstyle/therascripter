@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
 import { initDatabase, getDatabase, closeDatabase } from '../../db/connection'
 import { SessionService } from '../../services/SessionService'
 import { DossierService } from '../../services/DossierService'
+import { NoteService } from '../../services/NoteService'
 import {
   SearchIndexService,
   initSearchIndexService,
@@ -120,7 +121,7 @@ describe('search index — nothing recoverable after deletion (#209 PC 1)', () =
     for (const marker of MARKERS) {
       const ids = search
         .query({ requestId: 1, query: marker, scope: { kind: 'all' } })
-        .results.map((r) => r.sessionId)
+        .results.map((r) => r.id)
       expect(ids, marker).toEqual([session.id])
     }
     // Schwerer Fall: Inhalt in der Datei UND im WAL
@@ -178,8 +179,7 @@ describe('search index — nothing recoverable after deletion (#209 PC 1)', () =
     const dossiers = new DossierService(getDatabase())
     const created = dossiers.create({
       firstName: 'Kxqvan',
-      lastName: 'Zxqbert',
-      externalId: 'PD-QX81'
+      lastName: 'Zxqbert'
     })
     if (!created.ok) throw new Error('create')
     getDatabase()
@@ -189,9 +189,10 @@ describe('search index — nothing recoverable after deletion (#209 PC 1)', () =
       .run(id, created.dossier.id, new Date().toISOString())
     const recent = new SearchRecentRepository(getDatabase())
     recent.remember('Kxqvan Schlaf')
-    recent.remember('pd-qx81')
+    const typedId = created.dossier.publicId.toLowerCase()
+    recent.remember(typedId)
     recent.remember('Zxqbert')
-    const queryNeedles = ['Kxqvan Schlaf', 'kxqvan schlaf', 'pd-qx81', 'Zxqbert', 'zxqbert']
+    const queryNeedles = ['Kxqvan Schlaf', 'kxqvan schlaf', typedId, 'Zxqbert', 'zxqbert']
     expect(filesContaining(dbPath, queryNeedles).length).toBeGreaterThan(0)
 
     const { fingerprint } = dossiers.deletePreview(created.dossier.id)!
@@ -207,6 +208,24 @@ describe('search index — nothing recoverable after deletion (#209 PC 1)', () =
     expect(filesContaining(dbPath, NEEDLES)).toEqual([])
     expect(filesContaining(dbPath, queryNeedles)).toEqual([])
     expect(recent.list()).toEqual([])
+  })
+
+  it('a deleted note leaves no trace in .db or -wal, also not an earlier text of it (#265 PC 4)', () => {
+    const notes = new NoteService(getDatabase())
+    const note = notes.create()!
+    notes.save({ id: note.id, text: `${TITLE_MARKER}\nMit ${TEXT_MARKER}`, baseRev: 1 })
+    getDatabase().pragma('wal_checkpoint(TRUNCATE)')
+    notes.save({ id: note.id, text: `${TITLE_MARKER}\nUnd ${CHIP_MARKER}`, baseRev: 2 })
+    expect(filesContaining(dbPath, [TEXT_MARKER, normalizeSearchText(TEXT_MARKER)])).toEqual([])
+    getDatabase()
+      .prepare('UPDATE note_chunks SET vec = ?, vec_scale = 1, model_id = ?')
+      .run(Buffer.from('Vqxwvektor'), 'm')
+    expect(hits(CHIP_MARKER)).toBe(1)
+    expect(filesContaining(dbPath, [...NEEDLES, 'Vqxwvektor']).length).toBeGreaterThan(0)
+
+    notes.delete(note.id)
+    expect(hits(CHIP_MARKER)).toBe(0)
+    expect(filesContaining(dbPath, [...NEEDLES, 'Vqxwvektor'])).toEqual([])
   })
 
   it('counter-check: without the secure-delete option the trigrams stay in the FTS blocks', () => {

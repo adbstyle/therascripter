@@ -13,7 +13,7 @@ const LIST = [
     id: 'd1',
     firstName: 'Lea',
     lastName: 'Bachmann',
-    externalId: 'PD-1042',
+    publicId: 'D9MQ-4TXY',
     birthDate: '1991-03-14',
     entryCount: 12,
     lastEntryDay: localTodayIso()
@@ -22,7 +22,7 @@ const LIST = [
     id: 'd2',
     firstName: 'Anna',
     lastName: 'Meier',
-    externalId: 'PD-0412',
+    publicId: 'B4RT-7HWD',
     birthDate: '1969-06-11',
     entryCount: 1,
     lastEntryDay: '2025-10-28'
@@ -31,12 +31,12 @@ const LIST = [
     id: 'd3',
     firstName: 'Anna',
     lastName: 'Meier',
-    externalId: null,
+    publicId: 'C3NV-8KPS',
     birthDate: null,
     entryCount: 0,
     lastEntryDay: null
   }),
-  makeDossierListItem({ id: 'd4', firstName: 'Jürg', lastName: 'Müller', externalId: 'PD-7' })
+  makeDossierListItem({ id: 'd4', firstName: 'Jürg', lastName: 'Müller', publicId: 'G7BC-3DFH' })
 ]
 
 function renderPage(list = LIST) {
@@ -66,7 +66,7 @@ describe('DossiersPage (#204 AK 12–15)', () => {
     expect(screen.getByText('4')).toBeInTheDocument()
     expect(rowNames()).toEqual(['Bachmann, Lea', 'Meier, Anna', 'Meier, Anna', 'Müller, Jürg'])
     const first = screen.getAllByRole('button', { name: /Bachmann, Lea/ })[0]
-    expect(first).toHaveTextContent('PD-1042 · 14.03.1991')
+    expect(first).toHaveTextContent('14.03.1991 · D9MQ-4TXY')
     expect(first).toHaveTextContent('12 Einträge')
     expect(first).toHaveTextContent('Heute')
     const meier = screen.getAllByRole('button', { name: /Meier, Anna/ })
@@ -116,9 +116,11 @@ describe('DossiersPage (#204 AK 12–15)', () => {
     await user.type(filter, 'MUELL')
     await waitFor(() => expect(rowNames()).toEqual(['Müller, Jürg']))
     await user.clear(filter)
-    await user.type(filter, 'PD-1042')
+    await user.type(filter, 'D9MQ-4TXY')
     // Nicht nach ID (OOS 2)
-    expect(await screen.findByText('Kein Patientendossier passt zu «PD-1042».')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Kein Patientendossier passt zu «D9MQ-4TXY».')
+    ).toBeInTheDocument()
   })
 
   it('öffnet ein Dossier per Klick und ist per Tastatur bedienbar', async () => {
@@ -155,7 +157,7 @@ describe('DossiersPage (#204 AK 12–15)', () => {
           id: `d${i}`,
           firstName: `Vorname${i}`,
           lastName: `Nachname${String(i).padStart(3, '0')}`,
-          externalId: `PD-${i}`
+          publicId: `K7QF-${i}`
         })
       )
     let commits = 0

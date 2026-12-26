@@ -69,7 +69,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
         {
           ...self,
           id: 'd2',
-          externalId: 'PD-2001',
+          publicId: 'F5GH-2JZM',
           birthDate: null,
           entryCount: 0,
           lastEntryDay: null
@@ -78,7 +78,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     })
     expect(
       await screen.findByRole('dialog', {
-        name: 'Patientendossier Lukas Hofer (PD-1188 · 03.02.1978) löschen?'
+        name: 'Patientendossier Lukas Hofer (03.02.1978 · K7QF-2M9X) löschen?'
       })
     ).toBeInTheDocument()
   })
@@ -90,7 +90,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     })
     expect(within(dialog).getByText('Gelöscht werden:')).toBeInTheDocument()
     expect(
-      within(dialog).getByText('Stammdaten, Diagnosen, Medikation und Notiz')
+      within(dialog).getByText('Stammdaten, Diagnosen, Medikation und Notiz in den Stammdaten')
     ).toBeInTheDocument()
     expect(within(dialog).queryByText('Erhalten bleiben:')).not.toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus()
@@ -101,12 +101,19 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     setup({
       deletePreview: vi.fn().mockResolvedValue(
         makeDeletePreview({
-          exclusive: { sessions: 6, pdfs: 2 },
+          exclusive: { sessions: 6, pdfs: 2, notes: 0 },
           shared: {
             sessions: 1,
             pdfs: 0,
+            notes: 0,
             otherDossiers: [
-              { id: 'd2', firstName: 'Maria', lastName: 'Hofer', externalId: null, birthDate: null }
+              {
+                id: 'd2',
+                firstName: 'Maria',
+                lastName: 'Hofer',
+                publicId: 'B4RT-7HWD',
+                birthDate: null
+              }
             ]
           }
         })
@@ -129,7 +136,9 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     const deletePreview = vi.fn().mockResolvedValue(makeDeletePreview())
     setup({ deletePreview })
     await screen.findByRole('button', { name: 'Dossier löschen' })
-    deletePreview.mockResolvedValue(makeDeletePreview({ exclusive: { sessions: 1, pdfs: 0 } }))
+    deletePreview.mockResolvedValue(
+      makeDeletePreview({ exclusive: { sessions: 1, pdfs: 0, notes: 0 } })
+    )
     act(() => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: [] }))
     expect(
       await screen.findByRole('button', { name: 'Dossier und 1 Inhalt löschen' })
@@ -148,7 +157,10 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
   })
 
   it('ersetzt bei «changed» die Zahlen, ohne zu löschen', async () => {
-    const changed = makeDeletePreview({ exclusive: { sessions: 2, pdfs: 0 }, fingerprint: 'fp-2' })
+    const changed = makeDeletePreview({
+      exclusive: { sessions: 2, pdfs: 0, notes: 0 },
+      fingerprint: 'fp-2'
+    })
     const del = vi.fn().mockResolvedValue({ ok: false, reason: 'changed', preview: changed })
     const { user, onDeleted } = setup({
       deletePreview: vi.fn().mockResolvedValue(makeDeletePreview()),
@@ -181,13 +193,19 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     const deletePreview = vi
       .fn()
       .mockResolvedValue(
-        makeDeletePreview({ blockedByRecording: true, exclusive: { sessions: 1, pdfs: 0 } })
+        makeDeletePreview({
+          blockedByRecording: true,
+          exclusive: { sessions: 1, pdfs: 0, notes: 0 }
+        })
       )
     // Wie im Main-Prozess: der Stopp setzt die Sitzung auf «wartet» und meldet
     // sessions:changed — ab dann sperrt die Aufnahme nicht mehr
     rec.stop.mockImplementation(async () => {
       deletePreview.mockResolvedValue(
-        makeDeletePreview({ blockedByRecording: false, exclusive: { sessions: 1, pdfs: 0 } })
+        makeDeletePreview({
+          blockedByRecording: false,
+          exclusive: { sessions: 1, pdfs: 0, notes: 0 }
+        })
       )
       emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: [] })
     })
@@ -209,7 +227,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     setup({
       deletePreview: vi.fn().mockResolvedValue(
         makeDeletePreview({
-          exclusive: { sessions: 2, pdfs: 0 },
+          exclusive: { sessions: 2, pdfs: 0, notes: 0 },
           search: { exclusiveSearchable: 1, recentQueries: 2 }
         })
       )
@@ -221,7 +239,7 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
     expect(items).toEqual([
       '2 Sitzungen samt Text und Zusammenfassung',
       'Für die Suche aufbereitete Texte',
-      'Stammdaten, Diagnosen, Medikation und Notiz',
+      'Stammdaten, Diagnosen, Medikation und Notiz in den Stammdaten',
       '2 letzte Suchanfragen mit Namen oder ID dieses Patientendossiers',
       'Einträge in der Sperrliste'
     ])
@@ -246,16 +264,29 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent)
     expect(items).toEqual([
-      'Stammdaten, Diagnosen, Medikation und Notiz',
+      'Stammdaten, Diagnosen, Medikation und Notiz in den Stammdaten',
       ...(line === null ? [] : [line])
     ])
+  })
+
+  it('nennt die Notizen, die mitgehen und die bleiben (#265)', async () => {
+    const preview = makeDeletePreview({
+      exclusive: { sessions: 0, pdfs: 0, notes: 2 },
+      shared: { sessions: 0, pdfs: 0, notes: 1, otherDossiers: [] }
+    })
+    setup({ deletePreview: vi.fn().mockResolvedValue(preview) })
+    const dialog = await confirmDialog()
+    expect(within(dialog).getByText('2 Notizen')).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('1 Notiz, die auch in anderen Dossiers liegt')
+    ).toBeInTheDocument()
   })
 
   it('erwähnt keine Suchdaten, wenn nichts davon besteht', async () => {
     setup({
       deletePreview: vi
         .fn()
-        .mockResolvedValue(makeDeletePreview({ exclusive: { sessions: 1, pdfs: 0 } }))
+        .mockResolvedValue(makeDeletePreview({ exclusive: { sessions: 1, pdfs: 0, notes: 0 } }))
     })
     const dialog = await confirmDialog()
     expect(within(dialog).queryByText(/Suche/)).not.toBeInTheDocument()

@@ -12,10 +12,10 @@ import type { UpdateDossierResult } from '../../../../shared/types/Dossier'
 
 const okResult = (): UpdateDossierResult => ({ ok: true, dossier: makeDossier(), duplicates: [] })
 
-function renderPage(update = vi.fn().mockResolvedValue(okResult())) {
+function renderPage(update = vi.fn().mockResolvedValue(okResult()), dossier = makeDossier()) {
   window.api = createMockApi({
     dossiers: {
-      get: vi.fn().mockResolvedValue(makeDossier()),
+      get: vi.fn().mockResolvedValue(dossier),
       list: vi.fn().mockResolvedValue([makeDossierListItem({ entryCount: 0 })]),
       update
     }
@@ -39,17 +39,20 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
   it('zeigt Kopf, leeren Verlauf und alle Stammdaten', async () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Lukas Hofer' })).toBeInTheDocument()
+    const subline = 'Dossier-ID K7QF-2M9X · geboren 03.02.1978 · Keine Einträge'
     expect(
-      await screen.findByText('PD-1188 · geboren 03.02.1978 · Keine Einträge')
+      await screen.findByText((_, el) => el?.tagName === 'SPAN' && el.textContent === subline)
     ).toBeInTheDocument()
+    // Mit einem Klick markierbar (#260 AK 7)
+    expect(screen.getByText('K7QF-2M9X')).toHaveClass('select-all')
     expect(
       await within(screen.getByRole('region', { name: 'Verlauf' })).findByText(
-        'Noch keine Sitzungen oder PDF-Dokumente'
+        'Noch keine Sitzungen, PDF-Dokumente oder Notizen'
       )
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/^Vorname/)).toHaveValue('Lukas')
     expect(screen.getByLabelText(/^Nachname/)).toHaveValue('Hofer')
-    expect(screen.getByLabelText('Dossier-ID')).toHaveValue('PD-1188')
+    expect(screen.queryByLabelText('Dossier-ID')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Geburtsdatum')).toHaveValue('03.02.1978')
     // Mehrzeilige Freitexte (AK 4)
     expect(screen.getByLabelText('Diagnosen').tagName).toBe('TEXTAREA')
@@ -149,21 +152,15 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
     expect(screen.getByRole('heading', { name: 'Lukas Hofer' })).toBeInTheDocument()
   })
 
-  it('zeigt eine vergebene Dossier-ID am Feld, ohne die Eingabe zu verlieren (AK 5/11)', async () => {
-    const update = vi
-      .fn()
-      .mockResolvedValue({ ok: false, reason: 'external-id-taken', ownerName: 'Meier, Anna' })
-    const { user } = renderPage(update)
-    const id = await screen.findByLabelText('Dossier-ID')
-    await user.clear(id)
-    await user.type(id, 'PD-0412')
+  it('eine übernommene Notiz über der Eingabegrenze bleibt bearbeitbar (#260 PC 4)', async () => {
+    const long = 'x'.repeat(20_000) + '\n\nBisherige Dossier-ID: PD-1188'
+    const { user, update } = renderPage(undefined, makeDossier({ note: long }))
+    const note = await screen.findByLabelText('Notiz')
+    expect(note).toHaveValue(long)
+    expect(note).toHaveAttribute('maxlength', '20000')
+    await user.type(note, '{Backspace}')
     await user.tab()
-    await waitFor(() =>
-      expect(id).toHaveAccessibleDescription(
-        'Die Dossier-ID «PD-0412» trägt bereits das Patientendossier «Meier, Anna». Diese Änderung ist noch nicht gespeichert.'
-      )
-    )
-    expect(id).toHaveValue('PD-0412')
+    await waitFor(() => expect(update).toHaveBeenCalledWith('d1', { note: long.slice(0, -1) }))
   })
 
   it('meldet einen technischen Fehler deutlich und speichert über «Erneut versuchen» (AK 11)', async () => {
@@ -187,7 +184,7 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
       ok: true,
       dossier: makeDossier({ firstName: 'Anna', lastName: 'Meier' }),
       duplicates: [
-        { id: 'd2', firstName: 'Anna', lastName: 'Meier', externalId: 'PD-0412', birthDate: null }
+        { id: 'd2', firstName: 'Anna', lastName: 'Meier', publicId: 'B4RT-7HWD', birthDate: null }
       ]
     })
     const { user } = renderPage(update)
@@ -197,7 +194,7 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
     await user.tab()
     expect(
       await screen.findByText(
-        'Es gibt bereits ein Patientendossier mit diesem Namen (PD-0412). Die Änderung ist trotzdem gespeichert.'
+        'Es gibt bereits ein Patientendossier mit diesem Namen (B4RT-7HWD). Die Änderung ist trotzdem gespeichert.'
       )
     ).toBeInTheDocument()
   })

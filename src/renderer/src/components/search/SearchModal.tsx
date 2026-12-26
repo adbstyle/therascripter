@@ -13,11 +13,12 @@ import { SearchResultsList } from './SearchResultsList'
 import { SemanticNoticeBox } from './SemanticNoticeBox'
 import { ResultsHead } from './ResultsHead'
 import {
-  hitRouteFocus,
+  documentRoute,
   moveActive,
   optionId,
   recentOptions,
   resultOptions,
+  resultSessionIds,
   type SearchOption
 } from './searchOptions'
 import type { RecentSearchQuery } from '../../../../shared/types/Search'
@@ -104,10 +105,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
     () => (idle ? recentOptions(recent) : resultOptions(state.result, { includeDossiers: true })),
     [idle, recent, state.result]
   )
-  const sessionIds = useMemo(
-    () => state.result?.results.map((doc) => doc.sessionId) ?? [],
-    [state.result]
-  )
+  const sessionIds = useMemo(() => resultSessionIds(state.result), [state.result])
   const speakerNames = useSpeakerNames(sessionIds)
   const activeIndex =
     state.activeKey === null ? -1 : options.findIndex((o) => o.key === state.activeKey)
@@ -134,13 +132,9 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
       onClose('navigate')
       if (option.kind === 'dossier') {
         navigate({ kind: 'dossier', dossierId: option.dossier.id }, { reopenOverlay: 'search' })
-      } else if (option.kind === 'document') {
-        navigate({ kind: 'session', sessionId: option.doc.sessionId }, { reopenOverlay: 'search' })
       } else {
-        navigate(
-          { kind: 'session', sessionId: option.doc.sessionId, focus: hitRouteFocus(option.hit) },
-          { reopenOverlay: 'search' }
-        )
+        const hit = option.kind === 'hit' ? option.hit : undefined
+        navigate(documentRoute(option.doc, hit), { reopenOverlay: 'search' })
       }
     },
     [navigate, onClose, remember, search, state.submitted]
@@ -197,7 +191,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
             dossierCount > 0
               ? pluralize(dossierCount, 'Patientendossier', 'Patientendossiers')
               : null,
-            pluralize(docCount, 'Sitzung oder PDF-Dokument', 'Sitzungen und PDF-Dokumente'),
+            pluralize(docCount, 'Eintrag', 'Einträge'),
             semanticPending ? 'Treffer nach Bedeutung werden gesucht' : null
           ]
             .filter(Boolean)
@@ -242,7 +236,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
             value={state.query}
             maxLength={200}
             onChange={(e) => search.setQuery(e.target.value)}
-            placeholder="Patientendossiers, Sitzungen und PDF-Dokumente durchsuchen"
+            placeholder="Patientendossiers, Sitzungen, PDF-Dokumente und Notizen durchsuchen"
             className="min-w-0 flex-1 bg-transparent text-[15px] text-text-primary outline-none placeholder:text-text-tertiary [&::-webkit-search-cancel-button]:hidden"
           />
           {/* Bereich dauerhaft sichtbar, auch nach dem Tippen (#211 AK 2); der
@@ -323,8 +317,8 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
                   Keine Treffer für «{state.submitted}»
                 </p>
                 <p className="mt-1 text-sm text-text-secondary">
-                  Kein Patientendossier, keine Sitzung und kein PDF-Dokument passt zu dieser
-                  Anfrage.
+                  Kein Patientendossier, keine Sitzung, kein PDF-Dokument und keine Notiz passt zu
+                  dieser Anfrage.
                   {isSemanticUnavailable(state.semantic) &&
                     ' Die Suche nach Bedeutung hat dabei nicht mitgesucht.'}
                 </p>
@@ -358,8 +352,8 @@ function IdleHeader({
   if (!hasRecent) {
     return (
       <p className="px-2.5 py-4 text-sm leading-relaxed text-text-secondary">
-        Findet Patientendossiers über Name oder Dossier-ID und Stellen in Sitzungen und
-        PDF-Dokumenten nach ihrer Bedeutung, nach genauen Begriffen und nach Klarnamen.
+        Findet Patientendossiers über Name oder Dossier-ID und Stellen in Sitzungen, PDF-Dokumenten
+        und Notizen nach ihrer Bedeutung, nach genauen Begriffen und nach Klarnamen.
       </p>
     )
   }

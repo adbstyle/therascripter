@@ -22,6 +22,9 @@ export type SessionsChangedData = z.infer<typeof SessionsChangedSchema>
 /** Push `dossiers:changed`: gelöschte Patientendossiers, sonst leer. */
 export const DossiersChangedSchema = ChangedIdsSchema
 
+/** Push `notes:changed` (#265): gelöschte Notizen, sonst leer. */
+export const NotesChangedSchema = ChangedIdsSchema
+
 /** Push `recent:changed` (#213): «Zuletzt geöffnet» neu laden; `deletedIds` immer leer. */
 export const RecentChangedSchema = ChangedIdsSchema
 

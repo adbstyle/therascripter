@@ -2,7 +2,6 @@ import {
   app,
   BrowserWindow,
   dialog,
-  ipcMain,
   nativeTheme,
   Notification,
   screen,
@@ -17,7 +16,8 @@ import {
   getDataDir,
   isDatabaseOpen
 } from './db/connection'
-import { requestRendererFlush, runQuitCleanup } from './services/PendingEditsFlush'
+import { runQuitCleanup } from './services/PendingEditsFlush'
+import { flushRendererEdits } from './utils/ipc-helpers'
 import { initSettings, getSettings } from './services/SettingsService'
 import { initTaskQueue, getTaskQueue } from './services/TaskQueueService'
 import { registerSessionHandlers } from './ipc/session-handlers'
@@ -100,6 +100,9 @@ import { initSearchIndexService, getSearchIndexService } from './search/SearchIn
 import { createBeforeTaskHook, getSearchRuntime, initSearchRuntime } from './search/searchRuntime'
 import { onSessionsDeleted } from './services/ChangeEvents'
 import { getActiveSessionId } from './ipc/recording-handlers'
+import { registerAiHandlers } from './ipc/ai-handlers'
+import { registerNoteHandlers } from './ipc/note-handlers'
+import { startAiGateway, stopAiGateway } from './ai/aiRuntime'
 
 // Set in before-quit so the close-handler can distinguish "user closed window"
 // (hide) from "app is shutting down" (allow destroy).
@@ -423,6 +426,8 @@ app.whenReady().then(() => {
     }
   })
   registerRecentHandlers()
+  registerAiHandlers()
+  registerNoteHandlers()
   let settleStartup: (decisions: Promise<unknown>) => void = () => {}
   registerWhatsNewHandlers(new Promise((resolve) => (settleStartup = resolve)))
   registerSummaryHandlers({
@@ -484,6 +489,10 @@ app.whenReady().then(() => {
     // «Suchen …» (⌘K) bei verstecktem Fenster: erst zeigen (#209)
     onShowWindow: () => tray.showWindow()
   })
+
+  // #260 — Socket für KI-Anwendungen; erst mit Tray, denn eine neue Anfrage
+  // holt das Fenster nach vorn
+  startAiGateway()
 
   // Start task queue processing
   taskQueue.start()
@@ -588,17 +597,9 @@ app.on('before-quit', (event) => {
       // Vor dem Schliessen der Datenbank und vor einem Update-Tausch: der
       // Renderer speichert ausstehende Änderungen (höchstens 3 s). Nach der
       // Deinstallation ist die Datenbank schon zu — dann nichts anfragen.
-      flushRendererEdits: () =>
-        isDatabaseOpen()
-          ? requestRendererFlush({
-              getTargets: () =>
-                BrowserWindow.getAllWindows().map((win) => ({
-                  isDestroyed: () => win.isDestroyed() || win.webContents.isDestroyed(),
-                  send: (channel, requestId) => win.webContents.send(channel, requestId)
-                })),
-              replies: ipcMain
-            })
-          : Promise.resolve(),
+      flushRendererEdits: () => (isDatabaseOpen() ? flushRendererEdits() : Promise.resolve()),
+      // #260 — keine Anfragen von KI-Anwendungen mehr; zählt nie als Arbeit
+      stopAiGateway,
       cleanupRecording: cleanupRecordingOnQuit,
       // Epic #192 — keine Aufbereitung für die Suche mehr (nach dem Renderer-Flush)
       // … und ausstehendes gestaffeltes Löschen noch abschliessen (höchstens

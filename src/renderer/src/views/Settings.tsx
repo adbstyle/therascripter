@@ -1,12 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ChevronRight, Cpu, Info, Palette, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import {
+  ChevronRight,
+  Cpu,
+  Info,
+  Palette,
+  Plug,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import BlocklistManager, { type BlocklistManagerHandle } from '../components/BlocklistManager'
 import AppearanceSettings from '../components/AppearanceSettings'
 import AboutPage from '../components/AboutPage'
 import ModelsSettings from '../components/settings/ModelsSettings'
 import UpdateSettings from '../components/settings/UpdateSettings'
+import AiSettings from '../components/ai/AiSettings'
+import { AI_SUMMARY_TEXTS } from '../components/ai/aiTexts'
+import { useAiOverview } from '../hooks/useAiOverview'
 import WhatsNewHistory from '../components/whatsnew/WhatsNewHistory'
 import { useTheme } from '../hooks/useTheme'
 import { useAppUpdate } from '../hooks/useAppUpdate'
@@ -21,6 +33,7 @@ const SUBPAGE_TITLES: Record<SubPage, string> = {
   sperrliste: 'Sperrliste',
   darstellung: 'Darstellung',
   modelle: 'Modelle',
+  ki: 'KI-Verbindungen',
   updates: 'Updates',
   neuerungen: 'Neuerungen',
   ueber: 'Über'
@@ -70,6 +83,7 @@ export default function Settings({ subpage, onSubpageChange }: SettingsProps): R
           {subpage === 'sperrliste' && <BlocklistManager ref={blocklistRef} />}
           {subpage === 'darstellung' && <AppearanceSettings />}
           {subpage === 'modelle' && <ModelsSettings />}
+          {subpage === 'ki' && <AiSettings />}
           {subpage === 'updates' && <UpdateSettings />}
           {subpage === 'neuerungen' && <WhatsNewHistory />}
           {subpage === 'ueber' && <AboutPage />}
@@ -119,6 +133,7 @@ interface HomeProps {
 function SettingsHome({ onSelect }: HomeProps): React.JSX.Element {
   const { theme } = useTheme()
   const { state: appUpdate, needsAttention: updateHighlighted } = useAppUpdate()
+  const { data: ai } = useAiOverview()
 
   const [blocklist, setBlocklist] = useState<{ entries: number; categories: number } | null>(null)
   const [modelLabels, setModelLabels] = useState<string[] | null>(null)
@@ -163,6 +178,12 @@ function SettingsHome({ onSelect }: HomeProps): React.JSX.Element {
 
   const aboutSummary = appVersion ? `v${appVersion}` : '…'
 
+  const aiSummary = !ai
+    ? '…'
+    : ai.requests.length > 0
+      ? AI_SUMMARY_TEXTS.requestOpen(ai.requests.map((r) => r.client))
+      : AI_SUMMARY_TEXTS.connections(ai.connections.length)
+
   const updateSummary = !appUpdate
     ? '…'
     : appUpdate.phase === 'ready'
@@ -195,6 +216,13 @@ function SettingsHome({ onSelect }: HomeProps): React.JSX.Element {
       icon: Cpu,
       title: 'Modelle',
       summary: modelSummary
+    },
+    {
+      id: 'ki',
+      icon: Plug,
+      title: 'KI-Verbindungen',
+      summary: aiSummary,
+      summaryAccent: ai && ai.requests.length > 0 ? 'primary' : undefined
     },
     {
       id: 'updates',

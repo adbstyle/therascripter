@@ -30,8 +30,12 @@ Migrations are numbered SQL files in `src/main/db/migrations/`. At startup, `ini
 | `020-patient-dossiers.sql` | 20 | Patient dossiers for the whole Epic #192 block: `dossiers`, `session_dossiers`, `recent_items`, `sessions.document_date`. Only `CREATE TABLE` / `ADD COLUMN`, existing rows untouched (#204 PC 6) |
 | `021-search-index.sql` | 21 | Search index for #209–#212: `sessions.search_rev`, `search_index_state`, `search_chunks`, `search_fts` (FTS5 trigram, `secure-delete`), trigger `search_chunks_ad`, `search_recent_queries`. Only `CREATE TABLE` / `ADD COLUMN`, existing rows untouched; the stock is indexed by the text phase afterwards (#210 AK 1) |
 | `022-dossier-people.sql` | 22 | People and speakers (#257): `dossiers.role_salt`, `dossier_people`, `person_role_numbers`, `dossier_role_counters`, `session_speakers`, `session_therapists`. Only `CREATE TABLE` / `ADD COLUMN` plus Klient:in 1 for every existing dossier; sessions and transcript files untouched |
+| `023-dossier-public-id.sql`, `024-ai-connections.sql` | 23, 24 | Dossier ID and AI connections (#260), see `src/main/db/migrations/index.ts` |
+| `025-ai-notes.sql` | 25 | AI notes (#265): `ai_notes`, `ai_note_links`, two triggers. Only `CREATE`, existing rows untouched; replaced by 027 |
+| `026-ai-accesses.sql` | 26 | Access log of AI connections (#266): `ai_accesses`. Only `CREATE`, existing rows untouched |
+| `027-notes.sql` | 27 | Notes as objects of their own (#265): `notes`, `note_dossiers`, `note_sources`, `note_chunks`; carries over and drops the tables and triggers of 025; rebuilds `recent_items` (no table references it) |
 
-**Table rebuilds and foreign keys.** `task_queue`, `session_dossiers`, `recent_items`, `search_index_state`, `search_chunks` and `session_therapists` reference `sessions` with `ON DELETE CASCADE`, `session_speakers` hangs on `session_dossiers`. A rebuild of `sessions` (CREATE new → DROP old → RENAME) with foreign keys on deletes all tasks, all dossier and speaker assignments and all «recently opened» entries — `DROP TABLE` runs an implicit `DELETE FROM` whose cascade fires immediately. `PRAGMA defer_foreign_keys = ON` does **not** prevent this (it defers constraint *checks*, not `ON DELETE` *actions*; proven in `020-patient-dossiers.test.ts`). Only `PRAGMA foreign_keys = OFF` does, and it has no effect inside a transaction — the runner must be extended (FK off before the migration's transaction, `PRAGMA foreign_key_check`, FK on) before such a migration is written. See the rule comment in `src/main/db/migrations/index.ts`.
+**Table rebuilds and foreign keys.** `task_queue`, `session_dossiers`, `recent_items`, `search_index_state`, `search_chunks` and `session_therapists` reference `sessions` with `ON DELETE CASCADE`, `session_speakers` hangs on `session_dossiers`. `note_dossiers` references `dossiers` and `note_sources` references `sessions` the same way: a rebuild of either loses assignments or redaction sources of notes. `ai_accesses` hangs on `ai_connections`: a rebuild of that table deletes every access log. A rebuild of `sessions` (CREATE new → DROP old → RENAME) with foreign keys on deletes all tasks, all dossier and speaker assignments and all «recently opened» entries — `DROP TABLE` runs an implicit `DELETE FROM` whose cascade fires immediately. `PRAGMA defer_foreign_keys = ON` does **not** prevent this (it defers constraint *checks*, not `ON DELETE` *actions*; proven in `020-patient-dossiers.test.ts`). Only `PRAGMA foreign_keys = OFF` does, and it has no effect inside a transaction — the runner must be extended (FK off before the migration's transaction, `PRAGMA foreign_key_check`, FK on) before such a migration is written. See the rule comment in `src/main/db/migrations/index.ts`.
 
 ---
 
@@ -101,16 +105,19 @@ One row per patient dossier (#204). Stored only locally and kept without time li
 | `id` | TEXT | PRIMARY KEY | UUID |
 | `first_name`, `last_name` | TEXT | NOT NULL, 1–100 characters | Display form: NFC-composed and trimmed |
 | `first_name_norm`, `last_name_norm` | TEXT | NOT NULL | Comparison key (see below) |
-| `external_id` | TEXT | nullable, 1–50 characters | Patient dossier ID (e.g. from the practice software); an empty input is stored as `NULL` |
-| `external_id_norm` | TEXT | nullable, UNIQUE where not `NULL` | Comparison key of `external_id`; `NULL` exactly when `external_id` is `NULL` |
+| `public_id` | TEXT | NOT NULL DEFAULT `''`, UNIQUE where not `''` | Dossier ID like `K7QF-2M9X` (#260), never changed; `''` only until the next start for a dossier written by an older app version |
+| `external_id`, `external_id_norm` | TEXT | nullable | No longer used (#260): empty since migration 023, which moved the value into `note`. Kept because the table CHECK names them and an older app version reads them |
 | `birth_date` | TEXT | nullable, CHECK `YYYY-MM-DD` | Valid calendar day, not after today (validated in Zod and `DossierService`) |
-| `diagnoses`, `medication`, `note` | TEXT | NOT NULL DEFAULT `''`, ≤ 20 000 characters | Multi-line free text |
+| `diagnoses`, `medication` | TEXT | NOT NULL DEFAULT `''`, ≤ 20 000 characters | Multi-line free text |
+| `note` | TEXT | NOT NULL DEFAULT `''`, ≤ 20 100 characters | Multi-line free text; the input field stops at 20 000, the rest is room for «Bisherige Dossier-ID: …» |
 | `created_at`, `updated_at` | TEXT | NOT NULL | ISO 8601 UTC |
 | `role_salt` | TEXT | NOT NULL DEFAULT `''` | Random value per dossier for `role_key` (migration 022, see «People and speakers»); never sent to the renderer |
 
-Indexes: `idx_dossiers_external_id_norm` (partial unique), `idx_dossiers_name_norm` on `(last_name_norm, first_name_norm)` — the sort order of the overview.
+Indexes: `idx_dossiers_public_id` and `idx_dossiers_external_id_norm` (both partial unique), `idx_dossiers_name_norm` on `(last_name_norm, first_name_norm)` — the sort order of the overview.
 
-**Equality rule (#204 AK 7).** Names and dossier IDs are equal when they differ only in case, leading/trailing whitespace or the spelling of umlauts. The comparison key is `normalizeDossierKey()` (`src/shared/utils/dossier-normalize.ts`): NFC (macOS delivers some input decomposed), trim, lowercase (`de-CH`), then ä→ae, ö→oe, ü→ue, ß→ss (so ẞ → ß → ss). Only `DossierService` writes the `*_norm` columns; SQL never normalizes on its own, so there is one implementation. The overview sorts by `last_name_norm, first_name_norm, id` — ä sorts as ae, consistent with the equality rule.
+**Dossier IDs (migration 023).** `issued_dossier_ids` (`public_id` primary key, `WITHOUT ROWID`) holds every ID ever assigned, without a reference to a dossier: the row stays after deletion, so an ID is never assigned twice. Only JavaScript assigns IDs (`DossierRepository.issuePublicId`), for new dossiers in the transaction that stores them and at every start in `runStartupMaintenance` for rows with `public_id = ''` (`repairPublicIds`, which also moves an ID an older app version recorded into the note).
+
+**Equality rule (#204 AK 7).** Names are equal when they differ only in case, leading/trailing whitespace or the spelling of umlauts. The comparison key is `normalizeDossierKey()` (`src/shared/utils/dossier-normalize.ts`): NFC (macOS delivers some input decomposed), trim, lowercase (`de-CH`), then ä→ae, ö→oe, ü→ue, ß→ss (so ẞ → ß → ss). Only `DossierService` writes the `*_norm` columns; SQL never normalizes on its own, so there is one implementation. The overview sorts by `last_name_norm, first_name_norm, id` — ä sorts as ae, consistent with the equality rule.
 
 ### `session_dossiers`
 
@@ -134,9 +141,24 @@ People of a dossier and which speaker of a session they are (#257). Rules: [pati
 - Queries and session counts leave out sessions with `deleting_at`.
 - **Deleting:** after every change that can delete or overwrite a row, `checkpointAfterDelete` (`src/main/db/maintenance.ts`) runs `wal_checkpoint(TRUNCATE)` after the commit; a blocked or failed checkpoint is only logged, the next one catches up. `DossierPeopleService.secureDelete.test.ts` and `SessionSpeakerService.secureDelete.test.ts` look for the removed text in `.db` and `-wal`.
 
+### Notes (migration 027)
+
+| Table | Content |
+|---|---|
+| `notes` | `id`, `text` (plain, untrusted; no length CHECK, restored clear text may exceed the app's limit), `created_at`, `updated_at`, `rev` (counts text changes), search state (`indexed_rev`, `vec_attempts`, `vec_next_attempt_at`) |
+| `note_dossiers` | Assignment to patient dossiers, both `ON DELETE CASCADE` |
+| `note_sources` | Entries a note belongs to for redaction: `origin = 1` made from this entry, `0` kept after an assignment was removed. `ON DELETE CASCADE` on the entry |
+| `note_chunks` | Search sections of a note with their vectors, `ON DELETE CASCADE` |
+
+Deleting an entry or a connection never deletes a note. `DossierService` deletes the notes assigned only to a deleted dossier in the same transaction; all other note deletion is the user's. Deletes and overwrites are followed by a WAL checkpoint.
+
+### `ai_accesses` (migration 026)
+
+The access log of an AI connection (#266): `id`, `connection_id` (`ON DELETE CASCADE`), `at` (ISO UTC), `tool`, `changed`, `objects` (JSON with `entries`: session IDs, `dossiers`: dossier IDs as `public_id`, `notes`: note IDs; empty lists are left out). It holds no wording, title, name or tool argument. There is deliberately no foreign key on sessions, dossiers or `ai_notes`, so a deletion keeps the access; the display resolves names on every load and shows deleted objects without one. Rows go only with their connection, never by age or number.
+
 ### `recent_items`
 
-«Recently opened» (#213): `id` INTEGER PRIMARY KEY, exactly one of `dossier_id` / `session_id` (CHECK), each `ON DELETE CASCADE` and unique where not `NULL`, `opened_at` ISO UTC, index on `(opened_at DESC, id DESC)`. Written only by `RecentRepository.touch` (upsert, `opened_at` strictly increasing, then everything beyond the eight newest is deleted); survives restarts (PC 1). Deletion (PC 2): deleting a dossier removes its row via the cascade inside the delete transaction; marking a session for deletion (`SessionRepository.markDeleting`, also from the dossier delete) deletes its row **at once** — not only with the final `DELETE FROM sessions`, which may wait for the staged index purge or the next start — and `scrubMarkedContent` repeats it; the delete paths' `secure_delete` + `wal_checkpoint(TRUNCATE)` remove the bytes. `RecentRepository.list` additionally filters `deleting_at IS NULL`. `RecentService.test.ts` scans `.db` and `-wal` for the IDs after deleting a dossier, its exclusive session and a single session.
+«Recently opened» (#213): `id` INTEGER PRIMARY KEY, exactly one of `dossier_id` / `session_id` / `note_id` (CHECK, migration 027), each `ON DELETE CASCADE` and unique where not `NULL`, `opened_at` ISO UTC, index on `(opened_at DESC, id DESC)`. Written only by `RecentRepository.touch` (upsert, `opened_at` strictly increasing, then everything beyond the eight newest is deleted); survives restarts (PC 1). Deletion (PC 2): deleting a dossier removes its row via the cascade inside the delete transaction; marking a session for deletion (`SessionRepository.markDeleting`, also from the dossier delete) deletes its row **at once** — not only with the final `DELETE FROM sessions`, which may wait for the staged index purge or the next start — and `scrubMarkedContent` repeats it; the delete paths' `secure_delete` + `wal_checkpoint(TRUNCATE)` remove the bytes. `RecentRepository.list` additionally filters `deleting_at IS NULL`. `RecentService.test.ts` scans `.db` and `-wal` for the IDs after deleting a dossier, its exclusive session and a single session.
 
 ---
 
@@ -291,7 +313,7 @@ Once a session reaches `review` status, `review_at` is stamped. Sessions that ha
 
 `SessionService.deleteSession()` works in two phases, so an interrupted deletion is finished at the next start (#202, Postcondition 2):
 
-1. **Mark:** `deleting_at` is set. From now on the session is gone for the user and for any executor still writing (`update()` returns `null`).
+1. **Mark:** `deleting_at` is set. Notes made from the session stay (#265). From now on the session is gone for the user and for any executor still writing (`update()` returns `null`).
 2. **Remove:** abort the session's tasks (`TaskQueueService.abortRunningForSession`), remove every file the session can have — the stored paths plus the convention paths (`audio/<id>.wav`, `transcripts/<id>.json`, `transcripts/<id>-aligned.json`, `diarization/<id>.json`, `anonymized/<id>.json`, `pdf/<id>.pdf`, `extracted/<id>.json`, `recovery/<id>.pcm`) — delete the row (`task_queue` follows via `ON DELETE CASCADE`) and run `PRAGMA wal_checkpoint(TRUNCATE)`.
 
 If a file cannot be removed (anything but «does not exist»), the row stays marked; its title, summary, entity map, error message, document date and its dossier and speaker assignments are cleared immediately (`scrubMarkedContent`), the paths stay for the retry. At startup — before the task queue and the IPC handlers — `finishPendingDeletions()` completes every marked row, then `sweepOrphanedSessionFiles()` removes files in the session folders whose name is `<uuid>…` and whose session no longer exists in the database (leftovers of a crash, of a pre-#202 deletion, or of an executor that wrote after the deletion). Files with any other name are never touched.
@@ -313,7 +335,7 @@ If a file cannot be removed (anything but «does not exist»), the row stays mar
 
 `DossierService.deleteDossier(id, fingerprint)` (#204, #207) reuses the session deletion of #202:
 
-1. **One transaction:** recompute the delete preview (`deletePreview`). If its fingerprint (SHA-256 over the sorted IDs of exclusively and of shared assigned sessions) no longer matches the one the user confirmed, nothing is deleted and the new preview is returned (`reason: 'changed'`). If an exclusively assigned session is being recorded, nothing is deleted (`'blocked-recording'`). Otherwise the exclusively assigned sessions are marked (`SessionService.markForDeletion` → `deleting_at`) and the dossier row is deleted; its people, the assignments of sessions and speakers and the «recently opened» entry follow via `ON DELETE CASCADE`. After the commit the dossier is gone atomically — no `deleting_at` column for dossiers is needed — and the marked sessions are invisible to every read.
+1. **One transaction:** recompute the delete preview (`deletePreview`). If its fingerprint (SHA-256 over the sorted IDs of exclusively and of shared assigned sessions and of the notes that would be deleted) no longer matches the one the user confirmed, nothing is deleted and the new preview is returned (`reason: 'changed'`). If an exclusively assigned session is being recorded, nothing is deleted (`'blocked-recording'`). Otherwise the exclusively assigned sessions are marked (`SessionService.markForDeletion` → `deleting_at`) and the dossier row is deleted; its people, the assignments of sessions and speakers and the «recently opened» entry follow via `ON DELETE CASCADE`; notes assigned only to this dossier are deleted in the same transaction (#265). After the commit the dossier is gone atomically — no `deleting_at` column for dossiers is needed — and the marked sessions are invisible to every read.
 2. **After the commit:** each marked session is finished with `SessionService.finishDeletion` (abort tasks, remove files and row). If one fails, the result says `incomplete: true` and `finishPendingDeletions()` completes it at the next start (#204 PC 5). Then `wal_checkpoint(TRUNCATE)`; with `secure_delete` no copy of the dossier stays in `.db` or `-wal` (#204 PC 4). A crash between commit and checkpoint is covered by the checkpoint at every start.
 
 In the same transaction the five last searches lose every query containing the dossier's first name, last name or dossier ID (`SearchRecentRepository.forgetContaining`, #209 PC 4); the checkpoint of step 2 removes them from the files.

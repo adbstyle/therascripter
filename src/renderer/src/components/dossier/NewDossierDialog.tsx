@@ -5,16 +5,15 @@ import { DossierFormField } from './DossierFormField'
 import { DuplicateNameNotice } from './DuplicateNameNotice'
 import {
   dossierMaxLength,
-  externalIdTakenMessage,
   validateDossierField,
   type DossierField
 } from '../../stores/dossierDrafts'
 import type { Dossier, DossierPatch, DossierRef } from '../../../../shared/types/Dossier'
 
-type FormField = Extract<DossierField, 'firstName' | 'lastName' | 'externalId' | 'birthDate'>
+type FormField = Extract<DossierField, 'firstName' | 'lastName' | 'birthDate'>
 type FormValues = Record<FormField, string>
 
-const EMPTY: FormValues = { firstName: '', lastName: '', externalId: '', birthDate: '' }
+const EMPTY: FormValues = { firstName: '', lastName: '', birthDate: '' }
 
 const CREATE_FAILED =
   'Das Patientendossier konnte nicht angelegt werden. Ihre Eingaben bleiben erhalten — bitte versuchen Sie es erneut.'
@@ -25,9 +24,9 @@ interface NewDossierDialogProps {
 }
 
 /**
- * «Neues Patientendossier» (#204 AK 1–8): Vor- und Nachname Pflicht, Dossier-ID
- * und Geburtsdatum (TT.MM.JJJJ) freiwillig. Eine vergebene ID nennt den
- * Besitzer; gleiche Namen warnen einmal, danach legt «Trotzdem anlegen» an.
+ * «Neues Patientendossier» (#204 AK 1–8): Vor- und Nachname Pflicht,
+ * Geburtsdatum (TT.MM.JJJJ) freiwillig. Die Dossier-ID vergibt das SYSTEM.
+ * Gleiche Namen warnen einmal, danach legt «Trotzdem anlegen» an.
  */
 export function NewDossierDialog({ onClose, onCreated }: NewDossierDialogProps): React.JSX.Element {
   const [values, setValues] = useState<FormValues>(EMPTY)
@@ -73,7 +72,7 @@ export function NewDossierDialog({ onClose, onCreated }: NewDossierDialogProps):
 
     const nextErrors: Partial<Record<FormField, string>> = {}
     const patch: DossierPatch = {}
-    for (const field of ['firstName', 'lastName', 'externalId', 'birthDate'] as const) {
+    for (const field of ['firstName', 'lastName', 'birthDate'] as const) {
       const check = validateDossierField(field, values[field])
       if (check.ok) Object.assign(patch, check.patch)
       else nextErrors[field] = check.message
@@ -90,7 +89,6 @@ export function NewDossierDialog({ onClose, onCreated }: NewDossierDialogProps):
       const result = await window.api.dossiers.create({
         firstName: patch.firstName as string,
         lastName: patch.lastName as string,
-        externalId: patch.externalId ?? null,
         birthDate: patch.birthDate ?? null,
         confirmDuplicate: duplicates.length > 0
       })
@@ -99,12 +97,7 @@ export function NewDossierDialog({ onClose, onCreated }: NewDossierDialogProps):
         onCreated(result.dossier)
         return
       }
-      if (result.reason === 'external-id-taken') {
-        setErrors({ externalId: externalIdTakenMessage(values.externalId, result.ownerName) })
-        setErrorFocusTick((t) => t + 1)
-      } else {
-        setDuplicates(result.duplicates)
-      }
+      setDuplicates(result.duplicates)
     } catch (error) {
       console.error('[NewDossierDialog] Anlegen fehlgeschlagen:', error)
       if (mounted.current) setFailure(CREATE_FAILED)
@@ -148,12 +141,6 @@ export function NewDossierDialog({ onClose, onCreated }: NewDossierDialogProps):
             maxLength={dossierMaxLength('lastName')}
             error={errors.lastName}
             {...field('lastName')}
-          />
-          <DossierFormField
-            label="Dossier-ID"
-            maxLength={dossierMaxLength('externalId')}
-            error={errors.externalId}
-            {...field('externalId')}
           />
           <DossierFormField
             label="Geburtsdatum"

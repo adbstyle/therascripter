@@ -155,7 +155,9 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
       aria-label="Personen"
       className="flex min-w-0 max-w-[380px] flex-col gap-3 rounded-xl border border-border bg-surface-1 p-5"
     >
-      <h2 className="text-sm font-semibold text-text-primary">Personen</h2>
+      <h2 tabIndex={-1} className="text-sm font-semibold text-text-primary focus:outline-none">
+        Personen
+      </h2>
 
       {people.error !== null && (
         <div role="alert" className="flex flex-col items-start gap-1.5 text-xs text-error-text">

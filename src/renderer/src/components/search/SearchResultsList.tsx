@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { UIEvent } from 'react'
-import { BookUser, FileText, History, Loader2, Mic } from 'lucide-react'
+import { BookUser, FileText, History, Loader2, Mic, StickyNote } from 'lucide-react'
 import type { SearchSnippet } from '../../../../shared/types/Search'
 import type { SpeakerNames } from '../../../../shared/types/Speakers'
 import { formatSwissDate } from '../../../../shared/utils/calendar-date'
@@ -165,7 +165,8 @@ export function SearchResultsList({
             role="presentation"
             className="px-2.5 pb-1 pt-3 text-xs font-semibold text-text-tertiary"
           >
-            Sitzungen und PDF-Dokumente · {pluralize(layout.documents.length, 'Treffer', 'Treffer')}
+            Sitzungen, PDF-Dokumente und Notizen ·{' '}
+            {pluralize(layout.documents.length, 'Treffer', 'Treffer')}
           </p>
         )}
 
@@ -227,7 +228,7 @@ function buildLayout(options: SearchOption[]): {
     else if (option.kind === 'dossier') dossiers.push({ option, index })
     else if (option.kind === 'document') {
       documents.push({
-        sessionId: option.doc.sessionId,
+        sessionId: option.doc.id,
         header: { option, index },
         hits: [],
         keys: new Set([option.key])
@@ -365,7 +366,13 @@ function OptionContent({
       const title = sessionTitleIn(doc, viewMode).trim() || UNTITLED_DOCUMENT
       return (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-sm">
-          {doc.type === 'audio' ? (
+          {doc.type === 'note' ? (
+            <StickyNote
+              className="h-4 w-4 shrink-0 text-text-tertiary"
+              strokeWidth={1.75}
+              aria-label="Notiz"
+            />
+          ) : doc.type === 'audio' ? (
             <Mic
               className="h-4 w-4 shrink-0 text-text-tertiary"
               strokeWidth={1.75}

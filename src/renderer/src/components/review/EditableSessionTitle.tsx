@@ -38,9 +38,13 @@ export function EditableSessionTitle({
   const originalRef = useRef(title)
 
   useEffect(() => {
+    const previous = originalRef.current
     originalRef.current = title
-    if (ref.current && document.activeElement !== ref.current) {
-      ref.current.textContent = title
+    const el = ref.current
+    // Auch mit Fokus nachführen, solange nichts getippt ist: sonst schriebe
+    // blosses Verlassen den alten Titel über eine fremde Änderung (#263)
+    if (el && (document.activeElement !== el || el.textContent?.trim() === previous.trim())) {
+      el.textContent = title
     }
   }, [title])
 

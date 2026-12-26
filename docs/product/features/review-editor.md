@@ -184,6 +184,10 @@ Blocklist quick-add operations receive special undo/redo handling: when chips fr
 
 The editor auto-saves to disk 2 seconds after the last edit (debounced via `useAutoSave`). The save writes the TipTap JSON document to the filesystem and updates the entity map in SQLite. The footer status bar shows the current save state: "Speichern..." while saving, or "Gespeichert vor Xs" / "Gespeichert gerade eben" after completion.
 
+## Changes from outside the editor (#263)
+
+A connected AI application can change the open entry. The editor reloads it on `summary:changed`: title and summary are refreshed, and the transcript is applied as a difference (`utils/applyExternalDocument.ts`), so cursor and undo history stay and ⌘Z only undoes your own input. Nothing is saved again. Unsaved input wins: the transcript is then not reloaded and your version is saved; a title or summary you are editing stays until you leave the field.
+
 ## Navigation
 
 The editor is the page of the route `{ kind: 'session', sessionId, dossierId?, focus? }` (Epic #192, `src/renderer/src/navigation/`). Users open it by clicking a session card in `review` status; the sessions list remembers that card on its history entry (`anchorId`). Opening works during a recording too — the `RecordingBar` then sits above the editor.

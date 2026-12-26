@@ -39,7 +39,7 @@ const DOSSIER: Dossier = {
   id: 'd1',
   firstName: 'Lukas',
   lastName: 'Hofer',
-  externalId: 'PD-1188',
+  publicId: 'K7QF-2M9X',
   birthDate: '1978-02-03',
   diagnoses: '',
   medication: '',
@@ -96,7 +96,7 @@ describe('Suche im Patientendossier (#211)', () => {
     expect(window.api.search.query).toHaveBeenCalledWith(
       expect.objectContaining({ query: 'Brändli', scope: { kind: 'dossier', dossierId: 'd1' } })
     )
-    expect(screen.getByText('1 Dokument · Ausschnitte im Klartext')).toBeTruthy()
+    expect(screen.getByText('1 Eintrag · Ausschnitte im Klartext')).toBeTruthy()
     expect(screen.queryByRole('group', { name: 'Patientendossiers' })).toBeNull()
   })
 
@@ -307,7 +307,7 @@ describe('Suche im Patientendossier (#211)', () => {
       await screen.findByText(/Im Patientendossier Hofer, Lukas passt keine Stelle/)
     ).toHaveTextContent('Für alle Inhalte suchen Sie mit ⌘K.')
     // Kopfzeile wie bei Treffern, mit der Anzahl 0
-    expect(screen.getByText('0 Dokumente · Ausschnitte im Klartext')).toBeTruthy()
+    expect(screen.getByText('0 Einträge · Ausschnitte im Klartext')).toBeTruthy()
   })
 
   it('zeigt vor der ersten Suche nur den Hinweis zu den Ausschnitten', async () => {
@@ -315,7 +315,7 @@ describe('Suche im Patientendossier (#211)', () => {
       route: { kind: 'dossierSearch', dossierId: 'd1' }
     })
     expect(await screen.findByText('Ausschnitte im Klartext')).toBeTruthy()
-    expect(screen.queryByText(/Dokumente? ·/)).toBeNull()
+    expect(screen.queryByText(/(Eintrag|Einträge) ·/)).toBeNull()
   })
 })
 

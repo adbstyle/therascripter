@@ -91,7 +91,7 @@ describe('SearchService — exact search', () => {
     for (const q of ['prüfungsangst', 'PRUEFUNGSANGST', 'Prüfungs', 'ungsang']) {
       expect(
         search(q)
-          .results.map((r) => r.sessionId)
+          .results.map((r) => r.id)
           .sort(),
         q
       ).toEqual(['bericht', 'meier'])
@@ -100,8 +100,8 @@ describe('SearchService — exact search', () => {
 
   it('finds text by the original of a pseudonymized name, also by a part of it (#209 AK 4)', () => {
     seed()
-    expect(search('Reto').results.map((r) => r.sessionId)).toEqual(['meier'])
-    const result = search('andra mei').results.map((r) => r.sessionId)
+    expect(search('Reto').results.map((r) => r.id)).toEqual(['meier'])
+    const result = search('andra mei').results.map((r) => r.id)
     expect(result).toEqual(['meier'])
     // Platzhalter stehen nicht im Index
     expect(search('PERSON 2').results).toEqual([])
@@ -110,21 +110,21 @@ describe('SearchService — exact search', () => {
   it('finds hits in body, title and summary (#209 AK 5) and requires all words in one section', () => {
     seed()
     const title = search('erstgespräch').results
-    expect(title.map((r) => r.sessionId)).toEqual(['meier'])
+    expect(title.map((r) => r.id)).toEqual(['meier'])
     expect(title[0].hits[0]).toMatchObject({ field: 'title', focus: { kind: 'title' } })
     const summary = search('examen').results[0].hits[0]
     expect(summary).toMatchObject({ field: 'summary', focus: { kind: 'summary' } })
     // «Examen» steht nur in der Zusammenfassung, «Reto» nur im Text
     expect(search('examen reto').results).toEqual([])
-    expect(search('umzug winterthur').results.map((r) => r.sessionId)).toEqual(['andere'])
+    expect(search('umzug winterthur').results.map((r) => r.id)).toEqual(['andere'])
   })
 
   it('returns each document once with title, date, dossiers and clear-text snippets (#209 AK 7, AK 9)', () => {
     seed()
     db.prepare(
       `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
-         external_id, external_id_norm, birth_date, created_at, updated_at)
-       VALUES ('d1', 'Sandra', 'Meier', 'sandra', 'meier', 'PD-1', 'pd-1', '1990-05-01', 'x', 'x')`
+         public_id, birth_date, created_at, updated_at)
+       VALUES ('d1', 'Sandra', 'Meier', 'sandra', 'meier', 'K7QF-2M9X', '1990-05-01', 'x', 'x')`
     ).run()
     db.prepare(
       `INSERT INTO session_dossiers (session_id, dossier_id, assigned_at) VALUES ('meier', 'd1', 'x')`
@@ -133,19 +133,19 @@ describe('SearchService — exact search', () => {
     expect(result.requestId).toBe(7)
     // Ohne Suchprozess (keine Laufzeit): Modell gilt als fehlend
     expect(result.semantic).toBe('model-missing')
-    const meier = result.results.find((r) => r.sessionId === 'meier')!
+    const meier = result.results.find((r) => r.id === 'meier')!
     expect(meier).toMatchObject({
       type: 'audio',
       title: 'Erstgespräch [PERSON 1]',
       titlePlain: 'Erstgespräch Sandra Meier',
       sortDay: '2026-03-04',
-      dossiers: [{ id: 'd1', externalId: 'PD-1', birthDate: '1990-05-01' }]
+      dossiers: [{ id: 'd1', publicId: 'K7QF-2M9X', birthDate: '1990-05-01' }]
     })
     const body = meier.hits.find((h) => h.field === 'body')!
     expect(body.label).toEqual({ speaker: 'Person B', timestamp: '00:00:12' })
     expect(body.snippet.text).toContain('Reto weg ist')
     expect(markedText(body)).toEqual(['PRÜFUNGSANGST'])
-    const bericht = result.results.find((r) => r.sessionId === 'bericht')!
+    const bericht = result.results.find((r) => r.id === 'bericht')!
     expect(bericht.sortDay).toBe('2026-02-20')
     expect(bericht.hits[0].label).toEqual({})
   })
@@ -176,15 +176,15 @@ describe('SearchService — exact search', () => {
     expect(search('Quantenphysik').results).toEqual([])
     insertSession(db, { id: 'proc', status: 'processing', title: 'Prüfungsangst neu' })
     db.prepare(`UPDATE sessions SET deleting_at = 'x' WHERE id = 'bericht'`).run()
-    expect(search('prüfungsangst').results.map((r) => r.sessionId)).toEqual(['meier'])
+    expect(search('prüfungsangst').results.map((r) => r.id)).toEqual(['meier'])
   })
 
   it('finds queries shorter than 3 characters by scanning, newest first, with a cap', () => {
     seed()
-    expect(search('Zu').results.map((r) => r.sessionId)).toEqual(['andere', 'bericht'])
-    expect(search('st').results.map((r) => r.sessionId)).toEqual(['meier', 'bericht'])
+    expect(search('Zu').results.map((r) => r.id)).toEqual(['andere', 'bericht'])
+    expect(search('st').results.map((r) => r.id)).toEqual(['meier', 'bericht'])
     // Keine Präfixe im Scan: «sp» stünde sonst in jedem «Sprecher N:»
-    expect(search('sp').results.map((r) => r.sessionId)).toEqual(['andere', 'meier'])
+    expect(search('sp').results.map((r) => r.id)).toEqual(['andere', 'meier'])
 
     for (let i = 0; i < SEARCH_SHORT_QUERY_MAX_CHUNKS + 5; i++) {
       insertSession(db, { id: `x${i}`, title: `Titel ${i} xy` })
@@ -200,14 +200,14 @@ describe('SearchService — exact search', () => {
       `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm, created_at, updated_at)
        VALUES ('d1', 'Sandra', 'Meier', 'sandra', 'meier', 'x', 'x')`
     ).run()
-    const all = search('meier').results.map((r) => r.sessionId)
+    const all = search('meier').results.map((r) => r.id)
     expect(all).toHaveLength(2)
     expect(search('meier', { kind: 'dossier', dossierId: 'd1' }).results).toEqual([])
     db.prepare(
       `INSERT INTO session_dossiers (session_id, dossier_id, assigned_at) VALUES ('bericht', 'd1', 'x')`
     ).run()
     const scoped = search('meier', { kind: 'dossier', dossierId: 'd1' })
-    expect(scoped.results.map((r) => r.sessionId)).toEqual(all.filter((id) => id === 'bericht'))
+    expect(scoped.results.map((r) => r.id)).toEqual(all.filter((id) => id === 'bericht'))
     expect(scoped.dossiers).toEqual([])
   })
 })
@@ -221,12 +221,12 @@ describe('SearchService — dossiers (#209 AK 23–25)', () => {
     service = new SearchService(db)
     const insert = db.prepare(
       `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
-         external_id, external_id_norm, birth_date, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'x', 'x')`
+         public_id, birth_date, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'x', 'x')`
     )
-    insert.run('d1', 'Anna', 'Müller', 'anna', 'mueller', 'PD-4417', 'pd-4417', '1980-01-02')
-    insert.run('d2', 'Anna', 'Müller', 'anna', 'mueller', null, null, '1975-07-08')
-    insert.run('d3', 'Jürg', 'Annen', 'juerg', 'annen', 'X-9', 'x-9', null)
+    insert.run('d1', 'Anna', 'Müller', 'anna', 'mueller', 'K7QF-2M9X', '1980-01-02')
+    insert.run('d2', 'Anna', 'Müller', 'anna', 'mueller', 'B4RT-7HWD', '1975-07-08')
+    insert.run('d3', 'Jürg', 'Annen', 'juerg', 'annen', 'G7BC-3DFH', null)
   })
 
   afterEach(() => db.close())
@@ -241,10 +241,13 @@ describe('SearchService — dossiers (#209 AK 23–25)', () => {
     expect(ids('anna jürg')).toEqual([])
   })
 
-  it('finds dossiers by (a part of) their patient dossier ID', () => {
-    expect(ids('pd-44')).toEqual(['d1'])
-    expect(ids('4417')).toEqual(['d1'])
-    expect(ids('x-9')).toEqual(['d3'])
+  it('finds dossiers by (a part of) their dossier ID from four characters on', () => {
+    for (const query of ['K7QF-2M9X', 'k7qf2m9x', 'k7qf 2m9x', '2m9x', 'qf-2m']) {
+      expect(ids(query), query).toEqual(['d1'])
+    }
+    expect(ids('3dfh')).toEqual(['d3'])
+    // Kürzer enthielte eine zufällige ID fast jede Eingabe
+    expect(ids('2m9')).toEqual([])
   })
 
   it('returns ID and birth date to tell same-named dossiers apart, and comes first in the answer', () => {
@@ -254,7 +257,7 @@ describe('SearchService — dossiers (#209 AK 23–25)', () => {
         id: 'd1',
         firstName: 'Anna',
         lastName: 'Müller',
-        externalId: 'PD-4417',
+        publicId: 'K7QF-2M9X',
         birthDate: '1980-01-02',
         entryCount: 0
       },
@@ -262,7 +265,7 @@ describe('SearchService — dossiers (#209 AK 23–25)', () => {
         id: 'd2',
         firstName: 'Anna',
         lastName: 'Müller',
-        externalId: null,
+        publicId: 'B4RT-7HWD',
         birthDate: '1975-07-08',
         entryCount: 0
       }
@@ -324,7 +327,7 @@ describe('SearchService — bounded candidates and dossier filter before the lim
     const inDossier = ['s03', 's11', 's17', 's22', 's29']
     assign(inDossier)
     const ids = (service: SearchService, scope: SearchScope): string[] =>
-      service.query({ requestId: 1, query: 'angst', scope }).results.map((r) => r.sessionId)
+      service.query({ requestId: 1, query: 'angst', scope }).results.map((r) => r.id)
 
     const unlimited = new SearchService(db)
     const limited = new SearchService(db, { maxCandidates: 10 })
@@ -337,7 +340,7 @@ describe('SearchService — bounded candidates and dossier filter before the lim
     expect(global.truncated).toBe(true)
     expect(global.results).toHaveLength(10)
     // Was die begrenzte Gesamtsuche aus dem Dossier zeigt, steht in derselben Reihenfolge
-    const common = global.results.map((r) => r.sessionId).filter((id) => inDossier.includes(id))
+    const common = global.results.map((r) => r.id).filter((id) => inDossier.includes(id))
     expect(expected.filter((id) => common.includes(id))).toEqual(common)
   })
 
@@ -357,7 +360,7 @@ describe('SearchService — bounded candidates and dossier filter before the lim
       query: 'ab',
       scope: { kind: 'dossier', dossierId: 'd1' }
     })
-    expect(scoped.results.map((r) => r.sessionId).sort()).toEqual(['x000', 'x001', 'x002'])
+    expect(scoped.results.map((r) => r.id).sort()).toEqual(['x000', 'x001', 'x002'])
     expect(scoped.truncated).toBe(false)
     const global = service.query({ requestId: 1, query: 'ab', scope: { kind: 'all' } })
     expect(global.truncated).toBe(true)

@@ -5,10 +5,17 @@ import { SEARCH_SORT_DAY, SEARCH_VISIBLE_SESSION } from '../db/repositories/Sear
 import { findExactCandidates, parseQuery, queryWords, type ExactSearchResult } from './exactSearch'
 import { filterAndLimit, rankDocuments, type ChunkCandidate, type RankedDocument } from './ranking'
 import { buildHit } from './snippet'
+import {
+  buildNoteResults,
+  findExactNoteCandidates,
+  isNoteDocument,
+  noteIdsOfDossier,
+  noteSortDays
+} from './noteSearch'
 import { SearchWorkerUnavailableError, type SearchWorkerFailure } from './SearchWorker'
 import { VectorStoreCancelledError, type ScoredChunk, type VectorStore } from './VectorStore'
 import type { SearchModelInfo } from './searchModel'
-import { normalizeSearchText } from '../../shared/utils/search-normalize'
+import { dossierPublicIdQuery } from '../../shared/utils/dossier-id'
 import {
   SEARCH_MAX_DOCUMENT_RESULTS,
   SEARCH_MAX_DOSSIER_RESULTS,
@@ -50,6 +57,8 @@ export interface SemanticSearchDeps {
    */
   getUserReason?: () => SearchProcessState['reason']
   store: VectorStore
+  /** Vektoren der Notizen (#265). */
+  noteStore?: VectorStore
   resolveModel: () => SearchModelInfo | null
   /** Default SEARCH_SEMANTIC_THRESHOLD. */
   threshold?: number
@@ -89,7 +98,7 @@ interface DossierRow {
   id: string
   first_name: string
   last_name: string
-  external_id: string | null
+  public_id: string
   birth_date: string | null
 }
 
@@ -98,7 +107,7 @@ function rowToRef(row: DossierRow): DossierRef {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    externalId: row.external_id,
+    publicId: row.public_id,
     birthDate: row.birth_date
   }
 }
@@ -174,10 +183,17 @@ export class SearchService {
     scope: SearchScope
   ): { exact: ExactSearchResult; terms: string[] } {
     const parsed = parseQuery(query)
-    const exact = findExactCandidates(this.db, parsed, {
+    const options = {
       dossierId: scope.kind === 'dossier' ? scope.dossierId : undefined,
       maxCandidates: this.maxCandidates
-    })
+    }
+    const sessions = findExactCandidates(this.db, parsed, options)
+    const notes = findExactNoteCandidates(this.db, parsed, options)
+    const exact: ExactSearchResult = {
+      candidates: [...sessions.candidates, ...notes.candidates],
+      sortDays: new Map([...sessions.sortDays, ...notes.sortDays]),
+      capped: sessions.capped || notes.capped
+    }
     return { exact, terms: parsed.terms }
   }
 
@@ -196,14 +212,22 @@ export class SearchService {
     const model = deps.resolveModel()
     if (!model) throw new SearchWorkerUnavailableError('model-missing')
     // Modellstart und Laden der Vektoren laufen parallel (Bauplan 5b)
-    const [vector] = await Promise.all([deps.embedQuery(query), deps.store.load(model.modelId)])
-    return deps.store.score(vector, {
+    const [vector] = await Promise.all([
+      deps.embedQuery(query),
+      deps.store.load(model.modelId),
+      deps.noteStore?.load(model.modelId)
+    ])
+    const scoring = {
       threshold:
         options.threshold === undefined
           ? (deps.threshold ?? SEARCH_SEMANTIC_THRESHOLD)
           : options.threshold,
       isCancelled: options.isCancelled
-    })
+    }
+    const scored = await deps.store.score(vector, scoring)
+    const notes = deps.noteStore ? await deps.noteStore.score(vector, scoring) : []
+    if (notes.length === 0) return scored
+    return [...scored, ...notes].sort((a, b) => b.cosine - a.cosine || a.chunkId - b.chunkId)
   }
 
   /**
@@ -250,11 +274,12 @@ export class SearchService {
     }
     if (isSuperseded()) return exactOnly('superseded')
 
-    // Nur sichtbare Sitzungen (fertig verarbeitet, nicht im Löschen) — der
+    // Notizen: vorhandene; Sitzungen: nur sichtbare (fertig verarbeitet, nicht im Löschen) — der
     // Vektorspeicher wird synchron nachgeführt, das hier ist die zweite Sicherung
     const sortDays = new Map(exact.sortDays)
     const missing = [...new Set(scored.map((c) => c.sessionId))].filter((id) => !sortDays.has(id))
     for (const [id, day] of this.visibleSortDays(missing)) sortDays.set(id, day)
+    for (const [id, day] of noteSortDays(this.db, missing)) sortDays.set(id, day)
     const semanticCandidates: ChunkCandidate[] = scored
       .filter((c) => sortDays.has(c.sessionId))
       .map((c) => ({
@@ -271,7 +296,7 @@ export class SearchService {
       (id) => sortDays.get(id) ?? ''
     )
     const allowed =
-      input.scope.kind === 'dossier' ? this.sessionsOfDossier(input.scope.dossierId) : null
+      input.scope.kind === 'dossier' ? this.documentsOfDossier(input.scope.dossierId) : null
     const { documents, truncated } = filterAndLimit(ranked, allowed, SEARCH_MAX_DOCUMENT_RESULTS)
     return {
       requestId: input.requestId,
@@ -298,27 +323,26 @@ export class SearchService {
     return map
   }
 
-  /** Sitzungen, die dem Patientendossier JETZT zugeordnet sind (#211 AK 1). */
-  private sessionsOfDossier(dossierId: string): Set<string> {
-    return new Set(
-      this.db
-        .prepare('SELECT session_id FROM session_dossiers WHERE dossier_id = ?')
-        .pluck()
-        .all(dossierId) as string[]
-    )
+  /** Sitzungen und Notizen, die dem Patientendossier JETZT zugeordnet sind (#211 AK 1). */
+  private documentsOfDossier(dossierId: string): Set<string> {
+    const sessions = this.db
+      .prepare('SELECT session_id FROM session_dossiers WHERE dossier_id = ?')
+      .pluck()
+      .all(dossierId) as string[]
+    return new Set([...sessions, ...noteIdsOfDossier(this.db, dossierId)])
   }
 
   /**
    * Patientendossiers (#209 AK 23–25): jedes Wort der Anfrage ist Teil des
-   * Vor- oder Nachnamens, oder die ganze Anfrage ist Teil der
-   * Patientendossier-ID. Sortiert wie die Übersicht, höchstens
-   * SEARCH_MAX_DOSSIER_RESULTS. ID und Geburtsdatum gehen mit, damit
-   * gleichnamige Dossiers unterscheidbar sind.
+   * Vor- oder Nachnamens, oder die ganze Anfrage ist Teil der Dossier-ID (ab
+   * vier Zeichen, wie `matchesDossierPublicId`). Sortiert wie die Übersicht,
+   * höchstens SEARCH_MAX_DOSSIER_RESULTS. ID und Geburtsdatum gehen mit,
+   * damit gleichnamige Dossiers unterscheidbar sind.
    */
   findDossiers(query: string): SearchDossierResult[] {
     const words = queryWords(query)
-    const whole = normalizeSearchText(query).trim()
-    if (words.length === 0 && whole.length === 0) return []
+    const idQuery = dossierPublicIdQuery(query)
+    if (words.length === 0 && idQuery === '') return []
     const nameClause =
       words.length > 0
         ? words
@@ -326,28 +350,31 @@ export class SearchService {
             .join(' AND ')
         : '0'
     const params: string[] = words.flatMap((w) => [w, w])
-    params.push(whole)
+    params.push(idQuery)
     const rows = this.db
       .prepare(
-        `SELECT d.id, d.first_name, d.last_name, d.external_id, d.birth_date,
+        `SELECT d.id, d.first_name, d.last_name, d.public_id, d.birth_date,
                 (SELECT COUNT(*) FROM session_dossiers sd
                    JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
-                  WHERE sd.dossier_id = d.id) AS entry_count
+                  WHERE sd.dossier_id = d.id)
+                  + (SELECT COUNT(*) FROM note_dossiers nd WHERE nd.dossier_id = d.id) AS entry_count
          FROM dossiers d
          WHERE (${nameClause})
-            OR (? <> '' AND instr(COALESCE(d.external_id_norm, ''), ?) > 0)
+            OR (? <> '' AND instr(lower(replace(d.public_id, '-', '')), ?) > 0)
          ORDER BY d.last_name_norm, d.first_name_norm, d.id
          LIMIT ?`
       )
-      .all(...params, whole, SEARCH_MAX_DOSSIER_RESULTS) as Array<
+      .all(...params, idQuery, SEARCH_MAX_DOSSIER_RESULTS) as Array<
       DossierRow & { entry_count: number }
     >
     return rows.map((row) => ({ ...rowToRef(row), entryCount: row.entry_count }))
   }
 
   /** Ausschnitte, Fundstellen, Titel, Datum und Dossiers der getroffenen Dokumente. */
-  private buildResults(documents: RankedDocument[], terms: string[]): SearchDocumentResult[] {
-    if (documents.length === 0) return []
+  private buildResults(ranked: RankedDocument[], terms: string[]): SearchDocumentResult[] {
+    if (ranked.length === 0) return []
+    const notes = buildNoteResults(this.db, ranked.filter(isNoteDocument), terms)
+    const documents = ranked.filter((doc) => !isNoteDocument(doc))
     const chunkIds = documents.flatMap((d) => d.hits.map((h) => h.primary.chunkId))
     const chunks = new Map<number, StoredChunk>(
       this.index.findChunksByIds(chunkIds).map((c) => [c.id, c])
@@ -373,7 +400,7 @@ export class SearchService {
         })
         .filter((h): h is NonNullable<typeof h> => h !== null)
       results.push({
-        sessionId: doc.sessionId,
+        id: doc.sessionId,
         type: session.type,
         title: session.title,
         titlePlain: session.title_plain ?? session.title,
@@ -382,7 +409,11 @@ export class SearchService {
         hits
       })
     }
-    return results
+    // Sitzungen und Notizen wieder in der Reihenfolge des Rankings
+    const sessions = new Map(results.map((result) => [result.id, result]))
+    return ranked
+      .map((doc) => sessions.get(doc.sessionId) ?? notes.get(doc.sessionId))
+      .filter((result): result is SearchDocumentResult => result !== undefined)
   }
 
   private sessionMeta(ids: string[]): Map<string, SessionMetaRow> {
@@ -406,7 +437,7 @@ export class SearchService {
       const part = ids.slice(i, i + 500)
       const rows = this.db
         .prepare(
-          `SELECT sd.session_id, d.id, d.first_name, d.last_name, d.external_id, d.birth_date
+          `SELECT sd.session_id, d.id, d.first_name, d.last_name, d.public_id, d.birth_date
            FROM session_dossiers sd JOIN dossiers d ON d.id = sd.dossier_id
            WHERE sd.session_id IN (${part.map(() => '?').join(',')})
            ORDER BY d.last_name_norm, d.first_name_norm, d.id`

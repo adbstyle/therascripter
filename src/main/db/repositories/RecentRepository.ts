@@ -3,19 +3,22 @@ import type Database from 'better-sqlite3'
 /** Höchstzahl «Zuletzt geöffnet» (#213 AK 1). */
 export const RECENT_LIMIT = 8
 
-export type RecentTarget = { kind: 'dossier'; id: string } | { kind: 'session'; id: string }
+export type RecentTarget = { kind: 'dossier' | 'session' | 'note'; id: string }
+
+const TARGET_COLUMN = { dossier: 'dossier_id', session: 'session_id', note: 'note_id' } as const
 
 export interface RecentRow {
   dossierId: string | null
   sessionId: string | null
+  noteId: string | null
   openedAt: string
 }
 
 /**
- * «Zuletzt geöffnet» (#213), Tabelle `recent_items` (Migration 020). Jede
- * Zeile verweist auf genau ein Dossier oder eine Sitzung, beide mit
- * `ON DELETE CASCADE`: das Löschen eines Dossiers bzw. die letzte Phase des
- * Löschens einer Sitzung nimmt den Eintrag mit (PC 2). Sitzungen im Löschen
+ * «Zuletzt geöffnet» (#213), Tabelle `recent_items` (Migration 027). Jede
+ * Zeile verweist auf genau ein Dossier, eine Sitzung oder eine Notiz, alle mit
+ * `ON DELETE CASCADE`: das Löschen eines Dossiers oder einer Notiz bzw. die
+ * letzte Phase des Löschens einer Sitzung nimmt den Eintrag mit (PC 2). Sitzungen im Löschen
  * (`deleting_at`) liest `list` nie.
  */
 export class RecentRepository {
@@ -37,23 +40,14 @@ export class RecentRepository {
       if (latest !== null && openedAt <= latest) {
         openedAt = new Date(new Date(latest).getTime() + 1).toISOString()
       }
-      if (target.kind === 'dossier') {
-        this.db
-          .prepare(
-            `INSERT INTO recent_items (dossier_id, opened_at) VALUES (?, ?)
-             ON CONFLICT(dossier_id) WHERE dossier_id IS NOT NULL
-             DO UPDATE SET opened_at = excluded.opened_at`
-          )
-          .run(target.id, openedAt)
-      } else {
-        this.db
-          .prepare(
-            `INSERT INTO recent_items (session_id, opened_at) VALUES (?, ?)
-             ON CONFLICT(session_id) WHERE session_id IS NOT NULL
-             DO UPDATE SET opened_at = excluded.opened_at`
-          )
-          .run(target.id, openedAt)
-      }
+      const column = TARGET_COLUMN[target.kind]
+      this.db
+        .prepare(
+          `INSERT INTO recent_items (${column}, opened_at) VALUES (?, ?)
+           ON CONFLICT(${column}) WHERE ${column} IS NOT NULL
+           DO UPDATE SET opened_at = excluded.opened_at`
+        )
+        .run(target.id, openedAt)
       this.db
         .prepare(
           `DELETE FROM recent_items WHERE id NOT IN (
@@ -67,21 +61,23 @@ export class RecentRepository {
   list(limit: number = RECENT_LIMIT): RecentRow[] {
     const rows = this.db
       .prepare(
-        `SELECT r.dossier_id, r.session_id, r.opened_at
+        `SELECT r.dossier_id, r.session_id, r.note_id, r.opened_at
          FROM recent_items r
          LEFT JOIN sessions s ON s.id = r.session_id
-         WHERE r.dossier_id IS NOT NULL OR (s.id IS NOT NULL AND s.deleting_at IS NULL)
+         WHERE r.dossier_id IS NOT NULL OR r.note_id IS NOT NULL OR (s.id IS NOT NULL AND s.deleting_at IS NULL)
          ORDER BY r.opened_at DESC, r.id DESC
          LIMIT ?`
       )
       .all(limit) as Array<{
       dossier_id: string | null
       session_id: string | null
+      note_id: string | null
       opened_at: string
     }>
     return rows.map((r) => ({
       dossierId: r.dossier_id,
       sessionId: r.session_id,
+      noteId: r.note_id,
       openedAt: r.opened_at
     }))
   }

@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react'
+import type { AiClientKey } from '../../../../shared/ai/clients'
+import { AI_RESPONSIBILITY } from '../../../../shared/ai/disclosure'
+import { AI_REQUEST_TEXTS as T } from './aiTexts'
+
+/** Ein Hinweis im Warnkasten vor oder über den Rechten einer Verbindung. */
+export function AiNotice({ heading, text }: { heading: string; text: string }): React.JSX.Element {
+  return (
+    <div className="space-y-0.5">
+      <h4 className="text-xs font-semibold">{heading}</h4>
+      <p className="text-sm">{text}</p>
+    </div>
+  )
+}
+
+/**
+ * Warnkasten mit den Pflichthinweisen zu Daten, Schreibrecht, Reichweite und Verantwortung.
+ * `children`: weitere Hinweise darunter.
+ */
+export function AiNotices({
+  client,
+  heading,
+  data,
+  children
+}: {
+  client: AiClientKey
+  heading: string
+  data: string
+  children?: ReactNode
+}): React.JSX.Element {
+  return (
+    <div className="space-y-3 rounded-lg border border-warning-border bg-warning-bg px-4 py-3 text-warning-text">
+      <h3 className="text-sm font-semibold">{heading}</h3>
+      <AiNotice heading={T.dataHeading} text={data} />
+      <AiNotice heading={T.writeHeading} text={T.write(client)} />
+      <AiNotice heading={T.scopeHeading} text={T.scope(client)} />
+      {children}
+      <AiNotice {...AI_RESPONSIBILITY} />
+    </div>
+  )
+}

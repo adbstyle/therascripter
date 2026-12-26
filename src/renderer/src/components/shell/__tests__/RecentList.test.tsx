@@ -103,7 +103,7 @@ describe('RecentList (#213)', () => {
   it('zeigt einen Hinweis, solange nichts geöffnet wurde', async () => {
     renderList([])
     expect(
-      await screen.findByText('Geöffnete Dossiers und Transkriptionen erscheinen hier.')
+      await screen.findByText('Geöffnete Dossiers, Transkriptionen und Notizen erscheinen hier.')
     ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Zuletzt geöffnet' })).toBeInTheDocument()
   })
@@ -187,7 +187,7 @@ describe('RecentList (#213)', () => {
     vi.mocked(window.api.recent.list).mockResolvedValue([])
     act(() => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: ['s1'] }))
     expect(
-      await screen.findByText('Geöffnete Dossiers und Transkriptionen erscheinen hier.')
+      await screen.findByText('Geöffnete Dossiers, Transkriptionen und Notizen erscheinen hier.')
     ).toBeInTheDocument()
 
     vi.mocked(window.api.recent.list).mockResolvedValue([laufend])
@@ -219,9 +219,9 @@ describe('useRememberOpenedRoute (#213)', () => {
 })
 
 describe('RecentList — gleichnamige Dossiers (Sichtprüfung)', () => {
-  it('zeigt bei gleichem Namen ID bzw. Geburtsdatum, sonst nur den Namen', async () => {
-    const a = makeDossierRef({ id: 'd1', externalId: 'P-1001', birthDate: '1985-02-14' })
-    const b = makeDossierRef({ id: 'd2', externalId: null, birthDate: null })
+  it('zeigt bei gleichem Namen Geburtsdatum bzw. Dossier-ID, sonst nur den Namen', async () => {
+    const a = makeDossierRef({ id: 'd1', publicId: 'H2JK-5MNP', birthDate: '1985-02-14' })
+    const b = makeDossierRef({ id: 'd2', publicId: 'B4RT-7HWD', birthDate: null })
     const keller = makeDossierRef({ id: 'd3', firstName: 'Anna', lastName: 'Keller' })
     window.api = createMockApi({
       recent: {
@@ -244,12 +244,11 @@ describe('RecentList — gleichnamige Dossiers (Sichtprüfung)', () => {
         <RecentList />
       </NavigationProvider>
     )
-    expect(await screen.findByRole('button', { name: /Hofer, Lukas \(P-1001\)/ })).toHaveAttribute(
-      'title',
-      'Patientendossier: Hofer, Lukas (P-1001)'
-    )
+    expect(
+      await screen.findByRole('button', { name: /Hofer, Lukas \(14\.02\.1985\)/ })
+    ).toHaveAttribute('title', 'Patientendossier: Hofer, Lukas (14.02.1985)')
     expect(screen.getByText('Keller, Anna')).toBeInTheDocument()
-    // ohne ID und Geburtsdatum kein Zusatz
-    expect(screen.getByText('Hofer, Lukas')).toBeInTheDocument()
+    // ohne Geburtsdatum die Dossier-ID
+    expect(screen.getByText('Hofer, Lukas (B4RT-7HWD)')).toBeInTheDocument()
   })
 })

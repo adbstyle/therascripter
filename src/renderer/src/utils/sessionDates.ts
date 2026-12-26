@@ -26,6 +26,15 @@ export const FULL_TIMESTAMP_FORMAT = new Intl.DateTimeFormat('de-CH', {
   minute: '2-digit'
 })
 
+export const TIMESTAMP_SECONDS_FORMAT = new Intl.DateTimeFormat('de-CH', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit'
+})
+
 /** «14:00», «Gestern, 14:00», «06.11., 14:00», in früheren Jahren «06.11.25». */
 export function formatCardTimestamp(iso: string, today: number): string {
   const date = new Date(iso)

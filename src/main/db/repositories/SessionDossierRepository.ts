@@ -7,7 +7,7 @@ interface AssignmentRow {
   id: string
   first_name: string
   last_name: string
-  external_id: string | null
+  public_id: string
   birth_date: string | null
 }
 
@@ -18,12 +18,12 @@ function rowToRef(row: AssignmentRow): DossierRef {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    externalId: row.external_id,
+    publicId: row.public_id,
     birthDate: row.birth_date
   }
 }
 
-const REF_COLUMNS = 'd.id, d.first_name, d.last_name, d.external_id, d.birth_date'
+const REF_COLUMNS = 'd.id, d.first_name, d.last_name, d.public_id, d.birth_date'
 /** Dieselbe Namensordnung wie die Dossier-Übersicht (ä wie ae). */
 const NAME_ORDER = 'd.last_name_norm, d.first_name_norm, d.id'
 

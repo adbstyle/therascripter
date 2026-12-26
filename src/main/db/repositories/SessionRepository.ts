@@ -219,7 +219,8 @@ export class SessionRepository {
   }
 
   update(id: string, input: UpdateSessionInput): Session | null {
-    if (!this.findById(id)) return null
+    const current = this.findById(id)
+    if (!current) return null
 
     const sets: string[] = []
     const values: unknown[] = []

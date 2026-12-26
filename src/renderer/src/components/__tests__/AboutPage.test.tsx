@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import AboutPage from '../AboutPage'
+import { AI_DISCLOSURE } from '../../../../shared/ai/disclosure'
 
 beforeEach(() => {
   Object.defineProperty(window, 'api', {
@@ -39,6 +40,21 @@ describe('AboutPage', () => {
     expect(screen.getByText(/The ggml authors/)).toBeInTheDocument()
   })
 
+  it('verweist beim Versprechen auf die KI-Anwendung (#267)', () => {
+    render(<AboutPage />)
+    expect(screen.getByText(/übermittelt TheraScript nie von sich aus/)).toHaveTextContent(
+      'an ihren Anbieter senden'
+    )
+  })
+
+  it('nennt alle Aussagen zu KI-Anwendungen und Datenschutz (#267)', () => {
+    render(<AboutPage />)
+    for (const { heading, text } of AI_DISCLOSURE) {
+      expect(screen.getByText(heading)).toBeInTheDocument()
+      expect(screen.getByText(text)).toBeInTheDocument()
+    }
+  })
+
   it('says what copying puts on the clipboard in which view, and that it leaves the app (#203)', () => {
     render(<AboutPage />)
     expect(screen.getByText(/Kopiert wird immer die gewählte Ansicht/)).toHaveTextContent(
@@ -72,7 +88,7 @@ describe('AboutPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
     expect(
       screen.getByText(
-        'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
+        'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
       )
     ).toBeInTheDocument()
   })
@@ -81,5 +97,15 @@ describe('AboutPage', () => {
     render(<AboutPage />)
     fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
     expect(screen.getByText('Suchindex und letzte Suchanfragen')).toBeInTheDocument()
+  })
+
+  it('nennt vor dem vollständigen Entfernen auch die KI-Verbindungen (#260 PC 7)', () => {
+    render(<AboutPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
+    expect(
+      screen.getByText(
+        'Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen'
+      )
+    ).toBeInTheDocument()
   })
 })

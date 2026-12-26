@@ -78,13 +78,15 @@ describe('SearchRecentRepository — five last searches (#209 AK 27/28)', () => 
     const dossiers = new DossierService(db)
     const created = dossiers.create({
       firstName: 'Jürg',
-      lastName: 'Zimmerli',
-      externalId: 'PD-77'
+      lastName: 'Zimmerli'
     })
     if (!created.ok) throw new Error('create')
     recent.remember('juerg schlaf')
     recent.remember('ZIMMERLI')
-    recent.remember('pd-77 bericht')
+    const { publicId } = created.dossier
+    recent.remember(`${publicId.toLowerCase()} bericht`)
+    recent.remember(`Akte ${publicId.replace('-', '')}`)
+    recent.remember(`Akte ${publicId.replace('-', ' ')}`)
     recent.remember('Prüfungsangst')
     const { fingerprint } = dossiers.deletePreview(created.dossier.id)!
     expect(dossiers.deleteDossier(created.dossier.id, fingerprint)).toMatchObject({ ok: true })

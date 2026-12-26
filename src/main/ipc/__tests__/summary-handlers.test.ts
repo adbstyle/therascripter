@@ -51,8 +51,8 @@ describe('summary:updateTitle', () => {
     expect(() => handleSummaryUpdateTitle({ sessionId: '', title: 'x' }, makeDeps())).toThrow()
   })
 
-  it('rejects title exceeding 120 chars', () => {
-    const long = 'x'.repeat(121)
+  it('rejects title exceeding the stored limit', () => {
+    const long = 'x'.repeat(1_001)
     expect(() => handleSummaryUpdateTitle({ sessionId: 'abc', title: long }, makeDeps())).toThrow()
   })
 
@@ -79,8 +79,8 @@ describe('summary:updateText', () => {
     )
   })
 
-  it('rejects text exceeding 2000 chars', () => {
-    const long = 'x'.repeat(2_001)
+  it('rejects text exceeding the stored limit', () => {
+    const long = 'x'.repeat(20_001)
     expect(() => handleSummaryUpdateText({ sessionId: 'abc', text: long }, makeDeps())).toThrow()
   })
 })

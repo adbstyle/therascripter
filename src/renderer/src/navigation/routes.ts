@@ -4,9 +4,16 @@
  */
 
 /** Unterseiten der Einstellungen; Teil der Route, damit ‹ auch dort zurückführt. */
-export type SubPage = 'sperrliste' | 'darstellung' | 'modelle' | 'updates' | 'neuerungen' | 'ueber'
+export type SubPage =
+  | 'sperrliste'
+  | 'darstellung'
+  | 'modelle'
+  | 'ki'
+  | 'updates'
+  | 'neuerungen'
+  | 'ueber'
 
-import type { SearchFocus } from '../../../shared/types/Search'
+import type { SearchFocus, SearchNoteFocus } from '../../../shared/types/Search'
 
 /**
  * Stelle in einer Sitzung, zu der gesprungen wird (#209 AK 11): eine
@@ -34,6 +41,8 @@ export type Route =
    * benennt; fehlt es, wählt der Editor die Sicht selbst.
    */
   | { kind: 'session'; sessionId: string; dossierId?: string; focus?: SessionFocus }
+  /** `focus`: Fundstelle der Suche im Text der Notiz. */
+  | { kind: 'note'; noteId: string; focus?: SearchNoteFocus }
   | { kind: 'settings'; subpage: SubPage | null }
 
 export type RouteKind = Route['kind']
@@ -57,6 +66,8 @@ export function routeKey(route: Route): string {
       return `dossierSearch:${route.dossierId}`
     case 'session':
       return `session:${route.sessionId}`
+    case 'note':
+      return `note:${route.noteId}`
     case 'settings':
       return `settings:${route.subpage ?? ''}`
   }

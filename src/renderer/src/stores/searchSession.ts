@@ -16,7 +16,7 @@ import type {
  * geht auf die Platte oder in ein Protokoll.
  *
  * Bleibt, bis erneut gesucht wird; gelöschte Sitzungen und Dossiers
- * verschwinden über `purgeDeletedSessions` / `purgeDeletedDossiers` aus den
+ * verschwinden über `purgeDeletedDocuments` / `purgeDeletedDossiers` aus den
  * gemerkten Treffern.
  */
 
@@ -116,13 +116,13 @@ function withoutSessions(
   deleted: ReadonlySet<string>
 ): SearchQueryResult | null {
   if (!result) return result
-  const results = result.results.filter((doc) => !deleted.has(doc.sessionId))
+  const results = result.results.filter((doc) => !deleted.has(doc.id))
   if (results.length === result.results.length) return result
   return { ...result, results }
 }
 
-/** Gelöschte Sitzungen und PDF-Dokumente verschwinden aus allen gemerkten Treffern. */
-export function purgeDeletedSessions(deletedIds: readonly string[]): void {
+/** Gelöschte Sitzungen, PDF-Dokumente und Notizen verschwinden aus allen gemerkten Treffern. */
+export function purgeDeletedDocuments(deletedIds: readonly string[]): void {
   if (deletedIds.length === 0) return
   const deleted = new Set(deletedIds)
   let changed = false
@@ -163,7 +163,14 @@ function resultMentions(result: SearchQueryResult | null, deleted: ReadonlySet<s
 
 /** Normalisierte Schlüssel eines Dossiers wie bei #209 PC 4 (Vorname, Nachname, ID). */
 function dossierKeys(ref: DossierRef): string[] {
-  return [ref.firstName, ref.lastName, ref.externalId ?? '']
+  const { publicId } = ref
+  return [
+    ref.firstName,
+    ref.lastName,
+    publicId,
+    publicId.replace('-', ''),
+    publicId.replace('-', ' ')
+  ]
     .map((v) => normalizeSearchText(v).trim())
     .filter((v) => v.length > 0)
 }
@@ -223,10 +230,10 @@ export function mergeSemanticResult(
   keepOrder: boolean
 ): SearchQueryResult {
   if (!keepOrder) return next
-  const fresh = new Map(next.results.map((d) => [d.sessionId, d]))
-  const known = new Set(shown.results.map((d) => d.sessionId))
-  const kept = shown.results.map((d) => fresh.get(d.sessionId) ?? d)
-  const added = next.results.filter((d) => !known.has(d.sessionId))
+  const fresh = new Map(next.results.map((d) => [d.id, d]))
+  const known = new Set(shown.results.map((d) => d.id))
+  const kept = shown.results.map((d) => fresh.get(d.id) ?? d)
+  const added = next.results.filter((d) => !known.has(d.id))
   return { ...next, results: [...kept, ...added] }
 }
 
@@ -235,7 +242,7 @@ export function isReordered(entry: SearchEntryState): boolean {
   const { result, ranked } = entry
   if (!result || !ranked || result === ranked) return false
   if (result.results.length !== ranked.results.length) return true
-  return result.results.some((d, i) => d.sessionId !== ranked.results[i].sessionId)
+  return result.results.some((d, i) => d.id !== ranked.results[i].id)
 }
 
 /** «Nach Relevanz sortieren» bzw. erneutes Öffnen: Reihenfolge der Antwort herstellen. */

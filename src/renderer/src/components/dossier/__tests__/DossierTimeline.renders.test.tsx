@@ -63,6 +63,7 @@ describe('DossierTimeline — structural sharing', () => {
                   startRecording: vi.fn(),
                   importPdfs: vi.fn(),
                   isImporting: false,
+                  createNote: vi.fn(),
                   openNewDossier: vi.fn()
                 }}
               >

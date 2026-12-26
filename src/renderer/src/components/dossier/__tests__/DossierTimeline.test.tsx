@@ -66,6 +66,7 @@ function renderTimeline(
     startRecording: vi.fn().mockResolvedValue(undefined),
     importPdfs: vi.fn().mockResolvedValue(undefined),
     isImporting: false,
+    createNote: vi.fn(),
     openNewDossier: vi.fn(),
     ...options.workspace
   }
@@ -100,7 +101,9 @@ afterEach(() => {
 describe('DossierTimeline (#205)', () => {
   it('explains recording, import and assigning when the dossier is empty (AK 17, #206)', async () => {
     const { user } = renderTimeline([], { probe: true })
-    expect(await screen.findByText('Noch keine Sitzungen oder PDF-Dokumente')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Noch keine Sitzungen, PDF-Dokumente oder Notizen')
+    ).toBeInTheDocument()
     expect(
       screen.getByText(
         'Starten Sie oben eine Aufnahme oder importieren Sie ein PDF – oder ziehen Sie ein PDF hierher. Bestehende Transkriptionen ordnen Sie in der Liste «Transkriptionen» über «Dossier zuordnen» zu.'
@@ -112,7 +115,7 @@ describe('DossierTimeline (#205)', () => {
 
   it('imports PDFs dropped onto the timeline into this dossier (#206)', async () => {
     const { workspace } = renderTimeline([])
-    await screen.findByText('Noch keine Sitzungen oder PDF-Dokumente')
+    await screen.findByText('Noch keine Sitzungen, PDF-Dokumente oder Notizen')
     window.api.import.getPathForFile = vi.fn((file: File) => `/tmp/${file.name}`)
     const section = screen.getByRole('region', { name: 'Verlauf' })
     const files = [
@@ -200,6 +203,7 @@ describe('DossierTimeline (#205)', () => {
                   startRecording: vi.fn(),
                   importPdfs: vi.fn(),
                   isImporting: false,
+                  createNote: vi.fn(),
                   openNewDossier: vi.fn()
                 }}
               >
@@ -246,7 +250,9 @@ describe('DossierTimeline (#205)', () => {
     )
     expect(screen.getByText('Paargespräch')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Fertig' }))
-    expect(await screen.findByText('Noch keine Sitzungen oder PDF-Dokumente')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Noch keine Sitzungen, PDF-Dokumente oder Notizen')
+    ).toBeInTheDocument()
   })
 
   it('opens a processed entry and finds the place again after closing (AK 15/16)', async () => {

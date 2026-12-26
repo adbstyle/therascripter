@@ -73,13 +73,24 @@ export type SearchFocus =
       anchor: string
     }
 
+/**
+ * Fundstelle in einer Notiz (#265): Bereich `[start, end)` im ganzen Text
+ * (UTF-16). Stimmt der Text dort nicht mehr, wird `anchor` gesucht.
+ */
+export interface SearchNoteFocus {
+  kind: 'noteHit'
+  start: number
+  end: number
+  anchor: string
+}
+
 export interface SearchHit {
   field: SearchField
   kind: SearchHitKind
   /** Sprecher und Zeitmarke der Unit, sofern vorhanden (PDFs: keine). */
   label: { speaker?: string; timestamp?: string }
   snippet: SearchSnippet
-  focus: SearchFocus
+  focus: SearchFocus | SearchNoteFocus
   /**
    * true: der Treffer stammt aus einem früheren Stand der Sitzung (Vektoren
    * der Fassung vor einer Bearbeitung, bis die neuen fertig sind — #212 AK 1).
@@ -90,15 +101,16 @@ export interface SearchHit {
   fromEarlierVersion?: boolean
 }
 
-/** Eine Sitzung bzw. ein PDF-Dokument mit Treffern (#209 AK 7, AK 9). */
+/** Eine Sitzung, ein PDF-Dokument oder eine Notiz mit Treffern (#209 AK 7, AK 9). */
 export interface SearchDocumentResult {
-  sessionId: string
-  type: SessionType
-  /** Titel, wie gespeichert (pseudonymisiert, sofern er Platzhalter trägt). */
+  /** ID der Sitzung bzw. der Notiz (`type`). */
+  id: string
+  type: SessionType | 'note'
+  /** Titel, wie gespeichert (pseudonymisiert, sofern er Platzhalter trägt); Notiz: erste Zeile. */
   title: string
   /** Titel im Klartext — der Renderer wählt nach der Ansicht. */
   titlePlain: string
-  /** Tag im Verlauf (`YYYY-MM-DD`): Dokumentdatum bei PDFs, sonst Aufnahmetag. */
+  /** Tag im Verlauf (`YYYY-MM-DD`): Dokumentdatum bei PDFs, sonst Tag des Anlegens. */
   sortDay: string
   dossiers: DossierRef[]
   /** Bis zu SEARCH_MAX_HITS_PER_DOCUMENT Fundstellen, die passendste zuerst. */

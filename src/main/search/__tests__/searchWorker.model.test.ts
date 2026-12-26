@@ -167,7 +167,7 @@ describe.skipIf(!MODEL_DIR || !PYTHON)('SearchWorker with the real search model'
       })
       latencies.push(performance.now() - t)
       expect(result.semantic).toBe('complete')
-      expect(result.results[0]?.sessionId).toBe(expected[i])
+      expect(result.results[0]?.id).toBe(expected[i])
     }
     report.push(
       `weitere Anfragen (warm, inkl. Ranking): ${latencies.map((l) => l.toFixed(0)).join(', ')} ms`
@@ -198,7 +198,7 @@ describe.skipIf(!MODEL_DIR || !PYTHON)('SearchWorker with the real search model'
     report.push(
       `Neustart → Antwort (warmer Datei-Cache): ${(performance.now() - t1).toFixed(0)} ms`
     )
-    expect(again.results[0]?.sessionId).toBe('schlaf')
+    expect(again.results[0]?.id).toBe('schlaf')
     await worker.stop('test')
     db.close()
   }, 300_000)

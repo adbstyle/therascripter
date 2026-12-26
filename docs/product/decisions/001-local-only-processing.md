@@ -1,7 +1,8 @@
 # ADR-001: Vollständig lokale Verarbeitung
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-012](./012-ai-connections.md)
 **Datum:** 2025-02
+**Superseded:** 2026-12 — Die Verarbeitung bleibt lokal. Neu kann die Psychotherapeutin KI-Anwendungen verbinden und ihnen Patientendossiers freigeben.
 
 ## Kontext
 

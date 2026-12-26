@@ -1,0 +1,149 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import type Database from 'better-sqlite3'
+import { SearchService } from '../SearchService'
+import { SearchIndexService } from '../SearchIndexService'
+import { VectorStore } from '../VectorStore'
+import { NoteVectorStore } from '../NoteVectorStore'
+import { onNoteIndexed } from '../noteIndex'
+import { NoteService } from '../../services/NoteService'
+import { onNotesDeleted } from '../../services/ChangeEvents'
+import { addIndexedSession, createSearchTestDb, indexAll } from './helpers'
+import { TEST_MODEL, fakeEmbed } from './semanticHelpers'
+import type { SearchQueryInput, SearchScope } from '../../../shared/types/Search'
+
+// #265 AK 6: Notizen in der exakten Suche und in der Suche nach Bedeutung.
+
+describe('search finds notes (#265)', () => {
+  let db: Database.Database
+  let notes: NoteService
+  let index: SearchIndexService
+  let service: SearchService
+  let noteStore: NoteVectorStore
+  let cleanup: Array<() => void>
+  let embedded: string[]
+
+  beforeEach(async () => {
+    db = createSearchTestDb()
+    const docs = new Map<string, unknown>()
+    addIndexedSession(db, docs, { id: 's1', title: 'Erste' }, [
+      { speaker: 'A', text: 'Ich schlafe schlecht und wache nachts oft auf.' }
+    ])
+    db.prepare(
+      `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm, created_at, updated_at)
+       VALUES ('d1', 'Anna', 'Muster', 'anna', 'muster', 'x', 'x')`
+    ).run()
+    embedded = []
+    index = new SearchIndexService(db, {
+      now: () => Date.now() + 60_000,
+      readDocument: (p) => docs.get(p),
+      vectors: {
+        resolveModel: () => TEST_MODEL,
+        isProcessingActive: () => false,
+        embedDocuments: async (texts) => {
+          embedded.push(...texts)
+          return texts.map((t) => fakeEmbed(t))
+        }
+      }
+    })
+    indexAll(index)
+    noteStore = new NoteVectorStore(db)
+    cleanup = [
+      onNoteIndexed((id) => noteStore.refreshSession(id)),
+      onNotesDeleted((ids) => ids.forEach((id) => noteStore.removeSession(id)))
+    ]
+    notes = new NoteService(db)
+    service = new SearchService(db, {
+      semantic: {
+        embedQuery: async (t) => fakeEmbed(t),
+        getState: () => ({ phase: 'ready', reason: null }),
+        store: new VectorStore(db),
+        noteStore,
+        resolveModel: () => TEST_MODEL,
+        threshold: 0.2
+      }
+    })
+  })
+
+  afterEach(() => {
+    cleanup.forEach((off) => off())
+    db.close()
+  })
+
+  function write(text: string, dossierId?: string): string {
+    const note = notes.create(dossierId)!
+    notes.save({ id: note.id, text, baseRev: note.rev })
+    return note.id
+  }
+
+  const input = (query: string, scope: SearchScope = { kind: 'all' }): SearchQueryInput => ({
+    requestId: 1,
+    query,
+    scope
+  })
+
+  const TEXT = 'Verlaufsnotiz\n\nDer Zürcher Kletterkurs hilft gegen die Höhenangst.'
+
+  it('finds a saved note at once, with its place in the whole text', () => {
+    const id = write(TEXT)
+    const [result] = service.query(input('kletterkurs zuercher')).results
+    expect(result).toMatchObject({ id, type: 'note', title: 'Verlaufsnotiz' })
+    const { focus, snippet } = result.hits[0]
+    expect(focus.kind).toBe('noteHit')
+    if (focus.kind !== 'noteHit') return
+    expect(TEXT.slice(focus.start, focus.end)).toBe('Zürcher')
+    expect(focus.anchor).toBe('Zürcher')
+    expect(snippet.marks.length).toBe(2)
+    expect(service.query(input('zz')).results).toEqual([])
+  })
+
+  it('filters by dossier and ranks notes together with sessions', () => {
+    const inside = write('Sie schlafe wieder besser.', 'd1')
+    const outside = write('Ich schlafe durch.')
+    const all = service.query(input('schlafe')).results.map((r) => r.id)
+    expect(all.sort()).toEqual([inside, outside, 's1'].sort())
+    const scoped = service.query(input('schlafe', { kind: 'dossier', dossierId: 'd1' }))
+    expect(scoped.results.map((r) => r.id)).toEqual([inside])
+  })
+
+  it('leaves results without notes unchanged', () => {
+    const before = service.query(input('schlafe'))
+    write('Etwas ganz anderes.')
+    expect(service.query(input('schlafe'))).toEqual(before)
+  })
+
+  it('embeds notes, finds them by meaning and keeps vectors of unchanged sections', async () => {
+    const id = write('Die Ferien am Meer waren erholsam.', 'd1')
+    await index.runVectorPhaseToEnd()
+    const scoped = input('erholsam Ferien Strand', { kind: 'dossier', dossierId: 'd1' })
+    const answer = await service.semantic(scoped)
+    expect(answer.results.map((r) => r.id)).toEqual([id])
+    expect(answer.results[0].hits[0].kind).toBe('semantic')
+    expect(answer.results[0].hits[0].focus).toMatchObject({ kind: 'noteHit', start: 0 })
+
+    const count = embedded.length
+    notes.save({ id, text: 'Die Ferien am Meer waren erholsam.\n', baseRev: 2 })
+    await index.runVectorPhaseToEnd()
+    expect(embedded.length).toBe(count)
+    expect(noteStore.has(id)).toBe(true)
+  })
+
+  it('drops a deleted note from memory and from the results', async () => {
+    const id = write('Die Ferien am Meer waren erholsam.')
+    await index.runVectorPhaseToEnd()
+    await service.semantic(input('Ferien Meer'))
+    expect(noteStore.has(id)).toBe(true)
+    notes.delete(id)
+    expect(noteStore.has(id)).toBe(false)
+    expect((await service.semantic(input('Ferien Meer'))).results).toEqual([])
+    expect(db.prepare('SELECT COUNT(*) FROM note_chunks').pluck().get()).toBe(0)
+  })
+
+  it('indexes notes carried over by the migration in the background', () => {
+    db.prepare(
+      `INSERT INTO notes (id, text, created_at, updated_at) VALUES ('old', 'Altbestand Wandern', 'x', 'x')`
+    ).run()
+    expect(service.query(input('wandern')).results).toEqual([])
+    indexAll(index)
+    expect(service.query(input('wandern')).results.map((r) => r.id)).toEqual(['old'])
+  })
+})

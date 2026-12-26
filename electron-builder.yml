@@ -35,6 +35,13 @@ extraResources:
       - '**/*'
   - from: resources/bin/vision-ocr
     to: bin/vision-ocr
+  # Hilfsprogramm der KI-Verbindungen (scripts/setup-mcp.sh): KI-Anwendungen
+  # starten es unter diesem Pfad.
+  - from: resources/mcp
+    to: mcp
+    filter:
+      - therascript-mcp
+      - tools.json
   - from: resources/icons
     to: icons
     filter:

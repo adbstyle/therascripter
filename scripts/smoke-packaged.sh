@@ -93,6 +93,9 @@ if [ "$MODE" = "app" ]; then
   DIARIZE_SCRIPT="$RES/ml_sidecar/diarize.py"
   SEARCH_SCRIPT="$RES/ml_sidecar/search_service.py"
   VISION_OCR="$RES/bin/vision-ocr"
+  MCP_HELPER="$RES/mcp/therascript-mcp"
+  # Aus dem Bundle gestartet, meldet das Hilfsprogramm die Version der App
+  MCP_VERSION="$(plutil -extract CFBundleShortVersionString raw "$TARGET/Contents/Info.plist")"
   echo "Smoke-Target: $TARGET"
 else
   WHISPER_CLI="$REPO_ROOT/resources/whisper/bin/whisper-cli"
@@ -103,6 +106,8 @@ else
   DIARIZE_SCRIPT="$REPO_ROOT/python_sidecar/diarize.py"
   SEARCH_SCRIPT="$REPO_ROOT/python_sidecar/search_service.py"
   VISION_OCR="$REPO_ROOT/resources/bin/vision-ocr"
+  MCP_HELPER="$REPO_ROOT/resources/mcp/therascript-mcp"
+  MCP_VERSION='dev'
   echo "Smoke-Target: Repo-Staging-Tree ($REPO_ROOT)"
 fi
 
@@ -948,6 +953,29 @@ if [ -x "$VISION_OCR" ]; then
   run_check 'vision-ocr' '' "$VISION_OCR" --help
 else
   skip_check 'vision-ocr' "nicht gefunden: $VISION_OCR"
+fi
+
+# 6. therascript-mcp (KI-Verbindungen): initialize und tools/list über stdin.
+#    Beides beantwortet das Programm selbst — kein Werkzeugaufruf, die App
+#    wird also weder gesucht noch geöffnet.
+if [ -x "$MCP_HELPER" ]; then
+  MCP_INPUT="$(mktemp -t therascript-smoke-mcp)"
+  printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' > "$MCP_INPUT"
+  if CHECK_PROFILE="$PROFILE_NONET" run_check_capture 'mcp initialize' \
+    "\"name\":\"therascript\",\"version\":\"$MCP_VERSION\"" "$MCP_HELPER" < "$MCP_INPUT"; then
+    if grep -q '"name":"verbindung_anfragen"' "$LAST_OUTPUT"; then
+      echo "ok   [mcp tools]"
+      PASS_LIST="$PASS_LIST mcp-tools"
+    else
+      fail_check 'mcp tools' 'tools/list nennt verbindung_anfragen nicht (tools.json fehlt?)'
+    fi
+  fi
+  rm -f "$MCP_INPUT"
+else
+  skip_check 'mcp initialize' "nicht gefunden: $MCP_HELPER"
 fi
 
 rm -f "$PROFILE" "$PROFILE_NONET" "$LAST_OUTPUT"

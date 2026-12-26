@@ -115,3 +115,25 @@ describe('tiptapParagraphToText', () => {
     expect(tiptapParagraphToText(undefined, EXPORT)).toBe('')
   })
 })
+
+describe('tiptapToText hardBreak', () => {
+  const doc = {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Anna' },
+          { type: 'hardBreak' },
+          { type: 'text', text: 'B' }
+        ]
+      }
+    ]
+  }
+  const options = { includeSpeakers: true, includeTimestamps: false, compact: true }
+
+  it('verschwindet ohne Option und wird sonst ersetzt', () => {
+    expect(tiptapToText(doc, options)).toBe('AnnaB')
+    expect(tiptapToText(doc, { ...options, hardBreak: '\n' })).toBe('Anna\nB')
+  })
+})

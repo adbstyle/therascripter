@@ -1,7 +1,8 @@
 import type { Session } from '../../../shared/types'
 import type { DossierRef } from '../../../shared/types/Dossier'
 import { dossierIdentification, dossierListName } from '../utils/dossierFormat'
-import { sessionDeletionDetails } from '../../../shared/utils/sessionDeletionDetails'
+import { keptNotesLine, sessionDeletionDetails } from '../../../shared/utils/sessionDeletionDetails'
+import { useLiveQuery } from '../hooks/useLiveQuery'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface DeleteSessionDialogProps {
@@ -23,7 +24,8 @@ interface DeleteSessionDialogProps {
 /**
  * Single delete dialog for sessions (dashboard card and review editor).
  * The list names exactly what exists for this session (Issue #202, AK 3),
- * plus the patient dossiers it disappears from (#205 AK 23).
+ * plus the patient dossiers it disappears from (#205 AK 23) and the notes
+ * that stay (#265).
  */
 export function DeleteSessionDialog({
   session,
@@ -37,6 +39,17 @@ export function DeleteSessionDialog({
     title.length > 0
       ? `«${title}» und alle zugehörigen Daten unwiderruflich löschen?`
       : 'Diese Transkription und alle zugehörigen Daten unwiderruflich löschen?'
+  // Notizen aus diesem Eintrag bleiben (#265 PC 2)
+  const notes = useLiveQuery<number>(
+    () => window.api.notes.countFromSession(session.id),
+    [(cb) => window.api.notes.onChanged(() => cb())],
+    0
+  )
+  const kept = notes.error
+    ? ['Notizen, die daraus entstanden sind']
+    : notes.data > 0
+      ? [keptNotesLine(notes.data)]
+      : []
 
   return (
     <ConfirmDialog
@@ -53,7 +66,8 @@ export function DeleteSessionDialog({
             const identification = dossierIdentification(d)
             return identification ? `${dossierListName(d)} (${identification})` : dossierListName(d)
           })
-        }
+        },
+        { heading: 'Erhalten bleiben:', items: kept }
       ]}
       confirmLabel="Löschen"
       destructive

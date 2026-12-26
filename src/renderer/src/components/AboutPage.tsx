@@ -3,6 +3,8 @@ import type { AboutInfo } from '../../../shared/types'
 import { ConfirmDialog } from './ConfirmDialog'
 import { formatBytes } from '../utils/formatBytes'
 import AppLogo from './AppLogo'
+import { AiDisclosure } from './ai/AiDisclosure'
+import { AI_DISCLOSURE_HEADING } from '../../../shared/ai/disclosure'
 import {
   DISTRIBUTED_MODEL_ACKNOWLEDGMENTS,
   SOFTWARE_ACKNOWLEDGMENTS,
@@ -42,8 +44,10 @@ export default function AboutPage(): React.JSX.Element {
 
         <div className="space-y-2 text-sm text-text-secondary">
           <p>
-            Alle Verarbeitung findet auf Ihrem Mac statt. Aufnahmen, Transkripte, PDFs und
-            Zusammenfassungen übermittelt TheraScript nie.
+            Transkription, Pseudonymisierung, Zusammenfassung und Suche laufen auf Ihrem Mac.
+            Aufnahmen, Transkripte, PDFs und Zusammenfassungen übermittelt TheraScript nie von sich
+            aus. Eine KI-Anwendung, die Sie selbst verbinden, kann freigegebene Inhalte an ihren
+            Anbieter senden (siehe «{AI_DISCLOSURE_HEADING}»).
           </p>
           <p>
             Mit dem Internet verbindet sich TheraScript nur, um Sprachmodelle herunterzuladen (bei
@@ -71,7 +75,8 @@ export default function AboutPage(): React.JSX.Element {
             Erkannte personenbezogene Angaben werden durch typisierte Platzhalter ersetzt:{' '}
             <span className="whitespace-nowrap">[PERSON 1]</span>,{' '}
             <span className="whitespace-nowrap">[ORT 1]</span>,{' '}
-            <span className="whitespace-nowrap">[DATUM 1]</span>.
+            <span className="whitespace-nowrap">[DATUM 1]</span>. Die Erkennung kann Angaben
+            übersehen; diese bleiben im Klartext stehen.
           </p>
           <p className="mb-2 text-sm text-text-secondary">
             DSGVO-rechtlich heisst das <span className="font-medium">Pseudonymisierung</span> — die
@@ -83,6 +88,12 @@ export default function AboutPage(): React.JSX.Element {
             damit Sie Korrekturen rückgängig machen und Sitzungen im Klartext lesen können.
           </p>
         </section>
+
+        {/* KI-Anwendungen — Issue #267 */}
+        <div className="rounded-lg border border-border bg-surface-1 p-4">
+          <h4 className="mb-2 text-sm font-medium text-text-primary">{AI_DISCLOSURE_HEADING}</h4>
+          <AiDisclosure />
+        </div>
 
         {/* Quellcode */}
         <div>
@@ -184,13 +195,14 @@ export default function AboutPage(): React.JSX.Element {
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Der Suchindex liegt nur lokal auf Ihrem Mac (bis ~0.7&nbsp;GB bei 2&apos;000 Sitzungen).
-            Löschen Sie eine Sitzung, entfernt TheraScript auch ihre Einträge im Suchindex.
+            Löschen Sie eine Sitzung oder eine Notiz, entfernt TheraScript auch ihre Einträge im
+            Suchindex.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
-            Die Suche (⌘K) läuft nur auf Ihrem Mac; Suchanfragen verlassen ihn nicht. Ausschnitte in
-            den Treffern stehen immer im Klartext, auch in der pseudonymisierten Ansicht. Die fünf
-            letzten Suchanfragen bleiben lokal gespeichert, bis Sie sie mit «Verlauf löschen»
-            entfernen.
+            Die Suche (⌘K) läuft auf Ihrem Mac; Suchanfragen in der App übermittelt TheraScript nie.
+            Ausschnitte in den Treffern stehen immer im Klartext, auch in der pseudonymisierten
+            Ansicht. Die fünf letzten Suchanfragen bleiben lokal gespeichert, bis Sie sie mit
+            «Verlauf löschen» entfernen.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Patientendossiers mit Stammdaten, Diagnosen, Medikation, Notiz, der Zuordnung der
@@ -198,7 +210,24 @@ export default function AboutPage(): React.JSX.Element {
             oder TheraScript vollständig entfernen. TheraScript nur in den Papierkorb zu legen,
             löscht sie nicht. Löschen Sie ein Patientendossier, löscht TheraScript die Sitzungen und
             PDF-Dokumente mit, die nur ihm zugeordnet sind; was auch einem anderen Dossier
-            zugeordnet ist, bleibt erhalten.
+            zugeordnet ist, bleibt erhalten. Dasselbe gilt für Notizen.
+          </p>
+          <p className="mt-1 text-sm text-text-secondary">
+            Notizen sind reiner Text, den Sie oder eine KI-Anwendung mit Ihrer Freigabe schreiben;
+            eine verbundene KI-Anwendung kann sie mit den passenden Rechten lesen und ändern.
+            Notizen bleiben lokal gespeichert, bis Sie sie löschen oder TheraScript vollständig
+            entfernen. Löschen Sie eine Sitzung oder ein PDF-Dokument, bleiben die daraus
+            entstandenen Notizen erhalten. Löschen Sie ein Patientendossier, löscht TheraScript auch
+            die Notizen, die nur ihm zugeordnet sind. Löschen Sie die KI-Verbindung, bleiben sie
+            erhalten.
+          </p>
+          <p className="mt-1 text-sm text-text-secondary">
+            Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art
+            des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen und
+            Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt
+            erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen
+            Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel
+            und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt.
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Inhalte mit Aufbewahrungspflicht gehören weiterhin in Ihre rechtlich führende
@@ -229,7 +258,8 @@ export default function AboutPage(): React.JSX.Element {
           details={[
             'ML-Modelle (mehrere GB)',
             'Alle Transkriptionen und Audiodateien',
-            'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
+            'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
+            'Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen',
             'Suchindex und letzte Suchanfragen',
             'Sperrliste',
             'Einstellungen'

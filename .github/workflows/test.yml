@@ -41,5 +41,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Sonst überspringt der Integrationstest des Hilfsprogramms sich selbst.
+      - name: Build MCP helper
+        run: scripts/setup-mcp.sh
+
       - name: Tests
         run: npm test

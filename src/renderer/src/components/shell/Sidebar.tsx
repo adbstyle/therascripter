@@ -1,4 +1,4 @@
-import { BookUser, FileUp, Files, Mic, Plus, Search } from 'lucide-react'
+import { BookUser, FileUp, Files, Mic, Plus, Search, StickyNote } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useNavigation } from '../../navigation/navigation'
 import { useRecordingState } from '../../contexts/recording'
@@ -17,7 +17,8 @@ import { openSearchModal } from '../../stores/searchSession'
 export default function Sidebar(): React.JSX.Element {
   const { route, navigate } = useNavigation()
   const { isRecording } = useRecordingState()
-  const { startRecording, importPdfs, isImporting, openNewDossier } = useWorkspaceActions()
+  const { startRecording, importPdfs, createNote, isImporting, openNewDossier } =
+    useWorkspaceActions()
   const sessionsActive = route.kind === 'sessions'
   // Die Dossier-Seite gehört zum Bereich «Alle Patientendossiers»
   const dossiersActive =
@@ -47,6 +48,7 @@ export default function Sidebar(): React.JSX.Element {
         active={sessionsActive}
         onClick={() => navigate({ kind: 'sessions' })}
       >
+        <SidebarIconButton icon={StickyNote} label="Neue Notiz" onClick={() => void createNote()} />
         <SidebarIconButton
           icon={FileUp}
           label="PDF importieren"

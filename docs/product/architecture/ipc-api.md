@@ -161,14 +161,14 @@ Source: `src/main/ipc/pdf-handlers.ts`
 
 ### Dossier Handlers
 
-Source: `src/main/ipc/dossier-handlers.ts`, service `src/main/services/DossierService.ts`, types `src/shared/types/Dossier.ts` and `src/shared/types/ipc/DossierApi.ts`. Every handler validates with `validateIpc`; all objects are `.strict()`. Results are typed unions instead of exceptions, because Electron mangles error messages of `invoke`. Conventions: `Id` = string 1–64, names 1–100 (whitespace only counts as empty), dossier ID ≤ 50, free text ≤ 20 000, dates `YYYY-MM-DD` and a valid calendar day not after today (local time, checked on every call).
+Source: `src/main/ipc/dossier-handlers.ts`, service `src/main/services/DossierService.ts`, types `src/shared/types/Dossier.ts` and `src/shared/types/ipc/DossierApi.ts`. Every handler validates with `validateIpc`; all objects are `.strict()`. Results are typed unions instead of exceptions, because Electron mangles error messages of `invoke`. Conventions: `Id` = string 1–64, names 1–100 (whitespace only counts as empty), free text ≤ 20 000 (the note ≤ 20 100 in `dossier:update`, see storage.md), dates `YYYY-MM-DD` and a valid calendar day not after today (local time, checked on every call).
 
 | Channel | Direction | Input Schema | Return Type | Description |
 |---|---|---|---|---|
-| `dossier:list` | invoke | _(none)_ | `DossierListItem[]` | Overview sorted by last name, first name (normalized). Each item: `id, firstName, lastName, externalId, birthDate, entryCount, lastEntryDay` — no diagnoses, medication or note |
+| `dossier:list` | invoke | _(none)_ | `DossierListItem[]` | Overview sorted by last name, first name (normalized). Each item: `id, firstName, lastName, publicId, birthDate, entryCount, lastEntryDay` — no diagnoses, medication or note |
 | `dossier:get` | invoke | `DossierIdInputSchema` — `{ dossierId }` | `Dossier \| null` | All fields of one dossier |
-| `dossier:create` | invoke | `DossierCreateSchema` — `{ firstName, lastName, externalId?: string \| null, birthDate?: IsoDate \| null, confirmDuplicate?: boolean }` | `CreateDossierResult` | `{ok:true, dossier}` · `{ok:false, reason:'external-id-taken', ownerName}` (owner as «Nachname, Vorname») · `{ok:false, reason:'duplicate-name', duplicates: DossierRef[]}` until called again with `confirmDuplicate: true` |
-| `dossier:update` | invoke | `DossierUpdateSchema` — `{ dossierId, patch }`, patch = at least one of `firstName, lastName, externalId (string \| null), birthDate (IsoDate \| null), diagnoses, medication, note` | `UpdateDossierResult` | Autosave per field. `{ok:true, dossier, duplicates}` — a duplicate name is saved and only reported · `{ok:false, reason:'external-id-taken', ownerName}` (nothing saved) · `{ok:false, reason:'not-found'}` |
+| `dossier:create` | invoke | `DossierCreateSchema` — `{ firstName, lastName, birthDate?: IsoDate \| null, confirmDuplicate?: boolean }` | `CreateDossierResult` | `{ok:true, dossier}` (the app assigns `publicId`) · `{ok:false, reason:'duplicate-name', duplicates: DossierRef[]}` until called again with `confirmDuplicate: true` |
+| `dossier:update` | invoke | `DossierUpdateSchema` — `{ dossierId, patch }`, patch = at least one of `firstName, lastName, birthDate (IsoDate \| null), diagnoses, medication, note` | `UpdateDossierResult` | Autosave per field. `{ok:true, dossier, duplicates}` — a duplicate name is saved and only reported · `{ok:false, reason:'not-found'}` |
 | `dossier:deletePreview` | invoke | `DossierIdInputSchema` | `DossierDeletePreview \| null` | `{dossierId, displayName, exclusive:{sessions, pdfs}, shared:{sessions, pdfs, otherDossiers}, search:{exclusiveSearchable, recentQueries}, people:{others, assignedSessions}, blockedByRecording, fingerprint}` — `search` names the search data the dialog lists (#207), `people` the people besides Klient:in 1 and the sessions with speakers assigned to people of this dossier (#257) |
 | `dossier:timeline` | invoke | `DossierIdInputSchema` | `TimelineEntry[]` | Timeline (#205): list projection + `dossiers` + `sortDay` (`YYYY-MM-DD`, local day: session = recording, PDF = document date or import day). Order: `sortDay` DESC, sessions before PDFs, `created_at` DESC, `id` DESC. Sessions being deleted are left out |
 | `dossier:listForSession` | invoke | `SessionIdInputSchema` — `{ sessionId }` | `DossierRef[]` | Dossiers of one session, alphabetical (editor header) |
@@ -180,7 +180,7 @@ Source: `src/main/ipc/dossier-handlers.ts`, service `src/main/services/DossierSe
 
 | Channel | Payload | Description |
 |---|---|---|
-| `dossiers:changed` | `{ deletedIds: string[] }` (≤ 1000, parsed with `DossiersChangedSchema` in the preload) | After create, after an update of name, dossier ID or birth date (not for free text — it is shown nowhere else), after a deletion with the deleted ID, after assigning/unassigning and after setting a document date (#205), after a change of people or speakers (#257) |
+| `dossiers:changed` | `{ deletedIds: string[] }` (≤ 1000, parsed with `DossiersChangedSchema` in the preload) | After create, after an update of name or birth date (not for free text — it is shown nowhere else), after a deletion with the deleted ID, after assigning/unassigning and after setting a document date (#205), after a change of people or speakers (#257) |
 | `sessions:changed` | `{ deletedIds: string[] }` | Also sent by the dossier deletion with the IDs of the sessions it deleted (via `DossierService`; `SessionService.finishDeletion` itself does not notify, so nothing is sent twice). All other triggers: see «Session Handlers» |
 
 Both events go through `src/main/services/ChangeEvents.ts` (`notifyDossiersChanged`, `notifySessionsChanged`): bundled with `setImmediate`, so one tick yields at most one event per channel with the union of deleted IDs; more than 1000 IDs are split. Without a window nothing is sent. Limit and schemas: `src/shared/validation/change-event-schemas.ts`. The renderer removes deleted dossiers from its page history (current page → `dossiers` overview).
@@ -223,8 +223,30 @@ Source: `src/main/ipc/search-handlers.ts`, service `src/main/search/SearchServic
 | Channel | Type | Payload | Returns | Description |
 |---|---|---|---|---|
 | `recent:list` | invoke | _(none)_ | `RecentEntry[]` | At most eight entries, newest first; the running recording (`getActiveSessionId`) always first, even if it fell out of the eight. `{kind:'dossier', dossier: DossierRef}` or `{kind:'session', session: Session (list projection incl. `titlePlain`), recording}`. Sessions with `deleting_at` are never listed |
-| `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
+| `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session'\|'note', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
 | `recent:changed` | event | `RecentChangedSchema` — `{ deletedIds: [] }` | – | After a touch; `RecentList` also reloads on `sessions:changed`/`dossiers:changed` (titles, status, deletions) |
+
+### Note Handlers (#265)
+
+Source: `src/main/ipc/note-handlers.ts`, schemas in `shared/validation/note-schemas.ts`, preload `window.api.notes`.
+
+| Channel | Type | Payload | Description |
+|---|---|---|---|
+| `note:list` | invoke | `{ dossierId? }` | Notes, newest first (`NoteListItem[]`) |
+| `note:get` | invoke | `{ noteId }` | `Note \| null` |
+| `note:create` | invoke | `{ dossierId? }` | Empty note; `null` if the dossier does not exist |
+| `note:save` | invoke | `{ id, text, baseRev, force? }` | Saves; `conflict` with the stored note if `baseRev` is old, `too-long`, `not-found` |
+| `note:assign` / `note:unassign` | invoke | `{ noteId, dossierId }` | Assignment to a patient dossier |
+| `note:delete` | invoke | `{ noteId }` | Final; an unknown ID is no error |
+| `note:discardIfEmpty` | invoke | `{ noteId }` | Deletes a note that was never written |
+| `note:countFromSession` | invoke | `{ sessionId }` | Notes made from this entry (delete dialog) |
+| `notes:changed` | event | `{ deletedIds }` | After every change of a note |
+
+### AI Access Log
+
+| Channel | Type | Payload | Description |
+|---|---|---|---|
+| `ai:accessLog` | invoke | `{ connectionId, before }` (`before`: access ID or `null`) | Access log of one connection (#266), 50 per page, newest first (`AiAccessPage`); an unknown ID gives an empty page |
 
 ### Model Download Handlers
 
@@ -396,4 +418,4 @@ Source: `src/main/ipc/tool-health-handlers.ts`
 | `summary:regenerate` | invoke | `SummaryGetInputSchema` | `boolean` | Enqueue one summarization task for a review session; false if nothing to do |
 
 Since Issue #203, `summary:updateTitle` and `summary:updateText` resolve with the updated `SummaryRecord` (incl. `titleSnapshot`/`textSnapshot`), and `session:list` rows carry `titlePlain`/`summaryPlain`, resolved in the main process.
-| `summary:changed` | event | — | `{ sessionId }` (`SummaryChangedSchema`) | A summarization attempt failed — reload the hint |
+| `summary:changed` | event | — | `{ sessionId }` (`SummaryChangedSchema`) | Title, summary or transcript changed outside the editor (AI application, #263), or a summarization attempt failed — reload |

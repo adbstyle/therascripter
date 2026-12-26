@@ -12,49 +12,31 @@ export function dossierDisplayName(ref: Pick<DossierRef, 'firstName' | 'lastName
   return `${ref.firstName} ${ref.lastName}`
 }
 
-/** «PD-1188 · 03.02.1978» zur Unterscheidung gleichnamiger Dossiers; leer ohne beides. */
-export function dossierIdentification(ref: Pick<DossierRef, 'externalId' | 'birthDate'>): string {
-  return [ref.externalId, ref.birthDate ? formatSwissDate(ref.birthDate) : null]
+/** «03.02.1978 · K7QF-2M9X» zur Unterscheidung gleichnamiger Dossiers. */
+export function dossierIdentification(ref: Pick<DossierRef, 'publicId' | 'birthDate'>): string {
+  return [ref.birthDate ? formatSwissDate(ref.birthDate) : null, ref.publicId]
     .filter(Boolean)
     .join(' · ')
 }
 
 type NameFields = Pick<DossierRef, 'firstName' | 'lastName'>
-type DistinctionFields = NameFields & Pick<DossierRef, 'externalId' | 'birthDate'> & { id?: string }
-/** Was eine Übersichtszeile zusätzlich hat: Anlagezeitpunkt und Anzahl Einträge. */
-type FallbackFields = DistinctionFields & { id: string; createdAt?: string; entryCount?: number }
+type DistinctionFields = NameFields & Pick<DossierRef, 'publicId' | 'birthDate'>
 
 /**
- * «angelegt am 05.11.2026 · 3 Einträge» — unterscheidet gleichnamige Dossiers,
- * die weder ID noch Geburtsdatum haben, über etwas, das der USER kennt.
- * Anlagetag in Lokalzeit; leer, wenn der Zeitpunkt fehlt.
- */
-export function dossierFallbackDistinction(
-  createdAt: string | undefined,
-  entryCount?: number
-): string {
-  if (!createdAt) return ''
-  const created = new Date(createdAt)
-  if (Number.isNaN(created.getTime())) return ''
-  const parts = [`angelegt am ${formatSwissDate(localTodayIso(created))}`]
-  if (entryCount !== undefined) {
-    parts.push(entryCount === 0 ? 'keine Einträge' : pluralize(entryCount, 'Eintrag', 'Einträge'))
-  }
-  return parts.join(' · ')
-}
-
-/**
- * Mehrfach vergebene Namen (Schlüssel wie `dossierNameKey`) und — für
- * gleichnamige Dossiers ohne ID und Geburtsdatum — ein Ersatz-Zusatz pro
- * Dossier-ID. Ein `Set` der Namen, damit jede Stelle es wie bisher als
- * `ReadonlySet<string>` weiterreichen kann.
+ * Mehrfach vergebene Namen (Schlüssel wie `dossierNameKey`) und darunter die
+ * Geburtsdaten, die mehrere gleichnamige Dossiers teilen. Ein `Set` der Namen,
+ * damit jede Stelle es als `ReadonlySet<string>` weiterreichen kann.
  */
 export class AmbiguousDossierNames extends Set<string> {
-  readonly fallbacks: ReadonlyMap<string, string>
-  constructor(keys: Iterable<string> = [], fallbacks: ReadonlyMap<string, string> = new Map()) {
+  readonly sharedBirthDates: ReadonlySet<string>
+  constructor(keys: Iterable<string> = [], sharedBirthDates: ReadonlySet<string> = new Set()) {
     super(keys)
-    this.fallbacks = fallbacks
+    this.sharedBirthDates = sharedBirthDates
   }
+}
+
+function birthDateKey(ref: NameFields & Pick<DossierRef, 'birthDate'>): string {
+  return `${dossierNameKey(ref)}\u0000${ref.birthDate}`
 }
 
 /** Vergleichsschlüssel des angezeigten Namens (gleiche Regel wie die Dublettenprüfung). */
@@ -62,48 +44,40 @@ export function dossierNameKey(ref: NameFields): string {
   return `${normalizeDossierKey(ref.lastName)}\u0000${normalizeDossierKey(ref.firstName)}`
 }
 
-/**
- * Namen (Schlüssel), die mehr als ein Dossier trägt. Tragen die Einträge
- * ID, Anlagezeitpunkt und Anzahl (Übersichtszeilen), kommt für gleichnamige
- * ohne ID und Geburtsdatum der Ersatz-Zusatz dazu.
- */
+/** Namen (Schlüssel), die mehr als ein Dossier trägt. */
 export function ambiguousDossierNames(
-  list: readonly (NameFields | FallbackFields)[]
+  list: readonly (NameFields & Pick<DossierRef, 'birthDate'>)[]
 ): AmbiguousDossierNames {
   const seen = new Set<string>()
   const keys = new Set<string>()
+  const seenBirthDates = new Set<string>()
+  const sharedBirthDates = new Set<string>()
   for (const ref of list) {
     const key = dossierNameKey(ref)
     if (seen.has(key)) keys.add(key)
     else seen.add(key)
+    if (!ref.birthDate) continue
+    const birth = birthDateKey(ref)
+    if (seenBirthDates.has(birth)) sharedBirthDates.add(birth)
+    else seenBirthDates.add(birth)
   }
-  const fallbacks = new Map<string, string>()
-  for (const ref of list) {
-    if (!keys.has(dossierNameKey(ref)) || !('id' in ref) || !('createdAt' in ref)) continue
-    if (ref.externalId || ref.birthDate) continue
-    const fallback = dossierFallbackDistinction(ref.createdAt, ref.entryCount)
-    if (fallback) fallbacks.set(ref.id, fallback)
-  }
-  return new AmbiguousDossierNames(keys, fallbacks)
+  return new AmbiguousDossierNames(keys, sharedBirthDates)
 }
 
 /**
  * Zusatz für gleichnamige Dossiers (Sichtprüfung): gibt es mehrere Dossiers
- * mit diesem Namen, die Dossier-ID, sonst das Geburtsdatum, sonst «angelegt
- * am … · N Einträge» (wenn `ambiguous` ihn kennt, siehe
- * `ambiguousDossierNames`); bei eindeutigem Namen kein Zusatz ('').
+ * mit diesem Namen, das Geburtsdatum, sonst die Dossier-ID (teilen sie auch
+ * das Geburtsdatum, beides); bei eindeutigem Namen kein Zusatz ('').
  */
 export function dossierDistinction(ref: DistinctionFields, ambiguous: ReadonlySet<string>): string {
   if (!ambiguous.has(dossierNameKey(ref))) return ''
-  if (ref.externalId) return ref.externalId
-  if (ref.birthDate) return formatSwissDate(ref.birthDate)
-  if (ref.id && ambiguous instanceof AmbiguousDossierNames) {
-    return ambiguous.fallbacks.get(ref.id) ?? ''
-  }
-  return ''
+  const shared =
+    ambiguous instanceof AmbiguousDossierNames && ambiguous.sharedBirthDates.has(birthDateKey(ref))
+  if (ref.birthDate && !shared) return formatSwissDate(ref.birthDate)
+  return dossierIdentification(ref)
 }
 
-/** «Hofer, Lukas» bzw. bei gleichnamigen Dossiers «Hofer, Lukas (P-1001)». */
+/** «Hofer, Lukas» bzw. bei gleichnamigen Dossiers «Hofer, Lukas (03.02.1978)». */
 export function dossierLabel(ref: DistinctionFields, ambiguous: ReadonlySet<string>): string {
   const distinction = dossierDistinction(ref, ambiguous)
   return distinction ? `${dossierListName(ref)} (${distinction})` : dossierListName(ref)
@@ -137,9 +111,9 @@ export function lastEntryLabel(day: string | null, todayIso: string = localToday
 }
 
 /**
- * «Es gibt bereits ein Patientendossier mit diesem Namen (PD-0412 · 11.06.1969).»
- * Die Klammer unterscheidet gleichnamige Dossiers über ID und Geburtsdatum
- * und entfällt, wenn keines davon etwas trägt.
+ * «Es gibt bereits ein Patientendossier mit diesem Namen (11.06.1969 · K7QF-2M9X).»
+ * Die Klammer unterscheidet gleichnamige Dossiers über Geburtsdatum und
+ * Dossier-ID.
  */
 export function duplicateNameText(duplicates: DossierRef[]): string {
   const what =
@@ -149,23 +123,12 @@ export function duplicateNameText(duplicates: DossierRef[]): string {
 }
 
 /**
- * Vollständiger Zusatz für gleichnamige Dossiers in Dialogen: «ID ·
- * Geburtsdatum», soweit vorhanden, sonst «angelegt am … · N Einträge»; bei
- * eindeutigem Namen ''. `fallback` ersetzt den Eintrag aus `ambiguous`, wenn
- * der Aufrufer Anlagezeitpunkt und Anzahl selbst kennt.
+ * Vollständiger Zusatz für gleichnamige Dossiers in Dialogen: «Geburtsdatum ·
+ * Dossier-ID»; bei eindeutigem Namen ''.
  */
 export function dossierFullDistinction(
   ref: DistinctionFields,
-  ambiguous: ReadonlySet<string>,
-  fallback?: { createdAt?: string; entryCount?: number }
+  ambiguous: ReadonlySet<string>
 ): string {
-  if (!ambiguous.has(dossierNameKey(ref))) return ''
-  const identification = dossierIdentification(ref)
-  if (identification) return identification
-  if (fallback?.createdAt)
-    return dossierFallbackDistinction(fallback.createdAt, fallback.entryCount)
-  if (ref.id && ambiguous instanceof AmbiguousDossierNames) {
-    return ambiguous.fallbacks.get(ref.id) ?? ''
-  }
-  return ''
+  return ambiguous.has(dossierNameKey(ref)) ? dossierIdentification(ref) : ''
 }

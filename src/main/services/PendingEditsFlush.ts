@@ -76,6 +76,11 @@ export function requestRendererFlush(deps: FlushDeps): Promise<FlushOutcome> {
 
 export interface QuitCleanupSteps {
   flushRendererEdits: () => Promise<unknown>
+  /**
+   * #260: Socket für KI-Anwendungen schliessen, früh, damit während des
+   * Beendens niemand mehr liest. Optional, weil nicht jeder Aufrufer ihn hat.
+   */
+  stopAiGateway?: () => void
   cleanupRecording: () => void
   /** Epic #192: Aufbereitung für die Suche anhalten — nach dem Flush, vor der DB. */
   stopSearchIndex: () => void
@@ -101,9 +106,9 @@ export interface QuitCleanupSteps {
 /**
  * Reihenfolge des Aufräumens beim Beenden (vorher inline in `before-quit`):
  * zuerst speichert der Renderer ausstehende Änderungen — solange die
- * Datenbank offen ist —, dann Aufnahme, Aufbereitung für die Suche,
- * Suchprozess, Download des Suchmodells, Aufräumdienst, Warteschlange, Tray,
- * zuletzt die Datenbank. Kein Schritt hält die folgenden auf.
+ * Datenbank offen ist —, dann der Socket für KI-Anwendungen, Aufnahme,
+ * Aufbereitung für die Suche, Suchprozess, Download des Suchmodells,
+ * Aufräumdienst, Warteschlange, Tray, zuletzt die Datenbank. Kein Schritt hält die folgenden auf.
  */
 export async function runQuitCleanup(steps: QuitCleanupSteps): Promise<void> {
   try {
@@ -118,6 +123,7 @@ export async function runQuitCleanup(steps: QuitCleanupSteps): Promise<void> {
       // Dienst ggf. nicht initialisiert
     }
   }
+  if (steps.stopAiGateway) run(steps.stopAiGateway)
   run(steps.cleanupRecording)
   run(steps.stopSearchIndex)
   if (steps.stopSearchWorker) {

@@ -41,7 +41,7 @@ function state(db: Database.Database, id: string): Record<string, unknown> | und
 function hitIds(db: Database.Database, query: string): string[] {
   return new SearchService(db)
     .query({ requestId: 1, query, scope: { kind: 'all' } })
-    .results.map((r) => r.sessionId)
+    .results.map((r) => r.id)
 }
 
 describe('SearchIndexService — text phase', () => {

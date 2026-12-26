@@ -109,8 +109,8 @@ describe('DossierService.deleteDossier — Mitlöschen (#207)', () => {
     assign(onlyBen.id, ben.id)
 
     const preview = service.deletePreview(anna.id)!
-    expect(preview.exclusive).toEqual({ sessions: 1, pdfs: 1 })
-    expect(preview.shared).toMatchObject({ sessions: 1, pdfs: 0 })
+    expect(preview.exclusive).toEqual({ sessions: 1, pdfs: 1, notes: 0 })
+    expect(preview.shared).toMatchObject({ sessions: 1, pdfs: 0, notes: 0 })
 
     const result = service.deleteDossier(anna.id, preview.fingerprint)
     expect(result).toMatchObject({ ok: true, incomplete: false })
@@ -271,7 +271,7 @@ describe('DossierService.deleteDossier — Mitlöschen (#207)', () => {
     function search(query: string): string[] {
       return new SearchService(db)
         .query({ requestId: 1, query, scope: { kind: 'all' } })
-        .results.map((r) => r.sessionId)
+        .results.map((r) => r.id)
         .sort()
     }
 
@@ -318,16 +318,14 @@ describe('DossierService.deleteDossier — Mitlöschen (#207)', () => {
       const docs = new Map<string, unknown>()
       addIndexedSession(db, docs, { id: 'fertig', title: 'Fertig' }, [{ text: 'Text' }])
       indexAll(createIndexService(db, docs))
-      const anna = created(
-        service.create({ firstName: 'Anna', lastName: 'Meier', externalId: 'PD-7' })
-      )
+      const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
       const processing = sessions.createSession('Wird verarbeitet', 'pdf')
       assign('fertig', anna.id)
       assign(processing.id, anna.id)
 
       const recent = new SearchRecentRepository(db)
       recent.remember('Meier Schlaf')
-      recent.remember('pd-7')
+      recent.remember(anna.publicId.toLowerCase())
       recent.remember('Prüfungsangst')
 
       expect(service.deletePreview(anna.id)!.search).toEqual({

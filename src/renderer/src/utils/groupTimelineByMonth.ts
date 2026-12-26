@@ -1,11 +1,11 @@
-import type { TimelineEntry } from '../../../shared/types/Dossier'
+import type { TimelineItem } from '../../../shared/types/Note'
 
-export interface TimelineMonth {
+export interface TimelineMonth<T = TimelineItem> {
   /** `YYYY-MM` */
   key: string
   /** «November 2026» */
   label: string
-  entries: TimelineEntry[]
+  entries: T[]
 }
 
 // Zeitzone fest auf UTC: `sortDay` ist ein Kalendertag ohne Uhrzeit. Mit der lokalen Zone
@@ -21,9 +21,11 @@ const MONTH_FORMAT = new Intl.DateTimeFormat('de-CH', {
  * dem Main-Prozess (lokaler Tag, dort schon sortiert) — der Renderer rechnet
  * keine Zeitzonen um und ändert die Reihenfolge nicht.
  */
-export function groupTimelineByMonth(entries: readonly TimelineEntry[]): TimelineMonth[] {
-  const months: TimelineMonth[] = []
-  let current: TimelineMonth | null = null
+export function groupTimelineByMonth<T extends { sortDay: string }>(
+  entries: readonly T[]
+): TimelineMonth<T>[] {
+  const months: TimelineMonth<T>[] = []
+  let current: TimelineMonth<T> | null = null
   for (const entry of entries) {
     const key = entry.sortDay.slice(0, 7)
     if (!current || current.key !== key) {

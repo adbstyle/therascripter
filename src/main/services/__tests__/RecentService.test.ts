@@ -22,6 +22,7 @@ const recentEvents = vi.hoisted(() => ({ count: 0 }))
 vi.mock('../ChangeEvents', () => ({
   notifySessionsChanged: vi.fn(),
   notifyDossiersChanged: vi.fn(),
+  notifyNotesChanged: vi.fn(),
   notifyRecentChanged: () => {
     recentEvents.count++
   }
@@ -37,7 +38,11 @@ import type { RecentEntry } from '../../../shared/types/Recent'
 
 function keys(entries: RecentEntry[]): string[] {
   return entries.map((e) =>
-    e.kind === 'dossier' ? `d:${e.dossier.lastName}` : `s:${e.session.title}`
+    e.kind === 'dossier'
+      ? `d:${e.dossier.lastName}`
+      : e.kind === 'note'
+        ? `n:${e.note.heading}`
+        : `s:${e.session.title}`
   )
 }
 

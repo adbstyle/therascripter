@@ -11,7 +11,9 @@ import { groupTimelineByMonth } from '../../utils/groupTimelineByMonth'
 import { shareById } from '../../utils/shareById'
 import { RecordingSessionCard } from '../RecordingSessionCard'
 import { TimelineEntryCard } from './TimelineEntryCard'
-import type { TimelineEntry } from '../../../../shared/types/Dossier'
+import { NoteCard } from '../note/NoteCard'
+import { mergeTimeline } from '../../../../shared/utils/mergeNotes'
+import type { TimelineItem } from '../../../../shared/types/Note'
 
 interface DossierTimelineProps {
   dossierId: string
@@ -51,16 +53,29 @@ export function DossierTimeline({
   const [isDragOver, setIsDragOver] = useState(false)
   const today = useStartOfToday()
   const retryDisabled = useAnyInPipeline()
-  const sharedRef = useRef<TimelineEntry[]>([])
-  const timeline = useLiveQuery<TimelineEntry[]>(
+  const sharedRef = useRef<TimelineItem[]>([])
+  const [notesFailed, setNotesFailed] = useState(false)
+  const timeline = useLiveQuery<TimelineItem[]>(
     async () => {
-      const next = shareById(sharedRef.current, await window.api.dossiers.timeline(dossierId))
+      // Scheitern die Notizen, bleiben Sitzungen und PDF-Dokumente sichtbar
+      let failed = false
+      const [entries, notes] = await Promise.all([
+        window.api.dossiers.timeline(dossierId),
+        window.api.notes.list(dossierId).catch((err: unknown) => {
+          console.error('[Verlauf] Notizen nicht geladen:', err)
+          failed = true
+          return []
+        })
+      ])
+      setNotesFailed(failed)
+      const next = shareById(sharedRef.current, mergeTimeline(entries, notes))
       sharedRef.current = next
       return next
     },
     [
       (cb) => window.api.sessions.onChanged(() => cb()),
-      (cb) => window.api.dossiers.onChanged(() => cb())
+      (cb) => window.api.dossiers.onChanged(() => cb()),
+      (cb) => window.api.notes.onChanged(() => cb())
     ],
     []
   )
@@ -68,7 +83,7 @@ export function DossierTimeline({
 
   // Einträge, deren Auswahl offen ist — solange bleibt der Verlauf eingefroren
   const [openSelections, setOpenSelections] = useState<ReadonlySet<string>>(() => new Set())
-  const [frozen, setFrozen] = useState<TimelineEntry[] | null>(null)
+  const [frozen, setFrozen] = useState<TimelineItem[] | null>(null)
   const onSelectionOpenChange = useCallback((entryId: string, open: boolean) => {
     setOpenSelections((prev) => {
       if (prev.has(entryId) === open) return prev
@@ -92,6 +107,10 @@ export function DossierTimeline({
     (sessionId: string) =>
       navigate({ kind: 'session', sessionId, dossierId }, { anchorId: sessionId }),
     [navigate, dossierId]
+  )
+  const openNote = useCallback(
+    (noteId: string) => navigate({ kind: 'note', noteId }, { anchorId: noteId }),
+    [navigate]
   )
   const retry = useCallback(
     async (sessionId: string): Promise<void> => {
@@ -150,7 +169,17 @@ export function DossierTimeline({
     )
     for (const entry of month.entries) {
       items.push(
-        entry.status === 'recording' && live && recordingId === entry.id ? (
+        entry.type === 'note' ? (
+          <NoteCard
+            key={entry.id}
+            note={entry}
+            variant="timeline"
+            currentDossierId={dossierId}
+            onOpen={openNote}
+            today={today}
+            onSelectionOpenChange={onSelectionOpenChange}
+          />
+        ) : entry.status === 'recording' && live && recordingId === entry.id ? (
           <RecordingSessionCard
             key={entry.id}
             session={entry}
@@ -196,7 +225,7 @@ export function DossierTimeline({
       ) : entries.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border-strong px-6 py-8 text-center">
           <p className="text-sm font-medium text-text-primary">
-            Noch keine Sitzungen oder PDF-Dokumente
+            Noch keine Sitzungen, PDF-Dokumente oder Notizen
           </p>
           <p className="max-w-md text-sm text-text-secondary">
             Starten Sie oben eine Aufnahme oder importieren Sie ein PDF – oder ziehen Sie ein PDF
@@ -213,6 +242,11 @@ export function DossierTimeline({
         </div>
       ) : (
         items
+      )}
+      {notesFailed && (
+        <p role="alert" className="text-sm text-text-secondary">
+          Die Notizen konnten nicht geladen werden.
+        </p>
       )}
     </section>
   )

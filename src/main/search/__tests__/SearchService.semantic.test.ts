@@ -87,7 +87,7 @@ describe('SearchService — Suche nach Bedeutung', () => {
   })
 
   function ids(result: SearchQueryResult): string[] {
-    return result.results.map((r) => r.sessionId)
+    return result.results.map((r) => r.id)
   }
 
   it('search:query reports pending while the search by meaning is possible', () => {
@@ -107,7 +107,7 @@ describe('SearchService — Suche nach Bedeutung', () => {
     expect(order.slice(0, 2).sort()).toEqual(['schlaf-1', 'schlaf-2'])
     expect(order).not.toContain('ferien')
     const exact = result.results.filter((r) => r.hits.some((h) => h.kind === 'exact'))
-    expect(exact.map((r) => r.sessionId).sort()).toEqual(['schlaf-1', 'schlaf-2'])
+    expect(exact.map((r) => r.id).sort()).toEqual(['schlaf-1', 'schlaf-2'])
     const semantic = result.results.slice(2)
     expect(semantic.every((r) => r.hits.every((h) => h.kind === 'semantic'))).toBe(true)
   })
@@ -133,7 +133,7 @@ describe('SearchService — Suche nach Bedeutung', () => {
       const allowed = new Set(['schlaf-2', 'wort', 'ferien'])
       expect(ids(inDossier)).toEqual(ids(all).filter((id) => allowed.has(id)))
       expect(inDossier.results.map((r) => r.hits)).toEqual(
-        all.results.filter((r) => allowed.has(r.sessionId)).map((r) => r.hits)
+        all.results.filter((r) => allowed.has(r.id)).map((r) => r.hits)
       )
       expect(inDossier.dossiers).toEqual([])
     }
@@ -279,7 +279,7 @@ describe('SearchService — Dossier-Suche nach Bedeutung oberhalb der Grenzen (#
   afterEach(() => db.close())
 
   const run = (scope: SearchScope) => service.semantic({ requestId: 1, query: QUERY, scope })
-  const idsOf = (r: SearchQueryResult): string[] => r.results.map((d) => d.sessionId)
+  const idsOf = (r: SearchQueryResult): string[] => r.results.map((d) => d.id)
 
   it('die Gesamtsuche schneidet an der Grenze ab und meldet es; nur Treffer nach Bedeutung', async () => {
     const all = await run({ kind: 'all' })
@@ -308,7 +308,7 @@ describe('SearchService — Dossier-Suche nach Bedeutung oberhalb der Grenzen (#
     // Die Treffer selbst sind dieselben wie in der Gesamtsuche
     const allResult = await run({ kind: 'all' })
     expect(inDossier.results.slice(0, common.length).map((d) => d.hits)).toEqual(
-      allResult.results.filter((d) => small.includes(d.sessionId)).map((d) => d.hits)
+      allResult.results.filter((d) => small.includes(d.id)).map((d) => d.hits)
     )
   })
 

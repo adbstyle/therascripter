@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { sessionDeletionDetails, type SessionDeletionInput } from '../sessionDeletionDetails'
+import {
+  keptNotesLine,
+  sessionDeletionDetails,
+  type SessionDeletionInput
+} from '../sessionDeletionDetails'
 
 function input(overrides: Partial<SessionDeletionInput>): SessionDeletionInput {
   return {
@@ -90,5 +94,14 @@ describe('sessionDeletionDetails', () => {
 
     const stillProcessing = sessionDeletionDetails(input({ audioPath: '/a.wav', reviewAt: null }))
     expect(stillProcessing).not.toContain('Für die Suche aufbereitete Texte')
+  })
+})
+
+describe('keptNotesLine (#265)', () => {
+  it.each([
+    [1, '1 Notiz, die daraus entstanden ist'],
+    [3, '3 Notizen, die daraus entstanden sind']
+  ])('%i Notizen', (count, line) => {
+    expect(keptNotesLine(count)).toBe(line)
   })
 })

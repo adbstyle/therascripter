@@ -25,6 +25,8 @@ import type { DossierListItem, DossierRef } from '../../../../shared/types/Dossi
 export const MAX_RENDERED_DOSSIERS = 100
 
 interface AssignDossiersPopoverProps {
+  /** `note`: `sessionId`/`sessionLabel` gehören zu einer Notiz (#265 AK 4). */
+  kind?: 'session' | 'note'
   sessionId: string
   /** Titel in der gewählten Ansicht — für Überschrift und Fehlermeldungen. */
   sessionLabel: string
@@ -48,9 +50,10 @@ interface Override {
  *
  * Zugeordnete Dossiers stehen oben (Stand beim Öffnen, damit die Liste beim
  * Anklicken nicht springt). Gleichnamige Dossiers unterscheidet die Zeile über
- * Dossier-ID und Geburtsdatum — auch im zugänglichen Namen der Checkbox.
+ * Geburtsdatum und Dossier-ID — auch im zugänglichen Namen der Checkbox.
  */
 export function AssignDossiersPopover({
+  kind = 'session',
   sessionId,
   sessionLabel,
   assigned,
@@ -132,9 +135,8 @@ export function AssignDossiersPopover({
     setOverrides((prev) => new Map(prev).set(id, { checked: next, pending: true }))
     let ok = false
     try {
-      const result = next
-        ? await window.api.dossiers.assign(sessionId, id)
-        : await window.api.dossiers.unassign(sessionId, id)
+      const api = kind === 'note' ? window.api.notes : window.api.dossiers
+      const result = next ? await api.assign(sessionId, id) : await api.unassign(sessionId, id)
       ok = result.ok
     } catch {
       ok = false
@@ -233,7 +235,7 @@ export function AssignDossiersPopover({
                   >
                     <input
                       type="checkbox"
-                      // Eindeutiger Name: «Meier, Anna (PD-0412 · 11.06.1969)»
+                      // Eindeutiger Name: «Meier, Anna (11.06.1969 · K7QF-2M9X)»
                       aria-label={
                         identification
                           ? `${dossierListName(dossier)} (${identification})`
