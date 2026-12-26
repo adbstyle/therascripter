@@ -187,7 +187,7 @@ export default function ModelsSettings(): React.JSX.Element {
         <div>
           <h2 className="mb-1 text-lg font-semibold">Spracherkennung</h2>
           <p className="text-sm text-text-secondary">
-            Wandelt Audio in Text um. Ein Modellwechsel wirkt sich nur auf neue Transkriptionen aus.
+            Wandelt Audio in Text um. Ein Modellwechsel wirkt sich nur auf neue Einträge aus.
           </p>
         </div>
 

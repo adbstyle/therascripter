@@ -426,6 +426,41 @@ describe('Tastatur und Zugänglichkeit', () => {
     expect(window.api.search.recentRemember).toHaveBeenCalledWith('Hofer')
   })
 
+  it('↓ auf die letzte Zeile einer Karte holt auch die Fusszeile ins Bild', async () => {
+    const scrolled: Element[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    try {
+      window.api = createMockApi({
+        search: {
+          open: vi.fn().mockResolvedValue(READY),
+          query: vi
+            .fn()
+            .mockImplementation(async (input: SearchQueryInput) =>
+              answer(input.requestId, { results: [doc('s1')] })
+            )
+        }
+      })
+      renderHost()
+      await openModal()
+      await typeQuery('Brändli')
+      const [header, hit] = await screen.findAllByRole('option')
+      const card = header.parentElement
+      const input = screen.getByRole('combobox')
+
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      await waitFor(() => expect(scrolled).toContain(header))
+      expect(scrolled).not.toContain(card)
+
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      await waitFor(() => expect(scrolled.slice(-2)).toEqual([card, hit]))
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
   it('sagt die Trefferzahl an', async () => {
     renderHost()
     await openModal()

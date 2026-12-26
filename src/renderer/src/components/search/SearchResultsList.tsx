@@ -104,13 +104,22 @@ export function SearchResultsList({
     if (listRef.current && initialScrollTop > 0) listRef.current.scrollTop = initialScrollTop
   }, [initialScrollTop, scrollable])
 
+  // Beim Rücksprung bleibt die wiederhergestellte Position massgebend
+  const restoredKey = useRef(initialScrollTop > 0 ? activeKey : null)
+
   // Ausgewählten Eintrag sichtbar halten (Pfeiltasten)
   useEffect(() => {
+    if (activeKey !== restoredKey.current) restoredKey.current = null
     if (activeKey === null) return
     const index = options.findIndex((o) => o.key === activeKey)
     if (index < 0) return
     const el = document.getElementById(optionId(listId, index))
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' })
+    if (!el || typeof el.scrollIntoView !== 'function') return
+    // Die Fusszeile ist nicht wählbar: bei der letzten Zeile die ganze Karte zeigen
+    if (restoredKey.current === null && el.nextElementSibling?.hasAttribute('data-card-footer')) {
+      el.parentElement?.scrollIntoView({ block: 'nearest' })
+    }
+    el.scrollIntoView({ block: 'nearest' })
   }, [activeKey, options, listId])
 
   const layout = useMemo(() => buildLayout(options), [options])
@@ -317,6 +326,7 @@ function EntryFooter({
   return (
     <div
       aria-hidden
+      data-card-footer
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => onSelect(option)}
       className="flex cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pb-1 pl-[38px] pr-2.5 pt-1"
