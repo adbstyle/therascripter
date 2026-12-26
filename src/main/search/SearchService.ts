@@ -122,6 +122,8 @@ interface SessionMetaRow {
   type: SessionType
   title: string
   title_plain: string | null
+  created_at: string
+  document_date: string | null
 }
 
 export class SearchService {
@@ -410,6 +412,8 @@ export class SearchService {
         title: session.title,
         titlePlain: session.title_plain ?? session.title,
         sortDay: doc.sortDay,
+        createdAt: session.created_at,
+        documentDate: session.document_date,
         dossiers: dossiers.get(doc.sessionId) ?? [],
         hits
       })
@@ -427,7 +431,7 @@ export class SearchService {
       const part = ids.slice(i, i + 500)
       const rows = this.db
         .prepare(
-          `SELECT id, type, title, title_plain FROM sessions
+          `SELECT id, type, title, title_plain, created_at, document_date FROM sessions
            WHERE deleting_at IS NULL AND id IN (${part.map(() => '?').join(',')})`
         )
         .all(...part) as SessionMetaRow[]

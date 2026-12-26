@@ -1,9 +1,8 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { UIEvent } from 'react'
-import { BookUser, FileText, History, Loader2, Mic, NotebookPen } from 'lucide-react'
+import { BookUser, CalendarDays, History, Loader2 } from 'lucide-react'
 import type { SearchSnippet } from '../../../../shared/types/Search'
 import type { SpeakerNames } from '../../../../shared/types/Speakers'
-import { formatSwissDate } from '../../../../shared/utils/calendar-date'
 import { sessionTitleIn } from '../../viewMode/sessionText'
 import { useViewMode } from '../../viewMode/useViewMode'
 import {
@@ -22,6 +21,9 @@ import {
   UNTITLED_DOCUMENT,
   type SearchOption
 } from './searchOptions'
+import { EntryHeader, EntryTime } from '../entry/EntryCard'
+import { documentDateLabel, formatDatedTimestamp } from '../../utils/sessionDates'
+import { useStartOfToday } from '../../hooks/useStartOfToday'
 
 interface SearchResultsListProps {
   listId: string
@@ -32,7 +34,7 @@ interface SearchResultsListProps {
   speakerNames: Record<string, SpeakerNames>
   activeKey: string | null
   onSelect: (option: SearchOption) => void
-  /** Kopfzeile über den Inhalten anzeigen («Sitzungen und PDF-Dokumente · 3 Treffer»). */
+  /** Kopfzeile über den Inhalten anzeigen («Einträge · 3 Treffer»). */
   showDocumentsHeading: boolean
   /** Treffer nach Bedeutung werden noch gesucht (Ladeanzeige nur für diesen Teil). */
   semanticPending: boolean
@@ -58,10 +60,11 @@ interface SearchResultsListProps {
 
 /**
  * Trefferliste der Suche (#209 AK 7–9, AK 24/25) als `listbox`: Dossiers
- * getrennt und vorn mit «ID · Geburtsdatum», dann je Sitzung bzw.
- * PDF-Dokument eine Gruppe mit Kopf (Titel in der gewählten Ansicht, Datum,
- * zugeordnete Dossiers) und bis zu drei Fundstellen. Ausschnitte stehen immer
- * im Klartext; exakte Stellen sind markiert, Treffer nach Bedeutung gepunktet.
+ * getrennt und vorn mit «ID · Geburtsdatum», dann je Eintrag eine Karte (wie
+ * `EntryCard`) mit Kopf (Titel in der gewählten Ansicht, Zeit) und bis zu drei
+ * Fundstellen, beide einzeln auswählbar; Dossiers und Dokumentdatum darunter
+ * sind nur Anzeige. Ausschnitte stehen immer im Klartext; exakte Stellen sind
+ * markiert, Treffer nach Bedeutung gepunktet.
  *
  * Der Fokus bleibt im Eingabefeld (Combobox mit `aria-activedescendant`);
  * Klicks verschieben ihn deshalb nicht. Zeilen und Gruppen sind memoisiert:
@@ -86,6 +89,7 @@ export function SearchResultsList({
   after
 }: SearchResultsListProps): React.JSX.Element {
   const viewMode = useViewMode()
+  const today = useStartOfToday()
   const listRef = useRef<HTMLDivElement>(null)
   const scrollRestored = useRef(false)
   // Stabile Auswahl-Funktion für die memoisierten Zeilen
@@ -165,8 +169,7 @@ export function SearchResultsList({
             role="presentation"
             className="px-2.5 pb-1 pt-3 text-xs font-semibold text-text-tertiary"
           >
-            Sitzungen, PDF-Dokumente und Notizen ·{' '}
-            {pluralize(layout.documents.length, 'Treffer', 'Treffer')}
+            Einträge · {pluralize(layout.documents.length, 'Treffer', 'Treffer')}
           </p>
         )}
 
@@ -179,6 +182,7 @@ export function SearchResultsList({
             activeKey={group.keys.has(activeKey ?? '') ? activeKey : null}
             onSelect={select}
             viewMode={viewMode}
+            today={today}
           />
         ))}
       </div>
@@ -250,7 +254,8 @@ const DocumentGroup = memo(function DocumentGroup({
   listId,
   activeKey,
   onSelect,
-  viewMode
+  viewMode,
+  today
 }: {
   group: DocumentLayout
   names: SpeakerNames | undefined
@@ -258,13 +263,14 @@ const DocumentGroup = memo(function DocumentGroup({
   activeKey: string | null
   onSelect: (option: SearchOption) => void
   viewMode: ViewMode
+  today: number
 }): React.JSX.Element {
   const headerId = `${optionId(listId, group.header.index)}-title`
   return (
     <div
       role="group"
       aria-labelledby={headerId}
-      className="flex flex-col border-t border-border pt-1 first:border-t-0"
+      className="mt-1.5 flex flex-col rounded-lg border border-border bg-surface-0 px-1.5 py-1 transition-colors hover:border-border-strong"
     >
       {[group.header, ...group.hits].map(({ option, index }) => (
         <OptionRow
@@ -273,20 +279,74 @@ const DocumentGroup = memo(function DocumentGroup({
           id={optionId(listId, index)}
           titleId={option === group.header.option ? headerId : undefined}
           names={option.kind === 'hit' ? names : undefined}
+          today={option.kind === 'document' ? today : undefined}
           active={option.key === activeKey}
           onSelect={onSelect}
           viewMode={viewMode}
         />
       ))}
+      {group.header.option.kind === 'document' && (
+        <EntryFooter option={group.header.option} onSelect={onSelect} />
+      )}
     </div>
   )
 })
+
+type DocumentOption = Extract<SearchOption, { kind: 'document' }>
+
+/** Dokumentdatum eines PDF-Dokuments, sonst `null`. */
+function documentDateOf(doc: DocumentOption['doc']): string | null {
+  return doc.type === 'pdf' ? documentDateLabel(doc) : null
+}
+
+/**
+ * Fusszeile der Trefferkarte, nur Anzeige (in einer `listbox` sind keine Knöpfe
+ * zulässig). Für Screenreader steht derselbe Inhalt im Kopf der Karte.
+ */
+function EntryFooter({
+  option,
+  onSelect
+}: {
+  option: DocumentOption
+  onSelect: (option: SearchOption) => void
+}): React.JSX.Element | null {
+  const ambiguous = useAmbiguousDossierNames()
+  const { doc } = option
+  const documentDate = documentDateOf(doc)
+  if (doc.dossiers.length === 0 && documentDate === null) return null
+  return (
+    <div
+      aria-hidden
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => onSelect(option)}
+      className="flex cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pb-1 pl-[38px] pr-2.5 pt-1"
+    >
+      <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {doc.dossiers.map((d) => (
+          <span
+            key={d.id}
+            className="rounded-full border border-border px-2 py-px text-[11px] font-medium leading-4 text-text-secondary"
+          >
+            {dossierLabel(d, ambiguous)}
+          </span>
+        ))}
+      </span>
+      {documentDate !== null && (
+        <span className="ml-auto inline-flex items-center gap-1 whitespace-nowrap text-xs text-text-secondary">
+          <CalendarDays className="h-3 w-3 shrink-0" strokeWidth={2} />
+          {documentDate}
+        </span>
+      )}
+    </div>
+  )
+}
 
 const OptionRow = memo(function OptionRow({
   option,
   id,
   titleId,
   names,
+  today,
   active,
   onSelect,
   viewMode
@@ -295,6 +355,7 @@ const OptionRow = memo(function OptionRow({
   id: string
   titleId?: string
   names?: SpeakerNames
+  today?: number
   active: boolean
   onSelect: (option: SearchOption) => void
   viewMode: ViewMode
@@ -313,7 +374,13 @@ const OptionRow = memo(function OptionRow({
         active ? 'bg-surface-2 ring-1 ring-primary' : 'hover:bg-surface-2'
       }`}
     >
-      <OptionContent option={option} titleId={titleId} names={names} viewMode={viewMode} />
+      <OptionContent
+        option={option}
+        titleId={titleId}
+        names={names}
+        today={today}
+        viewMode={viewMode}
+      />
     </div>
   )
 })
@@ -322,11 +389,13 @@ function OptionContent({
   option,
   titleId,
   names,
+  today,
   viewMode
 }: {
   option: SearchOption
   titleId?: string
   names?: SpeakerNames
+  today?: number
   viewMode: ViewMode
 }): React.JSX.Element {
   const ambiguous = useAmbiguousDossierNames()
@@ -364,45 +433,33 @@ function OptionContent({
     case 'document': {
       const doc = option.doc
       const title = sessionTitleIn(doc, viewMode).trim() || UNTITLED_DOCUMENT
+      const documentDate = documentDateOf(doc)
+      const meta = [
+        ...doc.dossiers.map((d) => dossierLabel(d, ambiguous)),
+        ...(documentDate !== null ? [`Dokumentdatum ${documentDate}`] : [])
+      ]
       return (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-sm">
-          {doc.type === 'note' ? (
-            <NotebookPen
-              className="h-4 w-4 shrink-0 text-text-tertiary"
-              strokeWidth={1.75}
-              aria-label="Notiz"
+        <div className="px-2.5 py-2">
+          <EntryHeader
+            kind={doc.type}
+            kindLabel={
+              doc.type === 'note' ? 'Notiz' : doc.type === 'audio' ? 'Sitzung' : 'PDF-Dokument'
+            }
+            title={title}
+            titleId={titleId}
+          >
+            <EntryTime
+              createdAt={doc.createdAt}
+              text={formatDatedTimestamp(doc.createdAt, today ?? 0)}
             />
-          ) : doc.type === 'audio' ? (
-            <Mic
-              className="h-4 w-4 shrink-0 text-text-tertiary"
-              strokeWidth={1.75}
-              aria-label="Sitzung"
-            />
-          ) : (
-            <FileText
-              className="h-4 w-4 shrink-0 text-text-tertiary"
-              strokeWidth={1.75}
-              aria-label="PDF-Dokument"
-            />
-          )}
-          <span id={titleId} className="min-w-0 truncate font-semibold text-text-primary">
-            {title}
-          </span>
-          <span className="text-xs text-text-secondary">{formatSwissDate(doc.sortDay)}</span>
-          {doc.dossiers.map((d) => (
-            <span
-              key={d.id}
-              className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-text-secondary"
-            >
-              {dossierLabel(d, ambiguous)}
-            </span>
-          ))}
+          </EntryHeader>
+          {meta.length > 0 && <span className="sr-only">{meta.join(', ')}</span>}
         </div>
       )
     }
     case 'hit':
       return (
-        <div className="flex gap-3 px-2.5 py-1.5 pl-8 text-sm">
+        <div className="flex gap-3 py-1 pl-[38px] pr-2.5 text-sm">
           <span className="w-28 shrink-0 hyphens-auto break-words text-xs leading-5 text-text-tertiary">
             {hitLabel(option.hit, option.doc.type, names)}
           </span>

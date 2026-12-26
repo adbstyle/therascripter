@@ -52,6 +52,14 @@ export function formatCardTimestamp(iso: string, today: number): string {
   return SHORT_DATE_FORMAT.format(date)
 }
 
+/** Verlauf und Suche: immer mit Tag — «26.12., 15:40», in früheren Jahren «06.11.25». */
+export function formatDatedTimestamp(iso: string, today: number): string {
+  const date = new Date(iso)
+  return date.getFullYear() === new Date(today).getFullYear()
+    ? `${DAY_MONTH_FORMAT.format(date)}, ${TIME_FORMAT.format(date)}`
+    : SHORT_DATE_FORMAT.format(date)
+}
+
 /** Importdatum eines PDFs: der lokale Tag seines Imports (`YYYY-MM-DD`). */
 export function importDayIso(createdAt: string): string {
   return localTodayIso(new Date(createdAt))

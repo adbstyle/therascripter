@@ -237,7 +237,6 @@ export default function SessionDashboard({
                     <SessionCard
                       key={session.id}
                       session={session}
-                      data-session-id={session.id}
                       onDelete={requestDelete}
                       onRetry={session.status === 'error' ? handleRetry : undefined}
                       retryDisabled={isAnyProcessing}

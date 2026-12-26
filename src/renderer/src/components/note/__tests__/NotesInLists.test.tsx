@@ -77,7 +77,7 @@ describe('Notizen in Listen (#265)', () => {
     })
     renderWithProviders(<DossierTimeline dossierId="d1" />)
     await screen.findByText('Verlauf Januar')
-    expect(screen.queryByText(/Wörter/, { selector: 'article[aria-label^="Notiz"] *' })).toBeNull()
+    expect(screen.getByText(/Wörter/, { selector: 'article[aria-label^="Notiz"] *' })).toBeVisible()
     expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual([
       'Sitzung: Sitzung A',
       'Notiz: Verlauf Januar',

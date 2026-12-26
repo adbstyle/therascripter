@@ -146,6 +146,7 @@ export function buildNoteResults(
       title: noteHeadingAndExcerpt(note.pseudoText ?? note.text).heading,
       titlePlain: noteHeadingAndExcerpt(note.text).heading,
       sortDay: doc.sortDay,
+      createdAt: note.createdAt,
       dossiers: dossiers.get(doc.sessionId) ?? [],
       hits
     })

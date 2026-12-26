@@ -24,7 +24,7 @@ Story #265 (Epic #238). A note is plain text written by the user or by a connect
 |------|-------|
 | New note | «Neue Notiz» in «Transkriptionen», in the header of a dossier page and in the sidebar |
 | Lists | «Transkriptionen» and the dossier timeline, by date. On the same day: sessions, notes, PDF documents (`shared/utils/mergeNotes.ts`) |
-| Card in «Transkriptionen» | Laid out like a session card: notebook-with-pen icon, first line, time, one line of excerpt, «N Wörter · N Pseudonymisierungen» (counted in the main process as for sessions, a placeholder is one word), dossiers |
+| Card in «Transkriptionen» | The shared entry card ([session-management.md](session-management.md#entry-card)), also in the dossier timeline: notebook-with-pen icon, first line, time, up to two lines of excerpt, «N Wörter · N Pseudonymisierungen» (counted in the main process as for sessions, a placeholder is one word), dossiers |
 | Edit | Route `note` (`views/NotePage.tsx`): autosave, header shared with sessions and documents (below), Esc closes an overlaid «Übersicht» first, then goes back |
 | Recently opened | Pseudonymized view: «Notiz vom TT.MM.JJJJ»; Klartext view: the first line |
 | Search | Hits in ⌘K and in the dossier search, see [search.md](search.md) «Notes» |

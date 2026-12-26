@@ -73,6 +73,7 @@ export function doc(
     title: `[PERSON 1] Sitzung ${sessionId}`,
     titlePlain: `Lukas Hofer Sitzung ${sessionId}`,
     sortDay: '2026-11-06',
+    createdAt: '2026-11-06T14:40:00.000Z',
     dossiers: [DOSSIER_HOFER_LUKAS],
     hits: [exactHit()],
     ...overrides

@@ -101,6 +101,10 @@ export interface SearchDocumentResult {
   titlePlain: string
   /** Tag im Verlauf (`YYYY-MM-DD`): Dokumentdatum bei PDFs, sonst Tag des Anlegens. */
   sortDay: string
+  /** Zeitpunkt der Aufnahme, des Imports bzw. des Erstellens. */
+  createdAt: string
+  /** Vom USER festgelegtes Dokumentdatum (nur PDF-Dokumente). */
+  documentDate?: string | null
   dossiers: DossierRef[]
   /** Bis zu SEARCH_MAX_HITS_PER_DOCUMENT Fundstellen, die passendste zuerst. */
   hits: SearchHit[]

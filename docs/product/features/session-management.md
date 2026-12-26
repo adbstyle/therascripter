@@ -81,13 +81,19 @@ Sitzung DD.MM.YYYY HH:MM
 
 For example: `Sitzung 08.03.2026 14:30`. This is generated in `recording-handlers.ts` using the local date/time at the moment the recording starts (audio) or the import is triggered (PDF).
 
-## Session Card
+## Entry card
 
-Each session card (`SessionCard.tsx`) displays:
+Recordings, PDF documents and notes share one card, `components/entry/EntryCard.tsx`, in the list «Transkriptionen», in the timeline of a patient dossier and (same header, frame and badges) in the search results. `SessionCard.tsx` (recordings and PDF documents, variant `list` or `timeline`) and `note/NoteCard.tsx` fill it. From top to bottom, everything under the title indented with it:
 
-- **Type icon** -- in front of the title: microphone for audio, document for PDF. Notes (see [notes.md](notes.md)) use a notebook-with-pen icon; the dossier timeline, the sidebar and the search results use the same three
-- **Title** -- truncated with ellipsis if too long
-- **Layout** -- creation time at the top right (on hover or keyboard focus the delete button takes its place); summary (one line), status row and dossier row are indented under the title
+1. **Header** -- type icon (microphone, document, notebook-with-pen), title on one line, at the top right the time of the recording, import or creation (also for PDFs). The list shows «21:57», «Gestern, 14:00», «06.11., 14:00»; the timeline and search always show the day («26.12., 15:40», earlier years «06.11.25»). On hover or keyboard focus the delete button takes the place of the time (not in search, not on the running recording).
+2. **Text line** -- summary or first lines of the note, at most two lines; left out when empty.
+3. **Status** -- words and pseudonymizations; during processing, waiting, errors and empty speech the `SessionStatusBlock`.
+4. **Footer** -- dossier badges on the left, the document date of a PDF on the right.
+
+The running recording (`RecordingSessionCard`) has the same header with «REC» instead of the time.
+
+The status row shows:
+
 - **Status label** -- colored text indicating current state (see table above)
 - **Error message** -- shown below the status for sessions in `error` state (up to 3 lines)
 - **Progress indicator** -- visible during processing states, consisting of:
@@ -102,7 +108,7 @@ A three-dot context menu appears on hover with two actions: **Umbenennen** (rena
 
 Sessions in `review` status are clickable and open the review editor.
 
-**Patient dossiers (#205).** Below the status row each card shows the dossiers the session is assigned to as badges «Nachname, Vorname», or a dashed chip «Dossier zuordnen» without assignment (`DossierBadges`). Both open the selection to assign and unassign — on every card, whatever its state, also on the live recording card. PDF cards additionally show their document date («02.11.2026» or «08.11.2026 · Importdatum»), which opens the dialog to set or change it. The document date changes neither the order nor the time groups of the list (#205 OOS 4); the list is not filtered by dossier (OOS 7). `session:list` returns the badges with every session (`SessionListItem`), and the list reloads on `sessions:changed` and `dossiers:changed`. Status row, progress bar and error with «Erneut versuchen» live in `components/session/SessionStatusBlock.tsx`, shared with the dossier timeline. Details: [patient-dossiers.md](patient-dossiers.md).
+**Patient dossiers (#205).** In the footer each card shows the dossiers the session is assigned to as badges «Nachname, Vorname», or a dashed chip «Dossier zuordnen» without assignment (`DossierBadges`). Both open the selection to assign and unassign — on every card, whatever its state, also on the live recording card. PDF cards additionally show their document date («02.11.2026» or «08.11.2026 · Importdatum»), which opens the dialog to set or change it. The document date changes neither the order nor the time groups of the list (#205 OOS 4); the list is not filtered by dossier (OOS 7). `session:list` returns the badges with every session (`SessionListItem`), and the list reloads on `sessions:changed` and `dossiers:changed`. Status row, progress bar and error with «Erneut versuchen» live in `components/session/SessionStatusBlock.tsx`, shared with the dossier timeline. Details: [patient-dossiers.md](patient-dossiers.md).
 
 ## Rename
 

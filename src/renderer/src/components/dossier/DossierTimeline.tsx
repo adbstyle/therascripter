@@ -10,9 +10,13 @@ import { useWorkspaceActions } from '../../contexts/workspaceActions'
 import { groupTimelineByMonth } from '../../utils/groupTimelineByMonth'
 import { shareById } from '../../utils/shareById'
 import { RecordingSessionCard } from '../RecordingSessionCard'
-import { TimelineEntryCard } from './TimelineEntryCard'
+import { SessionCard } from '../SessionCard'
+import { DeleteSessionDialog } from '../DeleteSessionDialog'
+import { useViewMode } from '../../viewMode/useViewMode'
+import { sessionTitleIn } from '../../viewMode/sessionText'
 import { NoteCard } from '../note/NoteCard'
 import { mergeTimeline } from '../../../../shared/utils/mergeNotes'
+import type { Session } from '../../../../shared/types'
 import type { TimelineItem } from '../../../../shared/types/Note'
 
 interface DossierTimelineProps {
@@ -101,6 +105,19 @@ export function DossierTimeline({
 
   useScrollRestoration(!timeline.loading)
 
+  // Nur die ID: der Dialog zeigt so immer den aktuellen Stand des Eintrags
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  const found = timeline.data.find((entry) => entry.id === deleteTargetId)
+  const deleteTarget = found && found.type !== 'note' ? found : null
+  const requestDelete = useCallback((session: Session) => setDeleteTargetId(session.id), [])
+  const viewMode = useViewMode()
+  const handleDelete = async (): Promise<void> => {
+    if (!deleteTarget) return
+    await window.api.sessions.delete(deleteTarget.id)
+    setDeleteTargetId(null)
+    await refresh()
+  }
+
   const months = useMemo(() => groupTimelineByMonth(entries), [entries])
 
   const openEntry = useCallback(
@@ -187,11 +204,13 @@ export function DossierTimeline({
             data-session-id={entry.id}
           />
         ) : (
-          <TimelineEntryCard
+          <SessionCard
             key={entry.id}
-            entry={entry}
-            dossierId={dossierId}
-            onOpen={openEntry}
+            session={entry}
+            variant="timeline"
+            currentDossierId={dossierId}
+            onDelete={requestDelete}
+            onClick={entry.status === 'review' ? openEntry : undefined}
             onRetry={entry.status === 'error' ? retry : undefined}
             retryDisabled={retryDisabled}
             today={today}
@@ -247,6 +266,15 @@ export function DossierTimeline({
         <p role="alert" className="text-sm text-text-secondary">
           Die Notizen konnten nicht geladen werden.
         </p>
+      )}
+      {deleteTarget && (
+        <DeleteSessionDialog
+          session={deleteTarget}
+          dossiers={deleteTarget.dossiers}
+          displayTitle={sessionTitleIn(deleteTarget, viewMode)}
+          onConfirm={() => void handleDelete()}
+          onCancel={() => setDeleteTargetId(null)}
+        />
       )}
     </section>
   )
