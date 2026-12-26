@@ -716,6 +716,45 @@ describe('AiWriteService', () => {
       addEntry()
     })
 
+    it('Begriff über einen Platzhalter hinaus: verdeckt, und das Original bleibt', () => {
+      new BlocklistRepository(db).create('Anna Tobler', 'PERSON')
+      const id = note('')
+      new NoteRepository(db).updateContent(
+        id,
+        {
+          document: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  {
+                    type: 'placeholderChip',
+                    attrs: {
+                      entityId: 'person-1',
+                      type: 'PERSON',
+                      number: 1,
+                      source: 'manual',
+                      original: 'Anna'
+                    }
+                  },
+                  { type: 'text', text: ' Tobler kam.' }
+                ]
+              }
+            ]
+          },
+          entityMap: {}
+        },
+        'checked'
+      )
+      expect(read(id).text).toBe('[PERSON 1] [PERSON] kam.')
+      expect(change(id, '[PERSON 1] kam.')).toMatchObject({ ok: false })
+      expect(change(id, '[PERSON] rief [PERSON 1].')).toMatchObject({ ok: false })
+      expect(change(id, '[PERSON 1] [PERSON] kam spät.')).toMatchObject({ ok: true })
+      expect(stored(id)).toBe('Anna Tobler kam spät.')
+      expect(new NoteRepository(db).find(id)!.pseudoText).toBe('[PERSON 1] Tobler kam spät.')
+    })
+
     it('setzt den verdeckten Klartext wieder ein und nennt den neuen Stand', () => {
       const id = note(HIDDEN)
       expect(read(id).text).toBe('[PERSON] kam heute.\nSie ging früh.')

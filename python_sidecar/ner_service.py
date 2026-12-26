@@ -36,6 +36,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 import threading
@@ -611,6 +612,32 @@ def _timed_load(Classifier, source, label):
     return tagger
 
 
+# flair entfernt bzw. ersetzt diese Zeichen vor der Erkennung
+# (Sentence._handle_problem_characters); ohne Ersatz verschöben sich alle
+# folgenden Fundstellen.
+_FLAIR_PROBLEM_CHARS = re.compile("[\u0080-\u0099\u200b\u200c\u2028\u2029\ufe0f\ufeff]")
+
+
+def detection_text(text: str) -> str:
+    """Gleich lang wie `text`, ohne Zeichen, die flair entfernen würde."""
+    return _FLAIR_PROBLEM_CHARS.sub(" ", text)
+
+
+def utf16_offset(text: str, offset: int) -> int:
+    """Stelle in Codepoints (Python) als Stelle in UTF-16-Einheiten (JavaScript)."""
+    return offset + sum(1 for char in text[:offset] if char > "\uffff")
+
+
+def entity_position(text: str, entity_text: str, start: int, end: int) -> dict:
+    """Wortlaut und Stelle eines Funds, bezogen auf den ursprünglichen Text."""
+    original = text[start:end]
+    return {
+        "text": original if _FLAIR_PROBLEM_CHARS.search(original) else entity_text,
+        "charStart": utf16_offset(text, start),
+        "charEnd": utf16_offset(text, end),
+    }
+
+
 def run_ner(model_dir: str, segments: list) -> list:
     """Import flair, load the model and tag all segments. Returns entities."""
     # Import flair (heavy import, ~3-5s)
@@ -738,7 +765,7 @@ def run_ner(model_dir: str, segments: list) -> list:
             Wird nach einem abgebrochenen Forward-Pass erneut gerufen: der
             Abbruch kann halb-annotierte Objekte hinterlassen.
             """
-            fresh = [Sentence(text) for text, _ in indexed_texts]
+            fresh = [Sentence(detection_text(text)) for text, _ in indexed_texts]
             Sentence.set_context_for_sentences(fresh)
             return fresh
 
@@ -832,11 +859,14 @@ def run_ner(model_dir: str, segments: list) -> list:
                     for entity in sentences[i].get_spans("ner"):
                         all_entities.append(
                             {
-                                "text": entity.text,
+                                **entity_position(
+                                    indexed_texts[i][0],
+                                    entity.text,
+                                    entity.start_position,
+                                    entity.end_position,
+                                ),
                                 "type": entity.get_label("ner").value,
                                 "segmentIndex": idx,
-                                "charStart": entity.start_position,
-                                "charEnd": entity.end_position,
                                 "confidence": round(entity.get_label("ner").score, 4),
                             }
                         )

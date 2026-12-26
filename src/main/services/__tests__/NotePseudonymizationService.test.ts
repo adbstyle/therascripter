@@ -125,6 +125,18 @@ describe('NotePseudonymizationService (#265)', () => {
     expect(notes.get('n')!.rev).toBe(2)
   })
 
+  it('Zeichen, die flair entfernt, verschieben keine Fundstelle', async () => {
+    const odd = '\u200b\u200c\ufe0f\ufeff\u2028\u2029\u0080\u0099'
+    add('n', `✔️✔️✔️✔️✔️ Anruf an Bea wegen Termin\n${odd} Anna`)
+    await run('n')
+
+    expect(inputs[0].segments).toEqual([
+      '✔ ✔ ✔ ✔ ✔  Anruf an Bea wegen Termin',
+      `${' '.repeat(odd.length)} Anna`
+    ])
+    expect(new NoteRepository(db).find('n')!.pseudoText).toContain(`${odd} [PERSON 1]`)
+  })
+
   it('nur Platzhalter-Aktionen lassen «geprüft», geänderter Klartext nicht', async () => {
     add('n', 'Anna')
     await run('n')

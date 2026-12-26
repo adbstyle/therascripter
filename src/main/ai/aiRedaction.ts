@@ -11,7 +11,8 @@ import { PLACEHOLDER_TYPES } from '../../shared/utils/speakerRoles'
 /**
  * Schwärzung für Antworten an KI-Anwendungen (#261 PC 1): Alles, was in einem
  * Eintrag durch einen Platzhalter ersetzt ist, und jeder Begriff der Sperrliste
- * wird auch dort ersetzt, wo es als Klartext wiederkommt (Zusammenfassung, Wiederholung im Transkript). Im Zweifel mehr schwärzen.
+ * wird auch dort ersetzt, wo es als Klartext wiederkommt (Zusammenfassung, Wiederholung im Transkript).
+ * Ein Begriff zählt auch, wenn ein Teil davon schon als Platzhalter dasteht. Im Zweifel mehr schwärzen.
  * Rein: keine Datenbank, keine Dateien.
  */
 
@@ -263,6 +264,51 @@ function patterns(keys: string[]): RegExp[] {
  */
 const ADDRESS = /(?<![^\s<>()])[^\s<>()]{0,254}@[^\s<>()]+|(?:https?:\/\/|www\.)[^\s<>()]+/giu
 
+/** Höchstens so viele Belegungen nahe beieinander liegender Platzhalter. */
+const MAX_COMBINATIONS = 256
+
+/** Wofür die Platzhalter mit Nummer stehen können: Token → Wortlaute. */
+function collectOriginals(source: RedactionSource): Map<string, string[]> {
+  const originals = new Map<string, Set<string>>()
+  const add = (token: unknown, original: unknown): void => {
+    if (typeof token !== 'string' || typeof original !== 'string') return
+    const key = token.replace(/#\d+$/, '')
+    const text = cleanText(original)
+    if (text) originals.set(key, (originals.get(key) ?? new Set()).add(text))
+  }
+  for (const attrs of chipsOf(source.document)) {
+    if (typeof attrs.number !== 'number') continue
+    const token = `[${attrs.type} ${attrs.number}]`
+    add(token, attrs.original)
+    if (typeof attrs.entityId === 'string' && Object.hasOwn(source.entityMap, attrs.entityId)) {
+      add(token, record(source.entityMap[attrs.entityId]).original)
+    }
+  }
+  for (const value of Object.values(source.entityMap)) {
+    const entry = record(value)
+    add(entry.placeholder, entry.original)
+  }
+  for (const snapshot of source.snapshots) {
+    for (const [token, original] of Object.entries(snapshot)) add(token, original)
+  }
+  return new Map([...originals].map(([token, texts]) => [token, [...texts]]))
+}
+
+/** Alle Belegungen; sind es zu viele, je Platzhalter der Reihe nach die n-te. */
+function combinations(choices: string[][]): string[][] {
+  const count = choices.reduce((product, list) => product * list.length, 1)
+  if (count > MAX_COMBINATIONS) {
+    const longest = Math.max(...choices.map((list) => list.length))
+    return Array.from({ length: longest }, (_, n) =>
+      choices.map((list) => list[Math.min(n, list.length - 1)])
+    )
+  }
+  return choices.reduce<string[][]>(
+    (result, list) => result.flatMap((head) => list.map((value) => [...head, value])),
+    [[]]
+  )
+}
+
 /** Ersatz eines Bereichs; Listen sind aufsteigend und überschneidungsfrei. */
 interface Edit {
   start: number
@@ -272,6 +318,25 @@ interface Edit {
 
 interface Hit extends Edit {
   length: number
+}
+
+/** Überlappendes zu einem Bereich vereinigen, es gilt der Ersatz des längsten. */
+function unite(hits: Hit[]): Hit[] {
+  hits.sort((a, b) => a.start - b.start)
+  const ranges: Hit[] = []
+  for (const hit of hits) {
+    const last = ranges.at(-1)
+    if (!last || hit.start >= last.end) {
+      ranges.push({ ...hit })
+      continue
+    }
+    last.end = Math.max(last.end, hit.end)
+    if (hit.length > last.length) {
+      last.length = hit.length
+      last.replacement = hit.replacement
+    }
+  }
+  return ranges
 }
 
 /** Ein geschwärzter Text mit der Herkunft jedes Zeichens (#263). */
@@ -378,12 +443,15 @@ export function staysRedacted(redact: Redactor, text: string, spans: [number, nu
 export function createRedactor(source: RedactionSource): Redactor {
   const terms = collectTerms(source)
   const regexes = patterns([...terms.keys()])
+  const originals = collectOriginals(source)
+  /** So weit reicht ein Begriff höchstens über einen Platzhalter hinaus. */
+  const reach = 2 * [...terms.keys()].reduce((max, key) => Math.max(max, key.length), 0) + 8
 
-  const termHits = (text: string): Edit[] => {
+  const termHits = (text: string): (Hit & { type: PlaceholderType })[] => {
     const haystack = normalizeWithMap(text)
     const addresses = [...text.matchAll(ADDRESS)].map((m) => [m.index, m.index + m[0].length])
     const inAddress = (at: number): boolean => addresses.some(([from, to]) => at >= from && at < to)
-    const hits: Hit[] = []
+    const hits: (Hit & { type: PlaceholderType })[] = []
     for (const regex of regexes) {
       for (const match of foldApostrophes(haystack.normalized).matchAll(regex)) {
         const found = match[1]
@@ -403,41 +471,104 @@ export function createRedactor(source: RedactionSource): Redactor {
           start,
           end: originalEnd(haystack, match.index + found.length),
           length: found.length,
-          replacement: term.token ?? `[${term.type}]`
+          replacement: term.token ?? `[${term.type}]`,
+          type: term.type
         })
       }
     }
-    // Überlappendes zu einem Bereich vereinigen, es gilt der Ersatz des längsten
-    hits.sort((a, b) => a.start - b.start)
-    const ranges: Hit[] = []
-    for (const hit of hits) {
-      const last = ranges.at(-1)
-      if (!last || hit.start >= last.end) {
-        ranges.push({ ...hit })
-        continue
+    return hits
+  }
+
+  /**
+   * Begriffe, von denen ein Teil als Platzhalter dasteht («[PERSON 1] Tobler»):
+   * gesucht wird im Klartext, ersetzt wird der Rest neben dem Platzhalter, immer
+   * ohne Nummer. `parts`: an ungeraden Stellen die Platzhalter.
+   */
+  const remainderHits = (parts: string[]): Hit[] => {
+    let offset = 0
+    const tokens: { index: number; start: number; end: number; choices: string[] }[] = []
+    parts.forEach((part, index) => {
+      const choices = index % 2 === 1 ? originals.get(part) : undefined
+      if (choices) tokens.push({ index, start: offset, end: offset + part.length, choices })
+      offset += part.length
+    })
+    if (tokens.length === 0 || regexes.length === 0) return []
+    const text = parts.join('')
+    const hits: Hit[] = []
+    /** Klartext von [from, to) mit `values` an Stelle der Platzhalter `near`. */
+    const search = (from: number, to: number, near: typeof tokens, values: string[]): void => {
+      const pieces: string[] = []
+      /** Pro Zeichen des Klartexts: Stelle in `text`, -1 in einem Platzhalter. */
+      const at: number[] = []
+      let cursor = from
+      const keep = (end: number): void => {
+        pieces.push(text.slice(cursor, end))
+        for (; cursor < end; cursor++) at.push(cursor)
       }
-      last.end = Math.max(last.end, hit.end)
-      if (hit.length > last.length) {
-        last.length = hit.length
-        last.replacement = hit.replacement
+      near.forEach((token, n) => {
+        keep(token.start)
+        pieces.push(values[n])
+        for (let c = 0; c < values[n].length; c++) at.push(-1)
+        cursor = token.end
+      })
+      keep(to)
+      const clear = pieces.join('')
+      for (const hit of termHits(clear)) {
+        if (!at.slice(hit.start, hit.end).includes(-1)) continue
+        let run = ''
+        let runStart = -1
+        for (let c = hit.start; c <= hit.end; c++) {
+          if (c < hit.end && at[c] >= 0) {
+            if (runStart < 0) runStart = at[c]
+            run += clear[c]
+            continue
+          }
+          const lead = /^[^\p{L}\p{M}\p{N}]*/u.exec(run)![0].length
+          const rest = run.slice(lead).replace(/[^\p{L}\p{M}\p{N}]+$/u, '')
+          // Eine blosse Genitivendung am Platzhalter verrät nichts
+          if (rest && !(lead === 0 && /^e?s$/u.test(rest))) {
+            const start = runStart + lead
+            const replacement = `[${hit.type}]`
+            hits.push({ start, end: start + rest.length, length: rest.length, replacement })
+          }
+          run = ''
+          runStart = -1
+        }
       }
     }
-    return ranges
+
+    // Einmal der ganze Text mit je dem ersten Wortlaut, dann die übrigen Belegungen in der Nähe
+    search(
+      0,
+      text.length,
+      tokens,
+      tokens.map((token) => token.choices[0])
+    )
+    tokens.forEach((first, i) => {
+      const near = tokens.slice(i).filter((token) => token.start - first.end <= reach)
+      if (near.every((token) => token.choices.length === 1)) return
+      const from = Math.max(0, first.start - reach)
+      const to = Math.min(text.length, near.at(-1)!.end + reach)
+      const choices = near.map((token) => token.choices)
+      for (const values of combinations(choices)) search(from, to, near, values)
+    })
+    return hits
   }
 
   const protectedEdits = (text: string): Edit[] => {
-    const edits: Edit[] = []
     let offset = 0
     // Ungerade Stellen sind die geschützten
-    text.split(PROTECTED).forEach((part, index) => {
+    const parts = text.split(PROTECTED)
+    const hits: Hit[] = remainderHits(parts)
+    parts.forEach((part, index) => {
       if (index % 2 === 0) {
         for (const hit of termHits(part)) {
-          edits.push({ ...hit, start: hit.start + offset, end: hit.end + offset })
+          hits.push({ ...hit, start: hit.start + offset, end: hit.end + offset })
         }
       }
       offset += part.length
     })
-    return edits
+    return unite(hits)
   }
 
   const steps: ((text: string) => Edit[])[] = [

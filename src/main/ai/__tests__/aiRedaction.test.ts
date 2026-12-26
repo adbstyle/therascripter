@@ -282,3 +282,34 @@ describe('numbered: false (#265)', () => {
     )
   })
 })
+
+describe('Begriffe, in denen schon ein Platzhalter steht', () => {
+  it.each([
+    ['Anna Tobler', 'Anna', '[PERSON 1] Tobler kam', '[PERSON 1] [PERSON] kam'],
+    ['Praxis Sonnenberg', 'Sonnenberg', 'Praxis [PERSON 1] ruft', '[PERSON] [PERSON 1] ruft'],
+    ['Haus zur Linde', 'Linde', 'im Haus zur [PERSON 1].', 'im [PERSON] [PERSON 1].'],
+    ['Haus zur Linde', 'zur', 'im Haus [PERSON 1] Linde.', 'im [PERSON] [PERSON 1] [PERSON].']
+  ])('verdeckt den Rest von «%s» neben «%s»', (term, original, text, shown) => {
+    const redact = redactor({
+      document: doc(chip(original, 'PERSON', 1)),
+      blocklist: blocked(term)
+    })
+    expect(redact(text)).toBe(shown)
+  })
+
+  it('auch bei Werten aus anderen Einträgen und mehreren Wortlauten', () => {
+    const redact = redactor({
+      document: doc(chip('März', 'DATUM', 1), chip('Beat', 'PERSON', 1)),
+      snapshots: [{ '[PERSON 1]': 'Anna' }],
+      entityMap: { x: { original: '5. März 1980', type: 'DATUM' } },
+      blocklist: blocked('Anna Tobler')
+    })
+    expect(redact('geb. 5. [DATUM 1] 1980')).toBe('geb. [DATUM]. [DATUM 1] [DATUM]')
+    expect(redact('[PERSON 1] Tobler')).toBe('[PERSON 1] [PERSON]')
+  })
+
+  it('lässt eine Genitivendung und unbeteiligte Wörter stehen', () => {
+    const redact = redactor({ document: doc(chip('Anna', 'PERSON', 1)) })
+    expect(redact('[PERSON 1]s Bruder, [PERSON 1] kam')).toBe('[PERSON 1]s Bruder, [PERSON 1] kam')
+  })
+})

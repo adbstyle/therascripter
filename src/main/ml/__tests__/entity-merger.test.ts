@@ -198,6 +198,36 @@ describe('mergeEntities', () => {
   })
 })
 
+describe('mergeEntities: der längere Sperrlisten-Begriff gewinnt', () => {
+  const run = (text: string, found: string, term: string): string[] => {
+    const charStart = text.indexOf(found)
+    const hit: NerEntity = {
+      text: found,
+      type: 'PER',
+      segmentIndex: 0,
+      charStart,
+      charEnd: charStart + found.length,
+      confidence: 0.9
+    }
+    const entry: BlocklistEntry = { id: '1', term, placeholderType: 'ORGANISATION', createdAt: '' }
+    return mergeEntities([hit], [], [entry], [seg(text)]).map((e) => `${e.type}:${e.text}`)
+  }
+
+  it.each([
+    ['Anna Tobler kam', 'Anna', 'Anna Tobler'],
+    ['Praxis Sonnenberg ruft an', 'Sonnenberg', 'Praxis Sonnenberg'],
+    ['Haus zur Linde ruft an', 'Linde', 'Haus zur Linde']
+  ])('ersetzt den kürzeren Fund in «%s»', (text, found, term) => {
+    expect(run(text, found, term)).toEqual([`ORGANISATION:${term}`])
+  })
+
+  it('erweitert bei teilweiser Überschneidung auf beide', () => {
+    expect(run('Frau Anna Tobler kam', 'Frau Anna', 'Anna Tobler')).toEqual([
+      'ORGANISATION:Frau Anna Tobler'
+    ])
+  })
+})
+
 describe('mergeEntities mit Funden mitten im Wort', () => {
   const hit: NerEntity = {
     text: 'Meier',

@@ -49,10 +49,13 @@ interface Run {
 
 /**
  * Zeichen ausserhalb der BMP zählt Python als eines, JavaScript als zwei:
- * ohne Ersatz lägen die gefundenen Stellen daneben.
+ * ohne Ersatz lägen die gefundenen Stellen daneben. Ebenso bei den Zeichen, die
+ * flair vor der Erkennung entfernt oder umsetzt (`Sentence._handle_problem_characters`).
  */
 function detectionText(line: string): string {
-  return line.replace(/[\u{10000}-\u{10FFFF}]/gu, '  ')
+  return line
+    .replace(/[\u{10000}-\u{10FFFF}]/gu, '  ')
+    .replace(/[\u0080-\u0099\u200B\u200C\u2028\u2029\uFEFF]|\uFE0F/g, ' ')
 }
 
 /** Funde aus dem gelesenen Stand auf Zeilen mit gleichem Klartext übertragen. */

@@ -35,16 +35,29 @@ function mapNerType(nerType: string): PlaceholderType | null {
   }
 }
 
-/** Check if a new span [start, end) overlaps with any existing entity in the same segment */
-function overlapsWithExisting(
-  entities: MergedEntity[],
-  segmentIndex: number,
-  start: number,
-  end: number
-): boolean {
-  return entities.some(
-    (e) => e.segmentIndex === segmentIndex && e.charStart < end && e.charEnd > start
+/**
+ * Sperrliste gegen kürzere Funde: der längere geschützte Begriff gewinnt, damit
+ * kein Rest davon stehen bleibt. Deckt ein Fund den Begriff schon ab, bleibt er.
+ * Überschneiden sie sich nur, entsteht ein Bereich über beide, mit dem Typ des längsten.
+ */
+function addBlocklistHit(merged: MergedEntity[], hit: MergedEntity, segmentText: string): void {
+  const overlapping = merged.filter(
+    (e) =>
+      e.segmentIndex === hit.segmentIndex && e.charStart < hit.charEnd && e.charEnd > hit.charStart
   )
+  if (overlapping.some((e) => e.charStart <= hit.charStart && e.charEnd >= hit.charEnd)) return
+  const all = [hit, ...overlapping]
+  const charStart = Math.min(...all.map((e) => e.charStart))
+  const charEnd = Math.max(...all.map((e) => e.charEnd))
+  const longest = all.reduce((a, b) => (b.charEnd - b.charStart > a.charEnd - a.charStart ? b : a))
+  for (const other of overlapping) merged.splice(merged.indexOf(other), 1)
+  merged.push({
+    ...hit,
+    type: longest.type,
+    text: segmentText.slice(charStart, charEnd),
+    charStart,
+    charEnd
+  })
 }
 
 /**
@@ -52,7 +65,8 @@ function overlapsWithExisting(
  * - ORG entities from NER are ignored (Decision #5/#158)
  * - Whole-word boundary check applied to all
  * - Overlapping entities are skipped (first-come wins by priority), except that
- *   an e-mail address, phone number etc. replaces the shorter hits inside it
+ *   a longer Sperrliste term, e-mail address, phone number etc. replaces or
+ *   extends the shorter hits
  * - `partialWords: 'expand'` widens a NER hit inside a word to the whole word
  *   instead of dropping it (notes: a dropped name would reach the AI application)
  */
@@ -109,18 +123,16 @@ export function mergeEntities(
         const origStart = toOriginal[idx]
         const origEnd = toOriginal[idx + normalizedTerm.length]
 
-        if (
-          isWholeWord(text, origStart, origEnd) &&
-          !overlapsWithExisting(merged, i, origStart, origEnd)
-        ) {
-          merged.push({
+        if (isWholeWord(text, origStart, origEnd)) {
+          const hit: MergedEntity = {
             text: text.substring(origStart, origEnd),
             type: entry.placeholderType,
             source: 'blocklist',
             segmentIndex: i,
             charStart: origStart,
             charEnd: origEnd
-          })
+          }
+          addBlocklistHit(merged, hit, text)
         }
 
         searchStart = idx + 1
