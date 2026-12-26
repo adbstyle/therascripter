@@ -219,7 +219,8 @@ export class AiWriteService {
       const id = randomUUID()
       const undo = record({ entries: sessions, dossiers: publicIds, notes: [id] })
       try {
-        this.notes.insert(id, text, linked, sessions)
+        // Von der KI-Anwendung selbst geschrieben: bleibt für sie lesbar
+        this.notes.insert(id, text, linked, sessions, { unchecked: false })
       } catch (error) {
         undo()
         throw error
@@ -284,7 +285,7 @@ export class AiWriteService {
 
     const undo = record({ notes: [noteId] })
     try {
-      this.notes.updateText(noteId, field.text)
+      this.notes.updateContent(noteId, { text: field.text }, 'keep')
     } catch (error) {
       console.error(`[AI] Notiz nicht geändert: ${describeError(error)}`)
       undo()

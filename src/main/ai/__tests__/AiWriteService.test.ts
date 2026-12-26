@@ -802,7 +802,7 @@ describe('AiWriteService', () => {
     it('veralteter Stand: nach Änderung der Person oder der Schwärzung', () => {
       const id = note(HIDDEN)
       const { stand } = read(id)
-      new NoteRepository(db).updateText(id, `${HIDDEN} Nachtrag.`)
+      new NoteRepository(db).updateContent(id, { text: `${HIDDEN} Nachtrag.` }, 'user')
       expect(change(id, 'x', stand)).toEqual({ ok: false, reason: 'stale' })
       const next = read(id).stand
       new BlocklistRepository(db).create('Nachtrag', 'SONSTIGES')
@@ -835,7 +835,7 @@ describe('AiWriteService', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       const id = note('a')
       const { stand } = read(id)
-      vi.spyOn(NoteRepository.prototype, 'updateText').mockImplementation(() => {
+      vi.spyOn(NoteRepository.prototype, 'updateContent').mockImplementation(() => {
         throw new Error('voll')
       })
       expect(change(id, 'b', stand)).toEqual({ ok: false, reason: 'failed' })

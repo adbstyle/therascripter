@@ -25,6 +25,7 @@ import aiConnections from './024-ai-connections.sql?raw'
 import aiNotes from './025-ai-notes.sql?raw'
 import aiAccesses from './026-ai-accesses.sql?raw'
 import notes from './027-notes.sql?raw'
+import notePseudonymization from './028-note-pseudonymization.sql?raw'
 
 // REGEL für Table-Rebuild-Migrationen (CREATE new → DROP old → RENAME):
 // Der Migration-Runner läuft mit PRAGMA foreign_keys = ON. Ein
@@ -95,5 +96,6 @@ export const migrations: Migration[] = [
   { version: 24, sql: aiConnections },
   { version: 25, sql: aiNotes },
   { version: 26, sql: aiAccesses },
-  { version: 27, sql: notes }
+  { version: 27, sql: notes },
+  { version: 28, sql: notePseudonymization }
 ]

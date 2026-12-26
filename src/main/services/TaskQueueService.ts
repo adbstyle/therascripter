@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3'
 import { TaskRepository } from '../db/repositories/TaskRepository'
 import { SessionService } from './SessionService'
 import { ProcessWatchdog } from './ProcessWatchdog'
-import type { TaskExecutor } from './task-executors'
+import type { ExecutorRuntime, TaskExecutor } from './task-executors'
 import { createStubExecutors } from './task-executors'
 import { sendToRenderer } from '../utils/ipc-helpers'
 import { validateIntermediateFile } from '../utils/file-ops'
@@ -54,6 +54,29 @@ export function computePlannedSteps(session: Session): TaskType[] {
   return PDF_PIPELINE.filter((step) => step !== 'summarization' || summarizationActive)
 }
 
+/** Nur die Fehlerart: die Meldung eines Jobs kann Text enthalten. */
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error
+}
+
+/**
+ * Arbeit ausserhalb der Pipelines, die nie neben einem ML-Schritt laufen darf
+ * (#265: Pseudonymisierung einer Notiz). Nur im Speicher.
+ */
+export interface ExclusiveJob {
+  key: string
+  run(
+    signal: AbortSignal,
+    onProgress: (progress: number) => void,
+    runtime: ExecutorRuntime
+  ): Promise<void>
+  /** Synchron beim Abbrechen oder Beenden, vor `onSettled`. */
+  onCancel?(): void
+  /** Die Aufnahme-Pause hat sich geändert, während der Job wartet. */
+  onPauseChanged?(paused: boolean): void
+  onSettled(result: { status: 'done' | 'failed' | 'cancelled'; error?: unknown }): void
+}
+
 export class TaskQueueService {
   private repository: TaskRepository
   private sessionService: SessionService
@@ -73,7 +96,10 @@ export class TaskQueueService {
   // Tracks the AbortController for the currently running task so that
   // abortRunningForSession() (called from SessionService.deleteSession) can
   // signal the executor to stop cleanly. See DR-6 in plans/2026-04-29-pipeline-progress-ui-issue-80.md.
-  private runningController: { sessionId: string; controller: AbortController } | null = null
+  private runningController: { key: string; controller: AbortController } | null = null
+  /** Wartende Jobs; der laufende steht in `runningJob`. */
+  private jobs: ExclusiveJob[] = []
+  private runningJob: { job: ExclusiveJob; cancelled: boolean } | null = null
   /**
    * Läuft vor jedem Task, bevor er als running gilt (Epic #192): beendet den
    * Suchprozess und bricht die Vektorphase ab — nie gleichzeitig mit NER,
@@ -158,7 +184,7 @@ export class TaskQueueService {
    * If no task is running for the session, only pending cancellation runs.
    */
   abortRunningForSession(sessionId: string): void {
-    if (this.runningController?.sessionId === sessionId) {
+    if (this.runningController?.key === sessionId) {
       this.runningController.controller.abort()
     }
     const cancelled = this.repository.cancelPendingForSession(sessionId)
@@ -430,6 +456,8 @@ export class TaskQueueService {
   async shutdown(timeoutMs = 8_000): Promise<void> {
     this.shouldStop = true
     this.stopPeriodicRecovery()
+    for (const job of [...this.jobs]) this.cancelJob(job.key)
+    if (this.runningJob) this.cancelJob(this.runningJob.job.key)
     this.runningController?.controller.abort()
     const deadline = Date.now() + timeoutMs
     while (this.processing && Date.now() < deadline) {
@@ -457,6 +485,7 @@ export class TaskQueueService {
   hasActiveWork(): boolean {
     if (this.processing) return true
     if (this.pausedForRecording) return false
+    if (this.jobs.length > 0) return true
     const now = Date.now()
     if (this.pendingCache && now - this.pendingCache.at < 1_000) return this.pendingCache.value
     let value = false
@@ -492,7 +521,7 @@ export class TaskQueueService {
    * Aufnahme pausiert — ein App-Update darf dann nicht neu starten (#164).
    */
   hasWork(): boolean {
-    if (this.processing) return true
+    if (this.processing || this.jobs.length > 0) return true
     try {
       return this.repository.findPending() !== null
     } catch {
@@ -510,7 +539,53 @@ export class TaskQueueService {
     this.pausedForRecording = paused
     console.log(`[TaskQueue] Recording pause ${paused ? 'ON' : 'OFF'}`)
     this.notifyActivity()
+    for (const job of this.jobs) job.onPauseChanged?.(paused)
     if (!paused) this.scheduleNext()
+  }
+
+  isPausedForRecording(): boolean {
+    return this.pausedForRecording
+  }
+
+  /**
+   * Stellt einen Job an; er läuft vor dem nächsten Verarbeitungsschritt, weil
+   * der USER darauf wartet. false, wenn einer mit dem Schlüssel schon ansteht
+   * oder die Warteschlange beendet wird.
+   */
+  enqueueJob(job: ExclusiveJob): boolean {
+    if (this.shouldStop) return false
+    const running = this.runningJob
+    if (running && !running.cancelled && running.job.key === job.key) return false
+    if (this.jobs.some((queued) => queued.key === job.key)) return false
+    this.jobs.push(job)
+    this.scheduleNext()
+    return true
+  }
+
+  /** Wartend: sofort beendet. Laufend: abgebrochen, `onSettled` folgt. */
+  cancelJob(key: string): void {
+    const index = this.jobs.findIndex((job) => job.key === key)
+    if (index >= 0) {
+      const [job] = this.jobs.splice(index, 1)
+      this.safely(() => job.onCancel?.())
+      this.safely(() => job.onSettled({ status: 'cancelled' }))
+      this.notifyActivity()
+      return
+    }
+    const running = this.runningJob
+    if (running && running.job.key === key && !running.cancelled) {
+      running.cancelled = true
+      this.safely(() => running.job.onCancel?.())
+      this.runningController?.controller.abort()
+    }
+  }
+
+  private safely(step: () => void): void {
+    try {
+      step()
+    } catch (err) {
+      console.error('[TaskQueue] Rückmeldung eines Jobs fehlgeschlagen:', errorName(err))
+    }
   }
 
   /** Fire-and-forget wrapper that swallows rejections during shutdown */
@@ -524,6 +599,12 @@ export class TaskQueueService {
   private async processNext(): Promise<void> {
     await this.startGate
     if (this.processing || this.shouldStop || this.pausedForRecording) return
+
+    const job = this.jobs[0]
+    if (job) {
+      await this.runJob(job)
+      return
+    }
 
     let task: Task | null
     try {
@@ -544,11 +625,7 @@ export class TaskQueueService {
     this.notifyActivity()
 
     if (this.beforeTask) {
-      try {
-        await this.beforeTask()
-      } catch (err) {
-        console.error('[TaskQueue] Hook vor dem Task fehlgeschlagen:', err)
-      }
+      await this.runBeforeTask()
       // Während des Hooks können Beenden, eine Aufnahme oder ein Löschen
       // dazwischengekommen sein — dann den Task (noch) nicht starten.
       let current: Task | null = null
@@ -610,7 +687,7 @@ export class TaskQueueService {
 
     // Set up watchdog with AbortController
     const controller = new AbortController()
-    this.runningController = { sessionId: task.sessionId, controller }
+    this.runningController = { key: task.sessionId, controller }
     const audioDurationSec = this.getAudioDurationSec(task)
     const watchdog = new ProcessWatchdog({
       taskType: task.type,
@@ -753,6 +830,58 @@ export class TaskQueueService {
         setTimeout(() => this.scheduleNext(), 0)
       }
     }
+  }
+
+  private async runBeforeTask(): Promise<void> {
+    try {
+      await this.beforeTask?.()
+    } catch (err) {
+      console.error('[TaskQueue] Hook vor dem Task fehlgeschlagen:', err)
+    }
+  }
+
+  /** Wie ein Task, ohne Sitzung, Status und Events. Fehlertexte nie ins Log. */
+  private async runJob(job: ExclusiveJob): Promise<void> {
+    this.processing = true
+    this.notifyActivity()
+    if (this.beforeTask) await this.runBeforeTask()
+    if (this.shouldStop || this.pausedForRecording || this.jobs[0] !== job) {
+      this.processing = false
+      this.notifyActivity()
+      if (!this.shouldStop && !this.pausedForRecording) setTimeout(() => this.scheduleNext(), 0)
+      return
+    }
+    this.jobs.shift()
+    const state = { job, cancelled: false }
+    this.runningJob = state
+    const controller = new AbortController()
+    this.runningController = { key: `job:${job.key}`, controller }
+    const watchdog = new ProcessWatchdog({
+      taskType: 'anonymization',
+      onStall: () => controller.abort()
+    })
+    watchdog.start()
+    let result: Parameters<ExclusiveJob['onSettled']>[0]
+    try {
+      await job.run(controller.signal, () => watchdog.heartbeat(), {
+        setAudioDurationSec: (sec) => watchdog.setAudioDurationSec(sec),
+        setStallThresholdMs: (ms) => watchdog.setStallThresholdMs(ms),
+        heartbeat: () => watchdog.heartbeat()
+      })
+      result = { status: state.cancelled ? 'cancelled' : 'done' }
+    } catch (error) {
+      result = state.cancelled ? { status: 'cancelled' } : { status: 'failed', error }
+      if (!state.cancelled) console.error(`[TaskQueue] Job fehlgeschlagen: ${errorName(error)}`)
+    } finally {
+      watchdog.stop()
+    }
+    this.runningController = null
+    this.runningJob = null
+    this.processing = false
+    this.pendingCache = null
+    this.safely(() => job.onSettled(result))
+    this.notifyActivity()
+    if (!this.shouldStop) setTimeout(() => this.scheduleNext(), 0)
   }
 
   private getAudioDurationSec(task: Task): number | undefined {

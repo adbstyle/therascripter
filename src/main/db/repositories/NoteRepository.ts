@@ -1,5 +1,8 @@
 import type Database from 'better-sqlite3'
 import type { DossierRef } from '../../../shared/types/Dossier'
+import type { EntityMap } from '../../../shared/types/EntityMap'
+import type { TipTapDocument } from '../../../shared/types/TipTapDocument'
+import { deriveNoteContent, type NoteContentInput } from '../../../shared/utils/noteDocument'
 import { indexNote } from '../../search/noteIndex'
 
 export interface NoteRow {
@@ -9,10 +12,34 @@ export interface NoteRow {
   createdAt: string
   updatedAt: string
   sortDay: string
+  /** JSON; null: keine Platzhalter. */
+  doc: string | null
+  entityMap: string | null
+  pseudoText: string | null
+  unchecked: number
+}
+
+/**
+ * Wie eine Änderung `unchecked` setzt (#265): `user` auf 1, wenn sich der
+ * Klartext ändert; `keep` (KI-Anwendung) lässt den Wert; `checked` setzt 0
+ * (der Text wurde pseudonymisiert).
+ */
+export type NoteCheck = 'user' | 'keep' | 'checked'
+
+/** Die gespeicherten Platzhalter einer Zeile. */
+export function storedContent(row: Pick<NoteRow, 'doc' | 'entityMap'>): {
+  document: TipTapDocument | null
+  entityMap: EntityMap | null
+} {
+  return {
+    document: row.doc ? (JSON.parse(row.doc) as TipTapDocument) : null,
+    entityMap: row.entityMap ? (JSON.parse(row.entityMap) as EntityMap) : null
+  }
 }
 
 const COLUMNS = `n.id, n.text, n.rev, n.created_at AS createdAt, n.updated_at AS updatedAt,
-  date(n.created_at, 'localtime') AS sortDay`
+  date(n.created_at, 'localtime') AS sortDay, n.doc, n.entity_map AS entityMap,
+  n.pseudo_text AS pseudoText, n.unchecked`
 
 /** Nie beschrieben: angelegt und so belassen. */
 const UNTOUCHED = `text = '' AND rev = 1`
@@ -34,12 +61,21 @@ interface RefRow {
 export class NoteRepository {
   constructor(private db: Database.Database) {}
 
-  insert(id: string, text: string, dossierIds: string[], sourceIds: string[] = []): void {
+  /** `unchecked: false` nur für Notizen, die eine KI-Anwendung anlegt. */
+  insert(
+    id: string,
+    text: string,
+    dossierIds: string[],
+    sourceIds: string[] = [],
+    { unchecked = true }: { unchecked?: boolean } = {}
+  ): void {
     const now = new Date().toISOString()
     this.db.transaction(() => {
       this.db
-        .prepare('INSERT INTO notes (id, text, created_at, updated_at) VALUES (?, ?, ?, ?)')
-        .run(id, text, now, now)
+        .prepare(
+          'INSERT INTO notes (id, text, created_at, updated_at, unchecked) VALUES (?, ?, ?, ?, ?)'
+        )
+        .run(id, text, now, now, unchecked ? 1 : 0)
       for (const dossierId of dossierIds) this.assign(id, dossierId)
       const source = this.db.prepare(
         'INSERT OR IGNORE INTO note_sources (note_id, session_id, origin) VALUES (?, ?, 1)'
@@ -93,11 +129,30 @@ export class NoteRepository {
     return result
   }
 
-  updateText(id: string, text: string): void {
+  /**
+   * Der einzige Schreibweg für Text und Platzhalter: `text`, `pseudo_text`,
+   * `doc` und `entity_map` entstehen hier gemeinsam. `rev` steigt, wenn sich
+   * Text oder Platzhalter ändern.
+   */
+  updateContent(id: string, input: NoteContentInput, check: NoteCheck): void {
     this.db.transaction(() => {
+      const row = this.find(id)
+      if (!row) return
+      const next = deriveNoteContent(storedContent(row), input)
+      const doc = next.document && JSON.stringify(next.document)
+      const entityMap = next.entityMap && JSON.stringify(next.entityMap)
+      const unchecked =
+        check === 'checked' ? 0 : check === 'user' && next.text !== row.text ? 1 : row.unchecked
+      if (next.text === row.text && doc === row.doc && entityMap === row.entityMap) {
+        this.db.prepare('UPDATE notes SET unchecked = ? WHERE id = ?').run(unchecked, id)
+        return
+      }
       this.db
-        .prepare('UPDATE notes SET text = ?, rev = rev + 1, updated_at = ? WHERE id = ?')
-        .run(text, new Date().toISOString(), id)
+        .prepare(
+          `UPDATE notes SET text = ?, doc = ?, entity_map = ?, pseudo_text = ?, unchecked = ?,
+             rev = rev + 1, updated_at = ? WHERE id = ?`
+        )
+        .run(next.text, doc, entityMap, next.pseudoText, unchecked, new Date().toISOString(), id)
       indexNote(this.db, id)
     })()
   }

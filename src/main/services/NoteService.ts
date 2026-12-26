@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
-import { NoteRepository, type NoteRow } from '../db/repositories/NoteRepository'
+import { NoteRepository, storedContent, type NoteRow } from '../db/repositories/NoteRepository'
 import { checkpointAfterDelete } from '../db/maintenance'
 import { notifyDossiersChanged, notifyNotesChanged, notifyRecentChanged } from './ChangeEvents'
 import { noteHeadingAndExcerpt } from '../../shared/utils/noteText'
+import { deriveNoteContent } from '../../shared/utils/noteDocument'
 import { MAX_NOTE_CHARS } from '../../shared/validation/note-schemas'
 import type { DossierAssignmentResult, DossierRef } from '../../shared/types/Dossier'
 import type { Note, NoteListItem, SaveNoteInput, SaveNoteResult } from '../../shared/types/Note'
@@ -34,8 +35,16 @@ export class NoteService {
   get(id: string): Note | null {
     const row = this.notes.find(id)
     if (!row) return null
-    const { sortDay: _sortDay, ...note } = row
-    return { ...note, dossiers: this.dossiersOf(id) }
+    return {
+      id: row.id,
+      text: row.text,
+      ...storedContent(row),
+      unchecked: row.unchecked === 1,
+      rev: row.rev,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      dossiers: this.dossiersOf(id)
+    }
   }
 
   create(dossierId?: string): Note | null {
@@ -47,18 +56,34 @@ export class NoteService {
     return this.get(id)
   }
 
-  save({ id, text, baseRev, force }: SaveNoteInput): SaveNoteResult {
+  /**
+   * Speichern durch den USER: reiner Text (Platzhalter unveränderter Zeilen
+   * bleiben) oder Dokument mit EntityMap.
+   */
+  save(input: SaveNoteInput): SaveNoteResult {
+    const { id, baseRev, force } = input
     const row = this.notes.find(id)
     if (!row) return { ok: false, reason: 'not-found' }
-    if (text === row.text) return { ok: true, rev: row.rev }
+    const content =
+      'document' in input
+        ? { document: input.document, entityMap: input.entityMap }
+        : { text: input.text }
+    // Unveränderter reiner Text behält seine Platzhalter, wie sie sind
+    if ('text' in content && content.text === row.text) return { ok: true, rev: row.rev }
+    const next = deriveNoteContent(storedContent(row), content)
+    const same =
+      next.text === row.text &&
+      (next.document && JSON.stringify(next.document)) === row.doc &&
+      (next.entityMap && JSON.stringify(next.entityMap)) === row.entityMap
+    if (same) return { ok: true, rev: row.rev }
     if (!force && baseRev !== row.rev) {
       return { ok: false, reason: 'conflict', note: this.get(id)! }
     }
     // Ein längerer Bestand (wiederhergestellter Klartext) lässt sich kürzen
-    if (text.length > MAX_NOTE_CHARS && text.length > row.text.length) {
+    if (next.text.length > MAX_NOTE_CHARS && next.text.length > row.text.length) {
       return { ok: false, reason: 'too-long' }
     }
-    this.notes.updateText(id, text)
+    this.notes.updateContent(id, content, 'user')
     checkpointAfterDelete(this.db, 'NoteService')
     notifyNotesChanged()
     return { ok: true, rev: row.rev + 1 }
@@ -120,10 +145,14 @@ export class NoteService {
 }
 
 function toListItem(row: NoteRow, dossiers: DossierRef[]): NoteListItem {
+  const pseudo = noteHeadingAndExcerpt(row.pseudoText ?? row.text)
   return {
     id: row.id,
     type: 'note',
     ...noteHeadingAndExcerpt(row.text),
+    headingPseudo: pseudo.heading,
+    excerptPseudo: pseudo.excerpt,
+    unchecked: row.unchecked === 1,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     sortDay: row.sortDay,

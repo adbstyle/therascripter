@@ -1,10 +1,16 @@
 import { ipcRenderer } from 'electron'
 import type { NotesApi } from '../../shared/types/ipc/NotesApi'
 import { NotesChangedSchema } from '../../shared/validation/change-event-schemas'
+import { NotePseudonymizeStateSchema } from '../../shared/validation/note-schemas'
 import { SKIP, createChannel } from './channelHub'
 
 const onNotesChanged = createChannel('notes:changed', (raw) => {
   const parsed = NotesChangedSchema.safeParse(raw)
+  return parsed.success ? parsed.data : SKIP
+})
+
+const onPseudonymizeState = createChannel('note:pseudonymizeState', (raw) => {
+  const parsed = NotePseudonymizeStateSchema.safeParse(raw)
   return parsed.success ? parsed.data : SKIP
 })
 
@@ -19,5 +25,9 @@ export const notesApi: NotesApi = {
   delete: (noteId) => ipcRenderer.invoke('note:delete', { noteId }),
   discardIfEmpty: (noteId) => ipcRenderer.invoke('note:discardIfEmpty', { noteId }),
   countFromSession: (sessionId) => ipcRenderer.invoke('note:countFromSession', { sessionId }),
+  pseudonymize: (noteId) => ipcRenderer.invoke('note:pseudonymize', { noteId }),
+  cancelPseudonymize: (noteId) => ipcRenderer.invoke('note:cancelPseudonymize', { noteId }),
+  getPseudonymizeState: (noteId) => ipcRenderer.invoke('note:getPseudonymizeState', { noteId }),
+  onPseudonymizeState: (callback) => onPseudonymizeState(callback),
   onChanged: (callback) => onNotesChanged(callback)
 }

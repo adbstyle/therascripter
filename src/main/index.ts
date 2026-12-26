@@ -102,6 +102,7 @@ import { onSessionsDeleted } from './services/ChangeEvents'
 import { getActiveSessionId } from './ipc/recording-handlers'
 import { registerAiHandlers } from './ipc/ai-handlers'
 import { registerNoteHandlers } from './ipc/note-handlers'
+import { initNotePseudonymizationService } from './services/NotePseudonymizationService'
 import { startAiGateway, stopAiGateway } from './ai/aiRuntime'
 
 // Set in before-quit so the close-handler can distinguish "user closed window"
@@ -427,6 +428,7 @@ app.whenReady().then(() => {
   })
   registerRecentHandlers()
   registerAiHandlers()
+  initNotePseudonymizationService(getDatabase(), { queue: taskQueue })
   registerNoteHandlers()
   let settleStartup: (decisions: Promise<unknown>) => void = () => {}
   registerWhatsNewHandlers(new Promise((resolve) => (settleStartup = resolve)))

@@ -34,6 +34,8 @@ import { SessionDossierService } from '../SessionDossierService'
 import { RecentService } from '../RecentService'
 import { NoteRepository } from '../../db/repositories/NoteRepository'
 import { NoteService } from '../NoteService'
+import { NotePseudonymizationService } from '../NotePseudonymizationService'
+import { TaskQueueService } from '../TaskQueueService'
 import { TaskRepository } from '../../db/repositories/TaskRepository'
 import { SearchRecentRepository } from '../../db/repositories/SearchRecentRepository'
 import {
@@ -454,5 +456,68 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
     const { fingerprint } = dossiers.deletePreview(created.dossier.id)!
     expect(dossiers.deleteDossier(created.dossier.id, fingerprint)).toMatchObject({ ok: true })
     expect(bytesContaining(dbPath, [markers[2]])).toEqual([])
+  })
+
+  it('Notizen (#265): Originale der Platzhalter und die Datei für die Erkennung verschwinden', async () => {
+    const db = getDatabase()
+    const notes = new NoteRepository(db)
+    const service = new NoteService(db)
+    const [kept, dropped, gone] = ['Qxzjchipa', 'Qxzjchipb', 'Qxzjchipc']
+    const inputs: string[] = []
+    const queue = new TaskQueueService(db)
+    const pseudonymizer = new NotePseudonymizationService(db, {
+      queue,
+      dataDir: () => dataDir,
+      flush: async () => undefined,
+      send: () => undefined,
+      detect: async ({ transcriptPath, segments }) => {
+        inputs.push(readFileSync(transcriptPath, 'utf-8'))
+        return segments.flatMap((segment, segmentIndex) =>
+          [kept, dropped, gone].flatMap((name) => {
+            const charStart = segment.text.indexOf(name)
+            if (charStart < 0) return []
+            const charEnd = charStart + name.length
+            return [
+              { text: name, type: 'PERSON', source: 'ner', segmentIndex, charStart, charEnd }
+            ] as const
+          })
+        )
+      }
+    })
+    queue.start()
+    const run = async (id: string): Promise<void> => {
+      expect(pseudonymizer.start(id)).toEqual({ ok: true })
+      await vi.waitFor(() => expect(pseudonymizer.state(id).state).toBe('done'))
+    }
+    notes.insert('a', `${kept}\n${dropped}`, [])
+    notes.insert('b', gone, [])
+    await run('a')
+    await run('b')
+    expect(inputs.join()).toContain(gone)
+    expect(readdirSync(join(dataDir, 'transcripts'))).toEqual([])
+
+    // Überschrieben: die Zeile mit ihrem Platzhalter verschwindet
+    service.save({ id: 'a', text: kept, baseRev: service.get('a')!.rev })
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    expect(bytesContaining(dbPath, [dropped, normalizeSearchText(dropped)])).toEqual([])
+    expect(bytesContaining(dbPath, [kept])).not.toEqual([])
+
+    // Zurückgenommen und dann überschrieben
+    const chipless = {
+      type: 'doc' as const,
+      content: [{ type: 'paragraph' as const, content: [{ type: 'text' as const, text: kept }] }]
+    }
+    service.save({ id: 'a', document: chipless, entityMap: {}, baseRev: service.get('a')!.rev })
+    expect(service.get('a')).toMatchObject({ document: null, entityMap: null })
+    service.save({ id: 'a', text: 'leer', baseRev: service.get('a')!.rev })
+    service.delete('b')
+    expect(
+      bytesContaining(
+        dbPath,
+        [kept, dropped, gone].flatMap((name) => [name, normalizeSearchText(name)])
+      )
+    ).toEqual([])
+    pseudonymizer.dispose()
+    queue.stop()
   })
 })

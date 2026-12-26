@@ -1,34 +1,18 @@
 import { existsSync, readFileSync } from 'fs'
-import { join } from 'path'
-import { app } from 'electron'
 import type { Task, TranscriptData } from '../../shared/types'
-import type { NerServiceOutput } from '../../shared/types/NerTypes'
 import type { ExecutorRuntime, TaskExecutor } from '../services/task-executors'
 import { SessionService } from '../services/SessionService'
-import { runSubprocess } from '../utils/subprocess'
 import { BlocklistRepository } from '../db/repositories/BlocklistRepository'
-import { getDatabase, getDataDir } from '../db/connection'
-import { runRegexEngine } from './regex-patterns'
-import { mergeEntities } from './entity-merger'
+import { getDatabase } from '../db/connection'
+import { detectEntities } from './detectEntities'
 import { resolveCoreferences } from './coreference-resolver'
 import { buildEntityMap } from './entity-map-builder'
 import { buildTipTapDocument } from './tiptap-builder'
 import { countWords } from '../../shared/utils/countWords'
 import { countPlaceholderChips } from '../../shared/utils/countPlaceholderChips'
-import { resolvePythonSidecar } from './resolve-python'
-import { parseSidecarStderrLine } from './sidecar-stderr'
 import { writeFileAtomic } from '../utils/file-ops'
-import { throwIfToolBlocked } from '../services/ToolHealthService'
 
 export class AnonymizationService implements TaskExecutor {
-  private getCommand(): { bin: string; args: string[] } {
-    return resolvePythonSidecar('ner_service.py')
-  }
-
-  private getModelDir(): string {
-    return join(getDataDir(), 'models', 'ner')
-  }
-
   async execute(
     task: Task,
     onProgress: (progress: number) => void,
@@ -74,33 +58,15 @@ export class AnonymizationService implements TaskExecutor {
       return
     }
 
-    onProgress(0.05)
-
-    // 2. Run Python NER sidecar (0.05 → 0.50)
-    const nerEntities = await this.runNerSidecar(
-      transcriptSource,
-      (nerProgress) => onProgress(0.05 + nerProgress * 0.45),
+    // 2.-5. NER, Regex, Sperrliste, Zusammenführen (0.05 → 0.70)
+    const merged = await detectEntities({
+      transcriptPath: transcriptSource,
+      segments: transcript.segments,
+      loadBlocklist: () => new BlocklistRepository(db).findAll(),
+      onProgress,
       signal,
-      () => runtime?.heartbeat()
-    )
-
-    onProgress(0.5)
-
-    // 3. Run regex engine
-    const regexEntities = runRegexEngine(transcript.segments)
-
-    onProgress(0.55)
-
-    // 4. Load blocklist from DB
-    const blocklistRepo = new BlocklistRepository(db)
-    const blocklistEntries = blocklistRepo.findAll()
-
-    onProgress(0.6)
-
-    // 5. Merge entities (NER > Blocklist > Regex)
-    const merged = mergeEntities(nerEntities, regexEntities, blocklistEntries, transcript.segments)
-
-    onProgress(0.7)
+      onHeartbeat: () => runtime?.heartbeat()
+    })
 
     // 6. Resolve coreferences (PERSON entities)
     const resolved = resolveCoreferences(merged)
@@ -136,96 +102,5 @@ export class AnonymizationService implements TaskExecutor {
     })
 
     onProgress(1)
-  }
-
-  private async runNerSidecar(
-    transcriptPath: string,
-    onProgress: (progress: number) => void,
-    signal?: AbortSignal,
-    onHeartbeat?: () => void
-  ): Promise<NerServiceOutput['entities']> {
-    const { bin, args: prefixArgs } = this.getCommand()
-
-    if (!existsSync(bin)) {
-      throw new Error(`NER-Binary nicht gefunden: ${bin}. Bitte prüfen Sie die Installation.`)
-    }
-
-    const modelDir = this.getModelDir()
-    const args = [...prefixArgs, '--transcript', transcriptPath, '--model-dir', modelDir]
-
-    // Harte Obergrenze gegen einen wirklich weggelaufenen Prozess. Seit dem
-    // [HEARTBEAT] (siehe sidecar-stderr.ts) ist der Watchdog kein Zeitlimit
-    // mehr, sondern nur noch ein Liveness-Check — dieses Timeout ist die
-    // einzige Wall. 5 Minuten reichten
-    // dafür nicht: ein Lauf auf einer 8-GB-Maschine mit vollem Swap brauchte
-    // 281 s allein für Modell-Load + Inferenz eines einseitigen PDFs. 15 min
-    // gibt auch dem Worst Case Luft, ohne die Queue unbegrenzt zu blockieren.
-    const timeoutMs = 900_000
-
-    let result
-    try {
-      result = await runSubprocess({
-        bin,
-        args,
-        nice: 10, // QoS (NFR-23)
-        timeoutMs,
-        signal,
-        env: {
-          OMP_NUM_THREADS: '4',
-          MKL_NUM_THREADS: '4',
-          // Kein pyc-Nachschreiben ins signierte Bundle — siehe PyannoteSidecar.
-          PYTHONDONTWRITEBYTECODE: '1'
-        },
-        onStderrLine: (line) => {
-          const event = parseSidecarStderrLine(line)
-          if (event?.kind === 'progress') {
-            onProgress(event.progress)
-          } else if (event?.kind === 'heartbeat') {
-            onHeartbeat?.()
-          }
-        }
-      })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('ENOENT')) {
-        throw new Error(
-          app.isPackaged
-            ? `NER-Binary nicht ausführbar: ${bin}. Bitte prüfen Sie die Installation.`
-            : 'Python 3 nicht gefunden. Bitte installieren Sie Python 3.10+ oder führen Sie scripts/setup-ner.sh aus.'
-        )
-      }
-      throw new Error(`NER konnte nicht gestartet werden: ${message}`)
-    }
-
-    if (result.aborted) {
-      throw new Error('Verarbeitung reagiert nicht mehr')
-    }
-    if (result.timedOut) {
-      throw new Error(`NER-Verarbeitung abgebrochen: Timeout nach ${Math.round(timeoutMs / 1000)}s`)
-    }
-    if (result.code !== 0) {
-      // Von macOS blockiert? Dann eine verständliche Meldung statt «Exit Code null» (#168)
-      await throwIfToolBlocked('python', result)
-      const errorLines = result.stderr
-        .split('\n')
-        .filter(
-          (line) =>
-            line.startsWith('Fehler:') ||
-            line.includes('Error') ||
-            line.includes('error') ||
-            line.includes('failed')
-        )
-      const errorDetail = errorLines.length > 0 ? errorLines.join('; ') : result.stderr.slice(-500)
-      throw new Error(`NER Fehler (Exit Code ${result.code}): ${errorDetail}`)
-    }
-
-    try {
-      const parsed = JSON.parse(result.stdout) as NerServiceOutput
-      return parsed.entities
-    } catch (parseError) {
-      throw new Error(
-        `NER-Ausgabe konnte nicht verarbeitet werden: ${parseError instanceof Error ? parseError.message : String(parseError)}`
-      )
-    }
   }
 }

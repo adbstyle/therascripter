@@ -1,6 +1,8 @@
 import { ipcMain } from 'electron'
 import { getDatabase } from '../db/connection'
 import { NoteService } from '../services/NoteService'
+import { getNotePseudonymizationService } from '../services/NotePseudonymizationService'
+import type { NotePseudonymizationService } from '../services/NotePseudonymizationService'
 import { validateIpc } from '../utils/ipc-helpers'
 import {
   NoteAssignmentSchema,
@@ -26,9 +28,21 @@ type Service = Pick<
   | 'countFromSession'
 >
 
+type Pseudonymizer = Pick<NotePseudonymizationService, 'start' | 'cancel' | 'state'>
+
 export function registerNoteHandlers(
-  createService: () => Service = () => new NoteService(getDatabase())
+  createService: () => Service = () => new NoteService(getDatabase()),
+  pseudonymizer: () => Pseudonymizer = getNotePseudonymizationService
 ): void {
+  ipcMain.handle('note:pseudonymize', (_event, args: unknown) =>
+    pseudonymizer().start(validateIpc(NoteIdSchema, args, 'note:pseudonymize').noteId)
+  )
+  ipcMain.handle('note:cancelPseudonymize', (_event, args: unknown) => {
+    pseudonymizer().cancel(validateIpc(NoteIdSchema, args, 'note:cancelPseudonymize').noteId)
+  })
+  ipcMain.handle('note:getPseudonymizeState', (_event, args: unknown) =>
+    pseudonymizer().state(validateIpc(NoteIdSchema, args, 'note:getPseudonymizeState').noteId)
+  )
   ipcMain.handle('note:list', (_event, args: unknown) =>
     createService().list(validateIpc(NoteListSchema, args, 'note:list').dossierId)
   )

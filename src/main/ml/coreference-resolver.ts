@@ -1,6 +1,6 @@
 import type { MergedEntity } from '../../shared/types/NerTypes'
 
-const TITLE_PREFIXES = ['herr', 'frau', 'dr.', 'dr', 'prof.', 'prof', 'hr.', 'fr.']
+export const TITLE_PREFIXES = ['herr', 'frau', 'dr.', 'dr', 'prof.', 'prof', 'hr.', 'fr.']
 
 /**
  * Extract canonical name form by stripping title prefixes and normalizing.
@@ -30,7 +30,7 @@ export function getCanonicalName(name: string): string {
  * Check if nameA is a substring/variant of nameB or vice versa.
  * "müller" matches "peter müller" (surname contained in full name).
  */
-function namesMatch(canonicalA: string, canonicalB: string): boolean {
+export function namesMatch(canonicalA: string, canonicalB: string): boolean {
   if (canonicalA === canonicalB) return true
 
   // Check if one is a suffix of the other (surname matching)

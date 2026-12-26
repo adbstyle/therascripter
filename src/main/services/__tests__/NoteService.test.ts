@@ -78,7 +78,7 @@ describe('NoteService (#265)', () => {
     const { id } = service.create()!
     const long = 'x'.repeat(MAX_NOTE_CHARS + 10)
     expect(service.save({ id, text: long, baseRev: 1 })).toEqual({ ok: false, reason: 'too-long' })
-    new NoteRepository(db).updateText(id, long)
+    new NoteRepository(db).updateContent(id, { text: long }, 'user')
     expect(service.save({ id, text: long.slice(1), baseRev: 2 })).toEqual({ ok: true, rev: 3 })
   })
 

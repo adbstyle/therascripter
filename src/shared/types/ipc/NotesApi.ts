@@ -1,5 +1,12 @@
 import type { DossierAssignmentResult } from '../Dossier'
-import type { Note, NoteListItem, SaveNoteInput, SaveNoteResult } from '../Note'
+import type {
+  Note,
+  NoteListItem,
+  NotePseudonymizeStartResult,
+  NotePseudonymizeState,
+  SaveNoteInput,
+  SaveNoteResult
+} from '../Note'
 
 /** Payload des Events `notes:changed`. */
 export interface NotesChangedData {
@@ -22,5 +29,10 @@ export interface NotesApi {
   discardIfEmpty(noteId: string): Promise<boolean>
   /** Notizen, die aus diesem Eintrag entstanden sind (Löschdialog). */
   countFromSession(sessionId: string): Promise<number>
+  /** Pseudonymisierung anstossen; läuft nach dem laufenden Verarbeitungsschritt. */
+  pseudonymize(noteId: string): Promise<NotePseudonymizeStartResult>
+  cancelPseudonymize(noteId: string): Promise<void>
+  getPseudonymizeState(noteId: string): Promise<NotePseudonymizeState>
+  onPseudonymizeState(callback: (state: NotePseudonymizeState) => void): () => void
   onChanged(callback: (data: NotesChangedData) => void): () => void
 }

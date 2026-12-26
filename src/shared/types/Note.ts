@@ -1,4 +1,6 @@
 import type { DossierRef, TimelineEntry } from './Dossier'
+import type { EntityMap } from './EntityMap'
+import type { TipTapDocument } from './TipTapDocument'
 
 /**
  * Notizen (#265): reiner Text, vom USER oder von einer KI-Anwendung. Sie sind
@@ -6,9 +8,14 @@ import type { DossierRef, TimelineEntry } from './Dossier'
  */
 export interface Note {
   id: string
-  /** Reiner, nicht vertrauenswürdiger Text; Platzhalter bleiben immer stehen. */
+  /** Klartext, nicht vertrauenswürdig; Platzhalter-Chips stehen mit ihrem Original. */
   text: string
-  /** Zählt Textänderungen; `note:save` verlangt den Stand, auf dem geschrieben wurde. */
+  /** Dokument mit Platzhaltern; null: die Notiz hat keine. */
+  document: TipTapDocument | null
+  entityMap: EntityMap | null
+  /** Enthält vom USER geschriebenen, noch nicht pseudonymisierten Text. */
+  unchecked: boolean
+  /** Zählt Änderungen an Text und Platzhaltern; `note:save` verlangt den Stand, auf dem geschrieben wurde. */
   rev: number
   createdAt: string
   updatedAt: string
@@ -23,6 +30,10 @@ export interface NoteListItem {
   heading: string
   /** Text nach der Überschrift, höchstens 300 Zeichen. */
   excerpt: string
+  /** Wie `heading`/`excerpt`, mit Platzhaltern statt ihrem Klartext. */
+  headingPseudo: string
+  excerptPseudo: string
+  unchecked: boolean
   createdAt: string
   updatedAt: string
   /** Lokaler Tag des Anlegens (`YYYY-MM-DD`), in SQLite gerechnet. */
@@ -33,12 +44,30 @@ export interface NoteListItem {
 /** Eintrag im Verlauf eines Patientendossiers mit Notizen. */
 export type TimelineItem = TimelineEntry | NoteListItem
 
-export interface SaveNoteInput {
+export type SaveNoteInput = {
   id: string
-  text: string
   baseRev: number
   /** Überschreibt auch einen inzwischen geänderten Text. */
   force?: boolean
+} & ({ text: string } | { document: TipTapDocument; entityMap: EntityMap })
+
+export type NotePseudonymizeStartResult = { ok: true } | { ok: false; reason: 'not-found' }
+
+/** Stand eines Laufs der Pseudonymisierung. Enthält nie Text der Notiz. */
+export interface NotePseudonymizeState {
+  noteId: string
+  state: 'idle' | 'waiting' | 'running' | 'done' | 'failed'
+  /** 0 bis 1, während `running`. */
+  progress: number
+  /** Bei `waiting`. */
+  waitingFor?: 'recording' | 'processing'
+  /** Bei `done`: Platzhalter in der Notiz und davon neu. */
+  count?: number
+  added?: number
+  /** Bei `done`: der Text wurde währenddessen geändert, nicht alles ist geprüft. */
+  textChanged?: boolean
+  /** Bei `failed`. */
+  reason?: 'failed' | 'tool-blocked'
 }
 
 export type SaveNoteResult =
