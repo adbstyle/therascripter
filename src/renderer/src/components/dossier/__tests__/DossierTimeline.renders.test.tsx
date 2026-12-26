@@ -33,6 +33,7 @@ const recording = {
   startRecording: vi.fn(),
   stopRecording: vi.fn(),
   microphone: {} as RecordingState['microphone'],
+  isStarting: false,
   consentDismissed: false,
   dismissConsent: vi.fn()
 } satisfies RecordingState

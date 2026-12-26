@@ -6,6 +6,8 @@ import type { RecordingStartOptions, RecordingStartResult } from '../../../share
 
 interface UseRecordingResult {
   isRecording: boolean
+  /** Ein Start ist unterwegs, die Aufnahme läuft noch nicht. */
+  isStarting: boolean
   /** Sitzung der laufenden Aufnahme (Epic #192: «Zuletzt geöffnet», Dossier-Zuordnung). */
   sessionId: string | null
   /** #206 — Patientendossier, dem die laufende Aufnahme beim Start zugeordnet wurde. */
@@ -39,6 +41,7 @@ interface UseRecordingOptions {
 
 export function useRecording({ onMicrophoneStatus }: UseRecordingOptions = {}): UseRecordingResult {
   const [isRecording, setIsRecording] = useState(false)
+  const [isStarting, setIsStarting] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [dossierId, setDossierId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -79,6 +82,7 @@ export function useRecording({ onMicrophoneStatus }: UseRecordingOptions = {}): 
       // Zweite Aufnahme bleibt blockiert (der Main-Prozess lehnt sie ebenso ab)
       if (startingRef.current || recorderRef.current) return null
       startingRef.current = true
+      setIsStarting(true)
 
       setError(null)
       // Ein verspätetes Dauer-Event der vorigen Aufnahme (nach dem Reset beim
@@ -117,6 +121,7 @@ export function useRecording({ onMicrophoneStatus }: UseRecordingOptions = {}): 
         return null
       } finally {
         startingRef.current = false
+        setIsStarting(false)
       }
     },
     [duration, level]
@@ -179,6 +184,7 @@ export function useRecording({ onMicrophoneStatus }: UseRecordingOptions = {}): 
 
   return {
     isRecording,
+    isStarting,
     sessionId,
     dossierId,
     level,

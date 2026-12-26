@@ -30,6 +30,7 @@ function recordingState(overrides: Partial<RecordingState> = {}): RecordingState
     startRecording: vi.fn(),
     stopRecording: vi.fn(),
     microphone: {} as RecordingState['microphone'],
+    isStarting: false,
     consentDismissed: false,
     dismissConsent: vi.fn(),
     ...overrides

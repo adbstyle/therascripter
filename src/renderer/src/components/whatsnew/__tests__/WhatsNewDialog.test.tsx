@@ -3,11 +3,11 @@ import { WhatsNewDialog } from '../WhatsNewDialog'
 import { createMockApi } from '../../../test/mockApi'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 
-function setup(autoShow: boolean, version = '0.12.2') {
+function setup(autoShow: boolean, version = '0.12.2', ready = true) {
   window.api = createMockApi({
     whatsNew: { state: vi.fn().mockResolvedValue({ version, autoShow }) }
   })
-  renderWithProviders(<WhatsNewDialog />)
+  renderWithProviders(<WhatsNewDialog ready={ready} />)
 }
 
 describe('WhatsNewDialog', () => {
@@ -19,6 +19,12 @@ describe('WhatsNewDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Schliessen' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(window.api.whatsNew.dismiss).toHaveBeenCalled()
+  })
+
+  it('waits for the other startup notices', async () => {
+    setup(true, '0.12.2', false)
+    await vi.waitFor(() => expect(window.api.whatsNew.state).toHaveBeenCalled())
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it.each([

@@ -79,7 +79,7 @@ export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
       {
         kind: 'improvement',
         title: 'Neue Sprechertrennung',
-        text: 'Ein neues Standardverfahren trennt die Sprechenden auf Deutsch genauer. Das bisherige bleibt unter Einstellungen → Modelle wählbar.'
+        text: 'Für die Sprechertrennung gilt ein neues Standardverfahren. Das bisherige bleibt unter Einstellungen → Modelle wählbar.'
       },
       {
         kind: 'improvement',

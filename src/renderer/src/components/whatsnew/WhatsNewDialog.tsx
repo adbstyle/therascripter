@@ -4,17 +4,17 @@ import { HighlightList } from './HighlightList'
 import { RELEASE_HIGHLIGHTS } from '../../../../shared/release-highlights'
 import { highlightsFor } from '../../../../shared/utils/releaseHighlights'
 import { useNavigation } from '../../navigation/navigation'
-import { useRecordingState } from '../../contexts/recording'
 
 /**
  * Neuerungen der installierten Version, einmal nach jedem Versionswechsel
  * (#151). Liegt nur in der AppShell, erscheint also erst nach der Ersteinrichtung.
+ * `ready`: die übrigen Start-Hinweise sind behandelt. Einmal offen, bleibt der
+ * Dialog offen, auch wenn später ein Hinweis dazukommt.
  */
-export function WhatsNewDialog(): React.JSX.Element | null {
+export function WhatsNewDialog({ ready }: { ready: boolean }): React.JSX.Element | null {
   const [version, setVersion] = useState<string | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const { navigate } = useNavigation()
-  const { isRecording, stopRecording } = useRecordingState()
 
   useEffect(() => {
     let cancelled = false
@@ -31,7 +31,10 @@ export function WhatsNewDialog(): React.JSX.Element | null {
     }
   }, [])
 
-  const release = version ? highlightsFor(RELEASE_HIGHLIGHTS, version) : null
+  const [opened, setOpened] = useState(false)
+  if (ready && !opened) setOpened(true)
+
+  const release = opened && version ? highlightsFor(RELEASE_HIGHLIGHTS, version) : null
 
   const close = useCallback(() => {
     setVersion(null)
@@ -52,16 +55,7 @@ export function WhatsNewDialog(): React.JSX.Element | null {
       <div className="max-h-[60vh] overflow-y-auto">
         <HighlightList entries={release.entries} />
       </div>
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-        {isRecording && (
-          <button
-            type="button"
-            className="mr-auto rounded-lg border border-error-border px-3 py-2 text-sm font-medium text-recording hover:bg-error-bg"
-            onClick={() => void stopRecording()}
-          >
-            Aufnahme stoppen
-          </button>
-        )}
+      <div className="mt-6 flex items-center justify-end gap-3">
         <button
           type="button"
           className="rounded-lg px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-2"

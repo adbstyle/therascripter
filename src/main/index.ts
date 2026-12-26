@@ -423,7 +423,8 @@ app.whenReady().then(() => {
     }
   })
   registerRecentHandlers()
-  registerWhatsNewHandlers()
+  let settleStartup: (decisions: Promise<unknown>) => void = () => {}
+  registerWhatsNewHandlers(new Promise((resolve) => (settleStartup = resolve)))
   registerSummaryHandlers({
     sessionService,
     summaries: {
@@ -434,7 +435,7 @@ app.whenReady().then(() => {
 
   setupCSP()
   createWindow()
-  checkFileVaultOnStartup()
+  const fileVaultChecked = checkFileVaultOnStartup()
 
   // FS-lastige One-Shots NACH der Window-Erstellung (beide idempotent und
   // nicht paint-kritisch): der Legacy-Backfill liest potenziell jede
@@ -458,9 +459,10 @@ app.whenReady().then(() => {
   // Crash-Recovery für Aufnahmen: Sessions, die im 'recording'-Status hängen
   // geblieben sind (App-Crash während Aufnahme), reparieren + Dialog anbieten.
   // Fire-and-forget: darf den Startup nicht blockieren.
-  void recoverCrashedRecordings().catch((err) =>
+  const recordingsRecovered = recoverCrashedRecordings().catch((err) =>
     console.error('[Recovery] recoverCrashedRecordings fehlgeschlagen:', err)
   )
+  settleStartup(Promise.allSettled([fileVaultChecked, recordingsRecovered]))
 
   // Initialize tray after window is created
   const tray = initTray()

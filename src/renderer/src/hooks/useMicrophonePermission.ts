@@ -11,6 +11,8 @@ export type MicrophoneHint = 'lost' | 'denied' | null
 
 export interface MicrophonePermission {
   hint: MicrophoneHint
+  /** Die erste Prüfung ist abgeschlossen; vorher sagt `hint === null` noch nichts. */
+  checked: boolean
   allow: () => Promise<void>
   dismiss: () => void
   openSettings: () => void
@@ -24,6 +26,7 @@ export interface MicrophonePermission {
 
 export function useMicrophonePermission(): MicrophonePermission {
   const [hint, setHint] = useState<MicrophoneHint>(null)
+  const [checked, setChecked] = useState(false)
 
   const refresh = useCallback(async () => {
     const { status, previouslyGranted } = await window.api.microphone.getState()
@@ -43,7 +46,7 @@ export function useMicrophonePermission(): MicrophonePermission {
   // aus den Systemeinstellungen ab, wenn das Fenster nie ganz verdeckt war
   // (dann feuert kein visibilitychange). Blockiert den ersten Paint nicht (NFR 1).
   useEffect(() => {
-    void refresh()
+    void refresh().finally(() => setChecked(true))
     const onVisibilityChange = (): void => {
       if (document.visibilityState === 'visible') void refresh()
     }
@@ -77,5 +80,5 @@ export function useMicrophonePermission(): MicrophonePermission {
     else if (status === 'denied' || status === 'restricted') setHint('denied')
   }, [])
 
-  return { hint, allow, dismiss, openSettings, reportStatus }
+  return { hint, checked, allow, dismiss, openSettings, reportStatus }
 }
