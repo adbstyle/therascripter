@@ -1,4 +1,3 @@
-import type { AiNoteCount } from './AiNote'
 import type { Session } from './Session'
 
 /**
@@ -40,7 +39,7 @@ export interface DossierRef {
  * (weniger Gesundheitsdaten im Renderer, als die Übersicht braucht).
  */
 export interface DossierListItem extends DossierRef {
-  /** Anzahl zugeordneter Sitzungen und PDF-Dokumente (ohne solche im Löschen). */
+  /** Anzahl zugeordneter Sitzungen, PDF-Dokumente (ohne solche im Löschen) und Notizen. */
   entryCount: number
   /** Tag des jüngsten Eintrags (`YYYY-MM-DD`, lokale Zeit) oder null ohne Einträge. */
   lastEntryDay: string | null
@@ -85,9 +84,9 @@ export interface DossierDeletePreview {
   /** «Vorname Nachname» für den Dialogtitel. */
   displayName: string
   /** Nur diesem Dossier zugeordnet — wird mitgelöscht. */
-  exclusive: { sessions: number; pdfs: number }
+  exclusive: { sessions: number; pdfs: number; notes: number }
   /** Auch anderen Dossiers zugeordnet — bleibt erhalten. */
-  shared: { sessions: number; pdfs: number; otherDossiers: DossierRef[] }
+  shared: { sessions: number; pdfs: number; notes: number; otherDossiers: DossierRef[] }
   /**
    * Suchdaten, die mitgelöscht werden (#207, Epic EK 22): wie viele der
    * mitgelöschten Inhalte für die Suche aufbereitete Texte haben (bzw. gleich
@@ -100,8 +99,6 @@ export interface DossierDeletePreview {
    * Person dieses Dossiers zugeordnet ist (#257).
    */
   people: { others: number; assignedSessions: number }
-  /** KI-Notizen, die mitgelöscht werden (#265). */
-  aiNotes: AiNoteCount
   /** Eine exklusiv zugeordnete Sitzung wird gerade aufgenommen — Löschen gesperrt (#207 AK 2). */
   blockedByRecording: boolean
   /** Stand der Vorschau; `dossier:delete` löscht nur, wenn er noch stimmt (#207 AK 1). */

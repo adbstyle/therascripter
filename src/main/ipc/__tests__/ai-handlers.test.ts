@@ -22,8 +22,6 @@ const service = {
   rename: vi.fn(),
   setRights: vi.fn(),
   deleteConnection: vi.fn(),
-  notes: vi.fn(),
-  deleteNote: vi.fn(),
   accessLog: vi.fn()
 }
 
@@ -98,20 +96,5 @@ describe('ai-handlers', () => {
       expect(() => invoke('ai:accessLog', args)).toThrow(/ungültige Argumente/)
     }
     expect(service.accessLog).toHaveBeenCalledTimes(2)
-  })
-
-  it('prüft KI-Notizen (#265): genau ein Ziel, keine weiteren Felder', () => {
-    invoke('ai:notes', { sessionId: 's1' })
-    invoke('ai:notes', { dossierId: 'd1' })
-    invoke('ai:deleteNote', { noteId: 'n1' })
-    expect(service.notes).toHaveBeenNthCalledWith(1, { sessionId: 's1' })
-    expect(service.notes).toHaveBeenNthCalledWith(2, { dossierId: 'd1' })
-    expect(service.deleteNote).toHaveBeenCalledWith('n1')
-
-    for (const args of [undefined, {}, { sessionId: 's1', dossierId: 'd1' }, { sessionId: '' }]) {
-      expect(() => invoke('ai:notes', args)).toThrow()
-    }
-    expect(() => invoke('ai:deleteNote', { noteId: 'x'.repeat(65) })).toThrow()
-    expect(service.notes).toHaveBeenCalledTimes(2)
   })
 })

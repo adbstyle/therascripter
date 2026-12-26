@@ -1,5 +1,4 @@
 import { dossierFullDistinction, dossierListName, pluralize } from './dossierFormat'
-import { aiNotesDeletionLine } from '../../../shared/utils/sessionDeletionDetails'
 import type { Dossier, DossierDeletePreview, DossierRef } from '../../../shared/types/Dossier'
 
 /** Höchstens so viele andere Dossiers werden mit Namen genannt. */
@@ -14,12 +13,22 @@ function otherName(ref: DossierRef, ambiguous: ReadonlySet<string>): string {
   return distinction ? `${dossierListName(ref)} (${distinction})` : dossierListName(ref)
 }
 
-/** «6 Sitzungen und 2 PDF-Dokumente», «1 PDF-Dokument». */
-function describeContents({ sessions, pdfs }: { sessions: number; pdfs: number }): string {
+/** «2 Sitzungen», «6 Sitzungen und 2 PDF-Dokumente», «1 Sitzung, 1 PDF-Dokument und 2 Notizen». */
+function describeContents({
+  sessions,
+  pdfs,
+  notes = 0
+}: {
+  sessions: number
+  pdfs: number
+  notes?: number
+}): string {
   const parts: string[] = []
   if (sessions > 0) parts.push(pluralize(sessions, 'Sitzung', 'Sitzungen'))
   if (pdfs > 0) parts.push(pluralize(pdfs, 'PDF-Dokument', 'PDF-Dokumente'))
-  return parts.join(' und ')
+  if (notes > 0) parts.push(pluralize(notes, 'Notiz', 'Notizen'))
+  const last = parts.pop() ?? ''
+  return parts.length > 0 ? `${parts.join(', ')} und ${last}` : last
 }
 
 /**
@@ -51,7 +60,7 @@ function sharedClause(
   shared: DossierDeletePreview['shared'],
   ambiguous: ReadonlySet<string>
 ): string {
-  const count = shared.sessions + shared.pdfs
+  const count = shared.sessions + shared.pdfs + shared.notes
   const pronoun = count === 1 && shared.pdfs === 1 ? 'das' : 'die'
   const verb = count === 1 ? 'liegt' : 'liegen'
   return `${describeContents(shared)}, ${pronoun} auch ${describeOtherDossiers(
@@ -80,22 +89,23 @@ export function summarizeDeletion(
   ambiguous: ReadonlySet<string> = new Set(),
   self?: Dossier | null
 ): DeleteDossierSummary {
-  const exclusiveCount = preview.exclusive.sessions + preview.exclusive.pdfs
-  const sharedCount = preview.shared.sessions + preview.shared.pdfs
+  const { sessions, pdfs, notes } = preview.exclusive
+  const exclusiveCount = sessions + pdfs + notes
+  const sharedCount = preview.shared.sessions + preview.shared.pdfs + preview.shared.notes
   // Gleichnamige Dossiers schon im Titel unterscheiden (Sichtprüfung)
   const distinction = self ? dossierFullDistinction(self, ambiguous) : ''
   const name = distinction ? `${preview.displayName} (${distinction})` : preview.displayName
   const deleted: string[] = []
-  if (exclusiveCount > 0) {
-    deleted.push(`${describeContents(preview.exclusive)} samt Text und Zusammenfassung`)
+  if (sessions + pdfs > 0) {
+    deleted.push(`${describeContents({ sessions, pdfs })} samt Text und Zusammenfassung`)
   }
+  if (notes > 0) deleted.push(pluralize(notes, 'Notiz', 'Notizen'))
   // Suchdaten nur, soweit es sie gibt (Epic EK 22: keine unzutreffende Aussage)
   // (gleicher Wortlaut wie im Löschdialog einer Sitzung, sessionDeletionDetails)
   if (preview.search.exclusiveSearchable > 0) deleted.push('Für die Suche aufbereitete Texte')
-  deleted.push('Stammdaten, Diagnosen, Medikation und Notiz')
+  deleted.push('Stammdaten, Diagnosen, Medikation und Notiz in den Stammdaten')
   const people = describePeople(preview.people)
   if (people) deleted.push(people)
-  if (preview.aiNotes.count > 0) deleted.push(aiNotesDeletionLine(preview.aiNotes))
   if (preview.search.recentQueries > 0) {
     deleted.push(
       `${pluralize(

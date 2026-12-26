@@ -109,8 +109,8 @@ describe('DossierService.deleteDossier — Mitlöschen (#207)', () => {
     assign(onlyBen.id, ben.id)
 
     const preview = service.deletePreview(anna.id)!
-    expect(preview.exclusive).toEqual({ sessions: 1, pdfs: 1 })
-    expect(preview.shared).toMatchObject({ sessions: 1, pdfs: 0 })
+    expect(preview.exclusive).toEqual({ sessions: 1, pdfs: 1, notes: 0 })
+    expect(preview.shared).toMatchObject({ sessions: 1, pdfs: 0, notes: 0 })
 
     const result = service.deleteDossier(anna.id, preview.fingerprint)
     expect(result).toMatchObject({ ok: true, incomplete: false })

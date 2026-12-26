@@ -46,7 +46,7 @@ async function openEditor(
 ) {
   const listForSession = options.dossiers ?? vi.fn().mockResolvedValue([HOFER])
   window.api = createMockApi({
-    ...(options.notes ? { ai: { notes: options.notes } } : {}),
+    ...(options.notes ? { notes: { countFromSession: options.notes } } : {}),
     review: {
       load: vi.fn().mockResolvedValue(reviewData(options.data)),
       save: vi.fn().mockResolvedValue(undefined),
@@ -170,37 +170,15 @@ describe('ReviewEditor — Dokumentdatum (#205 AK 18/20)', () => {
   })
 })
 
-describe('ReviewEditor — KI-Notizen (#265)', () => {
-  const note = { id: 'n1', text: 'Analyse', createdAt: '2026-11-08T09:00:00.000Z', links: 2 }
-
-  it('zeigt sie; Esc im Lösch-Dialog der Notiz verlässt den Editor nicht', async () => {
-    const notes = vi.fn().mockResolvedValue([note])
-    const { onBack, user } = await openEditor({ notes })
-    expect(notes).toHaveBeenCalledWith({ sessionId: 's1' })
-    await user.click(await screen.findByRole('button', { name: /^KI-Notiz vom .* löschen$/ }))
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(onBack).not.toHaveBeenCalled()
-  })
-
-  it('nach der letzten Notiz liegt der Fokus auf dem Transkript', async () => {
-    const notes = vi.fn().mockResolvedValueOnce([note]).mockResolvedValue([])
-    const { user } = await openEditor({ notes })
-    await user.click(await screen.findByRole('button', { name: /^KI-Notiz vom .* löschen$/ }))
-    await user.click(screen.getByRole('button', { name: 'Notiz löschen' }))
-    await waitFor(() => expect(screen.getByTestId('editor-scroll')).toHaveFocus())
-    expect(screen.queryByRole('region', { name: 'KI-Notizen' })).not.toBeInTheDocument()
-  })
-
+describe('ReviewEditor — Notizen (#265)', () => {
   it.each([
-    [vi.fn().mockResolvedValue([note]), '1 KI-Notiz, auch anderswo verknüpft'],
-    [vi.fn().mockRejectedValue(new Error('x')), 'Verknüpfte KI-Notizen, falls vorhanden'],
-    [vi.fn().mockResolvedValue([]), null]
-  ])('nennt sie im Lösch-Dialog der Sitzung (%#)', async (notes, line) => {
-    const { user } = await openEditor({ notes })
-    await user.click(screen.getByRole('button', { name: 'Transkription löschen' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Transkription löschen' })
-    if (line) expect(await within(dialog).findByText(line)).toBeInTheDocument()
-    else expect(dialog).not.toHaveTextContent('KI-Notiz')
+    [vi.fn().mockResolvedValue(2), '2 Notizen, die daraus entstanden sind'],
+    [vi.fn().mockRejectedValue(new Error('x')), 'Notizen, die daraus entstanden sind']
+  ])('nennt im Lösch-Dialog der Sitzung, was erhalten bleibt (%#)', async (notes, line) => {
+    await openEditor({ notes })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Transkription löschen' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(line)).toBeInTheDocument()
+    expect(dialog).toHaveTextContent('Erhalten bleiben:')
   })
 })

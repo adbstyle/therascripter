@@ -101,6 +101,7 @@ import { createBeforeTaskHook, getSearchRuntime, initSearchRuntime } from './sea
 import { onSessionsDeleted } from './services/ChangeEvents'
 import { getActiveSessionId } from './ipc/recording-handlers'
 import { registerAiHandlers } from './ipc/ai-handlers'
+import { registerNoteHandlers } from './ipc/note-handlers'
 import { startAiGateway, stopAiGateway } from './ai/aiRuntime'
 
 // Set in before-quit so the close-handler can distinguish "user closed window"
@@ -426,6 +427,7 @@ app.whenReady().then(() => {
   })
   registerRecentHandlers()
   registerAiHandlers()
+  registerNoteHandlers()
   let settleStartup: (decisions: Promise<unknown>) => void = () => {}
   registerWhatsNewHandlers(new Promise((resolve) => (settleStartup = resolve)))
   registerSummaryHandlers({

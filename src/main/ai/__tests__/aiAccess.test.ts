@@ -14,7 +14,7 @@ import { AiRequestService } from '../AiRequestService'
 import { AiWriteService } from '../AiWriteService'
 import { DossierService } from '../../services/DossierService'
 import { AiAccessRepository } from '../../db/repositories/AiAccessRepository'
-import { AiNoteRepository } from '../../db/repositories/AiNoteRepository'
+import { NoteRepository } from '../../db/repositories/NoteRepository'
 import { SessionRepository } from '../../db/repositories/SessionRepository'
 import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
@@ -113,7 +113,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
   })
 
   const log = (): AiAccess[] => accesses.page(connectionId, null).accesses.reverse()
-  const noteIds = (): string[] => db.prepare('SELECT id FROM ai_notes').pluck().all() as string[]
+  const noteIds = (): string[] => db.prepare('SELECT id FROM notes').pluck().all() as string[]
   const sorted = (objects: AiAccessObjects): AiAccessObjects =>
     Object.fromEntries(Object.entries(objects).map(([key, ids]) => [key, [...ids].sort()]))
 
@@ -171,7 +171,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     }),
     notizen_lesen: ({ entry, note }) => ({
       args: { eintrag_id: entry.id },
-      objects: () => ({ entries: [entry.id], notes: [note] })
+      objects: () => ({ entries: [entry.id], dossiers: [first.publicId], notes: [note] })
     }),
     eintrag_aendern: ({ entry }) => ({
       args: { eintrag_id: entry.id, titel: 'Neu' },
@@ -204,7 +204,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
 
   it.each(Object.keys(CASES))('%s', async (tool) => {
     const entry = addEntry()
-    new AiNoteRepository(db).insert(`${MARKER} Notiz`, [entry.id], [], 'note-0')
+    new NoteRepository(db).insert('note-0', `${MARKER} Notiz`, [first.id], [entry.id])
     const { args, objects, changed = false } = CASES[tool]({ entry, note: 'note-0' })
     let text: string
     if (tool === 'verbindung_anfragen') {
@@ -284,7 +284,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     await run('notizen_lesen', { eintrag_id: id }, { entries: [id] })
     await run('notizen_lesen', { dossier_id: first.publicId }, { dossiers: [first.publicId] })
     const broken = addEntry({ path: join(dir, 'fehlt.json') })
-    new AiNoteRepository(db).insert('x', [id, broken.id], [first.id], 'n1')
+    new NoteRepository(db).insert('n1', 'x', [first.id], [id, broken.id])
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const all = { entries: [id, broken.id], dossiers: [first.publicId], notes: ['n1'] }
     await run('notizen_lesen', { eintrag_id: id }, all)
@@ -352,7 +352,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
       JSON.stringify([
         db.prepare('SELECT * FROM sessions').all(),
         db.prepare('SELECT * FROM session_dossiers').all(),
-        db.prepare('SELECT * FROM ai_notes').all()
+        db.prepare('SELECT * FROM notes').all()
       ]) + readFileSync(entry.path, 'utf-8')
     const before = state()
     vi.spyOn(accesses, 'add').mockImplementation(() => {

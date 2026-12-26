@@ -611,12 +611,19 @@ describe('AiWriteService', () => {
         record
       )
     const links = (): number =>
-      (db.prepare('SELECT COUNT(*) AS n FROM ai_note_links').get() as { n: number }).n
-    const stored = (): string[] => db.prepare('SELECT text FROM ai_notes').pluck().all() as string[]
+      (
+        db
+          .prepare(
+            'SELECT (SELECT COUNT(*) FROM note_dossiers) + (SELECT COUNT(*) FROM note_sources) AS n'
+          )
+          .get() as { n: number }
+      ).n
+    const stored = (): string[] => db.prepare('SELECT text FROM notes').pluck().all() as string[]
 
     it('AK 1: verknüpft mit Eintrag, Dossier oder beidem, doppelte IDs einmal', () => {
       const { id } = addEntry()
-      expect(add({ entryIds: [id, id] })).toEqual({ ok: true, entries: 1, dossiers: 0 })
+      // Ohne verlangtes Dossier kommt sie in die änderbaren Dossiers des Eintrags
+      expect(add({ entryIds: [id, id] })).toEqual({ ok: true, entries: 1, dossiers: 1 })
       expect(add({ publicIds: [publicIds.write] })).toEqual({
         ok: true,
         entries: 0,
@@ -625,7 +632,7 @@ describe('AiWriteService', () => {
       expect(
         add({ entryIds: [id], publicIds: [publicIds.write, publicIds.write2, publicIds.write] })
       ).toEqual({ ok: true, entries: 1, dossiers: 2 })
-      expect(links()).toBe(5)
+      expect(links()).toBe(6)
     })
 
     it('AK 1: eine unbrauchbare Verknüpfung speichert nichts und nennt ihre Stelle', () => {
@@ -667,7 +674,7 @@ describe('AiWriteService', () => {
         ok: false,
         reason: 'empty'
       })
-      for (const text of ['x'.repeat(10_001), '\uFB03'.repeat(4_000)]) {
+      for (const text of ['x'.repeat(20_001), '\uFB03'.repeat(8_000)]) {
         expect(add({ text, publicIds: publicIdList })).toEqual({ ok: false, reason: 'too-long' })
       }
       expect(add({ text: ' a\u200Bb\r\nc ', publicIds: publicIdList }).ok).toBe(true)

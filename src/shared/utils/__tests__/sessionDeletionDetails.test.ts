@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  aiNotesDeletionLine,
+  keptNotesLine,
   sessionDeletionDetails,
   type SessionDeletionInput
 } from '../sessionDeletionDetails'
@@ -97,13 +97,11 @@ describe('sessionDeletionDetails', () => {
   })
 })
 
-describe('aiNotesDeletionLine (#265)', () => {
+describe('keptNotesLine (#265)', () => {
   it.each([
-    [1, 0, '1 KI-Notiz'],
-    [1, 1, '1 KI-Notiz, auch anderswo verknüpft'],
-    [3, 0, '3 KI-Notizen'],
-    [3, 1, '3 KI-Notizen, davon 1 auch anderswo verknüpft']
-  ])('%i Notizen, %i geteilt', (count, shared, line) => {
-    expect(aiNotesDeletionLine({ count, shared })).toBe(line)
+    [1, '1 Notiz, die daraus entstanden ist'],
+    [3, '3 Notizen, die daraus entstanden sind']
+  ])('%i Notizen', (count, line) => {
+    expect(keptNotesLine(count)).toBe(line)
   })
 })

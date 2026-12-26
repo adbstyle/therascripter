@@ -1,4 +1,3 @@
-import type { AiNoteCount } from '../types/AiNote'
 import type { Session } from '../types/Session'
 
 export type SessionDeletionInput = Pick<
@@ -62,11 +61,9 @@ export function sessionDeletionDetails(session: SessionDeletionInput): string[] 
   return details
 }
 
-/** Zeile der Lösch-Dialoge zu den KI-Notizen (#265); nur bei `count` > 0. */
-export function aiNotesDeletionLine({ count, shared }: AiNoteCount): string {
-  const notes = count === 1 ? '1 KI-Notiz' : `${count} KI-Notizen`
-  if (shared === 0) return notes
+/** Was der Löschdialog als erhalten nennt (#265 PC 2); nur bei `count` > 0. */
+export function keptNotesLine(count: number): string {
   return count === 1
-    ? `${notes}, auch anderswo verknüpft`
-    : `${notes}, davon ${shared} auch anderswo verknüpft`
+    ? '1 Notiz, die daraus entstanden ist'
+    : `${count} Notizen, die daraus entstanden sind`
 }

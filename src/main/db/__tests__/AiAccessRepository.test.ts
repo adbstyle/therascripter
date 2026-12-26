@@ -5,7 +5,7 @@ import Database from 'better-sqlite3'
 vi.mock('electron', () => ({ app: {}, BrowserWindow: { getAllWindows: () => [] } }))
 
 import { ACCESSES_PER_PAGE, AiAccessRepository } from '../repositories/AiAccessRepository'
-import { AiNoteRepository } from '../repositories/AiNoteRepository'
+import { NoteRepository } from '../repositories/NoteRepository'
 import { SessionRepository } from '../repositories/SessionRepository'
 import { AiConnectionService } from '../../ai/AiConnectionService'
 import { DossierService } from '../../services/DossierService'
@@ -69,7 +69,7 @@ describe('AiAccessRepository (#266)', () => {
     const { publicId } = created.dossier
     const kept = sessions.create({ title: 'Bleibt', type: 'audio' }).id
     const marked = sessions.create({ title: 'Markiert', type: 'pdf' }).id
-    new AiNoteRepository(db).insert('geheim', [kept], [], 'note-1')
+    new NoteRepository(db).insert('note-1', 'geheim', [], [kept])
     accesses.add(
       connection,
       'notizen_lesen',

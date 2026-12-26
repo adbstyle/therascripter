@@ -1,4 +1,3 @@
-import { useCallback, useRef } from 'react'
 import { useNavigation } from '../navigation/navigation'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useDossierAutosave } from '../hooks/useDossierAutosave'
@@ -6,7 +5,6 @@ import { DossierHeader } from '../components/dossier/DossierHeader'
 import { DossierHeaderActions } from '../components/dossier/DossierHeaderActions'
 import { DossierTimeline } from '../components/dossier/DossierTimeline'
 import { DossierPeople } from '../components/dossier/DossierPeople'
-import { AiNotes } from '../components/ai/AiNotes'
 import { DossierMasterDataForm } from '../components/dossier/DossierMasterDataForm'
 import { ConsentBanner } from '../components/ConsentBanner'
 import { useRecordingState } from '../contexts/recording'
@@ -52,8 +50,6 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
   const recordingDossierIds = useRecordingDossierIds()
   const showsLiveCard = isRecording && recordingDossierIds.includes(dossierId)
   const ambiguous = useAmbiguousDossierNames()
-  const peopleHeadingRef = useRef<HTMLHeadingElement>(null)
-  const focusPeople = useCallback(() => peopleHeadingRef.current?.focus(), [])
 
   if (dossier.loading && !dossier.data) {
     return (
@@ -103,13 +99,7 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
           <DossierTimeline dossierId={dossierId} dossierName={dossierName} />
           <div className="grid min-w-0 gap-5">
             {autosave && <DossierMasterDataForm autosave={autosave} />}
-            <DossierPeople dossierId={dossierId} headingRef={peopleHeadingRef} />
-            <AiNotes
-              key={dossierId}
-              target={{ dossierId }}
-              onEmptied={focusPeople}
-              className="min-w-0 max-w-[380px] rounded-xl border border-border bg-surface-1 p-5"
-            />
+            <DossierPeople dossierId={dossierId} />
           </div>
         </div>
       </div>

@@ -24,6 +24,7 @@ import dossierPublicId from './023-dossier-public-id.sql?raw'
 import aiConnections from './024-ai-connections.sql?raw'
 import aiNotes from './025-ai-notes.sql?raw'
 import aiAccesses from './026-ai-accesses.sql?raw'
+import notes from './027-notes.sql?raw'
 
 // REGEL für Table-Rebuild-Migrationen (CREATE new → DROP old → RENAME):
 // Der Migration-Runner läuft mit PRAGMA foreign_keys = ON. Ein
@@ -56,8 +57,9 @@ import aiAccesses from './026-ai-accesses.sql?raw'
 // person_role_numbers und dossier_role_counters (hängen an dossiers).
 // Seit Migration 024 (KI-Verbindungen) hängt auch ai_connection_dossiers an
 // dossiers: ein Rebuild löschte alle erteilten Rechte.
-// Seit Migration 025 löschte ein Rebuild von sessions oder dossiers alle
-// verknüpften KI-Notizen.
+// Seit Migration 027 löschte ein Rebuild von sessions die Quellen der Notizen
+// (Schwärzung), ein Rebuild von dossiers alle Zuordnungen der Notizen, und an
+// sessions, dossiers und notes hängt recent_items.
 // Seit Migration 026 löschte ein Rebuild von ai_connections alle
 // Zugriffsprotokolle.
 
@@ -92,5 +94,6 @@ export const migrations: Migration[] = [
   { version: 23, sql: dossierPublicId },
   { version: 24, sql: aiConnections },
   { version: 25, sql: aiNotes },
-  { version: 26, sql: aiAccesses }
+  { version: 26, sql: aiAccesses },
+  { version: 27, sql: notes }
 ]

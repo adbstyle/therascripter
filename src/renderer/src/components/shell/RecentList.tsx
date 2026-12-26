@@ -23,8 +23,11 @@ interface Item {
   open: () => void
 }
 
+/** Notizen zeigt die Liste erst, wenn es ihre Seite gibt. */
+type ShownEntry = Exclude<RecentEntry, { kind: 'note' }>
+
 function toItem(
-  entry: RecentEntry,
+  entry: ShownEntry,
   mode: ViewMode,
   route: Route,
   navigate: ReturnType<typeof useNavigation>['navigate'],
@@ -87,7 +90,9 @@ export default function RecentList(): React.JSX.Element {
     []
   )
   const ambiguous = useAmbiguousDossierNames()
-  const items = recent.data.map((entry) => toItem(entry, mode, route, navigate, ambiguous))
+  const items = recent.data
+    .filter((entry): entry is ShownEntry => entry.kind !== 'note')
+    .map((entry) => toItem(entry, mode, route, navigate, ambiguous))
 
   return (
     <section aria-labelledby={headingId} className="mt-3 flex flex-col gap-0.5">

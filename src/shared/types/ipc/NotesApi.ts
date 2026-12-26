@@ -1,0 +1,26 @@
+import type { DossierAssignmentResult } from '../Dossier'
+import type { Note, NoteListItem, SaveNoteInput, SaveNoteResult } from '../Note'
+
+/** Payload des Events `notes:changed`. */
+export interface NotesChangedData {
+  /** IDs gelöschter Notizen (leer bei Anlage/Änderung). */
+  deletedIds: string[]
+}
+
+/** Notizen (#265). */
+export interface NotesApi {
+  /** Neueste zuerst; mit `dossierId` nur die dieses Patientendossiers. */
+  list(dossierId?: string): Promise<NoteListItem[]>
+  get(noteId: string): Promise<Note | null>
+  /** Legt eine leere Notiz an; null, wenn es das Patientendossier nicht gibt. */
+  create(input?: { dossierId?: string }): Promise<Note | null>
+  save(input: SaveNoteInput): Promise<SaveNoteResult>
+  assign(noteId: string, dossierId: string): Promise<DossierAssignmentResult>
+  unassign(noteId: string, dossierId: string): Promise<DossierAssignmentResult>
+  delete(noteId: string): Promise<void>
+  /** Löscht eine nie beschriebene Notiz; true, wenn sie gelöscht wurde. */
+  discardIfEmpty(noteId: string): Promise<boolean>
+  /** Notizen, die aus diesem Eintrag entstanden sind (Löschdialog). */
+  countFromSession(sessionId: string): Promise<number>
+  onChanged(callback: (data: NotesChangedData) => void): () => void
+}

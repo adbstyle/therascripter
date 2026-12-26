@@ -1,12 +1,12 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { readFileSync } from 'fs'
-import { AiNoteRepository } from '../db/repositories/AiNoteRepository'
+import { NoteRepository } from '../db/repositories/NoteRepository'
 import { AiReadRepository } from '../db/repositories/AiReadRepository'
 import {
   notifyDossiersChanged,
   notifyExportOutdated,
-  notifySessionsChanged
+  notifyNotesChanged
 } from '../services/ChangeEvents'
 import { SessionDossierService } from '../services/SessionDossierService'
 import { SessionService } from '../services/SessionService'
@@ -16,7 +16,7 @@ import type { EntityMap, PlaceholderSnapshot, UpdateSessionInput } from '../../s
 import { countWords } from '../../shared/utils/countWords'
 import { tiptapToText } from '../../shared/utils/tiptapToText'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
-import { MAX_AI_NOTE_CHARS } from '../../shared/validation/ai-schemas'
+import { MAX_NOTE_CHARS } from '../../shared/validation/note-schemas'
 import { mergeSnapshot, restoreField } from './aiFieldRestore'
 import { cleanText, staysRedacted, type Redactor } from './aiRedaction'
 import type { AiReadService } from './AiReadService'
@@ -143,7 +143,7 @@ export class AiWriteService {
   private repository: AiReadRepository
   private sessions: SessionService
   private assignments: SessionDossierService
-  private notes: AiNoteRepository
+  private notes: NoteRepository
 
   constructor(
     private db: Database.Database,
@@ -153,12 +153,13 @@ export class AiWriteService {
     this.repository = new AiReadRepository(db)
     this.sessions = new SessionService(db)
     this.assignments = new SessionDossierService(db)
-    this.notes = new AiNoteRepository(db)
+    this.notes = new NoteRepository(db)
   }
 
   /**
-   * KI-Notiz ablegen (#265): nur, wenn alle Verknüpfungen änderbar sind, sonst
-   * nichts. Verborgen und unbekannt antworten gleich. Die Reihenfolge der
+   * Notiz ablegen (#265): nur, wenn alle Verknüpfungen änderbar sind, sonst
+   * nichts. Ohne verlangtes Patientendossier kommt sie in die änderbaren
+   * Dossiers ihrer Einträge. Verborgen und unbekannt antworten gleich. Die Reihenfolge der
    * Prüfungen nicht ändern: erst alle lesbar, dann alle änderbar.
    */
   addNote(connectionId: string, note: AiNoteInput, record: RecordChange): AiNoteResult {
@@ -178,18 +179,24 @@ export class AiWriteService {
       // Erst nach dem Normalisieren messen: Ligaturen verlängern den Text
       const text = normalizeLines(note.text).trim()
       if (!text) return { ok: false, reason: 'empty' }
-      if (text.length > MAX_AI_NOTE_CHARS) return { ok: false, reason: 'too-long' }
+      if (text.length > MAX_NOTE_CHARS) return { ok: false, reason: 'too-long' }
       const sessions = [...new Set(entryIds)]
-      const linked = [...new Set(dossiers.map((dossier) => dossier!.id))]
+      const linked = [
+        ...new Set(
+          dossiers.length > 0
+            ? dossiers.map((dossier) => dossier!.id)
+            : sessions.flatMap((id) => this.repository.writableDossierIds(connectionId, id))
+        )
+      ]
       const id = randomUUID()
       const undo = record({ entries: sessions, dossiers: publicIds, notes: [id] })
       try {
-        this.notes.insert(text, sessions, linked, id)
+        this.notes.insert(id, text, linked, sessions)
       } catch (error) {
         undo()
         throw error
       }
-      notifySessionsChanged()
+      notifyNotesChanged()
       notifyDossiersChanged()
       return { ok: true, entries: sessions.length, dossiers: linked.length }
     } catch (error) {

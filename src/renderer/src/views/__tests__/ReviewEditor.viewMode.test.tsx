@@ -97,6 +97,10 @@ function makeApi(initial: ViewMode) {
     speakers: {
       view: vi.fn().mockResolvedValue({ dossierId: null, dossierCount: 0, speakers: {} })
     },
+    notes: {
+      countFromSession: vi.fn().mockResolvedValue(0),
+      onChanged: vi.fn().mockReturnValue(() => {})
+    },
     sessions: {
       onChanged: vi.fn(() => () => {}),
       delete: vi.fn(),

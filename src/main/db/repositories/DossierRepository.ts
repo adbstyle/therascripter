@@ -248,20 +248,27 @@ export class DossierRepository {
   /**
    * Übersicht (#204 AK 12/15): alphabetisch nach Nachname, dann Vorname (ä wie
    * ae, konsistent zur Gleichheitsregel), mit Anzahl und Tag des jüngsten
-   * Eintrags. Sitzungen im Löschen (deleting_at) zählen nicht. Der Tag eines
+   * Eintrags. Notizen zählen mit (#265), Sitzungen im Löschen (deleting_at) nicht. Der Tag eines
    * PDFs ist sein Dokumentdatum, sonst der lokale Tag des Imports.
    */
   listSummaries(): DossierListItem[] {
     const rows = this.db
       .prepare(
         `SELECT ${REF_COLUMNS}, d.created_at,
-                COUNT(s.id) AS entry_count,
-                MAX(CASE WHEN s.type = 'pdf'
-                         THEN COALESCE(s.document_date, date(s.created_at, 'localtime'))
-                         ELSE date(s.created_at, 'localtime') END) AS last_entry_day
+                COUNT(e.day) AS entry_count,
+                MAX(e.day) AS last_entry_day
          FROM dossiers d
-         LEFT JOIN session_dossiers sd ON sd.dossier_id = d.id
-         LEFT JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
+         LEFT JOIN (
+           SELECT sd.dossier_id,
+                  CASE WHEN s.type = 'pdf'
+                       THEN COALESCE(s.document_date, date(s.created_at, 'localtime'))
+                       ELSE date(s.created_at, 'localtime') END AS day
+           FROM session_dossiers sd
+           JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
+           UNION ALL
+           SELECT nd.dossier_id, date(n.created_at, 'localtime')
+           FROM note_dossiers nd JOIN notes n ON n.id = nd.note_id
+         ) e ON e.dossier_id = d.id
          GROUP BY d.id
          ORDER BY ${NAME_ORDER}`
       )
@@ -293,18 +300,23 @@ export class DossierRepository {
   }
 
   /** Andere Dossiers, mit denen dieses Dossier Sitzungen teilt. */
-  findDossiersSharingSessions(dossierId: string): DossierRef[] {
+  findDossiersSharingEntries(dossierId: string): DossierRef[] {
     const rows = this.db
       .prepare(
-        `SELECT DISTINCT ${REF_COLUMNS}, d.last_name_norm, d.first_name_norm
-         FROM session_dossiers sd
-         JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
-         JOIN session_dossiers o ON o.session_id = sd.session_id AND o.dossier_id <> sd.dossier_id
-         JOIN dossiers d ON d.id = o.dossier_id
-         WHERE sd.dossier_id = ?
+        `SELECT ${REF_COLUMNS} FROM dossiers d
+         WHERE d.id <> @dossierId AND d.id IN (
+           SELECT o.dossier_id
+           FROM session_dossiers sd
+           JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
+           JOIN session_dossiers o ON o.session_id = sd.session_id
+           WHERE sd.dossier_id = @dossierId
+           UNION
+           SELECT o.dossier_id
+           FROM note_dossiers nd JOIN note_dossiers o ON o.note_id = nd.note_id
+           WHERE nd.dossier_id = @dossierId)
          ORDER BY ${NAME_ORDER}`
       )
-      .all(dossierId) as DossierRefRow[]
+      .all({ dossierId }) as DossierRefRow[]
     return rows.map(rowToRef)
   }
 }

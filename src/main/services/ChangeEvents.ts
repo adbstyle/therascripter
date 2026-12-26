@@ -14,7 +14,7 @@ import type { ExportSources } from './MarkdownExport'
  * MAX_CHANGED_IDS IDs gehen in Teilen hinaus (Schema-Grenze).
  */
 
-type Channel = 'sessions:changed' | 'dossiers:changed' | 'recent:changed'
+type Channel = 'sessions:changed' | 'dossiers:changed' | 'notes:changed' | 'recent:changed'
 type Sender = (channel: Channel, data: { deletedIds: string[] }) => void
 
 /** Ohne Fenster (Start, Tests ohne Electron) wird still nichts gesendet. */
@@ -129,6 +129,11 @@ export function notifyExportOutdated(kind: keyof ExportSources, ids: readonly st
 export function notifyDossiersChanged(deletedIds: readonly string[] = []): void {
   if (deletedIds.length > 0) informListeners(dossierDeletionListeners, deletedIds)
   enqueue('dossiers:changed', deletedIds)
+}
+
+/** Notizen haben sich geändert (#265); `deletedIds` nennt gelöschte. */
+export function notifyNotesChanged(deletedIds: readonly string[] = []): void {
+  enqueue('notes:changed', deletedIds)
 }
 
 /** «Zuletzt geöffnet» hat sich geändert (#213): geöffnet oder Aufnahme gestartet. */

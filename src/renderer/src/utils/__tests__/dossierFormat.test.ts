@@ -55,11 +55,10 @@ function preview(over: Partial<DossierDeletePreview> = {}): DossierDeletePreview
   return {
     dossierId: 'd1',
     displayName: 'Lukas Hofer',
-    exclusive: { sessions: 0, pdfs: 0 },
-    shared: { sessions: 0, pdfs: 0, otherDossiers: [] },
+    exclusive: { sessions: 0, pdfs: 0, notes: 0 },
+    shared: { sessions: 0, pdfs: 0, notes: 0, otherDossiers: [] },
     search: { exclusiveSearchable: 0, recentQueries: 0 },
     people: { others: 0, assignedSessions: 0 },
-    aiNotes: { count: 0, shared: 0 },
     blockedByRecording: false,
     fingerprint: 'f',
     ...over
@@ -71,7 +70,10 @@ describe('summarizeDeletion (#204 AK 17, #207 AK 1)', () => {
     const s = summarizeDeletion(preview())
     expect(s.title).toBe('Patientendossier Lukas Hofer löschen?')
     expect(s.sections).toEqual([
-      { heading: 'Gelöscht werden:', items: ['Stammdaten, Diagnosen, Medikation und Notiz'] }
+      {
+        heading: 'Gelöscht werden:',
+        items: ['Stammdaten, Diagnosen, Medikation und Notiz in den Stammdaten']
+      }
     ])
     expect(s.confirmLabel).toBe('Dossier löschen')
   })
@@ -79,8 +81,8 @@ describe('summarizeDeletion (#204 AK 17, #207 AK 1)', () => {
   it('zählt mitgelöschte und erhaltene Sitzungen und PDF-Dokumente', () => {
     const s = summarizeDeletion(
       preview({
-        exclusive: { sessions: 6, pdfs: 2 },
-        shared: { sessions: 1, pdfs: 0, otherDossiers: [ref()] }
+        exclusive: { sessions: 6, pdfs: 2, notes: 0 },
+        shared: { sessions: 1, pdfs: 0, notes: 0, otherDossiers: [ref()] }
       })
     )
     expect(s.sections).toEqual([
@@ -88,7 +90,7 @@ describe('summarizeDeletion (#204 AK 17, #207 AK 1)', () => {
         heading: 'Gelöscht werden:',
         items: [
           '6 Sitzungen und 2 PDF-Dokumente samt Text und Zusammenfassung',
-          'Stammdaten, Diagnosen, Medikation und Notiz'
+          'Stammdaten, Diagnosen, Medikation und Notiz in den Stammdaten'
         ]
       },
       {
@@ -103,8 +105,8 @@ describe('summarizeDeletion (#204 AK 17, #207 AK 1)', () => {
     const others = ['A', 'B', 'C', 'D', 'E'].map((n) => ref({ lastName: n, firstName: 'X' }))
     const s = summarizeDeletion(
       preview({
-        exclusive: { sessions: 0, pdfs: 1 },
-        shared: { sessions: 0, pdfs: 2, otherDossiers: others }
+        exclusive: { sessions: 0, pdfs: 1, notes: 0 },
+        shared: { sessions: 0, pdfs: 2, notes: 0, otherDossiers: others }
       })
     )
     expect(s.sections[1].items[0]).toBe(
@@ -119,6 +121,7 @@ describe('summarizeDeletion (#204 AK 17, #207 AK 1)', () => {
         shared: {
           sessions: 2,
           pdfs: 0,
+          notes: 0,
           otherDossiers: [ref(), ref({ firstName: 'Nina', lastName: 'Keller' })]
         }
       })
@@ -139,7 +142,9 @@ describe('summarizeDeletion (#204 AK 17, #207 AK 1)', () => {
     [{ sessions: 3, pdfs: 0 }, '3 Sitzungen, die auch im Dossier Hofer, Maria liegen'],
     [{ sessions: 0, pdfs: 2 }, '2 PDF-Dokumente, die auch im Dossier Hofer, Maria liegen']
   ])('Grammatik der geteilten Inhalte: %o', (counts, text) => {
-    const s = summarizeDeletion(preview({ shared: { ...counts, otherDossiers: [ref()] } }))
+    const s = summarizeDeletion(
+      preview({ shared: { ...counts, notes: 0, otherDossiers: [ref()] } })
+    )
     expect(s.sections[1].items[0]).toBe(text)
   })
 
@@ -147,7 +152,7 @@ describe('summarizeDeletion (#204 AK 17, #207 AK 1)', () => {
     const other = ref({ id: 'b', publicId: 'H2JK-5MNP', birthDate: '1985-02-14' })
     const ambiguous = ambiguousDossierNames([ref({ id: 'a' }), other])
     const s = summarizeDeletion(
-      preview({ shared: { sessions: 0, pdfs: 1, otherDossiers: [other] } }),
+      preview({ shared: { sessions: 0, pdfs: 1, notes: 0, otherDossiers: [other] } }),
       ambiguous
     )
     expect(s.sections[1].items[0]).toBe(

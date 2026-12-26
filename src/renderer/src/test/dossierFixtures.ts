@@ -43,11 +43,10 @@ export function makeDeletePreview(
   return {
     dossierId: 'd1',
     displayName: 'Lukas Hofer',
-    exclusive: { sessions: 0, pdfs: 0 },
-    shared: { sessions: 0, pdfs: 0, otherDossiers: [] },
+    exclusive: { sessions: 0, pdfs: 0, notes: 0 },
+    shared: { sessions: 0, pdfs: 0, notes: 0, otherDossiers: [] },
     search: { exclusiveSearchable: 0, recentQueries: 0 },
     people: { others: 0, assignedSessions: 0 },
-    aiNotes: { count: 0, shared: 0 },
     blockedByRecording: false,
     fingerprint: 'fp-1',
     ...overrides

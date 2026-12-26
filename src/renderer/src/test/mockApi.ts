@@ -246,8 +246,6 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       rename: vi.fn().mockResolvedValue({ ok: true, connection: makeAiConnection() }),
       setRights: vi.fn().mockResolvedValue({ ok: true, connection: makeAiConnection() }),
       deleteConnection: vi.fn().mockResolvedValue(undefined),
-      notes: vi.fn().mockResolvedValue([]),
-      deleteNote: vi.fn().mockResolvedValue(undefined),
       accessLog: vi.fn().mockResolvedValue({
         accesses: [],
         hasOlder: false,
@@ -256,6 +254,18 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
         notes: []
       }),
       onChanged: on('ai.onChanged')
+    },
+    notes: {
+      list: vi.fn().mockResolvedValue([]),
+      get: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue(null),
+      save: vi.fn().mockResolvedValue({ ok: true, rev: 2 }),
+      assign: vi.fn().mockResolvedValue({ ok: true }),
+      unassign: vi.fn().mockResolvedValue({ ok: true }),
+      delete: vi.fn().mockResolvedValue(undefined),
+      discardIfEmpty: vi.fn().mockResolvedValue(false),
+      countFromSession: vi.fn().mockResolvedValue(0),
+      onChanged: on('notes.onChanged')
     },
     viewMode: {
       initial: 'pseudonymized',

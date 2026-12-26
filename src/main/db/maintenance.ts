@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import { backfillPlainTexts } from './plainTexts'
 import { DossierPeopleRepository } from './repositories/DossierPeopleRepository'
 import { DossierRepository } from './repositories/DossierRepository'
+import { NoteRepository } from './repositories/NoteRepository'
 
 // Datenbank-Wartung ausserhalb der Migrations-Transaktionen (Issue #202).
 
@@ -91,6 +92,12 @@ export function runStartupMaintenance(db: Database.Database): void {
     new DossierRepository(db).repairPublicIds()
   } catch (error) {
     console.error('[DB] Dossier-IDs konnten nicht vergeben werden:', error)
+  }
+
+  try {
+    new NoteRepository(db).deleteAllUntouched()
+  } catch (error) {
+    console.error('[DB] Leere Notizen konnten nicht entfernt werden:', error)
   }
 
   try {

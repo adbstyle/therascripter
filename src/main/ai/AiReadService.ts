@@ -1,17 +1,21 @@
 import type Database from 'better-sqlite3'
-import { readFileSync } from 'fs'
-import { AiReadRepository, type AiEntryRow } from '../db/repositories/AiReadRepository'
+import {
+  AiReadRepository,
+  type AiEntryRow,
+  type AiNoteTarget
+} from '../db/repositories/AiReadRepository'
 import { BlocklistRepository } from '../db/repositories/BlocklistRepository'
 import { SessionSpeakerService } from '../services/SessionSpeakerService'
 import type { SessionType } from '../../shared/types'
 import type { BlocklistEntry } from '../../shared/types/NerTypes'
-import type { AiNoteTarget } from '../../shared/types/AiNote'
 import { PRESET_ROLES } from '../../shared/utils/speakerRoles'
 import { tiptapToText } from '../../shared/utils/tiptapToText'
 import type { TipTapDocument } from '../../shared/types/TipTapDocument'
 import { createRedactor, type Redactor } from './aiRedaction'
 import { TRANSCRIPT_TEXT } from './aiTranscriptPatch'
 import { describeError } from './describeError'
+import { readEntrySource } from './entrySource'
+import { createNoteRedactor } from './noteRedaction'
 import { ENTRIES_PER_PAGE } from './aiReadFormat'
 import { findPlaces, type AiMatcher, type AiPlaces } from './aiSearch'
 
@@ -39,7 +43,7 @@ export type AiEditable =
       summary: string | null
     }
 
-export const NOTES_PER_PAGE = 4
+export const NOTES_PER_PAGE = 2
 
 interface EntryHead {
   id: string
@@ -66,7 +70,7 @@ export type AiEntryView = EntryHead &
 
 export type AiReadableEntry = Extract<AiEntryView, { readable: true }>
 
-/** Eine KI-Notiz (#265); `readable: false`: nicht sicher zu schwärzen. */
+/** Eine Notiz (#265); `readable: false`: nicht sicher zu schwärzen. */
 export type AiNoteItem = {
   /** Nur für das Zugriffsprotokoll (#266); geht nicht an die KI-Anwendung. */
   id: string
@@ -111,21 +115,6 @@ function headOf(row: AiEntryRow): EntryHead {
   return { id: row.id, type: row.type, day: row.sortDay, dayIsImport: row.dayIsImport }
 }
 
-/** NULL → leer; kaputt oder kein Objekt → wirft (der Eintrag wird verweigert). */
-function parseObject(json: string | null): Record<string, unknown> {
-  if (json === null) return {}
-  const value: unknown = JSON.parse(json)
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError()
-  return value as Record<string, unknown>
-}
-
-function readDocument(path: string | null): TipTapDocument {
-  if (!path) throw new TypeError()
-  const doc = JSON.parse(readFileSync(path, 'utf-8'))
-  if (doc?.type !== 'doc' || !Array.isArray(doc.content)) throw new TypeError()
-  return doc
-}
-
 /** Sprecher des Dokuments: Schlüssel («A») → gespeichertes Label («Person A»). */
 function speakersOf(node: unknown, into = new Map<string, string>()): Map<string, string> {
   if (!node || typeof node !== 'object') return into
@@ -153,7 +142,7 @@ export class AiReadService {
   private blocklist: BlocklistRepository
   private speakers: SessionSpeakerService
 
-  constructor(db: Database.Database) {
+  constructor(private db: Database.Database) {
     this.repository = new AiReadRepository(db)
     this.blocklist = new BlocklistRepository(db)
     this.speakers = new SessionSpeakerService(db)
@@ -189,10 +178,8 @@ export class AiReadService {
   }
 
   /**
-   * KI-Notizen zu einem Eintrag oder Patientendossier (#265). null: Ziel nicht
-   * lesbar. Geschwärzt wird jeder Text mit allem, was die verknüpften Einträge
-   * und die lesbaren Einträge verknüpfter Dossiers ersetzen: nie nur aus der
-   * `entity_map`, Namensvarianten stehen allein im Dokument.
+   * Notizen zu einem Eintrag oder Patientendossier (#265). null: Ziel nicht
+   * lesbar. Geschwärzt wird jeder Text mit `createNoteRedactor`.
    */
   notes(
     connectionId: string,
@@ -211,40 +198,6 @@ export class AiReadService {
     const ids = this.repository.noteIds(connectionId, internal)
     const start = (page - 1) * NOTES_PER_PAGE
     const blocklist = this.blocklist.findAll()
-    // Pro Aufruf: jeder Eintrag wird nur einmal gelesen
-    const sources = new Map<string, ReturnType<AiReadService['source']>>()
-    const redactors = new Map<string, Redactor>()
-
-    const sourceOf = (id: string): ReturnType<AiReadService['source']> => {
-      let source = sources.get(id)
-      if (!source) {
-        source = this.source(this.repository.entry(connectionId, id)!)
-        sources.set(id, source)
-      }
-      return source
-    }
-
-    const redactorFor = (entryIds: string[]): Redactor => {
-      const key = [...entryIds].sort().join()
-      let redact = redactors.get(key)
-      if (!redact) {
-        const used = entryIds.map(sourceOf)
-        redact = createRedactor({
-          document: { content: used.map((source) => source.document) },
-          // entityIds wie «person-1» wiederholen sich zwischen Einträgen
-          entityMap: Object.fromEntries(
-            used.flatMap((source, i) =>
-              Object.entries(source.entityMap).map(([k, v]) => [`${i}:${k}`, v])
-            )
-          ),
-          snapshots: used.flatMap((source) => source.snapshots),
-          blocklist,
-          numbered: false
-        })
-        redactors.set(key, redact)
-      }
-      return redact
-    }
 
     const item = (noteId: string): AiNoteItem => {
       const note = this.repository.note(noteId)
@@ -256,13 +209,8 @@ export class AiReadService {
         .sort((a, b) => a.day.localeCompare(b.day))
       const head = { id: noteId, day: note.day, entries, publicIds: note.publicIds }
       try {
-        const sourceIds = new Set(note.entryIds)
-        for (const publicId of note.publicIds) {
-          for (const id of this.repository.entryIds(connectionId, publicId) ?? []) {
-            sourceIds.add(id)
-          }
-        }
-        return { ...head, readable: true, text: redactorFor([...sourceIds])(note.text) }
+        const redact = createNoteRedactor(this.db, noteId, blocklist)
+        return { ...head, readable: true, text: redact(note.text) }
       } catch (error) {
         console.error(`[AI] Notiz nicht lesbar: ${describeError(error)}`)
         return { ...head, readable: false }
@@ -417,21 +365,12 @@ export class AiReadService {
 
   /** Dokument und Schwärzung eines Eintrags samt geschwärzter Zusammenfassung. Nie der Titel. */
   private texts(row: AiEntryRow, blocklist: BlocklistEntry[]) {
-    const source = this.source(row)
+    const source = readEntrySource(row)
     const redact = createRedactor({ ...source, blocklist })
     return {
       document: source.document,
       redact,
       summary: (row.summary && redact(row.summary)) || null
-    }
-  }
-
-  /** Was ein Eintrag zur Schwärzung beiträgt; wirft bei kaputten Daten. */
-  private source(row: AiEntryRow) {
-    return {
-      document: readDocument(row.anonymizedPath),
-      entityMap: parseObject(row.entityMapJson),
-      snapshots: [parseObject(row.titleSnapshotJson), parseObject(row.summarySnapshotJson)]
     }
   }
 }

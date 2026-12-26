@@ -15,7 +15,9 @@ import {
 } from '../AiReadService'
 import { createMatcher } from '../aiSearch'
 import { AiConnectionService } from '../AiConnectionService'
-import { AiNoteRepository } from '../../db/repositories/AiNoteRepository'
+import { NoteRepository } from '../../db/repositories/NoteRepository'
+import { NoteService } from '../../services/NoteService'
+import { SessionDossierService } from '../../services/SessionDossierService'
 import { DossierService } from '../../services/DossierService'
 import { DossierPeopleService } from '../../services/DossierPeopleService'
 import { SessionSpeakerService } from '../../services/SessionSpeakerService'
@@ -501,112 +503,128 @@ describe('AiReadService', () => {
     })
   })
 
-  describe('KI-Notizen (#265)', () => {
-    let notes: AiNoteRepository
+  describe('Notizen (#265)', () => {
+    let count: number
 
     beforeEach(() => {
-      notes = new AiNoteRepository(db)
+      count = 0
     })
 
+    function insert(text: string, dossierIds: string[], sourceIds: string[] = []): string {
+      const id = `note-${count++}`
+      new NoteRepository(db).insert(id, text, dossierIds, sourceIds)
+      return id
+    }
     const ofDossier = (page = 1) =>
       service.notes(connectionId, { publicId: dossiers.own.publicId }, page)!
     const ofEntry = (entryId: string) => service.notes(connectionId, { entryId }, 1)!
     const texts = (result: ReturnType<typeof ofDossier>): string[] =>
       result.items.map((item) => (item.readable ? item.text : 'unlesbar'))
-    const anna = (value: unknown = ANNA) =>
+    const anna = (value: unknown = ANNA, to?: string[]) =>
       addEntry({
+        to,
         content: [paragraph(value)],
         entityMap: JSON.stringify({
           e1: { original: 'Anna', placeholder: '[PERSON 1]', type: 'PERSON' }
         })
       })
 
-    it('das Dossier findet auch die Notizen seiner Einträge', () => {
+    it('nennt zu einer Notiz die lesbaren Einträge, aus denen sie entstanden ist', () => {
       const entry = addEntry()
-      notes.insert('zum Eintrag', [entry], [])
+      insert('zum Eintrag', [dossiers.own.id], [entry])
       expect(texts(ofDossier())).toEqual(['zum Eintrag'])
-      expect(texts(ofEntry(entry))).toEqual(['zum Eintrag'])
-      expect(ofEntry(entry).items[0]).toMatchObject({ entries: [{ id: entry }], publicIds: [] })
+      expect(ofEntry(entry).items[0]).toMatchObject({
+        entries: [{ id: entry }],
+        publicIds: [dossiers.own.publicId]
+      })
     })
 
-    it('AK 5: eine verborgene Verknüpfung verbirgt die Notiz, ohne Spur in Zahl und Seiten', () => {
+    it('AK 9/11: ohne Dossier, mit verborgenem Dossier oder leer gibt es keine Notiz', () => {
       const entry = addEntry()
-      const hidden = addEntry({ to: [dossiers.foreign.id] })
-      const unfinished = addEntry({ status: 'processing' })
-      for (let i = 0; i < 4; i++) notes.insert(`sichtbar ${i}`, [entry], [])
-      const before = ofDossier()
-      notes.insert('Eintrag verborgen', [entry, hidden], [])
-      notes.insert('Dossier verborgen', [entry], [dossiers.foreign.id])
-      notes.insert('nicht fertig', [entry, unfinished], [])
-
-      expect(ofDossier()).toEqual(before)
-      expect(before).toMatchObject({ total: 4, pages: 1 })
-      expect(service.notes(connectionId, { entryId: hidden }, 1)).toBeNull()
+      insert('ohne Dossier', [], [entry])
+      insert('halb verborgen', [dossiers.own.id, dossiers.foreign.id], [entry])
+      insert(' \n ', [dossiers.own.id], [entry])
+      expect(ofDossier().total).toBe(0)
+      expect(ofEntry(entry).total).toBe(0)
       expect(service.notes(connectionId, { publicId: dossiers.foreign.publicId }, 1)).toBeNull()
     })
 
-    it('AK 5: Entzug und Lösen wirken sofort', () => {
-      const entry = addEntry({ to: [dossiers.own.id, dossiers.foreign.id] })
-      notes.insert('x', [entry], [dossiers.own.id])
-      expect(ofEntry(entry).total).toBe(1)
-
-      new SessionDossierRepository(db).unassign(entry, dossiers.own.id)
-      expect(service.notes(connectionId, { entryId: entry }, 1)).toBeNull()
-      expect(ofDossier().total).toBe(0)
-    })
-
-    it('blättert zu vier Notizen', () => {
-      const entry = addEntry()
-      for (let i = 0; i < 5; i++) notes.insert(`n${i}`, [entry], [])
-      expect(ofDossier(2)).toMatchObject({ total: 5, pages: 2 })
+    it('blättert zu zwei Notizen', () => {
+      for (let i = 0; i < 3; i++) insert(`n${i}`, [dossiers.own.id])
+      expect(ofDossier(2)).toMatchObject({ total: 3, pages: 2 })
       expect(ofDossier(2).items).toHaveLength(1)
       expect(ofDossier(3).items).toEqual([])
     })
 
-    it('schwärzt Namen und Varianten, die nur am Chip stehen, immer ohne Nummer', () => {
-      const entry = anna({
-        ...ANNA,
-        attrs: { ...ANNA.attrs, original: 'Annelie' }
-      })
-      notes.insert('Anna und Annelie; [PERSON 1] bleibt.', [entry], [])
-      expect(texts(ofEntry(entry))).toEqual(['[PERSON] und [PERSON]; [PERSON 1] bleibt.'])
+    it('schwärzt mit den Einträgen ihrer Dossiers, immer ohne Nummer', () => {
+      anna({ ...ANNA, attrs: { ...ANNA.attrs, original: 'Annelie' } })
+      insert('Anna und Annelie; [PERSON 1] bleibt.', [dossiers.own.id])
+      expect(texts(ofDossier())).toEqual(['[PERSON] und [PERSON]; [PERSON 1] bleibt.'])
     })
 
-    it('schwärzt mit den Einträgen eines verknüpften Dossiers', () => {
-      anna()
-      notes.insert('Anna kam.', [], [dossiers.own.id])
+    it('schwärzt Name und Geburtsdatum aus den Stammdaten und selbst benannte Personen', () => {
+      new DossierService(db).update(dossiers.own.id, { birthDate: '1980-03-05' })
+      new DossierPeopleService(db).add(dossiers.own.id, 'Götti Kurt')
+      insert(
+        'vorname nachname, geboren am 5.3.1980 bzw. 05. März 1980. Kurt und Klient:in kamen.',
+        [dossiers.own.id]
+      )
+      expect(texts(ofDossier())).toEqual([
+        '[PERSON], geboren am [DATUM] bzw. [DATUM]. [PERSON] und Klient:in kamen.'
+      ])
+    })
+
+    it('schwärzt weiter nach dem Lösen der Quelle und nach dem Umhängen der Notiz', () => {
+      const entry = anna()
+      const id = insert('Anna kam.', [dossiers.own.id])
+      new SessionDossierService(db).unassign(entry, dossiers.own.id)
       expect(texts(ofDossier())).toEqual(['[PERSON] kam.'])
+
+      const other = anna(ANNA, [dossiers.second.id])
+      const moved = insert('Anna ging.', [dossiers.second.id])
+      const notes = new NoteService(db)
+      notes.assign(moved, dossiers.own.id)
+      notes.unassign(moved, dossiers.second.id)
+      sessions.delete(other)
+      new NoteService(db).delete(id)
+      // Die Quelle ist gelöscht: die Notiz bleibt lesbar (Entscheid zu #265)
+      expect(texts(ofDossier())).toEqual(['Anna ging.'])
+    })
+
+    it('eine umgehängte Notiz schwärzt mit den Einträgen des früheren Dossiers', () => {
+      anna(ANNA, [dossiers.second.id])
+      const id = insert('Anna ging.', [dossiers.second.id])
+      const notes = new NoteService(db)
+      notes.assign(id, dossiers.own.id)
+      notes.unassign(id, dossiers.second.id)
+      expect(texts(ofDossier())).toEqual(['[PERSON] ging.'])
     })
 
     it('gleiche entityIds verschiedener Einträge gehen nicht verloren', () => {
-      const first = anna()
-      const second = addEntry({
+      anna()
+      addEntry({
         entityMap: JSON.stringify({
           e1: { original: 'Berta', placeholder: '[PERSON 1]', type: 'PERSON' }
         })
       })
-      notes.insert('Anna und Berta', [first, second], [])
+      insert('Anna und Berta', [dossiers.own.id])
       expect(texts(ofDossier())).toEqual(['[PERSON] und [PERSON]'])
     })
 
     it('später erfasste Begriffe der Sperrliste gelten sofort', () => {
-      const entry = addEntry()
-      notes.insert('Die Praxis Sonnenhof.', [entry], [])
+      insert('Die Praxis Sonnenhof.', [dossiers.own.id])
       new BlocklistRepository(db).create('Sonnenhof', 'ORT')
-      expect(texts(ofEntry(entry))).toEqual(['Die Praxis [ORT].'])
+      expect(texts(ofDossier())).toEqual(['Die Praxis [ORT].'])
     })
 
     it('eine kaputte Quelle hält den Text zurück, Datum und Verknüpfungen bleiben', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      const entry = addEntry()
       addEntry({ file: 'kaputt Geheim' })
-      notes.insert('Geheim', [], [dossiers.own.id])
-      notes.insert('lesbar', [entry], [])
+      insert('Geheim', [dossiers.own.id])
 
-      const result = ofDossier()
+      const [hidden] = ofDossier().items
 
-      expect(texts(result).sort()).toEqual(['lesbar', 'unlesbar'])
-      const hidden = result.items.find((item) => !item.readable)!
+      expect(hidden.readable).toBe(false)
       expect(hidden).not.toHaveProperty('text')
       expect(hidden.publicIds).toEqual([dossiers.own.publicId])
       expect(hidden.day).toMatch(/^\d{4}-\d{2}-\d{2}$/)

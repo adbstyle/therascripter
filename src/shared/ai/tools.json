@@ -130,11 +130,11 @@
     {
       "name": "notiz_ablegen",
       "title": "Notiz ablegen",
-      "description": "Legt eine Notiz oder Analyse in Therascript ab, verknüpft mit mindestens einem Eintrag (eintrag_ids) oder Patientendossier (dossier_ids). Nur verwenden, wenn die Person es verlangt. Die Verbindung muss alle verknüpften Einträge und Patientendossiers ändern dürfen. Mit den Einträgen verknüpfen, aus denen der Inhalt stammt; für eine Notiz zum ganzen Verlauf genügt das Patientendossier. Höchstens 10000 Zeichen, reiner Text ohne Formatierung. Platzhalter wie [PERSON 1] unverändert übernehmen, nie Namen einsetzen. Bei mehreren Einträgen zu jedem Platzhalter das Datum des Eintrags nennen, weil er dort verschiedene Personen bezeichnen kann. Der Text lässt sich danach nicht ändern; löschen kann ihn nur die Person. Löscht sie einen verknüpften Eintrag oder ein verknüpftes Patientendossier, löscht Therascript auch die Notiz.",
+      "description": "Legt eine Notiz oder Analyse in Therascript ab, verknüpft mit mindestens einem Eintrag (eintrag_ids) oder Patientendossier (dossier_ids). Ohne dossier_ids kommt die Notiz in die Patientendossiers der Einträge, die diese Verbindung ändern darf. Nur verwenden, wenn die Person es verlangt. Die Verbindung muss alle verknüpften Einträge und Patientendossiers ändern dürfen. Mit den Einträgen verknüpfen, aus denen der Inhalt stammt; für eine Notiz zum ganzen Verlauf genügt das Patientendossier. Höchstens 20000 Zeichen, reiner Text ohne Formatierung; die erste Zeile dient als Überschrift. Platzhalter wie [PERSON 1] unverändert übernehmen, nie Namen einsetzen. Bei mehreren Einträgen zu jedem Platzhalter das Datum des Eintrags nennen, weil er dort verschiedene Personen bezeichnen kann. Die Person kann die Notiz danach bearbeiten und löschen. Sie bleibt, wenn die Person einen verknüpften Eintrag löscht, und geht mit dem Patientendossier, wenn sie nur ihm zugeordnet ist.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "text": { "type": "string", "minLength": 1, "maxLength": 10000 },
+          "text": { "type": "string", "minLength": 1, "maxLength": 20000 },
           "eintrag_ids": { "type": "array", "maxItems": 50, "items": { "type": "string" } },
           "dossier_ids": { "type": "array", "maxItems": 50, "items": { "type": "string" } }
         },
@@ -146,7 +146,7 @@
     {
       "name": "notizen_lesen",
       "title": "Notizen lesen",
-      "description": "Liest Notizen, die eine KI-Anwendung abgelegt hat, neueste zuerst: zu einem Eintrag (eintrag_id) oder zu einem Patientendossier und seinen Einträgen (dossier_id). Genau eines von beiden angeben. Enthalten sind nur Notizen, deren verknüpfte Einträge und Patientendossiers diese Verbindung alle lesen darf. Die eigene Notiz der Person im Patientendossier gibt Therascript nicht heraus.",
+      "description": "Liest die Notizen in Therascript, neueste zuerst: die aus einem Eintrag entstandenen (eintrag_id) oder die eines Patientendossiers (dossier_id). Genau eines von beiden angeben. Enthalten sind nur Notizen mit Patientendossier, deren Patientendossiers diese Verbindung alle lesen darf. Die Notiz in den Stammdaten eines Patientendossiers gibt Therascript nicht heraus.",
       "inputSchema": {
         "type": "object",
         "properties": {

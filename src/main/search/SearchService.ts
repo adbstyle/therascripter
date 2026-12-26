@@ -332,7 +332,8 @@ export class SearchService {
         `SELECT d.id, d.first_name, d.last_name, d.public_id, d.birth_date,
                 (SELECT COUNT(*) FROM session_dossiers sd
                    JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
-                  WHERE sd.dossier_id = d.id) AS entry_count
+                  WHERE sd.dossier_id = d.id)
+                  + (SELECT COUNT(*) FROM note_dossiers nd WHERE nd.dossier_id = d.id) AS entry_count
          FROM dossiers d
          WHERE (${nameClause})
             OR (? <> '' AND instr(lower(replace(d.public_id, '-', '')), ?) > 0)

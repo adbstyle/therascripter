@@ -25,7 +25,7 @@ import type {
   RecordChange
 } from './AiWriteService'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
-import { MAX_AI_NOTE_CHARS, MAX_AI_NOTE_LINKS } from '../../shared/validation/ai-schemas'
+import { MAX_AI_NOTE_LINKS, MAX_NOTE_CHARS } from '../../shared/validation/note-schemas'
 
 /**
  * Werkzeuge aus `shared/ai/tools.json`. Die Texte gehen an die KI-Anwendung:
@@ -141,7 +141,7 @@ export const AI_TOOL_TEXTS = {
       ...(entries > 0 ? [plural(entries, 'Eintrag', 'Einträgen')] : []),
       ...(dossiers > 0 ? [plural(dossiers, 'Patientendossier', 'Patientendossiers')] : [])
     ]
-    return `Gespeichert: Die Notiz ist mit ${parts.join(' und ')} verknüpft. Ändern lässt sie sich nicht mehr; löschen kann sie die Person in Therascript.`
+    return `Gespeichert: Die Notiz ist mit ${parts.join(' und ')} verknüpft. Die Person kann sie in Therascript bearbeiten und löschen.`
   },
   noteEntryNotFound: (n: number) =>
     `${REJECTED} Nr. ${n} in eintrag_ids ist kein fertiger Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.`,
@@ -150,7 +150,7 @@ export const AI_TOOL_TEXTS = {
   noteEntryReadOnly: (n: number) => noteReadOnly(n, 'eintrag_ids'),
   noteDossierReadOnly: (n: number) => noteReadOnly(n, 'dossier_ids'),
   noteEmpty: `${REJECTED} Die Notiz darf nicht leer sein.`,
-  noteTooLong: `${REJECTED} Die Notiz darf höchstens ${MAX_AI_NOTE_CHARS} Zeichen haben.`,
+  noteTooLong: `${REJECTED} Die Notiz darf höchstens ${MAX_NOTE_CHARS} Zeichen haben.`,
   noteFailed: `${REJECTED} Therascript konnte die Notiz nicht speichern. Bitte später nochmals versuchen.`,
   invalidNote: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. text und mindestens eine ID in eintrag_ids oder dossier_ids angeben, je höchstens ${MAX_AI_NOTE_LINKS}.`,
   invalidNoteRead:

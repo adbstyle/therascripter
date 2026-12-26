@@ -14,8 +14,6 @@ export const aiApi: AiApi = {
   rename: (connectionId, name) => ipcRenderer.invoke('ai:rename', { connectionId, name }),
   setRights: (connectionId, rights) => ipcRenderer.invoke('ai:setRights', { connectionId, rights }),
   deleteConnection: (connectionId) => ipcRenderer.invoke('ai:deleteConnection', { connectionId }),
-  notes: (target) => ipcRenderer.invoke('ai:notes', target),
-  deleteNote: (noteId) => ipcRenderer.invoke('ai:deleteNote', { noteId }),
   accessLog: (connectionId, before) => ipcRenderer.invoke('ai:accessLog', { connectionId, before }),
   onChanged: (callback) => onAiChanged(() => callback())
 }

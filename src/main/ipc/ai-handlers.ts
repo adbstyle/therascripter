@@ -6,8 +6,6 @@ import {
   AiAccessLogSchema,
   AiDeclineSchema,
   AiDeleteConnectionSchema,
-  AiDeleteNoteSchema,
-  AiNotesSchema,
   AiRemoveSchema,
   AiRenameSchema,
   AiSetRightsSchema,
@@ -26,8 +24,6 @@ type Service = Pick<
   | 'rename'
   | 'setRights'
   | 'deleteConnection'
-  | 'notes'
-  | 'deleteNote'
   | 'accessLog'
 >
 
@@ -60,14 +56,6 @@ export function registerAiHandlers(getService: () => Service = getAiRuntime): vo
   ipcMain.handle('ai:deleteConnection', (_event, args: unknown) => {
     const { connectionId } = validateIpc(AiDeleteConnectionSchema, args, 'ai:deleteConnection')
     getService().deleteConnection(connectionId)
-  })
-  ipcMain.handle('ai:notes', (_event, args: unknown) => {
-    const target = validateIpc(AiNotesSchema, args, 'ai:notes')
-    return getService().notes(target)
-  })
-  ipcMain.handle('ai:deleteNote', (_event, args: unknown) => {
-    const { noteId } = validateIpc(AiDeleteNoteSchema, args, 'ai:deleteNote')
-    getService().deleteNote(noteId)
   })
   ipcMain.handle('ai:accessLog', (_event, args: unknown) => {
     const { connectionId, before } = validateIpc(AiAccessLogSchema, args, 'ai:accessLog')

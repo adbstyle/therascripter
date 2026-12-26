@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { AI_CLIENT_KEYS } from '../ai/clients'
 import { hasControlChars, isBlankDossierText } from '../utils/dossier-normalize'
-import { DossierIdSchema, SessionIdSchema } from './dossier-schemas'
+import { DossierIdSchema } from './dossier-schemas'
 
 export const MAX_AI_CONNECTION_NAME_LENGTH = 60
 
@@ -40,13 +40,3 @@ export const AiDeleteConnectionSchema = z.object({ connectionId }).strict()
 export const AiAccessLogSchema = z
   .object({ connectionId, before: z.number().int().positive().nullable() })
   .strict()
-
-/** KI-Notizen (#265). */
-export const MAX_AI_NOTE_CHARS = 10_000
-export const MAX_AI_NOTE_LINKS = 50
-
-export const AiNotesSchema = z.union([
-  z.object({ sessionId: SessionIdSchema }).strict(),
-  z.object({ dossierId: DossierIdSchema }).strict()
-])
-export const AiDeleteNoteSchema = z.object({ noteId: z.string().min(1).max(64) }).strict()

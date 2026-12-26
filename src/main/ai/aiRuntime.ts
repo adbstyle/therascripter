@@ -13,17 +13,10 @@ import type {
   AiSetUpResult
 } from '../../shared/types/AiConnection'
 import type { AiAccessPage } from '../../shared/types/AiAccess'
-import type { AiNote, AiNoteTarget } from '../../shared/types/AiNote'
 import { AiClientKeySchema } from '../../shared/validation/ai-schemas'
 import { getDatabase, getDataDir } from '../db/connection'
-import { checkpointAfterDelete } from '../db/maintenance'
 import { AiAccessRepository } from '../db/repositories/AiAccessRepository'
-import { AiNoteRepository } from '../db/repositories/AiNoteRepository'
-import {
-  notifyDossiersChanged,
-  notifySessionsChanged,
-  onDossiersDeleted
-} from '../services/ChangeEvents'
+import { onDossiersDeleted } from '../services/ChangeEvents'
 import { checkModelsExist } from '../services/ModelDownloadService'
 import { getTray } from '../services/TrayService'
 import { flushRendererEdits, sendToRenderer } from '../utils/ipc-helpers'
@@ -65,13 +58,11 @@ export class AiRuntime {
   private gateway: AiGateway
   private reader: AiReadService
   private writer: AiWriteService
-  private noteStore: AiNoteRepository
   private accesses: AiAccessRepository
 
   constructor(private deps: AiRuntimeDeps) {
     this.connections = new AiConnectionService(deps.db)
     this.reader = new AiReadService(deps.db)
-    this.noteStore = new AiNoteRepository(deps.db)
     this.accesses = new AiAccessRepository(deps.db)
     this.writer = new AiWriteService(deps.db, this.reader, deps.notifyEntryChanged)
     this.requests = new AiRequestService(() => {
@@ -181,19 +172,6 @@ export class AiRuntime {
   /** Zugriffsprotokoll für die Oberfläche (#266); unbekannte Verbindung: leere Seite. */
   accessLog(connectionId: string, before: number | null): AiAccessPage {
     return this.accesses.page(connectionId, before)
-  }
-
-  /** KI-Notizen eines Eintrags oder Patientendossiers für die Oberfläche (#265). */
-  notes(target: AiNoteTarget): AiNote[] {
-    return this.noteStore.list(target)
-  }
-
-  /** Unbekannte ID ist kein Fehler; die Events laden eine veraltete Liste nach. */
-  deleteNote(noteId: string): void {
-    this.noteStore.delete(noteId)
-    checkpointAfterDelete(this.deps.db, 'AiRuntime')
-    notifySessionsChanged()
-    notifyDossiersChanged()
   }
 
   /**

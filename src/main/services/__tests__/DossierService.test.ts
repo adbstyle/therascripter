@@ -15,12 +15,13 @@ const events = vi.hoisted(() => ({
 }))
 vi.mock('../ChangeEvents', () => ({
   notifySessionsChanged: (ids: string[] = []) => events.sessions.push([...ids]),
-  notifyDossiersChanged: (ids: string[] = []) => events.dossiers.push([...ids])
+  notifyDossiersChanged: (ids: string[] = []) => events.dossiers.push([...ids]),
+  notifyNotesChanged: () => {}
 }))
 
 import { DossierService } from '../DossierService'
 import { SessionService } from '../SessionService'
-import { AiNoteRepository } from '../../db/repositories/AiNoteRepository'
+import { NoteRepository } from '../../db/repositories/NoteRepository'
 import { DossierPeopleRepository } from '../../db/repositories/DossierPeopleRepository'
 import { DossierRepository } from '../../db/repositories/DossierRepository'
 import { DOSSIER_PUBLIC_ID_PATTERN } from '../../../shared/utils/dossier-id'
@@ -365,8 +366,8 @@ describe('DossierService', () => {
       expect(preview).toMatchObject({
         dossierId: anna.id,
         displayName: 'Anna Meier',
-        exclusive: { sessions: 1, pdfs: 1 },
-        shared: { sessions: 1, pdfs: 0 },
+        exclusive: { sessions: 1, pdfs: 1, notes: 0 },
+        shared: { sessions: 1, pdfs: 0, notes: 0 },
         blockedByRecording: false
       })
       expect(preview.shared.otherDossiers.map((d) => d.id)).toEqual([ben.id])
@@ -376,25 +377,48 @@ describe('DossierService', () => {
     it('without entries: zero counts, stable fingerprint', () => {
       const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
       const preview = service.deletePreview(anna.id)!
-      expect(preview.exclusive).toEqual({ sessions: 0, pdfs: 0 })
-      expect(preview.shared).toEqual({ sessions: 0, pdfs: 0, otherDossiers: [] })
+      expect(preview.exclusive).toEqual({ sessions: 0, pdfs: 0, notes: 0 })
+      expect(preview.shared).toEqual({ sessions: 0, pdfs: 0, notes: 0, otherDossiers: [] })
       expect(service.deletePreview(anna.id)!.fingerprint).toBe(preview.fingerprint)
     })
 
-    it('counts KI-Notizen; a note stored meanwhile changes the fingerprint (#265)', () => {
+    it('counts Notizen; a note stored meanwhile changes the fingerprint (#265)', () => {
       const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
       const session = sessions.createSession('A', 'audio')
       assign(session.id, anna.id)
       const before = service.deletePreview(anna.id)!
-      expect(before.aiNotes).toEqual({ count: 0, shared: 0 })
+      expect(before.exclusive.notes).toBe(0)
 
-      new AiNoteRepository(db).insert('x', [session.id], [])
+      new NoteRepository(db).insert('n1', 'x', [anna.id])
 
-      expect(service.deletePreview(anna.id)!.aiNotes).toEqual({ count: 1, shared: 0 })
+      expect(service.deletePreview(anna.id)!.exclusive.notes).toBe(1)
       expect(service.deleteDossier(anna.id, before.fingerprint)).toMatchObject({
         ok: false,
         reason: 'changed'
       })
+    })
+
+    it('Notizen (#265): nur ihm zugeordnete gehen mit, geteilte bleiben mit ihren Quellen', () => {
+      const anna = created(service.create({ firstName: 'Anna', lastName: 'Meier' }))
+      const ben = created(service.create({ firstName: 'Ben', lastName: 'Huber' }))
+      const session = sessions.createSession('A', 'audio')
+      assign(session.id, anna.id)
+      assign(session.id, ben.id)
+      const notes = new NoteRepository(db)
+      notes.insert('allein', 'x', [anna.id])
+      notes.insert('geteilt', 'y', [anna.id, ben.id])
+
+      const preview = service.deletePreview(anna.id)!
+      expect(preview.exclusive.notes).toBe(1)
+      expect(preview.shared.notes).toBe(1)
+      expect(preview.shared.otherDossiers.map((d) => d.id)).toEqual([ben.id])
+      expect(service.list().find((d) => d.id === anna.id)!.entryCount).toBe(3)
+
+      expect(service.deleteDossier(anna.id, preview.fingerprint)).toMatchObject({ ok: true })
+      expect(db.prepare('SELECT id FROM notes').pluck().all()).toEqual(['geteilt'])
+      expect(db.prepare('SELECT session_id, origin FROM note_sources').all()).toEqual([
+        { session_id: session.id, origin: 0 }
+      ])
     })
 
     it('counts further people and sessions with an assignment to this dossier', () => {
@@ -497,7 +521,7 @@ describe('DossierService', () => {
       const result = service.deleteDossier(anna.id, fingerprint)
       expect(result.ok).toBe(false)
       if (result.ok || result.reason !== 'changed') throw new Error('expected changed')
-      expect(result.preview.exclusive).toEqual({ sessions: 1, pdfs: 0 })
+      expect(result.preview.exclusive).toEqual({ sessions: 1, pdfs: 0, notes: 0 })
       expect(service.get(anna.id)).not.toBeNull()
       expect(sessions.getSession(later.id)).not.toBeNull()
     })

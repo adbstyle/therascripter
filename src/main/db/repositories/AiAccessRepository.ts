@@ -38,7 +38,8 @@ export class AiAccessRepository {
   markUnchanged(id: number): void {
     this.db
       .prepare(
-        "UPDATE ai_accesses SET changed = 0, objects = json_remove(objects, '$.notes') WHERE id = ?"
+        `UPDATE ai_accesses SET changed = 0, objects = CASE WHEN tool = 'notiz_ablegen'
+           THEN json_remove(objects, '$.notes') ELSE objects END WHERE id = ?`
       )
       .run(id)
   }
@@ -79,7 +80,7 @@ export class AiAccessRepository {
         .all(ids('dossiers')) as AiAccessPage['dossiers'],
       notes: this.db
         .prepare(
-          `SELECT id, created_at AS createdAt FROM ai_notes
+          `SELECT id, created_at AS createdAt FROM notes
            WHERE id IN (SELECT value FROM json_each(?))`
         )
         .all(ids('notes')) as AiAccessPage['notes']

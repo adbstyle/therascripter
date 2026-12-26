@@ -7,10 +7,10 @@ import {
 } from '../db/repositories/DossierRepository'
 import { DossierPeopleRepository } from '../db/repositories/DossierPeopleRepository'
 import { walCheckpointTruncate } from '../db/maintenance'
-import { AiNoteRepository } from '../db/repositories/AiNoteRepository'
+import { NoteRepository } from '../db/repositories/NoteRepository'
 import { SearchRecentRepository } from '../db/repositories/SearchRecentRepository'
 import { SessionService } from './SessionService'
-import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
+import { notifyDossiersChanged, notifyNotesChanged, notifySessionsChanged } from './ChangeEvents'
 import {
   cleanDossierText,
   hasControlChars,
@@ -38,6 +38,7 @@ export interface DossierServiceDeps {
 interface DeleteScope {
   preview: DossierDeletePreview
   exclusiveIds: string[]
+  exclusiveNoteIds: string[]
 }
 
 function cleanName(value: string): string {
@@ -59,8 +60,9 @@ function checkBirthDate(value: string | null | undefined): string | null {
   return value
 }
 
-function fingerprintOf(exclusiveIds: string[], sharedIds: string[], noteIds: string[]): string {
-  const key = [exclusiveIds, sharedIds, noteIds].map((ids) => [...ids].sort().join(',')).join('|')
+/** Listen in fester Reihenfolge: exklusive und geteilte Sitzungen und Notizen. */
+function fingerprintOf(lists: string[][]): string {
+  const key = lists.map((ids) => [...ids].sort().join(',')).join('|')
   return createHash('sha256').update(key).digest('hex')
 }
 
@@ -211,7 +213,7 @@ export class DossierService {
   deleteDossier(id: string, fingerprint: string): DeleteDossierResult {
     const phase1 = this.db.transaction(
       ():
-        | { kind: 'done'; exclusiveIds: string[] }
+        | { kind: 'done'; exclusiveIds: string[]; noteIds: string[] }
         | { kind: 'result'; result: DeleteDossierResult } => {
         const scope = this.computeDeleteScope(id)
         if (!scope) return { kind: 'result', result: { ok: false, reason: 'not-found' } }
@@ -224,6 +226,9 @@ export class DossierService {
         if (scope.preview.blockedByRecording) {
           return { kind: 'result', result: { ok: false, reason: 'blocked-recording' } }
         }
+        const notes = new NoteRepository(this.db)
+        // Überlebende Notizen schwärzen weiter mit den Einträgen dieses Dossiers (#265)
+        notes.keepDossierAsSource(id)
         this.sessions.markForDeletion(scope.exclusiveIds)
         // #209 PC 4 — letzte Suchanfragen mit Vor-/Nachname oder ID dieses
         // Dossiers gehen mit; der Checkpoint unten entfernt sie aus den Dateien
@@ -234,8 +239,10 @@ export class DossierService {
             publicIdSpellings(ref.publicId)
           )
         }
+        // Vor dem Dossier: die Cascade nähme sonst nur die Zuordnung mit
+        for (const noteId of scope.exclusiveNoteIds) notes.delete(noteId)
         this.repository.delete(id)
-        return { kind: 'done', exclusiveIds: scope.exclusiveIds }
+        return { kind: 'done', exclusiveIds: scope.exclusiveIds, noteIds: scope.exclusiveNoteIds }
       }
     )()
 
@@ -266,6 +273,7 @@ export class DossierService {
 
     // Auch geteilte Sitzungen ändern sich (eine Zuordnung weniger).
     notifySessionsChanged(phase1.exclusiveIds)
+    notifyNotesChanged(phase1.noteIds)
     notifyDossiersChanged([id])
     return { ok: true, deletedSessionIds: phase1.exclusiveIds, incomplete }
   }
@@ -279,18 +287,23 @@ export class DossierService {
     const shared = scope.filter((row) => row.otherCount > 0)
     const exclusiveIds = exclusive.map((row) => row.id)
     const activeSessionId = this.getActiveSessionId()
-    // Legt eine KI-Anwendung bei offenem Dialog eine Notiz ab, ändert sich der Fingerprint (#265)
-    const notes = new AiNoteRepository(this.db).deletedWith(id, exclusiveIds)
+    // Kommt bei offenem Dialog eine Notiz dazu, ändert sich der Fingerprint (#265)
+    const notes = new NoteRepository(this.db).dossierScope(id)
 
     return {
       exclusiveIds,
+      exclusiveNoteIds: notes.exclusive,
       preview: {
         dossierId: ref.id,
         displayName: `${ref.firstName} ${ref.lastName}`,
-        exclusive: countByType(exclusive),
+        exclusive: { ...countByType(exclusive), notes: notes.exclusive.length },
         shared: {
           ...countByType(shared),
-          otherDossiers: shared.length > 0 ? this.repository.findDossiersSharingSessions(id) : []
+          notes: notes.shared.length,
+          otherDossiers:
+            shared.length > 0 || notes.shared.length > 0
+              ? this.repository.findDossiersSharingEntries(id)
+              : []
         },
         search: {
           exclusiveSearchable: exclusive.filter((row) => row.searchable === 1).length,
@@ -300,13 +313,13 @@ export class DossierService {
           )
         },
         people: this.people.deletionCounts(id),
-        aiNotes: { count: notes.ids.length, shared: notes.shared },
         blockedByRecording: activeSessionId !== null && exclusiveIds.includes(activeSessionId),
-        fingerprint: fingerprintOf(
+        fingerprint: fingerprintOf([
           exclusiveIds,
           shared.map((row) => row.id),
-          notes.ids
-        )
+          notes.exclusive,
+          notes.shared
+        ])
       }
     }
   }
