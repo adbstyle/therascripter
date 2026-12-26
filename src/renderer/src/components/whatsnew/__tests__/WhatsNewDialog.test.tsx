@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { WhatsNewDialog } from '../WhatsNewDialog'
 import { createMockApi } from '../../../test/mockApi'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -34,6 +34,26 @@ describe('WhatsNewDialog', () => {
     document.body.appendChild(other)
     setup(true)
     await vi.waitFor(() => expect(window.api.whatsNew.state).toHaveBeenCalled())
+    expect(screen.queryByText('Sprecher zuordnen')).toBeNull()
+    other.remove()
+    expect(await screen.findByText('Sprecher zuordnen')).toBeTruthy()
+  })
+
+  it('waits for a dialog opened while the startup questions were pending', async () => {
+    let answer: (state: { version: string; autoShow: boolean }) => void = () => {}
+    window.api = createMockApi({
+      whatsNew: {
+        state: vi.fn(
+          () => new Promise<{ version: string; autoShow: boolean }>((resolve) => (answer = resolve))
+        )
+      }
+    })
+    renderWithProviders(<WhatsNewDialog ready />)
+    const other = document.createElement('div')
+    other.setAttribute('role', 'dialog')
+    other.setAttribute('aria-modal', 'true')
+    document.body.appendChild(other)
+    await act(async () => answer({ version: '0.12.2', autoShow: true }))
     expect(screen.queryByText('Sprecher zuordnen')).toBeNull()
     other.remove()
     expect(await screen.findByText('Sprecher zuordnen')).toBeTruthy()

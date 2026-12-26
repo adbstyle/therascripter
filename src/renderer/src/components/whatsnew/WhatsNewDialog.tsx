@@ -34,7 +34,8 @@ export function WhatsNewDialog({ ready }: { ready: boolean }): React.JSX.Element
 
   const [opened, setOpened] = useState(false)
   useEffect(() => {
-    if (!ready || opened) return
+    // Erst prüfen, wenn auch die Antwort da ist: sie kommt nach den nativen Start-Fragen
+    if (!ready || !version || opened) return
     if (!isModalDialogOpen()) {
       setOpened(true)
       return
@@ -45,7 +46,7 @@ export function WhatsNewDialog({ ready }: { ready: boolean }): React.JSX.Element
     })
     observer.observe(document.body, { childList: true, subtree: true })
     return () => observer.disconnect()
-  }, [ready, opened])
+  }, [ready, version, opened])
 
   const release = opened && version ? highlightsFor(RELEASE_HIGHLIGHTS, version) : null
 
