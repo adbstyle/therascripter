@@ -6,7 +6,17 @@ Story #265 (Epic #238). A note is plain text written by the user or by a connect
 
 - Plain text, no formatting, no title of its own. The first non-empty line is the heading.
 - At most 20,000 characters for the user and for the AI application (`MAX_NOTE_CHARS`). Text that was longer only because hidden clear text was restored can be shortened, not extended.
-- Not pseudonymized. The text is shown as written; placeholders stay placeholders, also in the Klartext view. Clear names the user typed are therefore visible in the pseudonymized view too.
+- Not pseudonymized until the user asks for it (see «Pseudonymization»). Until then the text is shown as written in both views, clear names included.
+
+## Pseudonymization
+
+«Pseudonymisieren» runs the NER, regex and Sperrliste detection of the documents over one note (`NotePseudonymizationService`, a job in the task queue, never next to another ML step; it waits during a recording). The note stays editable meanwhile. «Erneut pseudonymisieren» covers text added later and may set a placeholder again that the user removed.
+
+- `notes.text` stays the clear text. A note with placeholders also has `doc`, `entity_map` and `pseudo_text` (migration 028); only `NoteRepository.updateContent` writes them.
+- Placeholders work as in a PDF document: chips, chip menu, selection toolbar, «Zur Sperrliste hinzufügen». With placeholders the note is read-only in the Klartext view; without it is editable in both.
+- Literal tokens such as `[PERSON 3]` in the text reserve their number.
+- `notes.unchecked` = 1: the note holds text the user wrote that has not been pseudonymized. New notes of the user and all rows from before migration 028 start at 1; a change of the clear text by the user sets 1, placeholder-only changes keep the value. A run over the current text sets 0; notes created by an AI application are 0, and its changes keep the value.
+- **The AI application gets a note only with `unchecked` = 0.** Otherwise it is answered like an unknown one. The page says so if the note has a patient dossier.
 
 ## In the app
 
@@ -33,8 +43,8 @@ The dossier export (Markdown file) contains no notes.
 
 ## AI applications
 
-`notiz_ablegen`, `notizen_lesen` and `notiz_aendern`: a connected application can store, read **and change** notes, including notes the user wrote. Rights, redaction and residual risks: [security.md](../architecture/security.md) «Notes».
+`notiz_ablegen`, `notizen_lesen` and `notiz_aendern`: a connected application can store, read **and change** notes, including notes the user wrote and has pseudonymized. Rights, redaction and residual risks: [security.md](../architecture/security.md) «Notes».
 
 ## Code map
 
-`db/migrations/027-*.sql` → `NoteRepository` → `NoteService` → `note-handlers.ts` (IPC, [ipc-api.md](../architecture/ipc-api.md)). AI: `ai/noteRedaction.ts`, `AiReadService.notes`, `AiWriteService.addNote`/`changeNote`. Search: `search/noteIndex.ts`, `noteSearch.ts`, `NoteVectorStore.ts`. UI: `components/note/`, `stores/noteDrafts.ts`.
+`db/migrations/027-*.sql`, `028-*.sql` → `NoteRepository` → `NoteService` → `note-handlers.ts` (IPC, [ipc-api.md](../architecture/ipc-api.md)). Pseudonymization: `ml/detectEntities.ts`, `ml/note-pseudonymizer.ts`, `services/NotePseudonymizationService.ts`, `shared/utils/noteDocument.ts`. AI: `ai/noteRedaction.ts`, `ai/aiFieldRestore.ts` (`restoreChips`), `AiReadService.notes`, `AiWriteService.addNote`/`changeNote`. Search: `search/noteIndex.ts`, `noteSearch.ts`, `NoteVectorStore.ts`. UI: `components/note/`, `stores/noteDrafts.ts`.

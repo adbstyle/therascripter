@@ -214,7 +214,9 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
 
   it.each(Object.keys(CASES))('%s', async (tool) => {
     const entry = addEntry()
-    new NoteRepository(db).insert('note-0', `${MARKER} Notiz`, [first.id], [entry.id])
+    new NoteRepository(db).insert('note-0', `${MARKER} Notiz`, [first.id], [entry.id], {
+      unchecked: false
+    })
     const { args, objects, changed = false } = CASES[tool]({ entry, note: 'note-0' })
     let text: string
     if (tool === 'verbindung_anfragen') {
@@ -295,7 +297,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     const args = { dossier_id: first.publicId }
     await run('notizen_lesen', args, scope)
     addEntry({ path: join(dir, 'fehlt.json') })
-    new NoteRepository(db).insert('n1', 'x', [first.id], [id])
+    new NoteRepository(db).insert('n1', 'x', [first.id], [id], { unchecked: false })
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await run('notizen_lesen', args, { ...scope, notes: ['n1'] })
     await run('notizen_lesen', { ...args, seite: 9 }, scope)

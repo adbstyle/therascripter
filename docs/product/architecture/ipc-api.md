@@ -235,7 +235,10 @@ Source: `src/main/ipc/note-handlers.ts`, schemas in `shared/validation/note-sche
 | `note:list` | invoke | `{ dossierId? }` | Notes, newest first (`NoteListItem[]`) |
 | `note:get` | invoke | `{ noteId }` | `Note \| null` |
 | `note:create` | invoke | `{ dossierId? }` | Empty note; `null` if the dossier does not exist |
-| `note:save` | invoke | `{ id, text, baseRev, force? }` | Saves; `conflict` with the stored note if `baseRev` is old, `too-long`, `not-found` |
+| `note:save` | invoke | `{ id, text, baseRev, force? }` or `{ id, document, entityMap, baseRev, force? }` | Saves; `conflict` with the stored note if `baseRev` is old, `too-long`, `not-found` |
+| `note:pseudonymize` / `note:cancelPseudonymize` | invoke | `{ noteId }` | Start (`{ok}` or `not-found`) or cancel the pseudonymization of a note |
+| `note:getPseudonymizeState` | invoke | `{ noteId }` | Current state |
+| `note:pseudonymizeState` | event | `{ noteId, state, progress, waitingFor?, count?, added?, textChanged?, reason? }` | State of a run; never text |
 | `note:assign` / `note:unassign` | invoke | `{ noteId, dossierId }` | Assignment to a patient dossier |
 | `note:delete` | invoke | `{ noteId }` | Final; an unknown ID is no error |
 | `note:discardIfEmpty` | invoke | `{ noteId }` | Deletes a note that was never written |

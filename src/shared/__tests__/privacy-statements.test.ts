@@ -60,10 +60,13 @@ const REQUIRED: [string, RegExp][] = [
   ['#265', /Begriffe der Sperrliste, Namen und Geburtsdatum aus den Stammdaten/],
   [
     '#265',
-    /Klartext, der in den Einträgen dieser Patientendossiers durch einen Platzhalter ersetzt/
+    /Klartext, der in der Notiz selbst oder in den Einträgen dieser Patientendossiers durch einen Platzhalter ersetzt/
   ],
   ['#265', /Namen aus einer gelöschten Sitzung.*die KI-Anwendung liest die Notiz weiterhin/],
   ['#265', /den Text von Notizen ändern/],
+  ['#265', /erst, nachdem (Sie|die nutzende Person) sie pseudonymisiert ha(ben|t)/],
+  ['#265', /Platzhalter, kann die KI-Anwendung die Notiz weiterhin lesen/],
+  ['#265', /Was eine KI-Anwendung in eine Notiz schreibt, pseudonymisiert .{1,20} nicht/],
   ['AC2', /Zusammenfassungen, Transkripte, Notizen und die Rollen der Sprecher/],
   ['AC2', /Diagnosen und Medikation erhält sie unverändert/],
   [

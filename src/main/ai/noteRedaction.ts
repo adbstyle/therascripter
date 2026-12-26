@@ -6,7 +6,7 @@ import { createRedactor, type Redactor } from './aiRedaction'
 import { readEntrySource, type EntrySourceRow } from './entrySource'
 
 /**
- * Schwärzung einer Notiz (#265 AK 12): alles, was in einem Eintrag ihrer
+ * Schwärzung einer Notiz (#265 AK 12): alles, was in der Notiz selbst, in einem Eintrag ihrer
  * Patientendossiers oder einer gemerkten Quelle ersetzt ist, dazu die
  * Sperrliste, Name und Geburtsdatum aus den Stammdaten und selbst benannte
  * Personen dieser Dossiers und jener, von denen sie gelöst wurde. Die Einträge zählen unabhängig von den Rechten der
@@ -104,6 +104,18 @@ export function createNoteRedactor(
     )
     .all({ noteId }) as EntrySourceRow[]
   const sources = rows.map(readEntrySource)
+
+  // Die eigenen Platzhalter: ihr Wortlaut ist auch dort verdeckt, wo er als Text steht
+  const note = db
+    .prepare('SELECT doc, entity_map AS entityMap FROM notes WHERE id = ?')
+    .get(noteId) as { doc: string | null; entityMap: string | null } | undefined
+  if (note?.doc) {
+    sources.push({
+      document: JSON.parse(note.doc),
+      entityMap: note.entityMap ? JSON.parse(note.entityMap) : {},
+      snapshots: []
+    })
+  }
 
   // Gelöste Dossiers schwärzen weiter, solange es sie gibt
   const own = `SELECT dossier_id FROM note_dossiers WHERE note_id = @noteId

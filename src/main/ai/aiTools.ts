@@ -165,7 +165,7 @@ export const AI_TOOL_TEXTS = {
   noteReadOnly: `${REJECTED} Diese Verbindung darf diese Notiz lesen, aber nicht ändern: dafür braucht sie das Schreibrecht an allen ihren Patientendossiers. ${ASK_FOR_RIGHTS}`,
   noteUnreadable: `${REJECTED} Therascript kann diese Notiz nicht sicher schwärzen und ändert sie deshalb nicht.`,
   noteStale: `${REJECTED} Die Notiz hat sich seit dem Lesen geändert oder der Stand stimmt nicht. Sie mit notizen_lesen neu lesen und die Änderung auf dem neuen Text machen.`,
-  notePlaceholder: `${REJECTED} Jeder Platzhalter der Notiz steht für Text, den Therascript erhalten muss: keinen weglassen und keine neuen ohne Nummer wie [PERSON] einführen. Kann ein Platzhalter verschiedene Personen bezeichnen, die Sätze mit ihm unverändert und an ihrer Reihenfolge lassen. Sonst kann die Person die Notiz in Therascript selbst bearbeiten.`,
+  notePlaceholder: `${REJECTED} Jeder Platzhalter der Notiz steht für Text, den Therascript erhalten muss: keinen weglassen oder verdoppeln und keine neuen ohne Nummer wie [PERSON] einführen. Kann ein Platzhalter verschiedene Personen bezeichnen, die Sätze mit ihm unverändert und an ihrer Reihenfolge lassen. Sonst kann die Person die Notiz in Therascript selbst bearbeiten.`,
   noteProtected: `${REJECTED} Diese Notiz kann Therascript nicht sicher ändern. Die Person kann sie in Therascript selbst bearbeiten.`,
   invalidNoteChange: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. notiz_id, stand und text angeben.`
 } as const

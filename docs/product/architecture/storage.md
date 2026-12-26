@@ -34,6 +34,7 @@ Migrations are numbered SQL files in `src/main/db/migrations/`. At startup, `ini
 | `025-ai-notes.sql` | 25 | AI notes (#265): `ai_notes`, `ai_note_links`, two triggers. Only `CREATE`, existing rows untouched; replaced by 027 |
 | `026-ai-accesses.sql` | 26 | Access log of AI connections (#266): `ai_accesses`. Only `CREATE`, existing rows untouched |
 | `027-notes.sql` | 27 | Notes as objects of their own (#265): `notes`, `note_dossiers`, `note_sources`, `note_chunks`; carries over and drops the tables and triggers of 025; rebuilds `recent_items` (no table references it) |
+| `028-note-pseudonymization.sql` | 28 | Pseudonymization of notes (#265): `notes.doc`, `entity_map`, `pseudo_text`, `unchecked`. Only `ADD COLUMN`; existing notes count as unchecked |
 
 **Table rebuilds and foreign keys.** `task_queue`, `session_dossiers`, `recent_items`, `search_index_state`, `search_chunks` and `session_therapists` reference `sessions` with `ON DELETE CASCADE`, `session_speakers` hangs on `session_dossiers`. `note_dossiers` references `dossiers` and `note_sources` references `sessions` the same way: a rebuild of either loses assignments or redaction sources of notes. `ai_accesses` hangs on `ai_connections`: a rebuild of that table deletes every access log. A rebuild of `sessions` (CREATE new → DROP old → RENAME) with foreign keys on deletes all tasks, all dossier and speaker assignments and all «recently opened» entries — `DROP TABLE` runs an implicit `DELETE FROM` whose cascade fires immediately. `PRAGMA defer_foreign_keys = ON` does **not** prevent this (it defers constraint *checks*, not `ON DELETE` *actions*; proven in `020-patient-dossiers.test.ts`). Only `PRAGMA foreign_keys = OFF` does, and it has no effect inside a transaction — the runner must be extended (FK off before the migration's transaction, `PRAGMA foreign_key_check`, FK on) before such a migration is written. See the rule comment in `src/main/db/migrations/index.ts`.
 
@@ -146,6 +147,7 @@ People of a dossier and which speaker of a session they are (#257). Rules: [pati
 | Table | Content |
 |---|---|
 | `notes` | `id`, `text` (plain, untrusted; no length CHECK, restored clear text may exceed the app's limit), `created_at`, `updated_at`, `rev` (counts text changes), search state (`indexed_rev`, `vec_attempts`, `vec_next_attempt_at`) |
+| `notes.doc`, `entity_map`, `pseudo_text` | Only for a note with placeholders: TipTap document, their originals, the text with tokens. `unchecked` = 1 keeps the note from AI applications |
 | `note_dossiers` | Assignment to patient dossiers, both `ON DELETE CASCADE` |
 | `note_sources` | Entries a note belongs to for redaction: `origin = 1` made from this entry, `0` kept after an assignment was removed. `ON DELETE CASCADE` on the entry |
 | `note_chunks` | Search sections of a note with their vectors, `ON DELETE CASCADE` |

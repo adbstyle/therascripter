@@ -512,7 +512,7 @@ describe('AiReadService', () => {
 
     function insert(text: string, dossierIds: string[], sourceIds: string[] = []): string {
       const id = `note-${count++}`
-      new NoteRepository(db).insert(id, text, dossierIds, sourceIds)
+      new NoteRepository(db).insert(id, text, dossierIds, sourceIds, { unchecked: false })
       return id
     }
     const ofDossier = (page = 1) => service.notes(connectionId, dossiers.own.publicId, page)!

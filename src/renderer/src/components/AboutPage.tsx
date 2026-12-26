@@ -214,7 +214,8 @@ export default function AboutPage(): React.JSX.Element {
           </p>
           <p className="mt-1 text-sm text-text-secondary">
             Notizen sind reiner Text, den Sie oder eine KI-Anwendung mit Ihrer Freigabe schreiben;
-            eine verbundene KI-Anwendung kann sie mit den passenden Rechten lesen und ändern.
+            eine verbundene KI-Anwendung kann sie mit den passenden Rechten lesen und ändern, eine
+            von Ihnen geschriebene oder geänderte erst, nachdem Sie sie pseudonymisiert haben.
             Notizen bleiben lokal gespeichert, bis Sie sie löschen oder TheraScript vollständig
             entfernen. Löschen Sie eine Sitzung oder ein PDF-Dokument, bleiben die daraus
             entstandenen Notizen erhalten. Löschen Sie ein Patientendossier, löscht TheraScript auch

@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { readFileSync } from 'fs'
 import { BlocklistRepository } from '../db/repositories/BlocklistRepository'
-import { NoteRepository } from '../db/repositories/NoteRepository'
+import { NoteRepository, storedContent } from '../db/repositories/NoteRepository'
 import { AiReadRepository } from '../db/repositories/AiReadRepository'
 import { checkpointAfterDelete } from '../db/maintenance'
 import {
@@ -16,10 +16,17 @@ import { writeFileAtomic } from '../utils/file-ops'
 import type { AiAccessObjects } from '../../shared/types/AiAccess'
 import type { EntityMap, PlaceholderSnapshot, UpdateSessionInput } from '../../shared/types'
 import { countWords } from '../../shared/utils/countWords'
+import type { NoteContentInput } from '../../shared/utils/noteDocument'
 import { tiptapToText } from '../../shared/utils/tiptapToText'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
 import { MAX_NOTE_CHARS } from '../../shared/validation/note-schemas'
-import { keepsHidden, mergeSnapshot, replacesOnly, restoreField } from './aiFieldRestore'
+import {
+  keepsHidden,
+  mergeSnapshot,
+  replacesOnly,
+  restoreChips,
+  restoreField
+} from './aiFieldRestore'
 import { cleanText, staysRedacted, type Redactor } from './aiRedaction'
 import type { AiReadService } from './AiReadService'
 import {
@@ -243,8 +250,8 @@ export class AiWriteService {
   /**
    * Den ganzen Text einer Notiz ersetzen (#265 AK 10/13). Nur mit Schreibrecht
    * auf ALLE ihre Patientendossiers und auf dem Stand, den die KI-Anwendung
-   * gelesen hat. Verdeckter Klartext wird wieder eingesetzt oder die Änderung
-   * abgelehnt, nie überschrieben. Ob sich etwas ändert und wie lang der Text
+   * gelesen hat. Verdeckter Klartext und die Originale der Platzhalter werden
+   * wieder eingesetzt oder die Änderung abgelehnt, nie überschrieben. Ob sich etwas ändert und wie lang der Text
    * ist, wird nur an dem geprüft, was geschickt und gelesen wurde.
    */
   changeNote(connectionId: string, change: AiNoteChange, record: RecordChange): AiNoteChangeResult {
@@ -283,9 +290,17 @@ export class AiWriteService {
     if (!replacesOnly(old)) return { ok: false, reason: 'protected' }
     if (!keepsHidden(old, next)) return { ok: false, reason: 'placeholder' }
 
+    const { document, entityMap } = storedContent(this.notes.find(noteId)!)
+    let input: NoteContentInput = { text: field.text }
+    if (document) {
+      const restored = restoreChips(document, field.text)
+      if (!restored) return { ok: false, reason: 'placeholder' }
+      input = { document: restored, entityMap: entityMap ?? {} }
+    }
+
     const undo = record({ notes: [noteId] })
     try {
-      this.notes.updateContent(noteId, { text: field.text }, 'keep')
+      this.notes.updateContent(noteId, input, 'keep')
     } catch (error) {
       console.error(`[AI] Notiz nicht geändert: ${describeError(error)}`)
       undo()
@@ -293,7 +308,8 @@ export class AiWriteService {
     }
     checkpointAfterDelete(this.db, 'AiWriteService')
     notifyNotesChanged()
-    return { ok: true, changed: true, stand: noteStand(rev + 1, redact(field.text)) }
+    const saved = this.repository.note(noteId)
+    return { ok: true, changed: true, stand: noteStand(saved.rev, redact(saved.text)) }
   }
 
   private noteRedactor(noteId: string): Redactor {

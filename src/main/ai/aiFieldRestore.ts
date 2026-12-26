@@ -1,4 +1,10 @@
 import type { EntityMap, PlaceholderSnapshot } from '../../shared/types'
+import type {
+  TipTapDocument,
+  TipTapInlineNode,
+  TipTapPlaceholderChipAttrs
+} from '../../shared/types/TipTapDocument'
+import { formatPlaceholderToken } from '../../shared/utils/formatPlaceholderToken'
 import { tokensOf, uniqueOriginalsByToken } from '../../shared/utils/resolvePlaceholders'
 import { cleanText, TYPE_PATTERN, type Traced } from './aiRedaction'
 
@@ -161,6 +167,69 @@ export function keepsHidden(old: Traced, next: string): boolean {
     const after = positionsOf(next, token).length
     return NUMBERED.test(token) ? after >= before : after === before
   })
+}
+
+/**
+ * Die Platzhalter einer Notiz (#265) zurück in den neuen Text `next` (mit
+ * Platzhaltern, Verdecktes schon wieder eingesetzt). Jedes Token eines Chips
+ * muss genau so oft vorkommen wie zuvor: keines geht verloren, und ein
+ * zusätzliches meinte vielleicht jemand anderen. Stehen hinter einem Token
+ * verschiedene Originale (oder auch ein wörtliches Token), nur an unveränderten
+ * Stellen. Tokens ohne Chip bleiben Text. null: nicht sicher zuordenbar.
+ */
+export function restoreChips(document: TipTapDocument, next: string): TipTapDocument | null {
+  const known: (Occurrence & { attrs: TipTapPlaceholderChipAttrs | null })[] = []
+  let old = ''
+  document.content.forEach((paragraph, line) => {
+    if (line > 0) old += '\n'
+    for (const node of paragraph.content) {
+      if (node.type === 'text') {
+        for (const match of node.text.matchAll(TOKEN)) {
+          known.push({ token: match[0], at: old.length + match.index, wording: '', attrs: null })
+        }
+        old += node.text
+      } else if (node.type === 'placeholderChip') {
+        const token = formatPlaceholderToken(node.attrs)
+        const wording = `${node.attrs.entityId}\n${node.attrs.original}`
+        known.push({ token, at: old.length, wording, attrs: node.attrs })
+        old += token
+      }
+    }
+  })
+
+  const chips = new Map<string, typeof known>()
+  for (const { token } of known.filter((entry) => entry.attrs)) {
+    chips.set(
+      token,
+      known.filter((entry) => entry.token === token)
+    )
+  }
+  for (const [token, list] of chips) {
+    if (positionsOf(next, token).length !== list.length) return null
+    const mixed = new Set(list.map((entry) => entry.wording)).size > 1
+    if (mixed && !samePlaces(old, list, next, token)) return null
+  }
+
+  const seen = new Map<string, number>()
+  const content = next.split('\n').map((line) => {
+    const inline: TipTapInlineNode[] = []
+    let cursor = 0
+    for (const match of line.matchAll(TOKEN)) {
+      const nth = seen.get(match[0]) ?? 0
+      seen.set(match[0], nth + 1)
+      // Gleiche Originale oder gleiche Stellen: das gleich vielte Vorkommen
+      const attrs = chips.get(match[0])?.[nth].attrs
+      if (!attrs) continue
+      if (match.index > cursor) {
+        inline.push({ type: 'text', text: line.slice(cursor, match.index) })
+      }
+      inline.push({ type: 'placeholderChip', attrs })
+      cursor = match.index + match[0].length
+    }
+    if (cursor < line.length) inline.push({ type: 'text', text: line.slice(cursor) })
+    return { type: 'paragraph' as const, content: inline }
+  })
+  return { type: 'doc', content }
 }
 
 /** Wie viele Zeichen rund um zwei gleiche Platzhalter übereinstimmen; Anfang und Ende zählen. */

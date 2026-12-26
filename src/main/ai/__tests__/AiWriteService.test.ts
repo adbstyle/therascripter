@@ -698,7 +698,7 @@ describe('AiWriteService', () => {
 
     function note(text: string, to: string[] = [dossiers.write]): string {
       const id = `note-${++count}`
-      new NoteRepository(db).insert(id, text, to)
+      new NoteRepository(db).insert(id, text, to, [], { unchecked: false })
       return id
     }
     const stored = (id: string): string => new NoteRepository(db).find(id)!.text
@@ -802,7 +802,7 @@ describe('AiWriteService', () => {
     it('veralteter Stand: nach Änderung der Person oder der Schwärzung', () => {
       const id = note(HIDDEN)
       const { stand } = read(id)
-      new NoteRepository(db).updateContent(id, { text: `${HIDDEN} Nachtrag.` }, 'user')
+      new NoteRepository(db).updateContent(id, { text: `${HIDDEN} Nachtrag.` }, 'keep')
       expect(change(id, 'x', stand)).toEqual({ ok: false, reason: 'stale' })
       const next = read(id).stand
       new BlocklistRepository(db).create('Nachtrag', 'SONSTIGES')
@@ -822,6 +822,103 @@ describe('AiWriteService', () => {
       expect(change(readOnly, 'b')).toEqual({ ok: false, reason: 'read-only' })
       expect(change(both, 'b')).toMatchObject({ ok: true })
       expect(stored(both)).toBe('b')
+    })
+
+    it('AK 10: nach einer Änderung des Users ist die Notiz bis zur Pseudonymisierung unbekannt', () => {
+      const id = note(HIDDEN)
+      const { stand } = read(id)
+      new NoteRepository(db).updateContent(id, { text: 'Neu.' }, 'user')
+      expect(change(id, 'x', stand)).toEqual({ ok: false, reason: 'not-found' })
+      expect(reader.notes(connectionId, publicIds.write, 1)!.total).toBe(0)
+      new NoteRepository(db).updateContent(id, { text: 'Neu.' }, 'checked')
+      expect(read(id).text).toBe('Neu.')
+    })
+
+    describe('Notiz mit Platzhaltern', () => {
+      const attrs = (number: number, original: string, entityId = `person-${number}`) => ({
+        entityId,
+        type: 'PERSON' as const,
+        number,
+        source: 'ner' as const,
+        original
+      })
+      const chip = (number: number, original: string, entityId?: string) => ({
+        type: 'placeholderChip',
+        attrs: attrs(number, original, entityId)
+      })
+      const t = (text: string) => ({ type: 'text', text })
+      function chipped(...lines: object[][]): string {
+        const id = note('leer')
+        const content = lines.map((c) => ({ type: 'paragraph', content: c }))
+        const entityMap = {
+          'person-1': {
+            original: 'Berta Berg',
+            placeholder: '[PERSON 1]',
+            type: 'PERSON' as const,
+            source: 'ner' as const
+          },
+          'person-2': {
+            original: 'Clara',
+            placeholder: '[PERSON 2]',
+            type: 'PERSON' as const,
+            source: 'ner' as const
+          }
+        }
+        new NoteRepository(db).updateContent(
+          id,
+          { document: { type: 'doc', content }, entityMap },
+          'checked'
+        )
+        return id
+      }
+      const row = (id: string) => new NoteRepository(db).find(id)!
+
+      it('liest Platzhalter mit Nummer und denselben Namen im Text ohne', () => {
+        const id = chipped([chip(1, 'Berta Berg'), t(' kam. Berta ging.')])
+        expect(read(id).text).toBe('[PERSON 1] kam. [PERSON] ging.')
+      })
+
+      it('setzt die Originale in die Platzhalter und den Klartext wieder ein', () => {
+        const id = chipped([chip(1, 'Berta Berg'), t(' traf '), chip(2, 'Clara'), t('.')])
+        const result = change(id, '[PERSON 2] traf [PERSON 1].\nNachtrag [ORT 7].')
+        expect(result).toMatchObject({ ok: true, changed: true })
+        expect(result.ok && result.stand).toBe(read(id).stand)
+        expect(row(id).text).toBe('Clara traf Berta Berg.\nNachtrag [ORT 7].')
+        expect(row(id).pseudoText).toBe('[PERSON 2] traf [PERSON 1].\nNachtrag [ORT 7].')
+        expect(row(id).unchecked).toBe(0)
+        expect(Object.keys(JSON.parse(row(id).entityMap!))).toEqual(['person-2', 'person-1'])
+      })
+
+      it.each([
+        ['weggelassen', '[PERSON 1] kam.'],
+        ['verdoppelt', '[PERSON 1] und [PERSON 2], dann [PERSON 1].'],
+        ['vertauscht gegen ein neues', '[PERSON 1] und [PERSON 3].']
+      ])('lehnt ab: Platzhalter %s', (_name, text) => {
+        const id = chipped([chip(1, 'Berta Berg'), t(' und '), chip(2, 'Clara'), t('.')])
+        const before = row(id)
+        expect(change(id, text)).toEqual({ ok: false, reason: 'placeholder' })
+        expect(row(id)).toEqual(before)
+        expect(record).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        [
+          'zwei Schreibweisen',
+          [chip(1, 'Berta Berg'), t(' rief. Dann kam '), chip(1, 'Berg'), t('.')]
+        ],
+        ['Chip und wörtliches Token', [chip(1, 'Berta Berg'), t(' rief. Dann kam [PERSON 1].')]]
+      ])('%s hinter einem Token: nur an unveränderten Stellen', (_name, content) => {
+        const id = chipped(content)
+        const before = row(id)
+        const shown = read(id).text
+        expect(change(id, 'Dann kam [PERSON 1]. [PERSON 1] rief.')).toEqual({
+          ok: false,
+          reason: 'placeholder'
+        })
+        expect(change(id, `${shown}\nRuhe.`)).toMatchObject({ ok: true })
+        expect(row(id).text).toBe(`${before.text}\nRuhe.`)
+        expect(JSON.parse(row(id).doc!).content[0]).toEqual(JSON.parse(before.doc!).content[0])
+      })
     })
 
     it('eine kaputte Quelle verhindert die Änderung', () => {

@@ -31,7 +31,7 @@ Source: `src/shared/ai/tools.json`.
 | `eintraege_auflisten` | read | Date, summary and ID of each entry |
 | `eintrag_lesen` | read | Summary, speakers and transcript of one entry |
 | `eintraege_durchsuchen` | read | Hits for an exact wording |
-| `notizen_lesen` | read on all dossiers of the note | Notes of one dossier with note ID and `stand` |
+| `notizen_lesen` | read on all dossiers of the note | Notes of one dossier with note ID and `stand`; a note the user wrote or changed only after pseudonymization |
 | `eintrag_aendern` | write | Changes title, summary or transcript |
 | `eintrag_zuordnen` | write on the new and one current dossier | Assigns the entry to a further dossier |
 | `zuordnung_loesen` | write on this and one remaining dossier | Removes an assignment |

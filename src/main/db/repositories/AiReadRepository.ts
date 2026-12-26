@@ -31,6 +31,8 @@ const READABLE = `ai_connection_dossiers a
   JOIN dossiers d ON d.id = a.dossier_id AND d.public_id <> ''`
 
 const NOTE_HAS_TEXT = `trim(n.text, ' ' || char(9, 10, 13)) <> ''`
+/** Vom User Geschriebenes erst nach der Pseudonymisierung (#265 AK 10). */
+const NOTE_FOR_AI = `${NOTE_HAS_TEXT} AND n.unchecked = 0`
 
 export class AiReadRepository {
   constructor(private db: Database.Database) {}
@@ -108,14 +110,15 @@ export class AiReadRepository {
 
   /**
    * Notizen eines Patientendossiers, neueste zuerst (#265): nur solche, deren
-   * Patientendossiers diese Verbindung ALLE lesen darf, und mit Text.
+   * Patientendossiers diese Verbindung ALLE lesen darf, mit Text und ohne
+   * noch nicht pseudonymisierten Text des Users.
    */
   noteIds(connectionId: string, dossierId: string): string[] {
     const rows = this.db
       .prepare(
         `SELECT n.id FROM notes n
          JOIN note_dossiers t ON t.note_id = n.id AND t.dossier_id = @dossierId
-         WHERE ${NOTE_HAS_TEXT}
+         WHERE ${NOTE_FOR_AI}
            AND NOT EXISTS (SELECT 1 FROM note_dossiers l WHERE l.note_id = n.id
              AND NOT EXISTS (SELECT 1 FROM ${READABLE}
                WHERE a.connection_id = @connectionId AND a.dossier_id = l.dossier_id))
@@ -128,7 +131,8 @@ export class AiReadRepository {
   /**
    * Rechte an einer Notiz (#265 AK 9-11): lesbar nur mit mindestens einem
    * Patientendossier und Leserecht auf ALLE, änderbar nur mit Schreibrecht auf
-   * alle. null: unbekannt, leer oder nicht lesbar, ohne Unterschied.
+   * alle. null: unbekannt, leer, nicht pseudonymisiert oder nicht lesbar, ohne
+   * Unterschied.
    */
   noteAccess(connectionId: string, noteId: string): { canWrite: boolean } | null {
     const rights = this.db
@@ -136,7 +140,7 @@ export class AiReadRepository {
         `SELECT (SELECT a.can_write FROM ${READABLE}
              WHERE a.connection_id = @connectionId AND a.dossier_id = l.dossier_id) AS canWrite
          FROM notes n JOIN note_dossiers l ON l.note_id = n.id
-         WHERE n.id = @noteId AND ${NOTE_HAS_TEXT}`
+         WHERE n.id = @noteId AND ${NOTE_FOR_AI}`
       )
       .pluck()
       .all({ connectionId, noteId }) as (number | null)[]
@@ -144,10 +148,16 @@ export class AiReadRepository {
     return { canWrite: rights.every((right) => right === 1) }
   }
 
-  /** Ohne Rechteprüfung: nur nach `noteIds` oder `noteAccess` aufrufen. */
+  /**
+   * Ohne Rechteprüfung: nur nach `noteIds` oder `noteAccess` aufrufen.
+   * `text`: mit Platzhaltern, wo die Notiz welche hat; noch ungeschwärzt.
+   */
   note(id: string): { text: string; rev: number; day: string; publicIds: string[] } {
     const note = this.db
-      .prepare(`SELECT text, rev, date(created_at, 'localtime') AS day FROM notes WHERE id = ?`)
+      .prepare(
+        `SELECT COALESCE(pseudo_text, text) AS text, rev, date(created_at, 'localtime') AS day
+         FROM notes WHERE id = ?`
+      )
       .get(id) as { text: string; rev: number; day: string }
     const publicIds = this.db
       .prepare(
