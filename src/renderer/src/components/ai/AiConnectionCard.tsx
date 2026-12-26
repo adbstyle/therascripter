@@ -55,12 +55,12 @@ export function AiConnectionCard({
       void (async () => {
         try {
           const result = await window.api.ai.setRights(id, toRightsList(next))
+          // Auch eine überholte Antwort ist gespeichert: scheitert der spätere Klick, gilt sie.
+          // Sofort: ein Klick vor dem nächsten Rendern baut auf dem Gespeicherten auf
+          if (result.ok) savedRef.current = toRightsMap(result.connection.rights)
           if (run !== seq.current) return // ein späterer Klick trägt den ganzen Stand
-          if (result.ok) {
-            // Sofort: ein Klick vor dem nächsten Rendern baut auf dem Gespeicherten auf
-            savedRef.current = toRightsMap(result.connection.rights)
-            onUpdated(result.connection)
-          } else {
+          if (result.ok) onUpdated(result.connection)
+          else {
             toast.info(T.gone)
             onChanged()
           }
