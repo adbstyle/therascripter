@@ -88,12 +88,47 @@ describe('search finds notes (#265)', () => {
     const [result] = service.query(input('kletterkurs zuercher')).results
     expect(result).toMatchObject({ id, type: 'note', title: 'Verlaufsnotiz' })
     const { focus, snippet } = result.hits[0]
-    expect(focus.kind).toBe('noteHit')
-    if (focus.kind !== 'noteHit') return
-    expect(TEXT.slice(focus.start, focus.end)).toBe('Zürcher')
+    expect(focus.kind).toBe('hit')
+    if (focus.kind !== 'hit') return
+    const [{ p, s, e }] = focus.ranges!
+    expect(TEXT.split('\n')[p].slice(s, e)).toBe('Zürcher')
     expect(focus.anchor).toBe('Zürcher')
     expect(snippet.marks.length).toBe(2)
     expect(service.query(input('zz')).results).toEqual([])
+  })
+
+  it('names a note with placeholders in both views', () => {
+    const note = notes.create()!
+    notes.save({
+      id: note.id,
+      baseRev: note.rev,
+      document: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'placeholderChip',
+                attrs: {
+                  entityId: 'person-1',
+                  type: 'PERSON',
+                  number: 1,
+                  source: 'manual',
+                  original: 'Lukas'
+                }
+              },
+              { type: 'text', text: ' klettert.' }
+            ]
+          }
+        ]
+      },
+      entityMap: {}
+    })
+    expect(service.query(input('lukas')).results[0]).toMatchObject({
+      title: '[PERSON 1] klettert.',
+      titlePlain: 'Lukas klettert.'
+    })
   })
 
   it('filters by dossier and ranks notes together with sessions', () => {
@@ -137,7 +172,7 @@ describe('search finds notes (#265)', () => {
     const answer = await service.semantic(scoped)
     expect(answer.results.map((r) => r.id)).toEqual([id])
     expect(answer.results[0].hits[0].kind).toBe('semantic')
-    expect(answer.results[0].hits[0].focus).toMatchObject({ kind: 'noteHit', start: 0 })
+    expect(answer.results[0].hits[0].focus).toMatchObject({ kind: 'hit', paraFrom: 0 })
 
     const count = embedded.length
     notes.save({ id, text: 'Die Ferien am Meer waren erholsam.\n', baseRev: 2 })

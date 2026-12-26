@@ -3,10 +3,10 @@ import { NoteRepository } from '../db/repositories/NoteRepository'
 import type { StoredChunk } from '../db/repositories/SearchIndexRepository'
 import { noteHeadingAndExcerpt } from '../../shared/utils/noteText'
 import { SEARCH_MAX_CANDIDATE_CHUNKS } from '../../shared/search-config'
-import type { SearchHit, SearchNoteFocus, SearchDocumentResult } from '../../shared/types/Search'
+import type { SearchHit, SearchDocumentResult } from '../../shared/types/Search'
 import type { ChunkUnitRef } from './chunker'
 import type { ParsedQuery } from './exactSearch'
-import type { ChunkCandidate, RankedDocument, RankedHit } from './ranking'
+import type { ChunkCandidate, RankedDocument } from './ranking'
 import { buildHit } from './snippet'
 
 /**
@@ -118,38 +118,6 @@ function noteChunks(db: Database.Database, ids: number[]): Map<number, StoredChu
   )
 }
 
-/** Fundstelle als Bereich im ganzen Text der Notiz. */
-function noteFocus(
-  hit: SearchHit,
-  chunk: StoredChunk,
-  lineStarts: number[]
-): SearchNoteFocus | null {
-  if (hit.focus.kind !== 'hit') return null
-  const at = (p: number, offset: number): number => (lineStarts[p] ?? 0) + offset
-  const match = hit.focus.ranges?.[0]
-  const first = chunk.units[0]
-  const last = chunk.units[chunk.units.length - 1]
-  if (!match && !first) return null
-  return {
-    kind: 'noteHit',
-    start: match ? at(match.p, match.s) : at(first.p, first.s),
-    end: match ? at(match.p, match.e) : at(last.p, last.e),
-    anchor: hit.focus.anchor
-  }
-}
-
-function buildNoteHit(
-  hit: RankedHit,
-  chunks: ReadonlyMap<number, StoredChunk>,
-  terms: string[],
-  lineStarts: number[]
-): SearchHit | null {
-  const built = buildHit(hit, chunks, terms)
-  if (!built) return null
-  const focus = noteFocus(built, chunks.get(hit.primary.chunkId)!, lineStarts)
-  return focus ? { ...built, focus } : null
-}
-
 /** Treffer der Notizen; eine inzwischen geänderte oder gelöschte fällt weg. */
 export function buildNoteResults(
   db: Database.Database,
@@ -167,20 +135,16 @@ export function buildNoteResults(
   for (const doc of documents) {
     const note = repository.find(doc.sessionId)
     if (!note) continue
-    const lineStarts = [0]
-    for (let i = note.text.indexOf('\n'); i >= 0; i = note.text.indexOf('\n', i + 1)) {
-      lineStarts.push(i + 1)
-    }
     const hits = doc.hits
-      .map((hit) => buildNoteHit(hit, chunks, terms, lineStarts))
+      .map((hit) => buildHit(hit, chunks, terms))
       .filter((hit): hit is SearchHit => hit !== null)
     if (hits.length === 0) continue
-    const { heading } = noteHeadingAndExcerpt(note.text)
     results.set(doc.sessionId, {
       id: doc.sessionId,
       type: 'note',
-      title: heading,
-      titlePlain: heading,
+      // Mit Platzhaltern und im Klartext, wie bei Dokumenten
+      title: noteHeadingAndExcerpt(note.pseudoText ?? note.text).heading,
+      titlePlain: noteHeadingAndExcerpt(note.text).heading,
       sortDay: doc.sortDay,
       dossiers: dossiers.get(doc.sessionId) ?? [],
       hits

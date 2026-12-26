@@ -1,5 +1,6 @@
 import { memo, useCallback, useState } from 'react'
 import { StickyNote, Trash2 } from 'lucide-react'
+import { useViewMode } from '../../viewMode/useViewMode'
 import { startOfDay } from '../../hooks/useStartOfToday'
 import { FULL_TIMESTAMP_FORMAT, formatCardTimestamp } from '../../utils/sessionDates'
 import { DossierBadges } from '../dossier/DossierBadges'
@@ -28,6 +29,9 @@ export const NoteCard = memo(function NoteCard({
 }: NoteCardProps): React.JSX.Element {
   const [deleting, setDeleting] = useState(false)
   const noteId = note.id
+  const plain = useViewMode() === 'plain'
+  const heading = plain ? note.heading : note.headingPseudo
+  const excerpt = plain ? note.excerpt : note.excerptPseudo
   const reportOpen = useCallback(
     (open: boolean) => onSelectionOpenChange?.(noteId, open),
     [noteId, onSelectionOpenChange]
@@ -38,12 +42,12 @@ export const NoteCard = memo(function NoteCard({
       <article
         className="group relative rounded-lg border border-border bg-surface-0 px-4 py-3 transition-colors hover:border-border-strong hover:shadow-sm has-[button:focus-visible]:border-primary"
         data-anchor-id={note.id}
-        aria-label={`Notiz: ${note.heading}`}
+        aria-label={`Notiz: ${heading}`}
       >
         <button
           type="button"
           onClick={() => onOpen(note.id)}
-          aria-label={`${note.heading} öffnen`}
+          aria-label={`${heading} öffnen`}
           className="absolute inset-0 z-0 rounded-lg focus:outline-none"
         />
         <div className="pointer-events-none relative z-[1] flex items-start gap-3">
@@ -55,7 +59,7 @@ export const NoteCard = memo(function NoteCard({
           />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex items-baseline justify-between gap-3">
-              <p className="truncate text-sm font-medium text-text-primary">{note.heading}</p>
+              <p className="truncate text-sm font-medium text-text-primary">{heading}</p>
               <time
                 className="shrink-0 whitespace-nowrap text-xs text-text-secondary"
                 dateTime={note.createdAt}
@@ -64,10 +68,8 @@ export const NoteCard = memo(function NoteCard({
                 {formatCardTimestamp(note.createdAt, today ?? startOfDay())}
               </time>
             </div>
-            {note.excerpt && (
-              <p className="line-clamp-2 text-xs leading-snug text-text-secondary">
-                {note.excerpt}
-              </p>
+            {excerpt && (
+              <p className="line-clamp-2 text-xs leading-snug text-text-secondary">{excerpt}</p>
             )}
           </div>
           <button
@@ -85,7 +87,7 @@ export const NoteCard = memo(function NoteCard({
           <DossierBadges
             kind="note"
             sessionId={note.id}
-            sessionLabel={note.heading}
+            sessionLabel={heading}
             dossiers={note.dossiers}
             variant={variant}
             currentDossierId={currentDossierId}

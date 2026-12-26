@@ -51,8 +51,13 @@ function toItem(
       key: `note:${note.id}`,
       icon: StickyNote,
       kindLabel: 'Notiz',
-      // Die erste Zeile kann Klarnamen enthalten: pseudonymisiert nur das Datum
-      label: mode === 'plain' ? note.heading : `Notiz vom ${formatSwissDate(note.sortDay)}`,
+      // Ungeprüft kann die erste Zeile Klarnamen enthalten: dann nur das Datum
+      label:
+        mode === 'plain'
+          ? note.heading
+          : note.unchecked
+            ? `Notiz vom ${formatSwissDate(note.sortDay)}`
+            : note.headingPseudo,
       recording: false,
       current: route.kind === 'note' && route.noteId === note.id,
       open: () => navigate({ kind: 'note', noteId: note.id })

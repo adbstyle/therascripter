@@ -5,8 +5,11 @@ import {
   NOTE_TOO_LONG_ERROR,
   releaseNoteEditor,
   resetNoteDrafts,
-  suspendNoteDraft
+  suspendNoteDraft,
+  type NoteEditor
 } from '../noteDrafts'
+import { textToNoteDoc } from '../../../../shared/utils/noteDocument'
+import type { TipTapDocument } from '../../../../shared/types/TipTapDocument'
 import { flushPendingEdits } from '../../services/pendingEdits'
 import { createMockApi, emitApiEvent } from '../../test/mockApi'
 import { makeNote } from '../../test/noteFixtures'
@@ -26,13 +29,37 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const edit = (editor: NoteEditor, text: string): void => editor.change(textToNoteDoc(text), {})
+
+const chipDoc = (tail = ''): TipTapDocument => ({
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        {
+          type: 'placeholderChip',
+          attrs: {
+            entityId: 'person-1',
+            type: 'PERSON',
+            number: 1,
+            source: 'ner',
+            original: 'Anna'
+          }
+        },
+        ...(tail ? [{ type: 'text' as const, text: tail }] : [])
+      ]
+    }
+  ]
+})
+
 const idle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS)
 
 describe('noteDrafts (#265 AK 3)', () => {
   it('speichert nach der Tipp-Pause mit dem Stand, auf dem geschrieben wurde', async () => {
     const editor = acquireNoteEditor(makeNote())
-    editor.change('a')
-    editor.change('ab')
+    edit(editor, 'a')
+    edit(editor, 'ab')
     expect(save).not.toHaveBeenCalled()
     await idle()
     expect(save).toHaveBeenCalledTimes(1)
@@ -44,9 +71,9 @@ describe('noteDrafts (#265 AK 3)', () => {
     let answer: (value: SaveNoteResult) => void = () => {}
     save.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
     const editor = acquireNoteEditor(makeNote())
-    editor.change('eins')
+    edit(editor, 'eins')
     await idle()
-    editor.change('zwei')
+    edit(editor, 'zwei')
     await idle()
     expect(save).toHaveBeenCalledTimes(1)
     answer({ ok: true, rev: 3 })
@@ -57,8 +84,12 @@ describe('noteDrafts (#265 AK 3)', () => {
   it('übernimmt eine Änderung von aussen nur ohne ungespeicherte Eingabe', async () => {
     const editor = acquireNoteEditor(makeNote())
     editor.adopt(makeNote({ text: 'von der KI', rev: 3 }))
-    expect(editor.getState()).toMatchObject({ text: 'von der KI', externalSeq: 1 })
-    editor.change('meins')
+    expect(editor.getState()).toMatchObject({
+      text: 'von der KI',
+      documentSeq: 1,
+      externalText: true
+    })
+    edit(editor, 'meins')
     editor.adopt(makeNote({ text: 'wieder KI', rev: 4 }))
     expect(editor.getState().text).toBe('meins')
   })
@@ -67,9 +98,9 @@ describe('noteDrafts (#265 AK 3)', () => {
     const theirs = makeNote({ text: 'KI', rev: 5 })
     save.mockResolvedValueOnce({ ok: false, reason: 'conflict', note: theirs })
     const editor = acquireNoteEditor(makeNote())
-    editor.change('meins')
+    edit(editor, 'meins')
     await idle()
-    editor.change('meins!')
+    edit(editor, 'meins!')
     await idle()
     expect(save).toHaveBeenCalledTimes(1)
     expect(editor.getState().conflict).toBe(true)
@@ -84,7 +115,7 @@ describe('noteDrafts (#265 AK 3)', () => {
       note: makeNote({ text: 'KI', rev: 5 })
     })
     const editor = acquireNoteEditor(makeNote())
-    editor.change('meins')
+    edit(editor, 'meins')
     await idle()
     await flushPendingEdits()
     expect(save).toHaveBeenLastCalledWith({ id: 'n1', text: 'meins', baseRev: 5, force: true })
@@ -98,7 +129,7 @@ describe('noteDrafts (#265 AK 3)', () => {
       note: makeNote({ text: 'KI', rev: 5 })
     })
     const editor = acquireNoteEditor(makeNote())
-    editor.change('meins')
+    edit(editor, 'meins')
     await flushPendingEdits()
     expect(save).toHaveBeenCalledTimes(2)
     expect(save).toHaveBeenLastCalledWith({ id: 'n1', text: 'meins', baseRev: 5, force: true })
@@ -107,7 +138,7 @@ describe('noteDrafts (#265 AK 3)', () => {
 
   it('sendet einen zu langen Text nicht und meldet es', async () => {
     const editor = acquireNoteEditor(makeNote())
-    editor.change('x'.repeat(20_001))
+    edit(editor, 'x'.repeat(20_001))
     await idle()
     expect(save).not.toHaveBeenCalled()
     expect(editor.getState().error).toBe(NOTE_TOO_LONG_ERROR)
@@ -115,7 +146,7 @@ describe('noteDrafts (#265 AK 3)', () => {
 
   it('speichert nach dem Unterdrücken oder Löschen nicht nach', async () => {
     const editor = acquireNoteEditor(makeNote())
-    editor.change('neu')
+    edit(editor, 'neu')
     suspendNoteDraft('n1')
     await idle()
     emitApiEvent(window.api, 'notes.onChanged', { deletedIds: ['n1'] })
@@ -141,13 +172,48 @@ describe('noteDrafts (#265 AK 3)', () => {
       note: makeNote({ text: 'gleich', rev: 3 })
     })
     const editor = acquireNoteEditor(makeNote())
-    editor.change('gleich')
+    edit(editor, 'gleich')
     await idle()
     expect(editor.getState().conflict).toBe(true)
     editor.keepMine()
     await idle()
-    editor.change('gleich und mehr')
+    edit(editor, 'gleich und mehr')
     await idle()
     expect(save).toHaveBeenLastCalledWith({ id: 'n1', text: 'gleich und mehr', baseRev: 3 })
+  })
+
+  it('speichert Platzhalter als Dokument mit EntityMap', async () => {
+    const editor = acquireNoteEditor(makeNote({ text: 'Anna' }))
+    editor.change(chipDoc(), {})
+    await idle()
+    expect(save).toHaveBeenCalledWith({ id: 'n1', document: chipDoc(), entityMap: {}, baseRev: 2 })
+  })
+
+  it('übernimmt eine Pseudonymisierung ohne den Hinweis auf eine KI-Anwendung', () => {
+    const editor = acquireNoteEditor(makeNote({ text: 'Anna' }))
+    editor.adopt(makeNote({ text: 'Anna', document: chipDoc(), rev: 3 }))
+    expect(editor.getState()).toMatchObject({
+      document: chipDoc(),
+      documentSeq: 1,
+      externalText: false
+    })
+  })
+
+  it('führt Eingabe und inzwischen gesetzte Platzhalter ohne Rückfrage zusammen', async () => {
+    save.mockResolvedValueOnce({
+      ok: false,
+      reason: 'conflict',
+      note: makeNote({ text: 'Anna', document: chipDoc(), rev: 3 })
+    })
+    const editor = acquireNoteEditor(makeNote({ text: 'Anna' }))
+    edit(editor, 'Anna\nweiter')
+    await idle()
+    expect(editor.getState()).toMatchObject({ conflict: false, text: 'Anna\nweiter' })
+    expect(save).toHaveBeenLastCalledWith({
+      id: 'n1',
+      baseRev: 3,
+      entityMap: {},
+      document: { type: 'doc', content: [chipDoc().content[0], textToNoteDoc('weiter').content[0]] }
+    })
   })
 })

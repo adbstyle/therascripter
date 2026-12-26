@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SessionDashboard from '../../SessionDashboard'
 import { DossierTimeline } from '../../dossier/DossierTimeline'
@@ -9,7 +9,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { createMockApi, makeSession } from '../../../test/mockApi'
 import { makeDossierRef, makeTimelineEntry } from '../../../test/dossierFixtures'
 import { makeNote, makeNoteListItem } from '../../../test/noteFixtures'
-import { _resetViewModeStoreForTests } from '../../../viewMode/viewModeStore'
+import { _resetViewModeStoreForTests, setViewMode } from '../../../viewMode/viewModeStore'
 
 beforeEach(() => {
   _resetViewModeStoreForTests()
@@ -84,5 +84,29 @@ describe('Notizen in Listen (#265)', () => {
     renderWithProviders(<Sidebar />)
     await user.click(screen.getByRole('button', { name: 'Neue Notiz' }))
     expect(window.api.notes.create).toHaveBeenCalledWith({})
+  })
+
+  it('zeigt Listen und «Zuletzt geöffnet» in der gewählten Ansicht (PC 1)', async () => {
+    const note = makeNoteListItem({
+      heading: 'Anna kommt',
+      headingPseudo: '[PERSON 1] kommt',
+      excerpt: '',
+      excerptPseudo: '',
+      unchecked: false
+    })
+    window.api = createMockApi({
+      notes: { list: vi.fn().mockResolvedValue([note]) },
+      recent: { list: vi.fn().mockResolvedValue([{ kind: 'note', note }]) }
+    })
+    renderWithProviders(
+      <>
+        <SessionDashboard />
+        <RecentList />
+      </>
+    )
+    expect(await screen.findAllByText('[PERSON 1] kommt')).toHaveLength(2)
+    expect(screen.queryByText('Anna kommt')).toBeNull()
+    act(() => setViewMode('plain'))
+    expect(screen.getAllByText('Anna kommt')).toHaveLength(2)
   })
 })

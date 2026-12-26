@@ -1,14 +1,24 @@
+import {
+  noteDocChips,
+  noteDocText,
+  normalizeNoteDoc,
+  textToNoteDoc
+} from '../../../shared/utils/noteDocument'
+import type { EntityMap } from '../../../shared/types/EntityMap'
+import type { TipTapDocument } from '../../../shared/types/TipTapDocument'
 import { MAX_NOTE_CHARS } from '../../../shared/validation/note-schemas'
 import { registerPendingEditsFlusher } from '../services/pendingEdits'
 import type { Note, SaveNoteResult } from '../../../shared/types/Note'
 
 /**
  * Entwürfe und Autosave der Notizen (#265). Pro Notiz gibt es EINEN Editor im
- * Speicher des Renderers; der lokale Text ist die Wahrheit:
+ * Speicher des Renderers; das lokale Dokument samt EntityMap ist die Wahrheit:
  * - gespeichert wird `AUTOSAVE_DELAY_MS` nach der letzten Eingabe, beim
  *   Verlassen und beim Flush, strikt eine Anfrage zugleich;
  * - ein inzwischen von einer KI-Anwendung geänderter Text wird nur übernommen,
  *   wenn nichts Ungespeichertes da ist; sonst entscheidet der USER;
+ * - haben sich inzwischen nur die Platzhalter geändert (Pseudonymisierung),
+ *   wird ohne Rückfrage zusammengeführt;
  * - beim Flush (Beenden, Zugriff einer KI-Anwendung) gewinnt die sichtbare
  *   Fassung des USERS;
  * - eine nie beschriebene Notiz verschwindet beim Verlassen.
@@ -26,22 +36,27 @@ export const NOTE_GONE_ERROR =
 export type NoteSaveStatus = 'saved' | 'saving' | 'error'
 
 export interface NoteEditorState {
+  /** Klartext; Platzhalter stehen mit ihrem Original. */
   text: string
+  document: TipTapDocument
+  entityMap: EntityMap
   status: NoteSaveStatus
   error: string | null
   /** Der gespeicherte Stand wurde inzwischen von einer KI-Anwendung geändert. */
   conflict: boolean
   /** Hat der USER in diesem Editor schon etwas geändert? (Statuszeile) */
   touched: boolean
-  /** Zählt von aussen übernommene Texte; 0: keiner seit der letzten Eingabe. */
-  externalSeq: number
+  /** Zählt von aussen übernommene Fassungen: der Editor muss sie anzeigen. */
+  documentSeq: number
+  /** Von einer KI-Anwendung geänderter Text seit der letzten Eingabe. */
+  externalText: boolean
 }
 
 export interface NoteEditor {
   readonly noteId: string
   getState: () => NoteEditorState
   subscribe: (listener: () => void) => () => void
-  change: (text: string) => void
+  change: (document: TipTapDocument, entityMap: EntityMap) => void
   /** Ausstehende Änderung sofort speichern. */
   flush: () => Promise<void>
   retry: () => void
@@ -61,10 +76,50 @@ interface EditorInternals extends NoteEditor {
   dispose: () => void
 }
 
+interface Content {
+  document: TipTapDocument
+  entityMap: EntityMap
+  text: string
+  /** Vergleichswert von Text und Platzhaltern. */
+  key: string
+}
+
+function content(value: unknown, entityMap: EntityMap): Content {
+  const document = normalizeNoteDoc(value)
+  return {
+    document,
+    entityMap,
+    text: noteDocText(document, 'original'),
+    key: JSON.stringify(document)
+  }
+}
+
+function contentOf(note: Note): Content {
+  return content(note.document ?? textToNoteDoc(note.text), note.entityMap ?? {})
+}
+
+/**
+ * Eigene Fassung mit den Platzhaltern der anderen: Zeilen mit gleichem Klartext
+ * übernehmen deren Absatz, die übrigen bleiben.
+ */
+function mergeChips(mine: Content, theirs: Content): Content {
+  const lines = theirs.text.split('\n')
+  const queues = new Map<string, TipTapDocument['content']>()
+  theirs.document.content.forEach((paragraph, i) => {
+    queues.set(lines[i], [...(queues.get(lines[i]) ?? []), paragraph])
+  })
+  const own = mine.text.split('\n')
+  const document: TipTapDocument = {
+    type: 'doc',
+    content: mine.document.content.map((paragraph, i) => queues.get(own[i])?.shift() ?? paragraph)
+  }
+  return content(document, { ...mine.entityMap, ...theirs.entityMap })
+}
+
 function createEditor(note: Note): EditorInternals {
   const noteId = note.id
-  let text = note.text
-  let savedText = note.text
+  let current = contentOf(note)
+  let saved = current
   let rev = note.rev
   let conflict: Note | null = null
   /** Neuerer Stand, der während eigener Änderungen ankam. */
@@ -75,22 +130,27 @@ function createEditor(note: Note): EditorInternals {
   let force = false
   let suspended = false
   let disposed = false
-  let externalSeq = 0
-  let externalCount = 0
+  let externalText = false
+  let documentSeq = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let running: Promise<void> | null = null
   const listeners = new Set<() => void>()
   let snapshot: NoteEditorState
 
+  const dirty = (): boolean => current.key !== saved.key
+
   function emit(): void {
-    const busy = timer !== undefined || running !== null || text !== savedText
+    const busy = timer !== undefined || running !== null || dirty()
     snapshot = {
-      text,
+      text: current.text,
+      document: current.document,
+      entityMap: current.entityMap,
       status: error || conflict ? 'error' : busy ? 'saving' : 'saved',
       error,
       conflict: conflict !== null,
       touched,
-      externalSeq
+      documentSeq,
+      externalText
     }
     for (const listener of [...listeners]) listener()
   }
@@ -101,38 +161,41 @@ function createEditor(note: Note): EditorInternals {
   }
 
   function take(fresh: Note): void {
-    text = fresh.text
-    savedText = fresh.text
+    const next = contentOf(fresh)
+    externalText = next.text !== saved.text
+    current = next
+    saved = next
     rev = fresh.rev
     error = null
-    externalSeq = ++externalCount
+    documentSeq++
   }
 
   function applyPending(): void {
-    if (!pending || timer !== undefined || text !== savedText || conflict) return
+    if (!pending || timer !== undefined || dirty() || conflict) return
     if (pending.rev > rev) take(pending)
     pending = null
   }
 
   async function save(): Promise<void> {
     while (!disposed && !suspended && !conflict && !gone && timer === undefined) {
-      if (text === savedText) {
+      if (!dirty()) {
         error = null
         // «Meine Fassung» war schon gespeichert: die nächste Änderung wird wieder geprüft
         force = false
         return
       }
       // Ein längerer Bestand (wiederhergestellter Klartext) lässt sich kürzen
-      if (text.length > MAX_NOTE_CHARS && text.length > savedText.length) {
+      if (current.text.length > MAX_NOTE_CHARS && current.text.length > saved.text.length) {
         error = NOTE_TOO_LONG_ERROR
         return
       }
-      const sent = text
+      const sent = current
+      const chips = noteDocChips(sent.document).length + noteDocChips(saved.document).length > 0
       let result: SaveNoteResult
       try {
         result = await window.api.notes.save({
           id: noteId,
-          text: sent,
+          ...(chips ? { document: sent.document, entityMap: sent.entityMap } : { text: sent.text }),
           baseRev: rev,
           ...(force ? { force } : {})
         })
@@ -142,14 +205,24 @@ function createEditor(note: Note): EditorInternals {
         return
       }
       if (result.ok) {
-        savedText = sent
+        saved = sent
         rev = result.rev
         error = null
         force = false
         emit()
       } else if (result.reason === 'conflict') {
-        conflict = result.note
         force = false
+        const theirs = contentOf(result.note)
+        if (theirs.text === saved.text) {
+          // Nur die Platzhalter haben sich geändert
+          current = mergeChips(current, theirs)
+          saved = theirs
+          rev = result.note.rev
+          documentSeq++
+          emit()
+        } else {
+          conflict = result.note
+        }
       } else if (result.reason === 'not-found') {
         gone = true
         error = NOTE_GONE_ERROR
@@ -175,7 +248,7 @@ function createEditor(note: Note): EditorInternals {
     clearTimer()
     await run()
     // Eingabe, die genau beim Ende des vorigen Durchgangs kam
-    if (text !== savedText && !error && !conflict && timer === undefined) await run()
+    if (dirty() && !error && !conflict && timer === undefined) await run()
   }
 
   const editor: EditorInternals = {
@@ -188,11 +261,17 @@ function createEditor(note: Note): EditorInternals {
         listeners.delete(listener)
       }
     },
-    change: (value) => {
+    change: (document, entityMap) => {
       if (disposed) return
-      text = value
+      const next = content(document, entityMap)
+      if (next.key === current.key) {
+        // Nur die Map, etwa nach einer Aktion an einem Chip
+        current = next
+        return emit()
+      }
+      current = next
       touched = true
-      externalSeq = 0
+      externalText = false
       if (error && !gone) error = null
       clearTimer()
       timer = setTimeout(() => {
@@ -210,7 +289,7 @@ function createEditor(note: Note): EditorInternals {
     keepMine: () => {
       if (!conflict) return
       rev = conflict.rev
-      savedText = conflict.text
+      saved = contentOf(conflict)
       conflict = null
       force = true
       void flush()
@@ -239,9 +318,8 @@ function createEditor(note: Note): EditorInternals {
       suspended = false
       void run()
     },
-    removable: () =>
-      !running && timer === undefined && !conflict && (gone || (text === savedText && !error)),
-    isEmpty: () => text === '' && !gone,
+    removable: () => !running && timer === undefined && !conflict && (gone || (!dirty() && !error)),
+    isEmpty: () => current.text === '' && !gone,
     dispose: () => {
       disposed = true
       clearTimer()

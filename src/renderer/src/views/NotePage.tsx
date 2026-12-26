@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Copy, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Copy, ShieldCheck, Trash2 } from 'lucide-react'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useNoteEditor } from '../hooks/useNoteEditor'
 import { useToast } from '../hooks/useToast'
@@ -11,15 +11,17 @@ import { noteHeadingAndExcerpt } from '../../../shared/utils/noteText'
 import { PageContainer, PageHeader } from '../components/shell/PageHeader'
 import { DossierBadges } from '../components/dossier/DossierBadges'
 import { DeleteNoteDialog } from '../components/note/DeleteNoteDialog'
-import { NoteTextarea } from '../components/note/NoteTextarea'
-import { resolveNoteFocus, type NoteMark } from '../utils/noteFocus'
-import type { SearchNoteFocus } from '../../../shared/types/Search'
+import { NoteEditorField, type NoteEditorHandle } from '../components/note/NoteEditorField'
+import { NotePseudonymizationStatus } from '../components/note/NotePseudonymizationStatus'
+import { useNotePseudonymization } from '../hooks/useNotePseudonymization'
+import { noteDocChips, noteDocText } from '../../../shared/utils/noteDocument'
+import type { SessionFocus } from '../navigation/routes'
 import type { Note } from '../../../shared/types/Note'
 
 interface NotePageProps {
   noteId: string
   /** Fundstelle der Suche, die gezeigt werden soll. */
-  focus?: SearchNoteFocus
+  focus?: SessionFocus
   /** Die Fundstelle ist gezeigt bzw. gemeldet; sie gilt nur einmal. */
   onFocusConsumed?: () => void
   /** Esc und nach dem Löschen. */
@@ -33,8 +35,8 @@ const LINK =
   'text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
 /**
- * Seite einer Notiz (#265 AK 3–5/7): reiner Text mit Autosave. Platzhalter
- * bleiben in beiden Ansichten stehen (PC 1) — kein Auflösen, kein Markdown.
+ * Seite einer Notiz (#265 AK 3–5/7–9): reiner Text mit Autosave und, von Hand
+ * angestossen, Platzhaltern wie in einem Dokument (PC 1).
  */
 export default function NotePage({
   noteId,
@@ -56,43 +58,10 @@ export default function NotePage({
   const viewMode = useViewMode()
   const [deleting, setDeleting] = useState(false)
   const [selectionOpen, setSelectionOpen] = useState(false)
-  const textRef = useRef<HTMLTextAreaElement>(null)
-  const cursor = useRef(0)
-  const focused = useRef(false)
-  const [mark, setMark] = useState<NoteMark | null>(null)
-  const [markMissing, setMarkMissing] = useState(false)
-  const shownFocus = useRef<SearchNoteFocus>(undefined)
+  const fieldRef = useRef<NoteEditorHandle>(null)
+  const pseudonymization = useNotePseudonymization(noteId)
 
   useScrollRestoration(!note.loading)
-
-  // Eine neue, leere Notiz: gleich schreiben können
-  const ready = draft !== null
-  useEffect(() => {
-    if (!ready || focused.current) return
-    focused.current = true
-    if (textRef.current?.value === '') textRef.current.focus()
-  }, [ready])
-
-  const text = draft?.state.text
-  useEffect(() => {
-    // Jede Fundstelle einmal: eine spätere Eingabe holt die Markierung nicht zurück
-    if (!focus || text === undefined || shownFocus.current === focus) return
-    shownFocus.current = focus
-    const found = resolveNoteFocus(text, focus)
-    setMark(found)
-    setMarkMissing(!found)
-    onFocusConsumed?.()
-  }, [focus, text, onFocusConsumed])
-
-  // Von aussen übernommener Text: der Cursor bleibt, wo er war
-  const externalSeq = draft?.state.externalSeq ?? 0
-  useLayoutEffect(() => {
-    if (externalSeq) setMark(null)
-    const element = textRef.current
-    if (!externalSeq || !element || document.activeElement !== element) return
-    const at = Math.min(cursor.current, element.value.length)
-    element.setSelectionRange(at, at)
-  }, [externalSeq])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -127,23 +96,33 @@ export default function NotePage({
 
   const { editor, state } = draft
 
-  // Der Hinweis verschwindet mit dem Knopf: der Fokus geht zurück ins Textfeld
+  // Der Hinweis verschwindet mit dem Knopf: der Fokus geht zurück in den Text
   function resolveConflict(choose: () => void): void {
     choose()
-    textRef.current?.focus()
+    fieldRef.current?.focus()
   }
-  const { dossiers, createdAt } = note.data
+  const { dossiers, createdAt, unchecked } = note.data
+  const plain = viewMode === 'plain'
+  const hasChips = noteDocChips(state.document).length > 0
+  const shownText = plain ? state.text : noteDocText(state.document, 'token')
+  const copyLabel = plain
+    ? 'Klartext kopieren'
+    : hasChips && !unchecked
+      ? 'Pseudonymisiert kopieren'
+      : 'Text kopieren'
+  const busy =
+    pseudonymization.state.state === 'waiting' || pseudonymization.state.state === 'running'
 
   async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(state.text)
+      await navigator.clipboard.writeText(shownText)
       toast.success('Text kopiert')
     } catch {
       toast.error('Kopieren fehlgeschlagen')
     }
   }
 
-  const status = state.externalSeq
+  const status = state.externalText
     ? 'Von einer KI-Anwendung geändert'
     : !state.touched
       ? ''
@@ -159,9 +138,18 @@ export default function NotePage({
         title="Notiz"
         actions={
           <>
+            <button
+              type="button"
+              onClick={pseudonymization.start}
+              disabled={busy || state.text.trim() === ''}
+              className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              {hasChips ? 'Erneut pseudonymisieren' : 'Pseudonymisieren'}
+            </button>
             <button type="button" onClick={() => void copy()} className={BUTTON}>
               <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              Text kopieren
+              {copyLabel}
             </button>
             <button type="button" onClick={() => setDeleting(true)} className={BUTTON}>
               <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
@@ -183,7 +171,7 @@ export default function NotePage({
         <DossierBadges
           kind="note"
           sessionId={noteId}
-          sessionLabel={noteHeadingAndExcerpt(state.text).heading}
+          sessionLabel={noteHeadingAndExcerpt(shownText).heading}
           dossiers={dossiers}
           variant="editor"
           onOpenDossier={onOpenDossier}
@@ -226,28 +214,24 @@ export default function NotePage({
         </div>
       )}
 
-      {viewMode === 'plain' && (
-        <p className="text-xs text-text-secondary">Platzhalter bleiben in Notizen stehen.</p>
-      )}
-      {markMissing && (
-        <p role="status" className="text-xs text-text-secondary">
-          Die gefundene Stelle gibt es in dieser Notiz nicht mehr.
+      {dossiers.length > 0 && unchecked && state.text.trim() !== '' && (
+        <p className="text-xs text-text-secondary">
+          Die KI-Anwendung sieht diese Notiz erst, wenn Sie sie pseudonymisiert haben.
         </p>
       )}
-      <NoteTextarea
-        ref={textRef}
-        value={state.text}
-        mark={mark}
-        onChange={(e) => {
-          cursor.current = e.target.selectionStart
-          setMark(null)
-          setMarkMissing(false)
-          editor.change(e.target.value)
-        }}
-        onSelect={(e) => {
-          cursor.current = e.currentTarget.selectionStart
-        }}
-        onBlur={() => void editor.flush()}
+      <NotePseudonymizationStatus
+        state={pseudonymization.state}
+        outdated={hasChips && unchecked && !busy}
+        onCancel={pseudonymization.cancel}
+        onRetry={pseudonymization.start}
+      />
+      <NoteEditorField
+        key={noteId}
+        ref={fieldRef}
+        draft={editor}
+        state={state}
+        focus={focus}
+        onFocusConsumed={onFocusConsumed}
       />
 
       {deleting && (

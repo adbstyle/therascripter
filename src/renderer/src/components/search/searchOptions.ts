@@ -3,7 +3,6 @@ import type {
   SearchDocumentResult,
   SearchDossierResult,
   SearchHit,
-  SearchNoteFocus,
   SearchQueryResult
 } from '../../../../shared/types/Search'
 import type { SpeakerNames } from '../../../../shared/types/Speakers'
@@ -94,8 +93,7 @@ export function documentRoute(
   dossierId?: string
 ): Route {
   if (doc.type === 'note') {
-    const focus = hit?.focus as SearchNoteFocus | undefined
-    return { kind: 'note', noteId: doc.id, ...(focus ? { focus } : {}) }
+    return { kind: 'note', noteId: doc.id, ...(hit ? { focus: hitRouteFocus(hit) } : {}) }
   }
   const route: Route = { kind: 'session', sessionId: doc.id, ...(dossierId ? { dossierId } : {}) }
   return hit ? { ...route, focus: hitRouteFocus(hit) } : route

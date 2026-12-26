@@ -73,24 +73,13 @@ export type SearchFocus =
       anchor: string
     }
 
-/**
- * Fundstelle in einer Notiz (#265): Bereich `[start, end)` im ganzen Text
- * (UTF-16). Stimmt der Text dort nicht mehr, wird `anchor` gesucht.
- */
-export interface SearchNoteFocus {
-  kind: 'noteHit'
-  start: number
-  end: number
-  anchor: string
-}
-
 export interface SearchHit {
   field: SearchField
   kind: SearchHitKind
   /** Sprecher und Zeitmarke der Unit, sofern vorhanden (PDFs: keine). */
   label: { speaker?: string; timestamp?: string }
   snippet: SearchSnippet
-  focus: SearchFocus | SearchNoteFocus
+  focus: SearchFocus
   /**
    * true: der Treffer stammt aus einem früheren Stand der Sitzung (Vektoren
    * der Fassung vor einer Bearbeitung, bis die neuen fertig sind — #212 AK 1).

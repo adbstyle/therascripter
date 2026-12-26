@@ -1,15 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { Editor } from '@tiptap/core'
 import NotePage from '../NotePage'
 import { renderWithProviders } from '../../test/renderWithProviders'
-import { createMockApi } from '../../test/mockApi'
+import { createMockApi, emitApiEvent } from '../../test/mockApi'
+import { _resetViewModeStoreForTests, setViewMode } from '../../viewMode/viewModeStore'
 import { makeDossierRef } from '../../test/dossierFixtures'
 import { makeNote } from '../../test/noteFixtures'
 import { resetNoteDrafts } from '../../stores/noteDrafts'
 import type { Note } from '../../../../shared/types/Note'
 
 const onBack = vi.fn()
+
+// jsdom kennt kein Layout; ProseMirror fragt beim Klick danach
+document.elementFromPoint = () => null
+for (const prototype of [Text.prototype, Range.prototype]) {
+  Object.assign(prototype, {
+    getClientRects: () => [],
+    getBoundingClientRect: () => new DOMRect()
+  })
+}
 
 function renderNote(note: Note | null) {
   const user = userEvent.setup()
@@ -20,18 +31,75 @@ function renderNote(note: Note | null) {
   return { user }
 }
 
+/** Das Textfeld samt Editor; getippt wird über den Editor (jsdom tippt nicht in ProseMirror). */
+async function textField(): Promise<{ field: HTMLElement; editor: Editor }> {
+  // useEditor kann die erste Instanz kurz nach dem Einhängen ersetzen
+  await screen.findByRole('textbox', { name: 'Text der Notiz' })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  return waitFor(() => {
+    const field = screen.getByRole('textbox', { name: 'Text der Notiz' })
+    const { editor } = field as HTMLElement & { editor?: Editor }
+    expect(editor).toBeDefined()
+    return { field, editor: editor! }
+  })
+}
+
+function type(editor: Editor, value: string): void {
+  act(() => {
+    editor.commands.insertContentAt(editor.state.doc.content.size - 1, value)
+  })
+}
+
+const chipNote = (overrides: Partial<Note> = {}): Note =>
+  makeNote({
+    text: 'Anna kommt',
+    document: {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'placeholderChip',
+              attrs: {
+                entityId: 'person-1',
+                type: 'PERSON',
+                number: 1,
+                source: 'ner',
+                original: 'Anna'
+              }
+            },
+            { type: 'text', text: ' kommt' }
+          ]
+        }
+      ]
+    },
+    entityMap: {
+      'person-1': {
+        original: 'Anna',
+        placeholder: '[PERSON 1]',
+        type: 'PERSON',
+        source: 'ner'
+      }
+    },
+    unchecked: false,
+    ...overrides
+  })
+
 beforeEach(() => {
+  _resetViewModeStoreForTests()
   resetNoteDrafts()
   onBack.mockClear()
 })
 
 describe('NotePage (#265)', () => {
-  it('speichert beim Verlassen des Felds und zeigt Platzhalter unverändert', async () => {
-    const { user } = renderNote(makeNote({ text: 'Mit [PERSON 1] gesprochen' }))
-    const text = await screen.findByLabelText('Text der Notiz')
-    expect(text).toHaveValue('Mit [PERSON 1] gesprochen')
-    await user.type(text, '.')
-    await user.tab()
+  it('speichert beim Verlassen des Felds und zeigt Platzhalter-Text unverändert', async () => {
+    renderNote(makeNote({ text: 'Mit [PERSON 1] gesprochen' }))
+    const { field, editor } = await textField()
+    expect(field).toHaveTextContent('Mit [PERSON 1] gesprochen')
+    act(() => void editor.commands.focus())
+    type(editor, '.')
+    act(() => editor.view.dom.blur())
     await waitFor(() =>
       expect(window.api.notes.save).toHaveBeenCalledWith({
         id: 'n1',
@@ -51,11 +119,10 @@ describe('NotePage (#265)', () => {
         reason: 'conflict',
         note: makeNote({ text: 'KI', rev: 5 })
       })
-      const text = await screen.findByLabelText('Text der Notiz')
-      await user.type(text, '.')
-      await user.tab()
+      const { field, editor } = await textField()
+      type(editor, '.')
       await user.click(await screen.findByRole('button', { name: choice }))
-      expect(text).toHaveFocus()
+      await waitFor(() => expect(field).toHaveFocus())
     }
   )
 
@@ -81,5 +148,89 @@ describe('NotePage (#265)', () => {
   it('meldet eine Notiz, die es nicht mehr gibt', async () => {
     renderNote(null)
     expect(await screen.findByText('Diese Notiz gibt es nicht mehr.')).toBeInTheDocument()
+  })
+
+  it('pseudonymisiert auf Knopfdruck, zeigt Fortschritt und lässt abbrechen (AK 8)', async () => {
+    const { user } = renderNote(makeNote({ dossiers: [makeDossierRef()] }))
+    expect(
+      await screen.findByText(
+        'Die KI-Anwendung sieht diese Notiz erst, wenn Sie sie pseudonymisiert haben.'
+      )
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pseudonymisieren' }))
+    expect(window.api.notes.pseudonymize).toHaveBeenCalledWith('n1')
+    act(() =>
+      emitApiEvent(window.api, 'notes.onPseudonymizeState', {
+        noteId: 'n1',
+        state: 'running',
+        progress: 0.42
+      })
+    )
+    expect(screen.getByText('Wird pseudonymisiert … 40 %')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pseudonymisieren' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(window.api.notes.cancelPseudonymize).toHaveBeenCalledWith('n1')
+    act(() =>
+      emitApiEvent(window.api, 'notes.onPseudonymizeState', {
+        noteId: 'n1',
+        state: 'failed',
+        progress: 0,
+        reason: 'failed'
+      })
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Ihr Text ist unverändert.')
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(window.api.notes.pseudonymize).toHaveBeenCalledTimes(2)
+  })
+
+  it('zeigt Platzhalter, kopiert sie und lässt sie zurücknehmen (AK 9)', async () => {
+    const { user } = renderNote(chipNote())
+    const { field, editor } = await textField()
+    expect(editor.isEditable).toBe(true)
+    expect(screen.getByRole('region', { name: 'Pseudonymisierungen' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert kopieren' }))
+    expect(await navigator.clipboard.readText()).toBe('[PERSON 1] kommt')
+
+    await user.click(await screen.findByRole('button', { name: /Aktionen verfügbar/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /Pseudonym rückgängig machen/ }))
+    act(() => editor.view.dom.blur())
+    await waitFor(() => expect(field).toHaveTextContent('Anna kommt'))
+    await waitFor(() =>
+      expect(window.api.notes.save).toHaveBeenCalledWith({
+        id: 'n1',
+        baseRev: 2,
+        entityMap: {},
+        document: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Anna kommt' }] }]
+        }
+      })
+    )
+  })
+
+  it('ist in der Klartext-Ansicht mit Platzhaltern nur lesbar (PC 1)', async () => {
+    const { user } = renderNote(chipNote())
+    const { field, editor } = await textField()
+    act(() => setViewMode('plain'))
+    expect(editor.isEditable).toBe(false)
+    expect(field).toHaveTextContent('Anna kommt')
+    await user.click(screen.getByRole('button', { name: 'Klartext kopieren' }))
+    expect(await navigator.clipboard.readText()).toBe('Anna kommt')
+  })
+
+  it('bleibt ohne Platzhalter in der Klartext-Ansicht bearbeitbar', async () => {
+    renderNote(makeNote())
+    const { editor } = await textField()
+    act(() => setViewMode('plain'))
+    expect(editor.isEditable).toBe(true)
+  })
+
+  it('übernimmt das Ergebnis eines Laufs ohne Hinweis auf eine KI-Anwendung', async () => {
+    renderNote(makeNote({ text: 'Anna kommt' }))
+    const { field } = await textField()
+    vi.mocked(window.api.notes.get).mockResolvedValue(chipNote({ rev: 3 }))
+    act(() => emitApiEvent(window.api, 'notes.onChanged', { deletedIds: [] }))
+    await waitFor(() => expect(field).toHaveTextContent('Person 1'))
+    expect(screen.queryByText('Von einer KI-Anwendung geändert')).toBeNull()
   })
 })

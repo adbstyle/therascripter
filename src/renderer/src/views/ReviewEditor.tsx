@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ClipboardCopy, FileDown, FileText, Mic, PanelRight, Trash2 } from 'lucide-react'
 import { useEditor, EditorContent } from '@tiptap/react'
-import { EditorState, NodeSelection } from '@tiptap/pm/state'
+import { EditorState } from '@tiptap/pm/state'
 import type { EditorProps } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
 import { PlaceholderChip } from '../extensions/placeholderChip'
@@ -34,18 +34,9 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useSessionSpeakers } from '../hooks/useSessionSpeakers'
 import { SpeakerContext, type SpeakerActions } from '../contexts/SpeakerContext'
 import { setSpeakerNames } from '../extensions/speakerClipboard'
-import { ChipActionsContext, type ChipActions } from '../contexts/ChipActionsContext'
-import {
-  batchRemovePlaceholder,
-  anonymizeSelectionWithPropagation,
-  addToBlocklistRetroactive,
-  addToBlocklistFromTerm,
-  changeChipTypeForEntity,
-  hasChipsWithEntityId,
-  extendSelectionAndExtractText,
-  reconcileEntityMapWithDoc,
-  speakerKeysIn
-} from '../utils/editorCommands'
+import { ChipActionsContext } from '../contexts/ChipActionsContext'
+import { speakerKeysIn } from '../utils/editorCommands'
+import { usePlaceholderEditing } from '../hooks/usePlaceholderEditing'
 import { serializeDocument } from '../../../shared/utils/serializeDocument'
 import { speakerNamesOf, speakerScopeNote } from '../../../shared/utils/speakerNames'
 import {
@@ -53,7 +44,6 @@ import {
   sessionMarkdownFileName
 } from '../../../shared/utils/sessionMarkdown'
 import { importDayIso } from '../utils/sessionDates'
-import { formatPlaceholderToken } from '../../../shared/utils/formatPlaceholderToken'
 import { serializeClipboardText } from '../utils/clipboardText'
 import { applyExternalDocument } from '../utils/applyExternalDocument'
 import { copyButtonClass, copyDetail, fileCopyLabel } from '../utils/copyButton'
@@ -65,7 +55,6 @@ import type {
   AudioStats,
   EntityMap,
   PlaceholderSnapshot,
-  PlaceholderType,
   ProcessedModelsSnapshot,
   ReviewData,
   SessionType
@@ -110,14 +99,6 @@ const FOLLOW_LAYOUT_MS = 1500
  */
 function isReadOnlyView(): boolean {
   return getViewMode() === 'plain'
-}
-
-interface BlocklistUndoEntry {
-  entryId: string
-  entityId: string
-  term: string
-  placeholderType: PlaceholderType
-  undone: boolean
 }
 
 /**
@@ -185,10 +166,6 @@ function ReviewEditor({
       if (updateDebounceRef.current !== null) clearTimeout(updateDebounceRef.current)
     }
   }, [])
-  const [blocklistConfirm, setBlocklistConfirm] = useState<{
-    term: string
-    type: PlaceholderType
-  } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<SessionListItem | null>(null)
   const showDeleteDialog = deleteTarget !== null
   // Sichtbarer Zustand der Übersicht. Er bleibt beim Wechsel zwischen «daneben»
@@ -207,8 +184,6 @@ function ReviewEditor({
   const entityMapRef = useRef<EntityMap>({})
   const editorRef = useRef<Editor | null>(null)
   const editorScrollRef = useRef<HTMLDivElement | null>(null)
-  const blocklistUndoStackRef = useRef<BlocklistUndoEntry[]>([])
-  const handleBatchRemoveRef = useRef<(entityId: string) => void>(() => {})
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(scrollTimerRef.current), [])
   // #209 AK 11 — hervorgehobenes Feld (Titel/Zusammenfassung) und Ansage der Fundstelle
@@ -284,113 +259,35 @@ function ReviewEditor({
     setUpdateCounter((c) => c + 1)
   }, [])
 
-  // Stabil über Renders (aus demselben Grund wie EDITOR_EXTENSIONS). Die
-  // Handler lesen nur Refs und stabile Setter — daher reicht updateEntityMap
-  // als einzige Dependency.
+  const {
+    handleKeyDown,
+    reconcileAfterPaste,
+    chipActions,
+    handleBatchRemove,
+    handleChipChangeType,
+    handleChipAddToBlocklist,
+    handleAnonymize,
+    handleAddToBlocklist,
+    blocklistConfirm,
+    cancelBlocklistConfirm,
+    handleBlocklistConfirm
+  } = usePlaceholderEditing({
+    editorRef,
+    entityMapRef,
+    updateEntityMap,
+    isReadOnly: isReadOnlyView
+  })
+
+  // Stabil über Renders (aus demselben Grund wie EDITOR_EXTENSIONS)
   const editorProps = useMemo(
     (): EditorProps => ({
       attributes: {
         class: 'focus:outline-none min-h-[200px] px-6 py-4'
       },
-      handleKeyDown: (view, event) => {
-        // Intercept Delete/Backspace on a selected chip for batch removal
-        if (event.key === 'Delete' || event.key === 'Backspace') {
-          const { selection } = view.state
-          if (
-            selection instanceof NodeSelection &&
-            selection.node.type.name === 'placeholderChip' &&
-            editorRef.current
-          ) {
-            const entityId = selection.node.attrs.entityId as string
-            handleBatchRemoveRef.current(entityId)
-            return true // Prevent default single-node deletion
-          }
-        }
-
-        // Track undo/redo for blocklist operations (Cmd+Z / Cmd+Shift+Z / Cmd+Y).
-        // toLowerCase covers Cmd+Shift+Z (Shift makes event.key === 'Z' on macOS).
-        // 'y' covers Cmd+Y, the alternative redo binding from TipTap StarterKit's
-        // UndoRedo extension — and the natural redo on German QWERTZ keyboards.
-        const key = event.key.toLowerCase()
-        if ((event.metaKey || event.ctrlKey) && (key === 'z' || key === 'y')) {
-          const stack = blocklistUndoStackRef.current
-          if (stack.length > 0) {
-            // Snapshot chip presence before ProseMirror processes the undo/redo
-            const snapshot = stack.map((entry, i) => ({
-              index: i,
-              entityId: entry.entityId,
-              hadChips: hasChipsWithEntityId(view.state.doc, entry.entityId)
-            }))
-
-            // After ProseMirror processes, compare chip presence
-            queueMicrotask(() => {
-              if (!editorRef.current) return
-              const doc = editorRef.current.state.doc
-
-              for (const snap of snapshot) {
-                const hasChipsNow = hasChipsWithEntityId(doc, snap.entityId)
-                const stackEntry = stack[snap.index]
-
-                if (snap.hadChips && !hasChipsNow && !stackEntry.undone) {
-                  // Undo: chips removed → delete blocklist entry from SQLite
-                  stackEntry.undone = true
-                  window.api.blocklist.delete(stackEntry.entryId)
-                  const updated = { ...entityMapRef.current }
-                  delete updated[stackEntry.entityId]
-                  entityMapRef.current = updated
-                  setEntityMap(updated)
-                  saveVersionRef.current.changed++
-                  setUpdateCounter((c) => c + 1)
-                } else if (!snap.hadChips && hasChipsNow && stackEntry.undone) {
-                  // Redo: chips reappeared → re-add blocklist entry to SQLite
-                  stackEntry.undone = false
-                  window.api.blocklist
-                    .add(stackEntry.term, stackEntry.placeholderType)
-                    .then((newEntry) => {
-                      stackEntry.entryId = newEntry.id
-                      // Update entityMap after entryId is set to avoid race condition
-                      const number = parseInt(stackEntry.entityId.split('-').pop() ?? '0', 10)
-                      const updated = { ...entityMapRef.current }
-                      updated[stackEntry.entityId] = {
-                        original: stackEntry.term,
-                        placeholder: formatPlaceholderToken({
-                          type: stackEntry.placeholderType,
-                          number
-                        }),
-                        type: stackEntry.placeholderType,
-                        source: 'blocklist'
-                      }
-                      entityMapRef.current = updated
-                      setEntityMap(updated)
-                      saveVersionRef.current.changed++
-                      setUpdateCounter((c) => c + 1)
-                    })
-                }
-              }
-            })
-          }
-
-          // Always-on EntityMap reconciliation: covers manual-flag overwrites
-          // whose chips reappear after undo (rebuild direction) AND orphaned
-          // entries left behind after a manual-flag overwrite was undone
-          // (prune direction). FIFO ordering means the blocklist
-          // reconciliation above runs first, so this microtask observes the
-          // correct post-reconciliation state.
-          queueMicrotask(() => {
-            if (!editorRef.current) return
-            const next = reconcileEntityMapWithDoc(
-              editorRef.current.state.doc,
-              entityMapRef.current
-            )
-            if (next !== null) updateEntityMap(next)
-          })
-        }
-
-        return false
-      },
+      handleKeyDown,
       clipboardTextSerializer: serializeClipboardText
     }),
-    [updateEntityMap]
+    [handleKeyDown]
   )
 
   const editor = useEditor({
@@ -399,14 +296,7 @@ function ReviewEditor({
     onUpdate: ({ editor: current, transaction }) => {
       // Echte Dokumentänderung (das Laden feuert wegen emitUpdate: false nicht)
       saveVersionRef.current.changed++
-      // Eingefügte Chips können Entitäten zurückbringen, die seit dem Copy
-      // aus der EntityMap entfernt wurden — ohne Eintrag vergäbe
-      // getNextNumber ihre Nummer neu (entityId-Kollision).
-      const uiEvent = transaction.getMeta('uiEvent')
-      if (uiEvent === 'paste' || uiEvent === 'drop') {
-        const next = reconcileEntityMapWithDoc(current.state.doc, entityMapRef.current)
-        if (next !== null) updateEntityMap(next)
-      }
+      reconcileAfterPaste(current, transaction)
 
       // Debounced: updateCounter treibt Wortzählung + Anonymisierungs-
       // Übersicht (voller Doc-Walk) — pro Tastendruck ausgeführt machte das
@@ -602,8 +492,8 @@ function ReviewEditor({
 
   // Dialogs that would change something close with the switch to Klartext.
   useEffect(() => {
-    if (isPlain) setBlocklistConfirm(null)
-  }, [isPlain])
+    if (isPlain) cancelBlocklistConfirm()
+  }, [isPlain, cancelBlocklistConfirm])
 
   // Cleanup editor on unmount
   useEffect(() => {
@@ -611,185 +501,6 @@ function ReviewEditor({
       editor?.destroy()
     }
   }, [editor])
-
-  /** Handle batch removal of all chips with the given entityId */
-  const handleBatchRemove = useCallback(
-    (entityId: string) => {
-      if (!editor || isReadOnlyView()) return
-
-      // Sync blocklist undo stack: mark matching entries as undone + delete from SQLite
-      for (const entry of blocklistUndoStackRef.current) {
-        if (entry.entityId === entityId && !entry.undone) {
-          entry.undone = true
-          window.api.blocklist.delete(entry.entryId)
-        }
-      }
-
-      const updated = batchRemovePlaceholder(editor, entityId, entityMapRef.current)
-      updateEntityMap(updated)
-
-      // Refocus editor so Cmd+Z undo works immediately after sidebar action
-      editor.commands.focus()
-    },
-    [editor, updateEntityMap]
-  )
-  handleBatchRemoveRef.current = handleBatchRemove
-
-  /** Handle manual anonymization of the current selection with auto-propagation */
-  const handleAnonymize = useCallback(
-    (type: PlaceholderType) => {
-      if (!editor || isReadOnlyView()) return
-
-      const result = anonymizeSelectionWithPropagation(editor, type, entityMapRef.current)
-      if (!result) return
-
-      // Orphan cleanup: remove EntityMap entries whose chips were overwritten and
-      // have no remaining occurrences in the post-dispatch document.
-      const cleaned: EntityMap = { ...result.entityMap }
-      for (const oldId of result.overwrittenEntityIds) {
-        if (!hasChipsWithEntityId(editor.state.doc, oldId)) {
-          delete cleaned[oldId]
-        }
-      }
-
-      // Sync blocklistUndoStackRef so SQLite stays consistent when overwriting a
-      // blocklist-originated chip. The Cmd+Z redo branch in editorProps.handleKeyDown
-      // will re-add the SQLite row if the user undoes the overwrite.
-      for (const entry of blocklistUndoStackRef.current) {
-        if (result.overwrittenEntityIds.has(entry.entityId) && !entry.undone) {
-          entry.undone = true
-          window.api.blocklist.delete(entry.entryId)
-        }
-      }
-
-      updateEntityMap(cleaned)
-      editor.commands.focus()
-    },
-    [editor, updateEntityMap]
-  )
-
-  /** Handle "Zur Sperrliste hinzufügen" from context menu — extract term and show confirm dialog */
-  const handleAddToBlocklist = useCallback(
-    (type: PlaceholderType) => {
-      if (!editor || isReadOnlyView()) return
-      const { from, to, empty } = editor.state.selection
-      if (empty) return
-
-      const { originalText } = extendSelectionAndExtractText(editor.state, from, to)
-      if (!originalText.trim()) return
-      setBlocklistConfirm({ term: originalText.trim(), type })
-    },
-    [editor]
-  )
-
-  /**
-   * Rewrite every chip with `entityId` under a fresh entityId of `newType`,
-   * single transaction = one undo step.
-   *
-   * If the entity was originally blocklist-sourced, the type change invalidates
-   * the SQLite row (which was scoped to the *old* type). The row is deleted +
-   * the undo-stack entry marked done, AND the rewritten chips are downgraded
-   * to `source: 'manual'` so the chip's source-icon truthfully reflects state.
-   * The user can re-add to the blocklist explicitly via the menu if desired.
-   */
-  const handleChipChangeType = useCallback(
-    (entityId: string, newType: PlaceholderType) => {
-      if (!editor || isReadOnlyView()) return
-
-      let blocklistSourced = false
-      for (const entry of blocklistUndoStackRef.current) {
-        if (entry.entityId === entityId && !entry.undone) {
-          blocklistSourced = true
-          entry.undone = true
-          window.api.blocklist.delete(entry.entryId)
-        }
-      }
-
-      const result = changeChipTypeForEntity(
-        editor,
-        entityId,
-        newType,
-        entityMapRef.current,
-        blocklistSourced ? 'manual' : undefined
-      )
-      if (!result) return
-
-      updateEntityMap(result.entityMap)
-      editor.commands.focus()
-    },
-    [editor, updateEntityMap]
-  )
-
-  /**
-   * Add a chip's original term to the Sperrliste, then doc-wide rewrite every
-   * match (text + chips) of `term` under a fresh blocklist entityId of the
-   * chosen type.
-   *
-   * Order mirrors `handleBlocklistConfirm` (selection-flow): IPC first, then
-   * doc mutation, then track for undo/redo. With this ordering Cmd+Z during
-   * the IPC await affects only pre-existing edits — the chip mutation has
-   * not happened yet — so no SQLite orphan can be produced by a racing undo.
-   */
-  const handleChipAddToBlocklist = useCallback(
-    async (entityId: string, original: string, type: PlaceholderType) => {
-      if (!editor || isReadOnlyView()) return
-      const term = original.trim()
-      if (!term) return
-
-      // Mark the existing entry undone (it may have come from a prior blocklist
-      // entry of a different type — the new entry below supersedes it).
-      for (const entry of blocklistUndoStackRef.current) {
-        if (entry.entityId === entityId && !entry.undone) {
-          entry.undone = true
-          window.api.blocklist.delete(entry.entryId)
-        }
-      }
-
-      const sqlEntry = await window.api.blocklist.add(term, type)
-      const result = addToBlocklistFromTerm(editor, term, type, entityMapRef.current)
-      if (!result) {
-        // No matches in doc — clean up the SQLite row to keep state consistent.
-        window.api.blocklist.delete(sqlEntry.id)
-        return
-      }
-
-      updateEntityMap(result.entityMap)
-      blocklistUndoStackRef.current.push({
-        entryId: sqlEntry.id,
-        entityId: result.entityId,
-        term,
-        placeholderType: type,
-        undone: false
-      })
-      editor.commands.focus()
-    },
-    [editor, updateEntityMap]
-  )
-
-  /** Handle blocklist confirm dialog — add to SQLite + retroactive scan */
-  const handleBlocklistConfirm = useCallback(async () => {
-    if (!editor || !blocklistConfirm || isReadOnlyView()) return
-    const { term, type } = blocklistConfirm
-    setBlocklistConfirm(null)
-
-    // 1. Add to SQLite blocklist via IPC
-    const entry = await window.api.blocklist.add(term, type)
-
-    // 2. Retroactive application in document
-    const result = addToBlocklistRetroactive(editor, term, type, entityMapRef.current)
-    if (result) {
-      updateEntityMap(result.entityMap)
-
-      // 3. Track for undo/redo
-      blocklistUndoStackRef.current.push({
-        entryId: entry.id,
-        entityId: result.entityId,
-        term,
-        placeholderType: type,
-        undone: false
-      })
-    }
-  }, [editor, blocklistConfirm, updateEntityMap])
 
   /**
    * Opens the delete dialog with the current state of the session: the summary
@@ -1093,25 +804,6 @@ function ReviewEditor({
     containerRef: editorScrollRef
   })
 
-  const chipActions = useMemo<ChipActions>(
-    () => ({
-      onUndo: handleBatchRemove,
-      onChangeType: handleChipChangeType,
-      onAddToBlocklist: handleChipAddToBlocklist,
-      getOccurrenceCount: (entityId: string) => {
-        if (!editor) return 1
-        let count = 0
-        editor.state.doc.descendants((node) => {
-          if (node.type.name === 'placeholderChip' && node.attrs.entityId === entityId) {
-            count++
-          }
-        })
-        return count
-      }
-    }),
-    [editor, handleBatchRemove, handleChipChangeType, handleChipAddToBlocklist]
-  )
-
   // #257 — ohne Sprecher (PDF) gibt es weder den Tab noch eine Sicht
   const hasSpeakers = useMemo(
     () => !!editor && !loading && speakerKeysIn(editor.state.doc).length > 0,
@@ -1400,7 +1092,7 @@ function ReviewEditor({
           term={blocklistConfirm.term}
           type={blocklistConfirm.type}
           onConfirm={handleBlocklistConfirm}
-          onCancel={() => setBlocklistConfirm(null)}
+          onCancel={() => cancelBlocklistConfirm()}
         />
       )}
 

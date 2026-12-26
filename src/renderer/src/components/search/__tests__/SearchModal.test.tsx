@@ -879,7 +879,7 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
 
 describe('Notizen unter den Treffern (#265)', () => {
   it('öffnet die Notiz an der Fundstelle und entfernt sie, sobald sie gelöscht ist', async () => {
-    const focus = { kind: 'noteHit', start: 0, end: 5, anchor: 'Lukas' } as const
+    const focus = { kind: 'hit' as const, paraFrom: 0, paraTo: 0, anchor: 'Lukas' }
     const note = doc('n1', { type: 'note', titlePlain: 'Meine Notiz', title: 'Meine Notiz' })
     window.api.search.query = vi.fn().mockImplementation(async (input: SearchQueryInput) =>
       answer(input.requestId, {
