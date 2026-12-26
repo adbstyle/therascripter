@@ -18,7 +18,7 @@ import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summ
 
 /**
  * Werkzeuge aus `shared/ai/tools.json`. Die Texte gehen an die KI-Anwendung:
- * nie Namen von Patienten, Pfade oder Fehlermeldungen. Einträge tragen ihre
+ * nie Namen von Patienten, Titel, Pfade oder Fehlermeldungen. Einträge tragen ihre
  * zufällige Sitzungs-ID, Dossiers nur die Dossier-ID. Rechte werden bei jedem
  * Aufruf frisch gelesen (#260 PC 1).
  */

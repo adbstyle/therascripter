@@ -113,7 +113,7 @@ Tests: `022-dossier-people.test.ts`, `speakerRepositories.test.ts`, `DossierPeop
 
 ## Reading and searching by AI applications (#261, #262)
 
-A connected AI application reads a released dossier: diagnoses and medication as recorded, and every entry with a finished transcript, pseudonymized, with the speakers seen from each dossier the connection may read. Name, birth date and note never go out. It can also search that text for an exact wording, in all released dossiers or in one, and names entry, page and excerpt for each hit. Details: [security.md](../architecture/security.md) «AI connections».
+A connected AI application reads a released dossier: diagnoses and medication as recorded, and every entry with a finished transcript, pseudonymized, with the speakers seen from each dossier the connection may read. Name, birth date, note and entry titles never go out; entries are identified by date and ID. It can also search that text for an exact wording, in all released dossiers or in one, and names entry, page and excerpt for each hit. Details: [security.md](../architecture/security.md) «AI connections».
 
 With the right to write, the application can also change title, summary and transcript of an entry (#263): see [security.md](../architecture/security.md) «Changing an entry».
 

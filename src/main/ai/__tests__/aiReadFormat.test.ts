@@ -17,7 +17,6 @@ const entry = (patch: Partial<AiReadableEntry> = {}): AiReadableEntry => ({
   day: '2026-02-14',
   dayIsImport: false,
   readable: true,
-  title: 'Titel',
   summary: null,
   transcript: '',
   dossiers: [{ publicId: 'AAAA-1111', speakers: [] }],
@@ -60,7 +59,7 @@ describe('Texte', () => {
     expect(second).not.toContain('Weiter mit')
     for (const text of [first, second]) {
       expect(text).toContain(AI_PLACEHOLDER_NOTE)
-      expect(text).toContain('Titel: Titel')
+      expect(text).not.toContain('Titel')
       expect(text.length).toBeLessThan(ENTRY_PAGE_CHARS + 1000)
     }
     expect(formatEntry(view, 3)).toEqual({ lastPage: 2 })
@@ -110,7 +109,6 @@ describe('formatSearch (AK 3)', () => {
       ]
     }),
     places: {
-      inTitle: true,
       excerpts: [
         { field: 'summary' as const, page: 1, text: '… kurz …' },
         { field: 'transcript' as const, page: 2, text: '… lang …' }
@@ -133,10 +131,8 @@ describe('formatSearch (AK 3)', () => {
       ].join('\n') +
         `\n\n${[
           'Sitzung vom 14.02.2026',
-          'Titel: Titel',
           'Eintrags-ID: e1',
           'Patientendossiers: AAAA-1111, BBBB-2222',
-          '- Treffer im Titel',
           '- Zusammenfassung, Seite 1: … kurz …',
           '- Transkript, Seite 2: … lang …',
           '- 4 weitere Stellen auf den Seiten 2 und 3'

@@ -17,7 +17,6 @@ export interface TextRange {
 export type AiMatcher = (text: string) => TextRange[]
 
 export interface AiPlaces {
-  inTitle: boolean
   excerpts: { field: 'summary' | 'transcript'; page: number; text: string }[]
   /** Fundstellen ohne eigenen Ausschnitt; pages aufsteigend, ohne Doppelte. */
   more: { count: number; pages: number[] }
@@ -74,13 +73,12 @@ function excerptText(text: string, { start, end }: TextRange): string {
   return `${start > 0 ? '… ' : ''}${body}${end < text.length ? ' …' : ''}`
 }
 
-/** Titel, Zusammenfassung und Transkript getrennt; null: kein Fund. */
+/** Zusammenfassung und Transkript getrennt; null: kein Fund. */
 export function findPlaces(view: AiReadableEntry, match: AiMatcher): AiPlaces | null {
-  const inTitle = match(view.title).length > 0
   const summary = view.summary ?? ''
   const inSummary = match(summary)
   const inTranscript = match(view.transcript)
-  if (!inTitle && inSummary.length === 0 && inTranscript.length === 0) return null
+  if (inSummary.length === 0 && inTranscript.length === 0) return null
 
   const { pages, summaryStart, transcriptStart } = entryBody(view)
   const excerpts: AiPlaces['excerpts'] = []
@@ -111,7 +109,6 @@ export function findPlaces(view: AiReadableEntry, match: AiMatcher): AiPlaces | 
   collect('summary', summary, inSummary, summaryStart, SUMMARY_EXCERPTS)
   collect('transcript', view.transcript, inTranscript, transcriptStart, TRANSCRIPT_EXCERPTS)
   return {
-    inTitle,
     excerpts,
     more: { count, pages: [...morePages].sort((a, b) => a - b) }
   }

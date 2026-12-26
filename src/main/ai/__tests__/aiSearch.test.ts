@@ -10,7 +10,6 @@ const entry = (patch: Partial<AiReadableEntry> = {}): AiReadableEntry => ({
   day: '2026-02-14',
   dayIsImport: false,
   readable: true,
-  title: 'Titel',
   summary: null,
   transcript: '',
   dossiers: [{ publicId: 'AAAA-1111', speakers: [] }],
@@ -58,10 +57,9 @@ describe('Ausschnitte (AK 3)', () => {
     const match = createMatcher('Fund')!
     const gap = ` ${'wort '.repeat(100)}\n`
     const places = findPlaces(
-      entry({ title: 'Fund', transcript: `Fund Fund${gap}Fund${gap}Fund${gap}Fund${gap}Fund` }),
+      entry({ transcript: `Fund Fund${gap}Fund${gap}Fund${gap}Fund${gap}Fund` }),
       match
     )!
-    expect(places.inTitle).toBe(true)
     expect(places.excerpts).toHaveLength(3)
     expect(places.excerpts[0].text).toMatch(/^Fund Fund wort .* …$/)
     expect(places.excerpts[1].text).toMatch(/^… wort .* …$/)
@@ -69,7 +67,7 @@ describe('Ausschnitte (AK 3)', () => {
   })
 
   it('Überschriften und Feldgrenzen treffen nie', () => {
-    const view = entry({ title: 'Ende', summary: 'gut', transcript: 'Anfang' })
+    const view = entry({ summary: 'gut', transcript: 'Anfang' })
     for (const query of ['Transkript', 'Zusammenfassung', 'gut Anfang', 'Text vorhanden']) {
       expect(findPlaces(view, createMatcher(query)!)).toBeNull()
     }

@@ -424,7 +424,7 @@ describe('AI-Werkzeuge', () => {
         isError: false
       })
       expect(onSaved).toHaveBeenCalledWith(entry)
-      expect(await change({ titel: 'Neu' })).toEqual({
+      expect(await change({ zusammenfassung: 'Kurz.' })).toEqual({
         text: AI_TOOL_TEXTS.unchanged,
         isError: false
       })

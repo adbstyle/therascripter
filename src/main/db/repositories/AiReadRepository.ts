@@ -5,14 +5,12 @@ import { SEARCH_SORT_DAY, SEARCH_VISIBLE_SESSION } from './SearchIndexRepository
 /**
  * Alles, was eine KI-Anwendung aus der Datenbank lesen kann (#261). Das Recht
  * steckt in jeder Abfrage (`ai_connection_dossiers.connection_id`). Wählt nie
- * title_plain, summary_plain, error_message, Namen, Geburtsdatum oder Notiz.
+ * title, title_plain, summary_plain, error_message, Namen, Geburtsdatum oder Notiz.
  */
 
 export interface AiEntryRow {
   id: string
   type: SessionType
-  title: string
-  titleReplaced: boolean
   summary: string | null
   anonymizedPath: string | null
   /** Roh: AiReadService verweigert bei kaputtem JSON. */
@@ -24,8 +22,7 @@ export interface AiEntryRow {
   dayIsImport: boolean
 }
 
-type EntryRow = Omit<AiEntryRow, 'titleReplaced' | 'dayIsImport'> & {
-  titleReplaced: number
+type EntryRow = Omit<AiEntryRow, 'dayIsImport'> & {
   dayIsImport: number
 }
 
@@ -90,7 +87,7 @@ export class AiReadRepository {
   entry(connectionId: string, entryId: string): AiEntryRow | null {
     const row = this.db
       .prepare(
-        `SELECT s.id, s.type, s.title, s.title_replaced AS titleReplaced, s.summary,
+        `SELECT s.id, s.type, s.summary,
            s.anonymized_path AS anonymizedPath, s.entity_map AS entityMapJson,
            s.title_entity_snapshot AS titleSnapshotJson,
            s.summary_entity_snapshot AS summarySnapshotJson,
@@ -104,7 +101,7 @@ export class AiReadRepository {
       )
       .get(entryId, connectionId) as EntryRow | undefined
     if (!row) return null
-    return { ...row, titleReplaced: row.titleReplaced === 1, dayIsImport: row.dayIsImport === 1 }
+    return { ...row, dayIsImport: row.dayIsImport === 1 }
   }
 
   /** Dossiers des Eintrags, die diese Verbindung schreiben darf (#263, #264). */

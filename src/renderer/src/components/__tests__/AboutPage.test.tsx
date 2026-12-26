@@ -42,14 +42,14 @@ describe('AboutPage', () => {
   it('sagt, was eine verbundene KI-Anwendung lesen kann (#261)', () => {
     render(<AboutPage />)
     expect(screen.getByText(/übermittelt TheraScript nie von sich aus/)).toHaveTextContent(
-      'kann sie aus den Patientendossiers, die Sie freigeben, Titel, Zusammenfassungen und Transkripte pseudonymisiert lesen'
+      'kann sie aus den Patientendossiers, die Sie freigeben, Zusammenfassungen und Transkripte pseudonymisiert lesen'
     )
   })
 
   it('sagt, was eine KI-Anwendung mit Recht zum Schreiben ändern kann (#264)', () => {
     render(<AboutPage />)
     expect(screen.getByText(/übermittelt TheraScript nie von sich aus/)).toHaveTextContent(
-      'auch ändern sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen und Zuordnungen lösen.'
+      'auch ändern, Titel neu setzen sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen und Zuordnungen lösen.'
     )
   })
 

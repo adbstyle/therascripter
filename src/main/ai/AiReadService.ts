@@ -5,7 +5,6 @@ import { BlocklistRepository } from '../db/repositories/BlocklistRepository'
 import { SessionSpeakerService } from '../services/SessionSpeakerService'
 import type { SessionType } from '../../shared/types'
 import type { BlocklistEntry } from '../../shared/types/NerTypes'
-import { entryDateLabel } from '../../shared/utils/sessionMarkdown'
 import { PRESET_ROLES } from '../../shared/utils/speakerRoles'
 import { tiptapToText } from '../../shared/utils/tiptapToText'
 import type { TipTapDocument } from '../../shared/types/TipTapDocument'
@@ -16,7 +15,8 @@ import { ENTRIES_PER_PAGE } from './aiReadFormat'
 import { findPlaces, type AiMatcher, type AiPlaces } from './aiSearch'
 
 /**
- * Was eine KI-Anwendung lesen darf, fertig geschwärzt (#261). Alles hier ist
+ * Was eine KI-Anwendung lesen darf, fertig geschwärzt (#261). Titel gehen nie
+ * hinaus, ein Eintrag ist durch Datum und ID bestimmt. Alles hier ist
  * synchron: zwischen der Rechteprüfung und dem fertigen Text liegt nie ein
  * `await`, Entzug, Löschen und Lösen gewinnen deshalb immer. Gespeichert wird
  * nichts, später erfasste Begriffe der Sperrliste gelten sofort. Ausnahme ist
@@ -34,8 +34,7 @@ export type AiEditable =
       row: AiEntryRow
       document: TipTapDocument
       redact: Redactor
-      /** Titel und Zusammenfassung, wie die KI-Anwendung sie liest. */
-      title: string
+      /** Die Zusammenfassung, wie die KI-Anwendung sie liest. */
       summary: string | null
     }
 
@@ -48,7 +47,6 @@ interface EntryHead {
 
 interface EntryTexts {
   readable: true
-  title: string
   summary: string | null
 }
 
@@ -262,17 +260,17 @@ export class AiReadService {
     }
   }
 
-  /** Nur Titel und Zusammenfassung: die Liste braucht weder Transkript noch Sprecher. */
+  /** Nur die Zusammenfassung: die Liste braucht weder Transkript noch Sprecher. */
   private listItem(row: AiEntryRow, blocklist: BlocklistEntry[]): AiListItem {
     return this.guarded(row, (head) => {
-      const { title, summary } = this.texts(row, blocklist)
-      return { ...head, readable: true as const, title, summary }
+      const { summary } = this.texts(row, blocklist)
+      return { ...head, readable: true as const, summary }
     })
   }
 
   private view(connectionId: string, row: AiEntryRow, blocklist: BlocklistEntry[]): AiEntryView {
     return this.guarded(row, (head) => {
-      const { document, redact, title, summary } = this.texts(row, blocklist)
+      const { document, redact, summary } = this.texts(row, blocklist)
       const transcript = redact(tiptapToText(document, TRANSCRIPT_TEXT))
       const speakers = [...speakersOf(document)].sort(([, a], [, b]) => a.localeCompare(b))
       const dossiers = this.repository.readableDossiers(connectionId, row.id).map((dossier) => {
@@ -289,7 +287,7 @@ export class AiReadService {
           }))
         }
       })
-      return { ...head, readable: true as const, title, summary, transcript, dossiers }
+      return { ...head, readable: true as const, summary, transcript, dossiers }
     })
   }
 
@@ -312,7 +310,7 @@ export class AiReadService {
     }
   }
 
-  /** Dokument und Schwärzung eines Eintrags samt geschwärztem Titel und Zusammenfassung. */
+  /** Dokument und Schwärzung eines Eintrags samt geschwärzter Zusammenfassung. Nie der Titel. */
   private texts(row: AiEntryRow, blocklist: BlocklistEntry[]) {
     const document = readDocument(row.anonymizedPath)
     const redact = createRedactor({
@@ -321,12 +319,6 @@ export class AiReadService {
       snapshots: [parseObject(row.titleSnapshotJson), parseObject(row.summarySnapshotJson)],
       blocklist
     })
-    // #261 PC 2 — der Dateiname eines PDFs geht nie hinaus
-    const neutral = entryDateLabel(row.type, row.sortDay)
-    const title =
-      row.type === 'pdf' && !row.titleReplaced
-        ? neutral
-        : redact(row.title).replace(/\s+/g, ' ').trim() || neutral
-    return { document, redact, title, summary: (row.summary && redact(row.summary)) || null }
+    return { document, redact, summary: (row.summary && redact(row.summary)) || null }
   }
 }

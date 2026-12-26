@@ -152,7 +152,6 @@ describe('AiReadService', () => {
       content: [paragraph(speaker('A'), text(' Guten Tag'))]
     })
     expect(read(id)).toMatchObject({
-      title: 'Erstgespräch',
       summary: 'Kurz gesagt.',
       transcript: '[Person A]: Guten Tag',
       dayIsImport: false
@@ -178,7 +177,7 @@ describe('AiReadService', () => {
     })
   })
 
-  it('PC 1: Titel, Zusammenfassung, Fettschrift, Zeilenumbruch, später erfasster Begriff', () => {
+  it('PC 1: Zusammenfassung, Fettschrift, Zeilenumbruch, später erfasster Begriff', () => {
     const id = addEntry({
       title: 'Gespräch mit Anna',
       summary: 'Anna und Brändli',
@@ -192,7 +191,6 @@ describe('AiReadService', () => {
       ]
     })
     expect(read(id)).toMatchObject({
-      title: 'Gespräch mit [PERSON 1]',
       summary: '[PERSON 1] und Brändli',
       transcript: '[PERSON 1] heisst [PERSON 1]\n[PERSON 1]\nBrändli'
     })
@@ -213,13 +211,14 @@ describe('AiReadService', () => {
     })
   })
 
-  it('PC 2: der Dateiname eines PDFs geht erst nach dem Umbenennen hinaus', () => {
-    const id = addEntry({ type: 'pdf', title: 'Bericht Meier' })
-    expect(read(id).title).toMatch(/^Dokument vom \d\d\.\d\d\.\d{4}$/)
-    sessions.update(id, { title: ' Bericht Meier ' })
-    expect(read(id).title).toMatch(/^Dokument vom/)
-    sessions.update(id, { title: 'Austrittsbericht' })
-    expect(read(id).title).toBe('Austrittsbericht')
+  it('kein Titel: weder Dateiname noch gesetzter Titel', () => {
+    for (const type of ['pdf', 'audio'] as const) {
+      const id = addEntry({ type, title: 'Bericht Meier' })
+      expect(read(id)).not.toHaveProperty('title')
+    }
+    for (const item of service.entries(connectionId, dossiers.own.publicId, 1)!.items) {
+      expect(item).not.toHaveProperty('title')
+    }
   })
 
   it('PC 4–6: Rollen je lesbarem Dossier; ein anderes bleibt samt Rolle unsichtbar', () => {
@@ -346,7 +345,7 @@ describe('AiReadService', () => {
 
     it('AK 1, AK 2: alle lesbaren Dossiers, jeder Eintrag einmal, oder eines', async () => {
       releaseBoth()
-      const title = addEntry({ title: 'Albtraum' })
+      const title = addEntry({ summary: 'Albtraum' })
       const summary = addEntry({ summary: 'Ein Albtraum.', to: [dossiers.second.id] })
       const both = addEntry({
         content: [paragraph(text('ALBTRAUM'))],
@@ -355,9 +354,9 @@ describe('AiReadService', () => {
       created(title, 3)
       created(summary, 2)
       created(both, 1)
-      addEntry({ title: 'Albtraum', to: [dossiers.foreign.id] })
-      addEntry({ title: 'Albtraum', status: 'processing' })
-      sessions.markDeleting(addEntry({ title: 'Albtraum' }))
+      addEntry({ summary: 'Albtraum', to: [dossiers.foreign.id] })
+      addEntry({ summary: 'Albtraum', status: 'processing' })
+      sessions.markDeleting(addEntry({ summary: 'Albtraum' }))
 
       const all = await search('Albtraum')
       expect(hitIds(all)).toEqual([title, summary, both])
@@ -378,6 +377,11 @@ describe('AiReadService', () => {
           })
         ).toBe('dossier-not-found')
       }
+    })
+
+    it('ein Wort, das nur im Titel steht, trifft nicht', async () => {
+      addEntry({ title: 'Albtraum' })
+      expect(await search('Albtraum')).toMatchObject({ hits: [], searched: 1 })
     })
 
     it('PC 1: nur der geschwärzte Text trifft', async () => {
@@ -416,7 +420,7 @@ describe('AiReadService', () => {
 
     it('PC 1: ein kaputter Eintrag zählt, trifft aber nie', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      addEntry({ title: 'Albtraum', file: 'Albtraum {' })
+      addEntry({ summary: 'Albtraum', file: 'Albtraum {' })
       expect(await search('Albtraum')).toMatchObject({ hits: [], searched: 0, unreadable: 1 })
     })
 
@@ -424,11 +428,11 @@ describe('AiReadService', () => {
       releaseBoth()
       const assign = new SessionDossierRepository(db)
       const both = [dossiers.own.id, dossiers.second.id]
-      const removed = addEntry({ title: 'Albtraum' })
-      const unassigned = addEntry({ title: 'Albtraum', to: both })
-      const blocked = addEntry({ title: 'Geheimwort' + ' Albtraum' })
-      const changed = addEntry({ title: 'Albtraum' })
-      const kept = addEntry({ title: 'Albtraum' })
+      const removed = addEntry({ summary: 'Albtraum' })
+      const unassigned = addEntry({ summary: 'Albtraum', to: both })
+      const blocked = addEntry({ summary: 'Geheimwort Albtraum' })
+      const changed = addEntry({ summary: 'Albtraum' })
+      const kept = addEntry({ summary: 'Albtraum' })
       const found = await scan('Albtraum', { publicId: dossiers.own.publicId })
       expect(found.hits).toHaveLength(5)
 
@@ -439,7 +443,7 @@ describe('AiReadService', () => {
       const none = service.searchResult(connectionId, found)!
       expect(none).toMatchObject({ hits: [], total: 3, searched: 3 })
       db.prepare('DELETE FROM blocklist').run()
-      sessions.update(changed, { title: 'Ruhig' })
+      sessions.update(changed, { summary: 'Ruhig' })
       expect(hitIds(service.searchResult(connectionId, found)!).sort()).toEqual(
         [blocked, kept].sort()
       )
@@ -450,7 +454,7 @@ describe('AiReadService', () => {
 
     it('AK 1: Stück um Stück, neueste zuerst, jeder genau einmal', async () => {
       const ids = [1, 2, 3].map((day) => {
-        const id = addEntry({ title: 'Albtraum' })
+        const id = addEntry({ summary: 'Albtraum' })
         created(id, day)
         return id
       })
@@ -474,7 +478,7 @@ describe('AiReadService', () => {
     })
 
     it('höchstens zehn Treffer-Einträge je Aufruf', async () => {
-      for (let i = 0; i < 11; i++) addEntry({ title: 'Albtraum' })
+      for (let i = 0; i < 11; i++) addEntry({ summary: 'Albtraum' })
       const first = await search('Albtraum')
       expect(first).toMatchObject({ searched: 10, pending: 1 })
       expect(first.hits).toHaveLength(10)

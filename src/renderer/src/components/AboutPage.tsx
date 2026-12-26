@@ -45,12 +45,12 @@ export default function AboutPage(): React.JSX.Element {
             Alle Verarbeitung findet auf Ihrem Mac statt. Aufnahmen, Transkripte, PDFs und
             Zusammenfassungen übermittelt TheraScript nie von sich aus. Verbinden Sie eine
             KI-Anwendung (Einstellungen → KI-Verbindungen), kann sie aus den Patientendossiers, die
-            Sie freigeben, Titel, Zusammenfassungen und Transkripte pseudonymisiert lesen, dazu
-            Diagnosen, Medikation und Sprecherrollen. Geben Sie ihr das Recht zum Schreiben, kann
-            sie Titel, Zusammenfassungen und Transkripte auch ändern sowie Sitzungen und
-            PDF-Dokumente anderen Patientendossiers zuordnen und Zuordnungen lösen. Sie kann diese
-            Inhalte an ihren Anbieter senden, auch ins Ausland. Was die Pseudonymisierung nicht
-            erfasst hat, geht im Klartext mit.
+            Sie freigeben, Zusammenfassungen und Transkripte pseudonymisiert lesen, dazu Diagnosen,
+            Medikation und Sprecherrollen; Titel erhält sie nie. Geben Sie ihr das Recht zum
+            Schreiben, kann sie Zusammenfassungen und Transkripte auch ändern, Titel neu setzen
+            sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen und Zuordnungen
+            lösen. Sie kann diese Inhalte an ihren Anbieter senden, auch ins Ausland. Was die
+            Pseudonymisierung nicht erfasst hat, geht im Klartext mit.
           </p>
           <p>
             Mit dem Internet verbindet sich TheraScript nur, um Sprachmodelle herunterzuladen (bei

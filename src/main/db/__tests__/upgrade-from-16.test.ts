@@ -136,8 +136,7 @@ const NEW_SESSION_COLUMNS = [
   'title_plain',
   'summary_plain',
   'document_date',
-  'search_rev',
-  'title_replaced'
+  'search_rev'
 ]
 
 describe('Update von Schema-Version 16 (Stand main) auf den Endstand von Epic #192', () => {
@@ -164,7 +163,7 @@ describe('Update von Schema-Version 16 (Stand main) auf den Endstand von Epic #1
       Array.from({ length: migrations.length }, (_, i) => i + 1)
     )
     expect(migrations.filter((m) => m.version > MAIN_SCHEMA_VERSION).map((m) => m.version)).toEqual(
-      [17, 18, 19, 20, 21, 22, 23, 24, 25]
+      [17, 18, 19, 20, 21, 22, 23, 24]
     )
   })
 

@@ -77,8 +77,6 @@ export interface CreateSessionInput {
 
 export interface UpdateSessionInput {
   title?: string
-  /** Mit `title`: gilt als ersetzt, auch wenn er dem bisherigen gleicht (#263). */
-  titleReplaced?: boolean
   status?: SessionStatus
   audioPath?: string | null
   transcriptPath?: string | null

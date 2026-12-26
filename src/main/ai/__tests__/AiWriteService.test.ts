@@ -160,7 +160,7 @@ describe('AiWriteService', () => {
     expect(change(id, { titel: 'Neu' })).toEqual({ ok: false, reason: 'not-found' })
   })
 
-  it('Titel und Zusammenfassung behalten den Wortlaut; Platzhalter werden aufgelöst', () => {
+  it('die Zusammenfassung behält den Wortlaut, der neue Titel seine Platzhalter', () => {
     const { id } = addEntry()
     expect(
       change(id, {
@@ -169,7 +169,8 @@ describe('AiWriteService', () => {
       })
     ).toEqual({ ok: true, title: true, summary: true, corrections: 0 })
     expect(row(id)).toMatchObject({
-      title: 'Zweites Gespräch mit Anna',
+      title: 'Zweites Gespräch mit [PERSON 1]',
+      title_plain: 'Zweites Gespräch mit Anna',
       summary: 'Anna kam.\nMehr nicht.',
       summary_model_id: null
     })
@@ -197,7 +198,7 @@ describe('AiWriteService', () => {
   it('ein angeklebtes Zeichen am Platzhalter wird abgelehnt', () => {
     const { id, path } = addEntry()
     const before = snapshot(id, path)
-    expect(change(id, { titel: 'x[PERSON 1]' })).toEqual({
+    expect(change(id, { zusammenfassung: 'x[PERSON 1]' })).toEqual({
       ok: false,
       reason: 'protected',
       index: null
@@ -205,21 +206,23 @@ describe('AiWriteService', () => {
     expect(snapshot(id, path)).toBe(before)
   })
 
-  it('der Dateiname eines PDFs bleibt, wenn die Bezeichnung zurückkommt', () => {
-    const { id, path } = addEntry({ type: 'pdf', title: 'Bericht Anna Muster' })
-    const view = reader.entry(connectionId, id)
-    if (!view?.readable) throw new Error('nicht lesbar')
+  it('ein neuer Titel übernimmt nichts aus dem alten, auch nicht dessen Bedeutung', () => {
+    const { id } = addEntry({ title: 'Über [PERSON 1]' })
+    sessions.update(id, { titleEntitySnapshot: { '[PERSON 1]': 'Carla' } })
+    expect(change(id, { titel: 'Mit [PERSON 1]' })).toMatchObject({ ok: true, title: true })
+    expect(row(id)).toMatchObject({ title: 'Mit [PERSON 1]', title_plain: 'Mit Anna' })
+  })
+
+  it('ein Titel mit Platzhalter ohne Nummer wird abgelehnt, auch bei nur einem Wortlaut', () => {
+    const { id, path } = addEntry()
     const before = snapshot(id, path)
-    expect(change(id, { titel: view.title })).toEqual({
-      ok: true,
-      title: false,
-      summary: false,
-      corrections: 0
-    })
+    expect(change(id, { titel: 'Mit [PERSON]' })).toEqual({ ok: false, reason: 'placeholder' })
     expect(snapshot(id, path)).toBe(before)
-    expect(row(id).title_replaced).toBe(0)
-    expect(change(id, { titel: 'Austrittsbericht' })).toMatchObject({ title: true })
-    expect(row(id).title_replaced).toBe(1)
+  })
+
+  it('derselbe Titel wie gespeichert antwortet wie jeder andere', () => {
+    const { id } = addEntry({ type: 'pdf', title: 'Austrittsbericht' })
+    expect(change(id, { titel: 'Austrittsbericht' })).toMatchObject({ ok: true, title: true })
   })
 
   it.each([
@@ -239,22 +242,17 @@ describe('AiWriteService', () => {
 
   it('die Länge zählt wie geschickt, nicht mit dem Wortlaut dahinter', () => {
     const { id } = addEntry()
-    const titel = `[PERSON 1] ${'x'.repeat(109)}`
-    expect(change(id, { titel })).toMatchObject({ ok: true, title: true })
-    expect(row(id).title).toBe(`Anna ${'x'.repeat(109)}`)
+    expect(change(id, { zusammenfassung: `[PERSON 1] ${'x'.repeat(1989)}` })).toMatchObject({
+      ok: true,
+      summary: true
+    })
+    expect(row(id).summary).toBe(`Anna ${'x'.repeat(1989)}`)
   })
 
   it('ein erratener Wortlaut antwortet wie jeder andere Text', () => {
     const { id } = addEntry()
     expect(change(id, { titel: 'Gespräch mit Anna' })).toMatchObject({ ok: true, title: true })
     expect(change(id, { zusammenfassung: 'Anna war da.' })).toMatchObject({ summary: true })
-  })
-
-  it('der erratene Dateiname eines PDFs wird gespeichert und als Titel gelesen', () => {
-    const { id } = addEntry({ type: 'pdf', title: 'Austrittsbericht' })
-    expect(change(id, { titel: 'Austrittsbericht' })).toMatchObject({ ok: true, title: true })
-    expect(row(id).title_replaced).toBe(1)
-    expect(reader.entry(connectionId, id)).toMatchObject({ title: 'Austrittsbericht' })
   })
 
   it('Transkript: Datei, Wortzahl und search_rev; entity_map bleibt', () => {

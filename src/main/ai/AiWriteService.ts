@@ -64,8 +64,9 @@ export type AiAssignmentResult =
 interface Field {
   /** Was die KI-Anwendung schickt und was sie gelesen hat, gleich normalisiert. */
   next: string
-  shown: string
-  /** Gespeicherter Text; null: sie kennt ihn nicht. */
+  /** null: Titel, sie liest ihn nie. */
+  shown: string | null
+  /** Gespeicherter Text; null: Titel, daraus wird nichts übernommen. */
   previous: string | null
   snapshot: PlaceholderSnapshot | null
   max: number
@@ -89,7 +90,7 @@ function rewriteField(
   | { text: string; snapshot: PlaceholderSnapshot | null } {
   const { next, shown, previous, redact } = field
   if (!next) return 'empty'
-  // Unverändert zurückgeschickt: nicht schreiben, so bleibt ein PDF-Dateiname
+  // Unverändert zurückgeschickt: nicht schreiben
   if (next === shown) return 'unchanged'
   if (next.length > field.max) return 'too-long'
   const restored = restoreField(redact.trace(previous ?? ''), next)
@@ -162,12 +163,12 @@ export class AiWriteService {
     const input: UpdateSessionInput = {}
 
     if (titel !== undefined) {
-      // Den Dateinamen eines PDFs kennt die KI-Anwendung nicht
-      const fileName = row.type === 'pdf' && !row.titleReplaced
+      // Die KI-Anwendung kennt keinen Titel: nichts übernehmen, nicht mit dem gespeicherten
+      // vergleichen. Ein Platzhalter meint, was er heute im Eintrag bedeutet.
       const field = rewriteField({
         next: cleanText(titel).replace(/\s+/g, ' ').trim(),
-        shown: source.title,
-        previous: fileName ? null : row.title,
+        shown: null,
+        previous: null,
         snapshot: session.titleEntitySnapshot ?? null,
         max: MAX_TITLE_CHARS,
         redact,
@@ -180,8 +181,6 @@ export class AiWriteService {
       } else {
         input.title = field.text
         input.titleEntitySnapshot = field.snapshot
-        // Auch wenn er zufällig dem Dateinamen gleicht: gelesen wird jetzt der Titel
-        if (fileName) input.titleReplaced = true
       }
     }
 

@@ -3,7 +3,7 @@ import { entryDateLabel } from '../../shared/utils/sessionMarkdown'
 import type { AiEntryPage, AiListItem, AiReadableEntry, AiSearchResult } from './AiReadService'
 import type { AiPlaces } from './aiSearch'
 
-/** Antworttexte der lesenden Werkzeuge (#261). Rein; alles ist bereits geschwärzt. */
+/** Antworttexte der lesenden Werkzeuge (#261). Rein; alles ist bereits geschwärzt, nie ein Titel. */
 
 /** Unter den Grenzen der Clients (Claude Code 25'000 Tokens pro Ergebnis). */
 export const ENTRY_PAGE_CHARS = 40_000
@@ -67,7 +67,7 @@ function listEntry(view: AiListItem): string {
   const id = `Eintrags-ID: ${view.id}`
   if (!view.readable) return [label, id, UNREADABLE].join('\n')
   const summary = view.summary === null ? [] : [`Zusammenfassung: ${view.summary}`]
-  return [label, `Titel: ${view.title}`, id, ...summary].join('\n')
+  return [label, id, ...summary].join('\n')
 }
 
 export function formatEntryList(publicId: string, page: number, result: AiEntryPage): string {
@@ -133,7 +133,6 @@ export function formatEntry(view: AiReadableEntry, page: number): string | { las
     `Eintrag ${view.id}`,
     `Datum: ${formatSwissDate(view.day)}${view.dayIsImport ? IMPORT_DAY : ''}`,
     `Art: ${view.type === 'pdf' ? 'Dokument' : 'Sitzung'}`,
-    `Titel: ${view.title}`,
     ...speakerLines(view.dossiers),
     AI_PLACEHOLDER_NOTE,
     ...pageLine('eintrag_lesen', page, pages.length)
@@ -147,8 +146,8 @@ function pageList(pages: number[]): string {
   return head ? `${head} und ${pages.at(-1)}` : String(pages[0])
 }
 
-function placeLines({ inTitle, excerpts, more }: AiPlaces): string[] {
-  const lines = inTitle ? ['- Treffer im Titel'] : []
+function placeLines({ excerpts, more }: AiPlaces): string[] {
+  const lines: string[] = []
   for (const { field, page, text } of excerpts) {
     const label = field === 'summary' ? 'Zusammenfassung' : 'Transkript'
     lines.push(`- ${label}, Seite ${page}: ${text}`)
@@ -164,7 +163,6 @@ function placeLines({ inTitle, excerpts, more }: AiPlaces): string[] {
 function searchHit({ view, places }: AiSearchResult['hits'][number]): string {
   return [
     entryLabel(view),
-    `Titel: ${view.title}`,
     `Eintrags-ID: ${view.id}`,
     dossierLine(view.dossiers),
     ...placeLines(places)

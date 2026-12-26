@@ -288,7 +288,7 @@ describe('AiRuntime', () => {
       assign.assign(id, dossier.id, '2026-01-02')
       return id
     }
-    const id = add('Titel MARKchip', 'audio', JSON.stringify({ type: 'doc', content }))
+    const id = add('MARKtitel MARKchip', 'audio', JSON.stringify({ type: 'doc', content }))
     speakers.assign({
       sessionId: id,
       dossierId: foreign.dossier.id,
@@ -335,6 +335,10 @@ describe('AiRuntime', () => {
     ])
     expect(assignments()).toEqual(before)
     answers.push(...denied)
+
+    runtime.setRights(connectionId, [{ dossierId: dossier.id, right: 'write' }])
+    answers.push(await call('eintrag_aendern', { eintrag_id: id, titel: 'Neu' }))
+    answers.push(await call('eintrag_aendern', { eintrag_id: id, titel: '[PERSON]' }))
 
     for (const none of answers.slice(6, 9)) expect(none.text).toContain('Kein Treffer.')
     expect(answers[9].text).toContain('Treffer in 1 Eintrag,')
