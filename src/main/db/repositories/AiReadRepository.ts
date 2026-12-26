@@ -30,8 +30,7 @@ type EntryRow = Omit<AiEntryRow, 'dayIsImport'> & {
 const READABLE = `ai_connection_dossiers a
   JOIN dossiers d ON d.id = a.dossier_id AND d.public_id <> ''`
 
-/** Ziel von `noteIds` mit internen IDs. */
-export type AiNoteTarget = { sessionId: string } | { dossierId: string }
+const NOTE_HAS_TEXT = `trim(n.text, ' ' || char(9, 10, 13)) <> ''`
 
 export class AiReadRepository {
   constructor(private db: Database.Database) {}
@@ -108,42 +107,48 @@ export class AiReadRepository {
   }
 
   /**
-   * Notizen zu einem Ziel, neueste zuerst (#265): nur solche mit mindestens
-   * einem Patientendossier, die diese Verbindung ALLE lesen darf, und mit Text.
-   * Zu einem Eintrag gehören die Notizen, die aus ihm entstanden sind.
+   * Notizen eines Patientendossiers, neueste zuerst (#265): nur solche, deren
+   * Patientendossiers diese Verbindung ALLE lesen darf, und mit Text.
    */
-  noteIds(connectionId: string, target: AiNoteTarget): string[] {
-    const [match, id] =
-      'sessionId' in target
-        ? [
-            'note_sources t WHERE t.note_id = n.id AND t.session_id = @id AND t.origin = 1',
-            target.sessionId
-          ]
-        : ['note_dossiers t WHERE t.note_id = n.id AND t.dossier_id = @id', target.dossierId]
+  noteIds(connectionId: string, dossierId: string): string[] {
     const rows = this.db
       .prepare(
         `SELECT n.id FROM notes n
-         WHERE trim(n.text, ' ' || char(9, 10, 13)) <> ''
-           AND EXISTS (SELECT 1 FROM ${match})
-           AND EXISTS (SELECT 1 FROM note_dossiers l WHERE l.note_id = n.id)
+         JOIN note_dossiers t ON t.note_id = n.id AND t.dossier_id = @dossierId
+         WHERE ${NOTE_HAS_TEXT}
            AND NOT EXISTS (SELECT 1 FROM note_dossiers l WHERE l.note_id = n.id
              AND NOT EXISTS (SELECT 1 FROM ${READABLE}
                WHERE a.connection_id = @connectionId AND a.dossier_id = l.dossier_id))
          ORDER BY n.created_at DESC, n.id DESC`
       )
-      .all({ connectionId, id }) as { id: string }[]
+      .all({ connectionId, dossierId }) as { id: string }[]
     return rows.map((row) => row.id)
   }
 
-  /** Ohne Rechteprüfung: nur für IDs aus `noteIds` aufrufen. */
-  note(id: string): { text: string; day: string; entryIds: string[]; publicIds: string[] } {
-    const note = this.db
-      .prepare(`SELECT text, date(created_at, 'localtime') AS day FROM notes WHERE id = ?`)
-      .get(id) as { text: string; day: string }
-    const entryIds = this.db
-      .prepare('SELECT session_id FROM note_sources WHERE note_id = ? AND origin = 1')
+  /**
+   * Rechte an einer Notiz (#265 AK 9-11): lesbar nur mit mindestens einem
+   * Patientendossier und Leserecht auf ALLE, änderbar nur mit Schreibrecht auf
+   * alle. null: unbekannt, leer oder nicht lesbar, ohne Unterschied.
+   */
+  noteAccess(connectionId: string, noteId: string): { canWrite: boolean } | null {
+    const rights = this.db
+      .prepare(
+        `SELECT (SELECT a.can_write FROM ${READABLE}
+             WHERE a.connection_id = @connectionId AND a.dossier_id = l.dossier_id) AS canWrite
+         FROM notes n JOIN note_dossiers l ON l.note_id = n.id
+         WHERE n.id = @noteId AND ${NOTE_HAS_TEXT}`
+      )
       .pluck()
-      .all(id) as string[]
+      .all({ connectionId, noteId }) as (number | null)[]
+    if (rights.length === 0 || rights.includes(null)) return null
+    return { canWrite: rights.every((right) => right === 1) }
+  }
+
+  /** Ohne Rechteprüfung: nur nach `noteIds` oder `noteAccess` aufrufen. */
+  note(id: string): { text: string; rev: number; day: string; publicIds: string[] } {
+    const note = this.db
+      .prepare(`SELECT text, rev, date(created_at, 'localtime') AS day FROM notes WHERE id = ?`)
+      .get(id) as { text: string; rev: number; day: string }
     const publicIds = this.db
       .prepare(
         `SELECT d.public_id FROM note_dossiers nd JOIN dossiers d ON d.id = nd.dossier_id
@@ -151,7 +156,7 @@ export class AiReadRepository {
       )
       .pluck()
       .all(id) as string[]
-    return { ...note, entryIds, publicIds }
+    return { ...note, publicIds }
   }
 
   /** Dossiers des Eintrags, die diese Verbindung schreiben darf (#263, #264). */

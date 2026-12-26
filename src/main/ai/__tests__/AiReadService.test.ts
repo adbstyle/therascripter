@@ -515,9 +515,7 @@ describe('AiReadService', () => {
       new NoteRepository(db).insert(id, text, dossierIds, sourceIds)
       return id
     }
-    const ofDossier = (page = 1) =>
-      service.notes(connectionId, { publicId: dossiers.own.publicId }, page)!
-    const ofEntry = (entryId: string) => service.notes(connectionId, { entryId }, 1)!
+    const ofDossier = (page = 1) => service.notes(connectionId, dossiers.own.publicId, page)!
     const texts = (result: ReturnType<typeof ofDossier>): string[] =>
       result.items.map((item) => (item.readable ? item.text : 'unlesbar'))
     const anna = (value: unknown = ANNA, to?: string[]) =>
@@ -529,14 +527,13 @@ describe('AiReadService', () => {
         })
       })
 
-    it('nennt zu einer Notiz die lesbaren Einträge, aus denen sie entstanden ist', () => {
+    it('nennt Notiz-ID, Stand und Dossiers, nie die Quell-Einträge', () => {
       const entry = addEntry()
-      insert('zum Eintrag', [dossiers.own.id], [entry])
-      expect(texts(ofDossier())).toEqual(['zum Eintrag'])
-      expect(ofEntry(entry).items[0]).toMatchObject({
-        entries: [{ id: entry }],
-        publicIds: [dossiers.own.publicId]
-      })
+      const id = insert('zur Sitzung', [dossiers.own.id], [entry])
+      const [item] = ofDossier().items
+      expect(item).toMatchObject({ id, publicIds: [dossiers.own.publicId], readable: true })
+      expect(item.readable && item.stand).toMatch(/^1-[0-9a-f]{8}$/)
+      expect(JSON.stringify(item)).not.toContain(entry)
     })
 
     it('AK 9/11: ohne Dossier, mit verborgenem Dossier oder leer gibt es keine Notiz', () => {
@@ -545,8 +542,7 @@ describe('AiReadService', () => {
       insert('halb verborgen', [dossiers.own.id, dossiers.foreign.id], [entry])
       insert(' \n ', [dossiers.own.id], [entry])
       expect(ofDossier().total).toBe(0)
-      expect(ofEntry(entry).total).toBe(0)
-      expect(service.notes(connectionId, { publicId: dossiers.foreign.publicId }, 1)).toBeNull()
+      expect(service.notes(connectionId, dossiers.foreign.publicId, 1)).toBeNull()
     })
 
     it('blättert zu zwei Notizen', () => {

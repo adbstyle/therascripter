@@ -19,6 +19,8 @@ import type {
   AiAssignmentAction,
   AiAssignmentResult,
   AiEntryChange,
+  AiNoteChange,
+  AiNoteChangeResult,
   AiNoteResult,
   AiWriteResult,
   AiWriteService,
@@ -52,7 +54,7 @@ export interface AiToolContext {
     AiReadService,
     'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult' | 'notes'
   >
-  writer: Pick<AiWriteService, 'change' | 'changeAssignment' | 'addNote'>
+  writer: Pick<AiWriteService, 'change' | 'changeAssignment' | 'addNote' | 'changeNote'>
   accesses: Pick<AiAccessRepository, 'add' | 'markUnchanged'>
   /** Speichert ausstehende Eingaben im offenen Editor; wirft nie. */
   flushEdits: () => Promise<unknown>
@@ -136,12 +138,13 @@ export const AI_TOOL_TEXTS = {
   lastWritable: `${NOT_CHANGED} Der Eintrag muss danach noch in einem anderen Patientendossier liegen, das diese Verbindung ändern darf. Soll er umziehen, ihn zuerst mit eintrag_zuordnen dem neuen zuordnen.`,
   assignFailed: `${NOT_CHANGED} Therascript konnte die Zuordnung nicht speichern. Bitte später nochmals versuchen.`,
   invalidAssignment: `${NOT_CHANGED} Die Angaben passen nicht zu diesem Werkzeug. eintrag_id und dossier_id angeben.`,
-  noteSaved: (entries: number, dossiers: number) => {
+  noteSaved: (entries: number, dossiers: number, id: string, stand: string | null) => {
     const parts = [
       ...(entries > 0 ? [plural(entries, 'Eintrag', 'Einträgen')] : []),
       ...(dossiers > 0 ? [plural(dossiers, 'Patientendossier', 'Patientendossiers')] : [])
     ]
-    return `Gespeichert: Die Notiz ist mit ${parts.join(' und ')} verknüpft. Die Person kann sie in Therascript bearbeiten und löschen.`
+    const state = stand === null ? '' : ` Stand: ${stand}.`
+    return `Gespeichert: Die Notiz ist mit ${parts.join(' und ')} verknüpft. Die Person kann sie in Therascript bearbeiten und löschen. Notiz-ID: ${id}.${state}`
   },
   noteEntryNotFound: (n: number) =>
     `${REJECTED} Nr. ${n} in eintrag_ids ist kein fertiger Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.`,
@@ -154,8 +157,17 @@ export const AI_TOOL_TEXTS = {
   noteFailed: `${REJECTED} Therascript konnte die Notiz nicht speichern. Bitte später nochmals versuchen.`,
   invalidNote: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. text und mindestens eine ID in eintrag_ids oder dossier_ids angeben, je höchstens ${MAX_AI_NOTE_LINKS}.`,
   invalidNoteRead:
-    'Die Angaben passen nicht zu diesem Werkzeug. Genau eines von eintrag_id oder dossier_id angeben; seite ist freiwillig.',
-  noNotes: 'Hier gibt es keine Notiz, die diese Verbindung lesen darf.'
+    'Die Angaben passen nicht zu diesem Werkzeug. dossier_id angeben; seite ist freiwillig.',
+  noNotes: 'Hier gibt es keine Notiz, die diese Verbindung lesen darf.',
+  noteChanged: (stand: string) => `Gespeichert: der Text der Notiz. Neuer Stand: ${stand}.`,
+  noteUnchanged: 'Nichts geändert: Die Notiz enthält diesen Text bereits.',
+  noteNotFound: `${REJECTED} Unter dieser Notiz-ID gibt es keine Notiz, die diese Verbindung lesen darf. notizen_lesen nennt die lesbaren.`,
+  noteReadOnly: `${REJECTED} Diese Verbindung darf diese Notiz lesen, aber nicht ändern: dafür braucht sie das Schreibrecht an allen ihren Patientendossiers. ${ASK_FOR_RIGHTS}`,
+  noteUnreadable: `${REJECTED} Therascript kann diese Notiz nicht sicher schwärzen und ändert sie deshalb nicht.`,
+  noteStale: `${REJECTED} Die Notiz hat sich seit dem Lesen geändert oder der Stand stimmt nicht. Sie mit notizen_lesen neu lesen und die Änderung auf dem neuen Text machen.`,
+  notePlaceholder: `${REJECTED} Jeder Platzhalter der Notiz steht für Text, den Therascript erhalten muss: keinen weglassen und keine neuen ohne Nummer wie [PERSON] einführen. Kann ein Platzhalter verschiedene Personen bezeichnen, die Sätze mit ihm unverändert und an ihrer Reihenfolge lassen. Sonst kann die Person die Notiz in Therascript selbst bearbeiten.`,
+  noteProtected: `${REJECTED} Diese Notiz kann Therascript nicht sicher ändern. Die Person kann sie in Therascript selbst bearbeiten.`,
+  invalidNoteChange: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. notiz_id, stand und text angeben.`
 } as const
 
 /**
@@ -390,7 +402,10 @@ function assignmentAnswer(
 /** `checked`: die verlangten Verknüpfungen; gültig erst, wenn alle lesbar sind. */
 function noteAnswer(result: AiNoteResult, checked: AiAccessObjects): Answer {
   // Eine gespeicherte Notiz hat `record` bereits protokolliert
-  if (result.ok) return done(AI_TOOL_TEXTS.noteSaved(result.entries, result.dossiers), checked)
+  if (result.ok) {
+    const { entries, dossiers, id, stand } = result
+    return done(AI_TOOL_TEXTS.noteSaved(entries, dossiers, id, stand), checked)
+  }
   switch (result.reason) {
     case 'entry-not-found':
       return failed(AI_TOOL_TEXTS.noteEntryNotFound(result.index + 1))
@@ -407,6 +422,53 @@ function noteAnswer(result: AiNoteResult, checked: AiAccessObjects): Answer {
     case 'failed':
       return failed(AI_TOOL_TEXTS.noteFailed)
   }
+}
+
+function noteChangeAnswer(result: AiNoteChangeResult, noteId: string): Answer {
+  const target: AiAccessObjects = { notes: [noteId] }
+  if (result.ok) {
+    return done(
+      result.changed ? AI_TOOL_TEXTS.noteChanged(result.stand) : AI_TOOL_TEXTS.noteUnchanged,
+      target
+    )
+  }
+  switch (result.reason) {
+    case 'not-found':
+      return failed(AI_TOOL_TEXTS.noteNotFound)
+    case 'read-only':
+      return failed(AI_TOOL_TEXTS.noteReadOnly, target)
+    case 'unreadable':
+      return failed(AI_TOOL_TEXTS.noteUnreadable, target)
+    case 'stale':
+      return failed(AI_TOOL_TEXTS.noteStale, target)
+    case 'empty':
+      return failed(AI_TOOL_TEXTS.noteEmpty, target)
+    case 'too-long':
+      return failed(AI_TOOL_TEXTS.noteTooLong, target)
+    case 'placeholder':
+      return failed(AI_TOOL_TEXTS.notePlaceholder, target)
+    case 'protected':
+      return failed(AI_TOOL_TEXTS.noteProtected, target)
+    case 'failed':
+      return failed(AI_TOOL_TEXTS.saveFailed, target)
+  }
+}
+
+async function changeNote(
+  context: AiToolContext,
+  args: { notiz_id: string; stand: string; text: string },
+  record: RecordChange
+): Promise<Answer> {
+  const found = await connected(context)
+  if ('answer' in found) return found.answer
+  const { id } = found.connection
+  // Die offene Notiz speichert zuerst; ab hier kein `await` mehr (#265 AK 13)
+  await context.flushEdits()
+  if (context.connections.findByClient(context.client)?.id !== id) {
+    return failed(AI_TOOL_TEXTS.withdrawn)
+  }
+  const change: AiNoteChange = { noteId: args.notiz_id, stand: args.stand, text: args.text }
+  return noteChangeAnswer(context.writer.changeNote(id, change, record), args.notiz_id)
 }
 
 export interface AiToolHandler {
@@ -458,10 +520,10 @@ const newNote = z
   })
   .strict()
   .refine((a) => (a.eintrag_ids?.length ?? 0) + (a.dossier_ids?.length ?? 0) > 0)
-const noteTarget = z
-  .object({ eintrag_id: entryId.optional(), dossier_id: dossierId.optional(), seite: page })
+const noteTarget = z.object({ dossier_id: dossierId, seite: page }).strict()
+const noteChange = z
+  .object({ notiz_id: entryId, stand: z.string().trim().max(64), text: written })
   .strict()
-  .refine((a) => (a.eintrag_id === undefined) !== (a.dossier_id === undefined))
 
 /** Kein flushEdits: es wird kein Text geschrieben. */
 const assignmentTool = (action: AiAssignmentAction): AiToolHandler =>
@@ -556,20 +618,9 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
     noteTarget,
     (context, args) =>
       reading(context, (connectionId) => {
-        const target =
-          args.eintrag_id !== undefined
-            ? { entryId: args.eintrag_id }
-            : { publicId: args.dossier_id! }
-        const result = context.reader.notes(connectionId, target, args.seite)
-        if (!result) {
-          return failed(
-            'entryId' in target ? AI_TOOL_TEXTS.entryNotFound : AI_TOOL_TEXTS.dossierNotFound
-          )
-        }
-        const asked: AiAccessObjects =
-          target.entryId !== undefined
-            ? { entries: [target.entryId] }
-            : { dossiers: [target.publicId] }
+        const result = context.reader.notes(connectionId, args.dossier_id, args.seite)
+        if (!result) return failed(AI_TOOL_TEXTS.dossierNotFound)
+        const asked: AiAccessObjects = { dossiers: [args.dossier_id] }
         if (result.total === 0) return done(AI_TOOL_TEXTS.noNotes, asked)
         if (args.seite > result.pages) {
           return failed(AI_TOOL_TEXTS.noSuchPage(result.pages), asked)
@@ -577,15 +628,12 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
         // Auch bei zurückgehaltenem Text gehen Datum und IDs hinaus
         return done(formatNotes(args.seite, result), {
           notes: result.items.map((note) => note.id),
-          entries: [
-            ...(asked.entries ?? []),
-            ...result.items.flatMap((note) => note.entries.map((entry) => entry.id))
-          ],
-          dossiers: [...(asked.dossiers ?? []), ...result.items.flatMap((note) => note.publicIds)]
+          dossiers: [args.dossier_id, ...result.items.flatMap((note) => note.publicIds)]
         })
       }),
     AI_TOOL_TEXTS.invalidNoteRead
-  )
+  ),
+  notiz_aendern: tool(noteChange, changeNote, AI_TOOL_TEXTS.invalidNoteChange)
 }
 
 /** Prüfung der Angaben, Einrichtung, Ausführung. */

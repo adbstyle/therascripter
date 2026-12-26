@@ -1,9 +1,5 @@
 import type Database from 'better-sqlite3'
-import {
-  AiReadRepository,
-  type AiEntryRow,
-  type AiNoteTarget
-} from '../db/repositories/AiReadRepository'
+import { AiReadRepository, type AiEntryRow } from '../db/repositories/AiReadRepository'
 import { BlocklistRepository } from '../db/repositories/BlocklistRepository'
 import { SessionSpeakerService } from '../services/SessionSpeakerService'
 import type { SessionType } from '../../shared/types'
@@ -15,7 +11,7 @@ import { createRedactor, type Redactor } from './aiRedaction'
 import { TRANSCRIPT_TEXT } from './aiTranscriptPatch'
 import { describeError } from './describeError'
 import { readEntrySource } from './entrySource'
-import { createNoteRedactor } from './noteRedaction'
+import { createNoteRedactor, noteStand } from './noteRedaction'
 import { ENTRIES_PER_PAGE } from './aiReadFormat'
 import { findPlaces, type AiMatcher, type AiPlaces } from './aiSearch'
 
@@ -75,9 +71,8 @@ export type AiNoteItem = {
   /** Nur für das Zugriffsprotokoll (#266); geht nicht an die KI-Anwendung. */
   id: string
   day: string
-  entries: EntryHead[]
   publicIds: string[]
-} & ({ readable: true; text: string } | { readable: false })
+} & ({ readable: true; text: string; stand: string } | { readable: false })
 
 export interface AiNotePage {
   total: number
@@ -178,39 +173,22 @@ export class AiReadService {
   }
 
   /**
-   * Notizen zu einem Eintrag oder Patientendossier (#265). null: Ziel nicht
-   * lesbar. Geschwärzt wird jeder Text mit `createNoteRedactor`.
+   * Notizen eines Patientendossiers (#265), ohne die Einträge, aus denen sie
+   * entstanden sind. null: Dossier nicht lesbar.
    */
-  notes(
-    connectionId: string,
-    target: { entryId: string } | { publicId: string },
-    page: number
-  ): AiNotePage | null {
-    let internal: AiNoteTarget
-    if ('entryId' in target) {
-      if (!this.repository.entry(connectionId, target.entryId)) return null
-      internal = { sessionId: target.entryId }
-    } else {
-      const dossier = this.repository.dossier(connectionId, target.publicId)
-      if (!dossier) return null
-      internal = { dossierId: dossier.id }
-    }
-    const ids = this.repository.noteIds(connectionId, internal)
+  notes(connectionId: string, publicId: string, page: number): AiNotePage | null {
+    const dossier = this.repository.dossier(connectionId, publicId)
+    if (!dossier) return null
+    const ids = this.repository.noteIds(connectionId, dossier.id)
     const start = (page - 1) * NOTES_PER_PAGE
     const blocklist = this.blocklist.findAll()
 
     const item = (noteId: string): AiNoteItem => {
-      const note = this.repository.note(noteId)
-      const entries = note.entryIds
-        .flatMap((id) => {
-          const row = this.repository.entry(connectionId, id)
-          return row ? [headOf(row)] : []
-        })
-        .sort((a, b) => a.day.localeCompare(b.day))
-      const head = { id: noteId, day: note.day, entries, publicIds: note.publicIds }
+      const { text, rev, day, publicIds } = this.repository.note(noteId)
+      const head = { id: noteId, day, publicIds }
       try {
-        const redact = createNoteRedactor(this.db, noteId, blocklist)
-        return { ...head, readable: true, text: redact(note.text) }
+        const shown = createNoteRedactor(this.db, noteId, blocklist)(text)
+        return { ...head, readable: true, text: shown, stand: noteStand(rev, shown) }
       } catch (error) {
         console.error(`[AI] Notiz nicht lesbar: ${describeError(error)}`)
         return { ...head, readable: false }

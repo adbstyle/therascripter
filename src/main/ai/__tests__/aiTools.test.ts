@@ -610,15 +610,29 @@ describe('AI-Werkzeuge', () => {
 
     it('AK 1: legt ab und liest wieder', async () => {
       await connect('write')
-      expect(
-        await call('notiz_ablegen', { text: 'Verlauf', dossier_ids: [dossier.publicId] })
-      ).toEqual({
-        text: AI_TOOL_TEXTS.noteSaved(0, 1),
+      const saved = await call('notiz_ablegen', {
+        text: 'Verlauf',
+        dossier_ids: [dossier.publicId]
+      })
+      const id = db.prepare('SELECT id FROM notes').pluck().get() as string
+      const stand = /Stand: (\S+)\.$/.exec(saved.text)![1]
+      expect(saved).toEqual({
+        text: AI_TOOL_TEXTS.noteSaved(0, 1, id, stand),
         isError: false
       })
       const answer = await call('notizen_lesen', { dossier_id: dossier.publicId.toLowerCase() })
       expect(answer.isError).toBe(false)
-      expect(answer.text).toContain(`- Patientendossier ${dossier.publicId}\nText:\nVerlauf`)
+      expect(answer.text).toContain(
+        `Notiz-ID: ${id}\nStand: ${stand}\nPatientendossiers: ${dossier.publicId}\nText:\nVerlauf`
+      )
+      const change = { notiz_id: id, stand, text: 'Verlauf, ergänzt' }
+      const changed = await call('notiz_aendern', change)
+      expect(changed.isError).toBe(false)
+      expect(db.prepare('SELECT text FROM notes').pluck().get()).toBe('Verlauf, ergänzt')
+      expect(await call('notiz_aendern', change)).toEqual({
+        text: AI_TOOL_TEXTS.noteStale,
+        isError: true
+      })
       expect(await call('notizen_lesen', { dossier_id: dossier.publicId, seite: 2 })).toEqual({
         text: AI_TOOL_TEXTS.noSuchPage(1),
         isError: true
@@ -639,8 +653,8 @@ describe('AI-Werkzeuge', () => {
 
     it('unbekannte Ziele', async () => {
       await connect('write')
-      expect((await call('notizen_lesen', { eintrag_id: 'x' })).text).toBe(
-        AI_TOOL_TEXTS.entryNotFound
+      expect((await call('notiz_aendern', { notiz_id: 'x', stand: '1', text: 'y' })).text).toBe(
+        AI_TOOL_TEXTS.noteNotFound
       )
       expect((await call('notizen_lesen', { dossier_id: 'x' })).text).toBe(
         AI_TOOL_TEXTS.dossierNotFound
@@ -656,17 +670,29 @@ describe('AI-Werkzeuge', () => {
       ['notiz_ablegen', { text: 'x', eintrag_ids: Array(51).fill('a') }, AI_TOOL_TEXTS.invalidNote],
       ['notiz_ablegen', { text: 'x\u0007', dossier_ids: ['a'] }, AI_TOOL_TEXTS.invalidNote],
       ['notizen_lesen', {}, AI_TOOL_TEXTS.invalidNoteRead],
-      ['notizen_lesen', { eintrag_id: 'a', dossier_id: 'b' }, AI_TOOL_TEXTS.invalidNoteRead]
+      ['notizen_lesen', { eintrag_id: 'a' }, AI_TOOL_TEXTS.invalidNoteRead],
+      ['notiz_aendern', { notiz_id: 'a', text: 'x' }, AI_TOOL_TEXTS.invalidNoteChange]
     ])('weist %s mit %j ab', async (tool, args, expected) => {
       expect(await call(tool, args)).toEqual({ text: expected, isError: true })
       expect(requests.list()).toEqual([])
     })
 
-    it('kein Werkzeug ändert oder löscht Notizen (OoS)', () => {
-      expect(Object.keys(AI_TOOL_HANDLERS).filter((name) => name.startsWith('notiz'))).toEqual([
-        'notiz_ablegen',
-        'notizen_lesen'
-      ])
+    it('erst speichert die offene Notiz, dann zählt ihr Stand (AK 13)', async () => {
+      await connect('write')
+      const saved = await call('notiz_ablegen', {
+        text: 'Verlauf',
+        dossier_ids: [dossier.publicId]
+      })
+      const id = db.prepare('SELECT id FROM notes').pluck().get() as string
+      const stand = /Stand: (\S+)\.$/.exec(saved.text)![1]
+      flush = async () => {
+        db.prepare("UPDATE notes SET text = 'getippt', rev = rev + 1").run()
+      }
+      expect(await call('notiz_aendern', { notiz_id: id, stand, text: 'neu' })).toEqual({
+        text: AI_TOOL_TEXTS.noteStale,
+        isError: true
+      })
+      expect(db.prepare('SELECT text FROM notes').pluck().get()).toBe('getippt')
     })
   })
 })

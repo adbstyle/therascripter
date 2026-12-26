@@ -1,6 +1,6 @@
 import type { EntityMap, PlaceholderSnapshot } from '../../shared/types'
 import { tokensOf, uniqueOriginalsByToken } from '../../shared/utils/resolvePlaceholders'
-import { TYPE_PATTERN, type Traced } from './aiRedaction'
+import { cleanText, TYPE_PATTERN, type Traced } from './aiRedaction'
 
 /**
  * Die Zusammenfassung, die eine KI-Anwendung zurückschreibt (#263): sie kennt
@@ -116,6 +116,46 @@ function occurrences(old: Traced): Occurrence[] {
     at: match.index,
     wording: old.source.slice(old.start[match.index], old.end[match.index + match[0].length - 1])
   }))
+}
+
+/**
+ * false: Die Schwärzung hat etwas entfernt, statt es durch einen Platzhalter zu
+ * ersetzen (Sicht-Zeile). Die KI-Anwendung hat es nie gesehen, ein neu
+ * geschriebener Text verlöre es.
+ */
+export function replacesOnly(old: Traced): boolean {
+  const covered = new Uint8Array(old.source.length)
+  old.text.split('').forEach((_, i) => covered.fill(1, old.start[i], old.end[i]))
+  if (
+    cleanText(
+      old.source
+        .split('')
+        .filter((_, i) => !covered[i])
+        .join('')
+    ) !== ''
+  )
+    return false
+  const inToken = new Uint8Array(old.text.length)
+  for (const match of old.text.matchAll(TOKEN)) {
+    inToken.fill(1, match.index, match.index + match[0].length)
+  }
+  return old.locked.every((locked, i) => !locked || inToken[i] === 1)
+}
+
+/**
+ * true: Jeder Platzhalter, hinter dem verdeckter Text steht, kommt in `next`
+ * mindestens so oft vor wie in der gelesenen Fassung. `restoreField` liesse
+ * ihn weglassen und damit Text löschen, den die KI-Anwendung nie gesehen hat.
+ */
+export function keepsHidden(old: Traced, next: string): boolean {
+  const hidden = new Set(
+    occurrences(old)
+      .filter((entry) => entry.wording !== entry.token)
+      .map((entry) => entry.token)
+  )
+  return [...hidden].every(
+    (token) => positionsOf(next, token).length >= positionsOf(old.text, token).length
+  )
 }
 
 /** Wie viele Zeichen rund um zwei gleiche Platzhalter übereinstimmen; Anfang und Ende zählen. */

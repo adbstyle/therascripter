@@ -147,6 +147,11 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     changed?: boolean
   }
 
+  const standOf = (id: string): string => {
+    const item = reader.notes(connectionId, first.publicId, 1)!.items.find((n) => n.id === id)
+    return item?.readable ? item.stand : ''
+  }
+
   const CASES: Record<string, Case> = {
     verbindung_anfragen: () => ({ args: {}, objects: () => ({}) }),
     dossiers_auflisten: () => ({
@@ -169,9 +174,14 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
       args: { suchtext: 'traurig' },
       objects: () => ({ entries: [entry.id], dossiers: [first.publicId] })
     }),
-    notizen_lesen: ({ entry, note }) => ({
-      args: { eintrag_id: entry.id },
-      objects: () => ({ entries: [entry.id], dossiers: [first.publicId], notes: [note] })
+    notizen_lesen: ({ note }) => ({
+      args: { dossier_id: first.publicId },
+      objects: () => ({ dossiers: [first.publicId], notes: [note] })
+    }),
+    notiz_aendern: ({ note }) => ({
+      args: { notiz_id: note, stand: standOf(note), text: `${MARKER} neu` },
+      objects: () => ({ notes: [note] }),
+      changed: true
     }),
     eintrag_aendern: ({ entry }) => ({
       args: { eintrag_id: entry.id, titel: 'Neu' },
@@ -281,14 +291,16 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
 
   it('Notizen: zurückgehaltener Text, keine Notiz, fehlende Seite', async () => {
     const { id } = addEntry()
-    await run('notizen_lesen', { eintrag_id: id }, { entries: [id] })
-    await run('notizen_lesen', { dossier_id: first.publicId }, { dossiers: [first.publicId] })
-    const broken = addEntry({ path: join(dir, 'fehlt.json') })
-    new NoteRepository(db).insert('n1', 'x', [first.id], [id, broken.id])
+    const scope = { dossiers: [first.publicId] }
+    const args = { dossier_id: first.publicId }
+    await run('notizen_lesen', args, scope)
+    addEntry({ path: join(dir, 'fehlt.json') })
+    new NoteRepository(db).insert('n1', 'x', [first.id], [id])
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const all = { entries: [id, broken.id], dossiers: [first.publicId], notes: ['n1'] }
-    await run('notizen_lesen', { eintrag_id: id }, all)
-    await run('notizen_lesen', { eintrag_id: id, seite: 9 }, { entries: [id] })
+    await run('notizen_lesen', args, { ...scope, notes: ['n1'] })
+    await run('notizen_lesen', { ...args, seite: 9 }, scope)
+    await run('notiz_aendern', { notiz_id: 'n1', stand: '1', text: 'y' }, { notes: ['n1'] })
+    await run('notiz_aendern', { notiz_id: MARKER, stand: '1', text: 'y' }, {})
   })
 
   it('Ablehnungen', async () => {
@@ -298,7 +310,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     const { id } = addEntry()
     await run('stammdaten_lesen', { dossier_id: hidden.publicId }, {})
     await run('eintrag_lesen', { eintrag_id: foreign.id }, {})
-    await run('notizen_lesen', { eintrag_id: foreign.id }, {})
+    await run('notizen_lesen', { dossier_id: hidden.publicId }, {})
     await run('eintrag_aendern', { eintrag_id: foreign.id, titel: 'x' }, {})
     await run('eintrag_aendern', { eintrag_id: locked.id, titel: 'x' }, { entries: [locked.id] })
     await run(
@@ -400,7 +412,8 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
       ['eintrag_aendern', { eintrag_id: id, titel: text, zusammenfassung: text }],
       ['eintrag_aendern', { eintrag_id: id, korrekturen: [{ alt: MARKER, neu: text }] }],
       ['notiz_ablegen', { text, eintrag_ids: [id] }],
-      ['notizen_lesen', { eintrag_id: id }],
+      ['notizen_lesen', { dossier_id: first.publicId }],
+      ['notiz_aendern', { notiz_id: MARKER, stand: MARKER, text }],
       ['stammdaten_lesen', { dossier_id: MARKER }],
       ['eintrag_lesen', { eintrag_id: MARKER }],
       ['eintrag_zuordnen', { eintrag_id: id, dossier_id: MARKER }],

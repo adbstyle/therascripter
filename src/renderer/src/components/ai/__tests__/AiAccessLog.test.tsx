@@ -83,7 +83,7 @@ describe('AiAccessLog (#266)', () => {
     expect(screen.getByText('Angaben erhalten zu:')).toBeInTheDocument()
     expect(screen.getByText(/^Berger, /)).toBeInTheDocument()
     expect(
-      screen.getByText(`KI-Notiz vom ${FULL_TIMESTAMP_FORMAT.format(new Date(AT))}`)
+      screen.getByText(`Notiz vom ${FULL_TIMESTAMP_FORMAT.format(new Date(AT))}`)
     ).toBeInTheDocument()
     expect(document.body.innerHTML).not.toContain('Klarname')
   })
@@ -115,7 +115,7 @@ describe('AiAccessLog (#266)', () => {
     expect(await screen.findByText('Geändert:')).toBeInTheDocument()
     expect(screen.getByText('Nichts geändert. Angaben erhalten zu:')).toBeInTheDocument()
     expect(screen.getByText('Gelöschter Eintrag')).toBeInTheDocument()
-    expect(screen.getByText('Gelöschte KI-Notiz')).toBeInTheDocument()
+    expect(screen.getByText('Gelöschte Notiz')).toBeInTheDocument()
     expect(screen.getByText('Gelöschtes Patientendossier (AAAA-BBBB)')).toBeInTheDocument()
     expect(screen.getAllByText('Anderer Zugriff')).toHaveLength(2)
     expect(screen.getAllByText('Keine Inhalte erhalten oder geändert.')).toHaveLength(2)

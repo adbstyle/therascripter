@@ -1,3 +1,4 @@
+import { createHash } from 'crypto'
 import type Database from 'better-sqlite3'
 import type { BlocklistEntry } from '../../shared/types/NerTypes'
 import { PRESET_ROLES } from '../../shared/utils/speakerRoles'
@@ -46,6 +47,15 @@ export function dateSpellings(iso: string): string[] {
     if (name) spellings.push(`${dd}. ${name} ${year}`, `${dd} ${name} ${year}`)
   }
   return spellings
+}
+
+/**
+ * Stand einer Notiz für `notiz_aendern`: die Revision und ein Kurzwert des
+ * geschwärzten Texts. Er veraltet auch, wenn sich ändert, was verdeckt ist
+ * (Sperrliste, Einträge). Nur aus dem, was die KI-Anwendung ohnehin liest.
+ */
+export function noteStand(rev: number, shown: string): string {
+  return `${rev}-${createHash('sha256').update(shown).digest('hex').slice(0, 8)}`
 }
 
 export function createNoteRedactor(

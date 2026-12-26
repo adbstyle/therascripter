@@ -26,6 +26,7 @@ import { DossierService } from '../../services/DossierService'
 import { onExportOutdated, setChangeEventSenderForTests } from '../../services/ChangeEvents'
 import { SessionSpeakerService } from '../../services/SessionSpeakerService'
 import { BlocklistRepository } from '../../db/repositories/BlocklistRepository'
+import { NoteRepository } from '../../db/repositories/NoteRepository'
 import { SessionRepository } from '../../db/repositories/SessionRepository'
 import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
@@ -623,15 +624,15 @@ describe('AiWriteService', () => {
     it('AK 1: verknüpft mit Eintrag, Dossier oder beidem, doppelte IDs einmal', () => {
       const { id } = addEntry()
       // Ohne verlangtes Dossier kommt sie in die änderbaren Dossiers des Eintrags
-      expect(add({ entryIds: [id, id] })).toEqual({ ok: true, entries: 1, dossiers: 1 })
-      expect(add({ publicIds: [publicIds.write] })).toEqual({
+      expect(add({ entryIds: [id, id] })).toMatchObject({ ok: true, entries: 1, dossiers: 1 })
+      expect(add({ publicIds: [publicIds.write] })).toMatchObject({
         ok: true,
         entries: 0,
         dossiers: 1
       })
       expect(
         add({ entryIds: [id], publicIds: [publicIds.write, publicIds.write2, publicIds.write] })
-      ).toEqual({ ok: true, entries: 1, dossiers: 2 })
+      ).toMatchObject({ ok: true, entries: 1, dossiers: 2 })
       expect(links()).toBe(6)
     })
 
@@ -689,6 +690,137 @@ describe('AiWriteService', () => {
       ])
       expect(add({ publicIds: publicIdList })).toMatchObject({ reason: 'dossier-read-only' })
       expect(stored()).toHaveLength(1)
+    })
+  })
+
+  describe('changeNote (#265)', () => {
+    const HIDDEN = 'Anna kam heute.\nSie ging früh.'
+
+    function note(text: string, to: string[] = [dossiers.write]): string {
+      const id = `note-${++count}`
+      new NoteRepository(db).insert(id, text, to)
+      return id
+    }
+    const stored = (id: string): string => new NoteRepository(db).find(id)!.text
+    /** Was die KI-Anwendung liest. */
+    function read(id: string): { text: string; stand: string } {
+      const items = reader.notes(connectionId, publicIds.write, 1)!.items
+      const item = items.find((candidate) => candidate.id === id)!
+      if (!item.readable) throw new Error('unlesbar')
+      return item
+    }
+    const change = (noteId: string, text: string, stand = read(noteId).stand) =>
+      service.changeNote(connectionId, { noteId, stand, text }, record)
+
+    beforeEach(() => {
+      addEntry()
+    })
+
+    it('setzt den verdeckten Klartext wieder ein und nennt den neuen Stand', () => {
+      const id = note(HIDDEN)
+      expect(read(id).text).toBe('[PERSON] kam heute.\nSie ging früh.')
+      const result = change(id, '[PERSON] kam heute.\nSie ging spät, [PERSON] war müde.')
+      expect(result).toMatchObject({ ok: true, changed: true })
+      expect(stored(id)).toBe('Anna kam heute.\nSie ging spät, Anna war müde.')
+      expect(result.ok && result.stand).toBe(read(id).stand)
+      expect(record).toHaveBeenCalledWith({ notes: [id] })
+      expect(undo).not.toHaveBeenCalled()
+    })
+
+    it('unverändert zurückgeschickt: nicht schreiben, nicht protokollieren', () => {
+      const id = note(HIDDEN)
+      expect(change(id, read(id).text)).toMatchObject({ ok: true, changed: false })
+      expect(stored(id)).toBe(HIDDEN)
+      expect(record).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['weggelassener Platzhalter', 'Sie kam.', 'placeholder'],
+      ['einer von zweien weggelassen', '[PERSON] und sie.', 'placeholder'],
+      ['angeklebtes Zeichen', 'x[PERSON] und [PERSON].', 'protected'],
+      ['leer', ' \n ', 'empty'],
+      ['zu lang', `[PERSON] [PERSON] ${'x'.repeat(20_000)}`, 'too-long']
+    ])('verliert und verrät nie verdeckten Text: %s', (_name, text, reason) => {
+      const id = note('Anna und Anna.')
+      expect(change(id, text)).toEqual({ ok: false, reason })
+      expect(stored(id)).toBe('Anna und Anna.')
+      expect(record).not.toHaveBeenCalled()
+    })
+
+    it('verschiedene Personen hinter demselben Platzhalter lassen sich nicht tauschen', () => {
+      new BlocklistRepository(db).create('Berta', 'PERSON')
+      const id = note('Anna schlägt Berta.')
+      expect(change(id, '[PERSON] wird von [PERSON] geschlagen.')).toEqual({
+        ok: false,
+        reason: 'placeholder'
+      })
+      expect(change(id, '[PERSON] schlägt [PERSON]. Danach Ruhe.')).toMatchObject({ ok: true })
+      expect(stored(id)).toBe('Anna schlägt Berta. Danach Ruhe.')
+    })
+
+    it('ein neuer Platzhalter ohne Nummer in einer Notiz ohne verdeckten Text wird abgelehnt', () => {
+      const id = note('Nichts Verdecktes.')
+      expect(change(id, '[PERSON] kam.')).toEqual({ ok: false, reason: 'placeholder' })
+    })
+
+    it('entfernte Sicht-Zeile: die Notiz ändert nur die Person', () => {
+      const text = 'Sprechernamen aus der Sicht von «Patientendossier Anna Muster».\nVerlauf.'
+      const id = note(text)
+      expect(change(id, 'Neuer Verlauf.')).toEqual({ ok: false, reason: 'protected' })
+      expect(stored(id)).toBe(text)
+    })
+
+    it('wiederhergestellter Klartext darf über der Grenze liegen', () => {
+      const id = note('Anna.')
+      expect(change(id, `[PERSON] ${'x'.repeat(19_991)}`)).toMatchObject({ ok: true })
+      expect(stored(id).length).toBeLessThanOrEqual(20_000)
+      const long = note('Annabelle-Sophie.')
+      new BlocklistRepository(db).create('Annabelle-Sophie', 'PERSON')
+      expect(change(long, `[PERSON] ${'x'.repeat(19_991)}`)).toMatchObject({ ok: true })
+      expect(stored(long).length).toBeGreaterThan(20_000)
+    })
+
+    it('veralteter Stand: nach Änderung der Person oder der Schwärzung', () => {
+      const id = note(HIDDEN)
+      const { stand } = read(id)
+      new NoteRepository(db).updateText(id, `${HIDDEN} Nachtrag.`)
+      expect(change(id, 'x', stand)).toEqual({ ok: false, reason: 'stale' })
+      const next = read(id).stand
+      new BlocklistRepository(db).create('Nachtrag', 'SONSTIGES')
+      expect(change(id, 'x', next)).toEqual({ ok: false, reason: 'stale' })
+      expect(change(id, 'x', 'erfunden')).toEqual({ ok: false, reason: 'stale' })
+      expect(stored(id)).toBe(`${HIDDEN} Nachtrag.`)
+    })
+
+    it('AK 10/11: Schreibrecht auf alle Dossiers, sonst nichts', () => {
+      const none = note('a', [])
+      const half = note('a', [dossiers.write, dossiers.foreign])
+      const readOnly = note('a', [dossiers.write, dossiers.read])
+      const both = note('a', [dossiers.write, dossiers.write2])
+      for (const id of [none, half, 'unbekannt']) {
+        expect(change(id, 'b', '1-x')).toEqual({ ok: false, reason: 'not-found' })
+      }
+      expect(change(readOnly, 'b')).toEqual({ ok: false, reason: 'read-only' })
+      expect(change(both, 'b')).toMatchObject({ ok: true })
+      expect(stored(both)).toBe('b')
+    })
+
+    it('eine kaputte Quelle verhindert die Änderung', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const id = note('a')
+      writeFileSync(addEntry().path, 'kaputt')
+      expect(change(id, 'b', '1-x')).toEqual({ ok: false, reason: 'unreadable' })
+    })
+
+    it('Speicherfehler nimmt «geändert» zurück', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const id = note('a')
+      const { stand } = read(id)
+      vi.spyOn(NoteRepository.prototype, 'updateText').mockImplementation(() => {
+        throw new Error('voll')
+      })
+      expect(change(id, 'b', stand)).toEqual({ ok: false, reason: 'failed' })
+      expect(undo).toHaveBeenCalledTimes(1)
     })
   })
 })

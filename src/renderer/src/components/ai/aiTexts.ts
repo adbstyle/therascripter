@@ -33,7 +33,7 @@ export const AI_SUMMARY_TEXTS = {
 /** Was an die KI-Anwendung geht; `dossiers` benennt die betroffenen Patientendossiers. */
 const dataNotice = (client: AiClientKey, dossiers: string): string => {
   const app = label(client)
-  return `Diagnosen und Medikation ${dossiers} gehen unverändert an ${app}, ebenso Klartext-Angaben, die in Sitzungen, PDF-Dokumenten, KI-Notizen und selbst benannten Sprecherrollen nicht erkannt wurden. Titel der Einträge, Name, Geburtsdatum und Ihre Notiz aus den Stammdaten gibt Therascript nicht heraus. ${app} kann alles, was es liest, an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${app} sofort lesen, noch bevor Sie sie durchgesehen haben.`
+  return `Diagnosen und Medikation ${dossiers} gehen unverändert an ${app}, ebenso Klartext-Angaben, die in Sitzungen, PDF-Dokumenten, Notizen und selbst benannten Sprecherrollen nicht erkannt wurden. Titel der Einträge, Name, Geburtsdatum und Ihre Notiz aus den Stammdaten gibt Therascript nicht heraus. ${app} kann alles, was es liest, an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${app} sofort lesen, noch bevor Sie sie durchgesehen haben.`
 }
 
 export const AI_REQUEST_TEXTS = {
@@ -57,7 +57,7 @@ export const AI_REQUEST_TEXTS = {
   data: (client: AiClientKey): string => dataNotice(client, 'der gewählten Patientendossiers'),
   writeHeading: 'Was beim Schreiben geschieht',
   write: (client: AiClientKey): string =>
-    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und KI-Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. Therascript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen, und Zuordnungen lösen.`,
+    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern sowie Notizen ablegen und ihren Text ändern. Dabei kann Text unwiderruflich verloren gehen. Therascript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen, und Zuordnungen lösen.`,
   scopeHeading: 'Für wen die Rechte gelten',
   scope: (client: AiClientKey): string =>
     client === 'claude-desktop'
@@ -139,7 +139,7 @@ export const AI_CONNECTION_TEXTS = {
     [
       `${label(client)} kann danach über diese Verbindung nicht mehr auf Patientendossiers zugreifen.`,
       'Das Zugriffsprotokoll dieser Verbindung wird ebenfalls gelöscht.',
-      'Bereits abgelegte KI-Notizen bleiben erhalten.',
+      'Bereits abgelegte Notizen bleiben erhalten.',
       staysSetUp
         ? `Therascript bleibt in ${label(client)} eingerichtet, und ${label(client)} kann erneut eine Verbindung anfragen.`
         : '',
@@ -163,11 +163,12 @@ export const AI_ACCESS_KINDS: Record<string, { label: string; writes?: true }> =
   eintraege_auflisten: { label: 'Einträge mit Zusammenfassung auflisten' },
   eintrag_lesen: { label: 'Eintrag lesen' },
   eintraege_durchsuchen: { label: 'Einträge durchsuchen' },
-  notizen_lesen: { label: 'KI-Notizen lesen' },
+  notizen_lesen: { label: 'Notizen lesen' },
   eintrag_aendern: { label: 'Eintrag ändern', writes: true },
   eintrag_zuordnen: { label: 'Eintrag zuordnen', writes: true },
   zuordnung_loesen: { label: 'Zuordnung lösen', writes: true },
-  notiz_ablegen: { label: 'KI-Notiz ablegen', writes: true }
+  notiz_ablegen: { label: 'Notiz ablegen', writes: true },
+  notiz_aendern: { label: 'Notiz ändern', writes: true }
 }
 
 /** Zugriffsprotokoll (#266). */
@@ -175,7 +176,7 @@ export const AI_ACCESS_TEXTS = {
   button: 'Zugriffsprotokoll',
   heading: (name: string): string => `Zugriffsprotokoll von «${name}»`,
   intro:
-    'Hier steht jeder Zugriff über diese Verbindung, der neueste zuerst: mit den Einträgen, KI-Notizen und Patientendossiers, zu denen die KI-Anwendung Angaben erhalten oder die sie geändert hat. Bei einer Suche sind das die Einträge mit Treffern. Gelesene, gesuchte und geschriebene Texte hält Therascript hier nicht fest. Das Protokoll bleibt, bis Sie die Verbindung löschen.',
+    'Hier steht jeder Zugriff über diese Verbindung, der neueste zuerst: mit den Einträgen, Notizen und Patientendossiers, zu denen die KI-Anwendung Angaben erhalten oder die sie geändert hat. Bei einer Suche sind das die Einträge mit Treffern. Gelesene, gesuchte und geschriebene Texte hält Therascript hier nicht fest. Das Protokoll bleibt, bis Sie die Verbindung löschen.',
   empty: 'Noch kein Zugriff.',
   loading: 'Wird geladen…',
   loadFailed: 'Das Zugriffsprotokoll konnte nicht geladen werden.',
@@ -188,14 +189,14 @@ export const AI_ACCESS_TEXTS = {
   unchanged: 'Nichts geändert. Angaben erhalten zu:',
   none: 'Keine Inhalte erhalten oder geändert.',
   deletedEntry: 'Gelöschter Eintrag',
-  deletedNote: 'Gelöschte KI-Notiz',
+  deletedNote: 'Gelöschte Notiz',
   deletedDossier: (publicId: string): string => `Gelöschtes Patientendossier (${publicId})`,
-  note: (createdAt: string): string => `KI-Notiz vom ${createdAt}`,
+  note: (createdAt: string): string => `Notiz vom ${createdAt}`,
   counts: (entries: number, dossiers: number, notes: number): string =>
     [
       entries > 0 ? pluralize(entries, 'Eintrag', 'Einträge') : '',
       dossiers > 0 ? pluralize(dossiers, 'Patientendossier', 'Patientendossiers') : '',
-      notes > 0 ? pluralize(notes, 'KI-Notiz', 'KI-Notizen') : ''
+      notes > 0 ? pluralize(notes, 'Notiz', 'Notizen') : ''
     ]
       .filter(Boolean)
       .join(', ')
@@ -283,7 +284,7 @@ export const AI_SETUP_TEXTS = {
         ? `Damit löschen Sie auch die Verbindung «${name}» mit ihren Rechten und ihrem Zugriffsprotokoll.`
         : 'Damit löschen Sie auch die Verbindung mit ihren Rechten und ihrem Zugriffsprotokoll.',
       `${label(client)} kann danach nicht mehr auf Patientendossiers zugreifen.`,
-      'Bereits abgelegte KI-Notizen bleiben erhalten.',
+      'Bereits abgelegte Notizen bleiben erhalten.',
       requestOpen ? 'Die offene Anfrage verfällt.' : ''
     ]
       .filter(Boolean)

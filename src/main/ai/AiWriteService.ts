@@ -1,8 +1,10 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { readFileSync } from 'fs'
+import { BlocklistRepository } from '../db/repositories/BlocklistRepository'
 import { NoteRepository } from '../db/repositories/NoteRepository'
 import { AiReadRepository } from '../db/repositories/AiReadRepository'
+import { checkpointAfterDelete } from '../db/maintenance'
 import {
   notifyDossiersChanged,
   notifyExportOutdated,
@@ -17,7 +19,7 @@ import { countWords } from '../../shared/utils/countWords'
 import { tiptapToText } from '../../shared/utils/tiptapToText'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
 import { MAX_NOTE_CHARS } from '../../shared/validation/note-schemas'
-import { mergeSnapshot, restoreField } from './aiFieldRestore'
+import { keepsHidden, mergeSnapshot, replacesOnly, restoreField } from './aiFieldRestore'
 import { cleanText, staysRedacted, type Redactor } from './aiRedaction'
 import type { AiReadService } from './AiReadService'
 import {
@@ -28,9 +30,10 @@ import {
   type PatchProblem
 } from './aiTranscriptPatch'
 import { describeError } from './describeError'
+import { createNoteRedactor, noteStand } from './noteRedaction'
 
 /**
- * Was eine KI-Anwendung ändern (#263), zuordnen (#264) und als Notiz ablegen (#265) darf. Vollständig synchron: zwischen
+ * Was eine KI-Anwendung ändern (#263), zuordnen (#264), als Notiz ablegen und an Notizen ändern (#265) darf. Vollständig synchron: zwischen
  * Rechteprüfung, Abgleich mit dem gelesenen Text und Speichern liegt nie ein
  * `await`. Ein Aufruf gilt ganz oder gar nicht.
  */
@@ -77,8 +80,33 @@ export interface AiNoteInput {
   publicIds: string[]
 }
 
+export interface AiNoteChange {
+  noteId: string
+  /** Wie `notizen_lesen` ihn genannt hat. */
+  stand: string
+  text: string
+}
+
+export type AiNoteChangeResult =
+  /** `stand`: der neue; `changed` false: der Text war schon so. */
+  | { ok: true; changed: boolean; stand: string }
+  | {
+      ok: false
+      reason:
+        | 'not-found'
+        | 'read-only'
+        | 'unreadable'
+        | 'stale'
+        | 'empty'
+        | 'too-long'
+        | 'placeholder'
+        | 'protected'
+        | 'failed'
+    }
+
 export type AiNoteResult =
-  | { ok: true; entries: number; dossiers: number }
+  /** `stand` null: die Notiz lässt sich nicht sicher schwärzen. */
+  | { ok: true; id: string; stand: string | null; entries: number; dossiers: number }
   | { ok: false; reason: 'empty' | 'too-long' | 'failed' }
   | {
       ok: false
@@ -198,10 +226,85 @@ export class AiWriteService {
       }
       notifyNotesChanged()
       notifyDossiersChanged()
-      return { ok: true, entries: sessions.length, dossiers: linked.length }
+      return {
+        ok: true,
+        id,
+        stand: this.standOf(id),
+        entries: sessions.length,
+        dossiers: linked.length
+      }
     } catch (error) {
       console.error(`[AI] Notiz nicht gespeichert: ${describeError(error)}`)
       return { ok: false, reason: 'failed' }
+    }
+  }
+
+  /**
+   * Den ganzen Text einer Notiz ersetzen (#265 AK 10/13). Nur mit Schreibrecht
+   * auf ALLE ihre Patientendossiers und auf dem Stand, den die KI-Anwendung
+   * gelesen hat. Verdeckter Klartext wird wieder eingesetzt oder die Änderung
+   * abgelehnt, nie überschrieben. Ob sich etwas ändert und wie lang der Text
+   * ist, wird nur an dem geprüft, was geschickt und gelesen wurde.
+   */
+  changeNote(connectionId: string, change: AiNoteChange, record: RecordChange): AiNoteChangeResult {
+    const { noteId } = change
+    const access = this.repository.noteAccess(connectionId, noteId)
+    if (!access) return { ok: false, reason: 'not-found' }
+    if (!access.canWrite) return { ok: false, reason: 'read-only' }
+    const { text: stored, rev } = this.repository.note(noteId)
+    let redact: Redactor
+    try {
+      redact = this.noteRedactor(noteId)
+    } catch (error) {
+      console.error(`[AI] Notiz nicht lesbar: ${describeError(error)}`)
+      return { ok: false, reason: 'unreadable' }
+    }
+    const read = redact(stored)
+    if (change.stand !== noteStand(rev, read)) return { ok: false, reason: 'stale' }
+
+    const next = normalizeLines(change.text).trim()
+    const shown = normalizeLines(read).trim()
+    const field = rewriteField({
+      next,
+      shown,
+      previous: stored,
+      snapshot: null,
+      elsewhere: null,
+      max: MAX_NOTE_CHARS,
+      redact,
+      entityMap: null
+    })
+    if (field === 'unchanged') return { ok: true, changed: false, stand: change.stand }
+    if (typeof field === 'string') return { ok: false, reason: field }
+    const old = redact.trace(stored)
+    if (!replacesOnly(old)) return { ok: false, reason: 'protected' }
+    if (!keepsHidden(old, next)) return { ok: false, reason: 'placeholder' }
+
+    const undo = record({ notes: [noteId] })
+    try {
+      this.notes.updateText(noteId, field.text)
+    } catch (error) {
+      console.error(`[AI] Notiz nicht geändert: ${describeError(error)}`)
+      undo()
+      return { ok: false, reason: 'failed' }
+    }
+    checkpointAfterDelete(this.db, 'AiWriteService')
+    notifyNotesChanged()
+    return { ok: true, changed: true, stand: noteStand(rev + 1, redact(field.text)) }
+  }
+
+  private noteRedactor(noteId: string): Redactor {
+    return createNoteRedactor(this.db, noteId, new BlocklistRepository(this.db).findAll())
+  }
+
+  /** Nach dem Speichern; wirft nie, die Notiz ist schon abgelegt. */
+  private standOf(noteId: string): string | null {
+    try {
+      const { text, rev } = this.repository.note(noteId)
+      return noteStand(rev, this.noteRedactor(noteId)(text))
+    } catch (error) {
+      console.error(`[AI] Notiz nicht lesbar: ${describeError(error)}`)
+      return null
     }
   }
 
