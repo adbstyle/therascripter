@@ -1318,7 +1318,12 @@ function ReviewEditor({
             >
               <SummaryPanel sessionId={sessionId} entityMap={entityMap} />
             </div>
-            <AiNotes key={sessionId} target={{ sessionId }} className="mx-6 mt-4" />
+            <AiNotes
+              key={sessionId}
+              target={{ sessionId }}
+              className="mx-6 mt-4"
+              onEmptied={() => editorScrollRef.current?.focus()}
+            />
           </div>
           <ChipActionsContext.Provider value={chipActions}>
             <SpeakerContext.Provider value={speakerActions}>

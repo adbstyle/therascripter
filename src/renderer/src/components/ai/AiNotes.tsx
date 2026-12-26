@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sparkles, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { useAiNotes } from '../../hooks/useAiNotes'
@@ -12,6 +12,8 @@ const createdLabel = (note: AiNote): string =>
 interface AiNotesProps {
   target: AiNoteTarget
   className?: string
+  /** Fokusziel, wenn mit der letzten Notiz der ganze Abschnitt verschwindet. */
+  onEmptied?: () => void
 }
 
 /**
@@ -20,13 +22,26 @@ interface AiNotesProps {
  * gespeichert, auch in der Klartext-Ansicht: kein Markdown, keine Links,
  * keine aufgelösten Platzhalter.
  */
-export function AiNotes({ target, className }: AiNotesProps): React.JSX.Element | null {
+export function AiNotes({ target, className, onEmptied }: AiNotesProps): React.JSX.Element | null {
   const toast = useToast()
   const notes = useAiNotes(target)
   const [deleting, setDeleting] = useState<AiNote | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   /** Doppelklick bzw. doppeltes Enter: nur einmal löschen. */
   const busyRef = useRef(false)
+  /** Gerade gelöschte Notiz, deren Fokus noch zu setzen ist. */
+  const [deletedId, setDeletedId] = useState<string | null>(null)
+
+  // Als Effekt: erst nach dem Rendern steht fest, ob der Abschnitt noch da ist
+  useEffect(() => {
+    if (deletedId === null) return
+    setDeletedId(null)
+    // Der Knopf der gelöschten Notiz nimmt den Fokus mit
+    const active = document.activeElement
+    if (active !== document.body && active?.getAttribute('data-note') !== deletedId) return
+    if (headingRef.current) headingRef.current.focus()
+    else onEmptied?.()
+  }, [deletedId, onEmptied])
 
   async function remove(note: AiNote): Promise<void> {
     setDeleting(null)
@@ -42,11 +57,7 @@ export function AiNotes({ target, className }: AiNotesProps): React.JSX.Element 
     }
     await notes.refresh()
     busyRef.current = false
-    // Der Knopf der gelöschten Notiz nimmt den Fokus mit
-    const active = document.activeElement
-    if (deleted && (active === document.body || active?.getAttribute('data-note') === note.id)) {
-      headingRef.current?.focus()
-    }
+    if (deleted) setDeletedId(note.id)
   }
 
   if (notes.data.length === 0 && !notes.error) return null
@@ -79,7 +90,7 @@ export function AiNotes({ target, className }: AiNotesProps): React.JSX.Element 
           </button>
         </div>
       )}
-      <ul className="mt-2 grid gap-2">
+      <ul className="mt-2 grid grid-cols-1 gap-2">
         {notes.data.map((note) => (
           <li key={note.id} className="flex items-start gap-1">
             <details className="min-w-0 flex-1 rounded-md border border-border px-3 py-2">
@@ -101,7 +112,7 @@ export function AiNotes({ target, className }: AiNotesProps): React.JSX.Element 
               aria-label={`KI-Notiz vom ${createdLabel(note)} löschen`}
               data-note={note.id}
               onClick={() => setDeleting(note)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden />
             </button>

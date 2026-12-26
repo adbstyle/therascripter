@@ -1,3 +1,4 @@
+import { useCallback, useRef } from 'react'
 import { useNavigation } from '../navigation/navigation'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useDossierAutosave } from '../hooks/useDossierAutosave'
@@ -51,6 +52,8 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
   const recordingDossierIds = useRecordingDossierIds()
   const showsLiveCard = isRecording && recordingDossierIds.includes(dossierId)
   const ambiguous = useAmbiguousDossierNames()
+  const peopleHeadingRef = useRef<HTMLHeadingElement>(null)
+  const focusPeople = useCallback(() => peopleHeadingRef.current?.focus(), [])
 
   if (dossier.loading && !dossier.data) {
     return (
@@ -100,10 +103,11 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
           <DossierTimeline dossierId={dossierId} dossierName={dossierName} />
           <div className="grid min-w-0 gap-5">
             {autosave && <DossierMasterDataForm autosave={autosave} />}
-            <DossierPeople dossierId={dossierId} />
+            <DossierPeople dossierId={dossierId} headingRef={peopleHeadingRef} />
             <AiNotes
               key={dossierId}
               target={{ dossierId }}
+              onEmptied={focusPeople}
               className="min-w-0 max-w-[380px] rounded-xl border border-border bg-surface-1 p-5"
             />
           </div>

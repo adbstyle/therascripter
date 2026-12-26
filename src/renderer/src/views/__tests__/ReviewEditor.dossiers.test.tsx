@@ -183,6 +183,15 @@ describe('ReviewEditor — KI-Notizen (#265)', () => {
     expect(onBack).not.toHaveBeenCalled()
   })
 
+  it('nach der letzten Notiz liegt der Fokus auf dem Transkript', async () => {
+    const notes = vi.fn().mockResolvedValueOnce([note]).mockResolvedValue([])
+    const { user } = await openEditor({ notes })
+    await user.click(await screen.findByRole('button', { name: /^KI-Notiz vom .* löschen$/ }))
+    await user.click(screen.getByRole('button', { name: 'Notiz löschen' }))
+    await waitFor(() => expect(screen.getByTestId('editor-scroll')).toHaveFocus())
+    expect(screen.queryByRole('region', { name: 'KI-Notizen' })).not.toBeInTheDocument()
+  })
+
   it.each([
     [vi.fn().mockResolvedValue([note]), '1 KI-Notiz, auch anderswo verknüpft'],
     [vi.fn().mockRejectedValue(new Error('x')), 'Verknüpfte KI-Notizen, falls vorhanden'],

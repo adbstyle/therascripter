@@ -92,7 +92,7 @@ export function AiConnectionCard({
   )
 
   return (
-    <li className="space-y-3 rounded-xl border border-border bg-surface-0 px-5 py-3">
+    <li className="flex flex-col gap-3 rounded-xl border border-border bg-surface-0 px-5 py-3">
       <div>
         <p className="break-words text-sm font-semibold text-text-primary">{name}</p>
         <p className="text-sm text-text-secondary">{AI_CLIENTS[client].label}</p>

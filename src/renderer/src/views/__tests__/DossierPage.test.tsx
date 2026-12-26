@@ -261,4 +261,28 @@ describe('DossierPage — KI-Notizen (#265 AK 2)', () => {
     expect(await screen.findByRole('region', { name: 'KI-Notizen' })).toBeInTheDocument()
     expect(window.api.ai.notes).toHaveBeenCalledWith({ dossierId: 'd1' })
   })
+
+  it('nach der letzten Notiz liegt der Fokus auf «Personen»', async () => {
+    const notes = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { id: 'n1', text: 'Analyse', createdAt: '2026-12-26T09:00:00.000Z', links: 1 }
+      ])
+      .mockResolvedValue([])
+    window.api = createMockApi({
+      dossiers: {
+        get: vi.fn().mockResolvedValue(makeDossier()),
+        list: vi.fn().mockResolvedValue([makeDossierListItem({ entryCount: 0 })])
+      },
+      ai: { notes, deleteNote: vi.fn().mockResolvedValue(undefined) }
+    })
+    renderWithProviders(<DossierPage dossierId="d1" />, {
+      route: { kind: 'dossier', dossierId: 'd1' }
+    })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^KI-Notiz vom .* löschen$/ }))
+    await user.click(screen.getByRole('button', { name: 'Notiz löschen' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Personen' })).toHaveFocus())
+    expect(screen.queryByRole('region', { name: 'KI-Notizen' })).not.toBeInTheDocument()
+  })
 })
