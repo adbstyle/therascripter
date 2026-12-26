@@ -313,3 +313,43 @@ describe('Begriffe, in denen schon ein Platzhalter steht', () => {
     expect(redact('[PERSON 1]s Bruder, [PERSON 1] kam')).toBe('[PERSON 1]s Bruder, [PERSON 1] kam')
   })
 })
+
+describe('Platzhalter mit vielen Wortlauten', () => {
+  const others = (prefix: string, count: number): Record<string, unknown>[] =>
+    Array.from({ length: count }, (_, i) => ({ '[PERSON 1]': `${prefix}${i}` }))
+
+  it('findet den Begriff, egal an welcher Stelle der Wortlaut in der Liste steht', () => {
+    const redact = redactor({
+      snapshots: [
+        ...others('Eins', 20),
+        { '[PERSON 1]': 'Anna' },
+        { '[PERSON 2]': 'Maria' },
+        ...Array.from({ length: 17 }, (_, i) => ({ '[PERSON 2]': `Zwei${i}` }))
+      ],
+      blocklist: blocked('Anna Maria Tobler')
+    })
+    expect(redact('[PERSON 1] [PERSON 2] Tobler kam')).toBe('[PERSON 1] [PERSON 2] [PERSON] kam')
+  })
+
+  it('prüft die Wortgrenze an jedem Vorkommen des Platzhalters neu', () => {
+    const redact = redactor({
+      snapshots: [{ '[ORT 1]': '5' }],
+      blocklist: blocked('5 Tannen')
+    })
+    expect(redact('1[ORT 1] Tannen, [ORT 1] Tannen')).toBe('1[ORT 1] Tannen, [ORT 1] [PERSON]')
+  })
+
+  it('wächst nicht mit dem Produkt der Wortlaute', () => {
+    const snapshots = Array.from({ length: 15 }, (_, i) =>
+      Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`[PERSON ${n}]`, `Wort${n}x${i}`]))
+    )
+    const terms = Array.from({ length: 3000 }, (_, i) => `Name${i} Nachname`)
+    const redact = redactor({ snapshots, blocklist: blocked(...terms) })
+    const text = '[PERSON 1] sprach heute mit [PERSON 3] über die Arbeit und die Familie.\n'.repeat(
+      1000
+    )
+    const started = performance.now()
+    expect(redact(text)).toBe(text)
+    expect(performance.now() - started).toBeLessThan(5000)
+  })
+})

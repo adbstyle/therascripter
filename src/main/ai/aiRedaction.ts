@@ -264,9 +264,6 @@ function patterns(keys: string[]): RegExp[] {
  */
 const ADDRESS = /(?<![^\s<>()])[^\s<>()]{0,254}@[^\s<>()]+|(?:https?:\/\/|www\.)[^\s<>()]+/giu
 
-/** Höchstens so viele Belegungen nahe beieinander liegender Platzhalter. */
-const MAX_COMBINATIONS = 256
-
 /** Wofür die Platzhalter mit Nummer stehen können: Token → Wortlaute. */
 function collectOriginals(source: RedactionSource): Map<string, string[]> {
   const originals = new Map<string, Set<string>>()
@@ -294,19 +291,74 @@ function collectOriginals(source: RedactionSource): Map<string, string[]> {
   return new Map([...originals].map(([token, texts]) => [token, [...texts]]))
 }
 
-/** Alle Belegungen; sind es zu viele, je Platzhalter der Reihe nach die n-te. */
-function combinations(choices: string[][]): string[][] {
-  const count = choices.reduce((product, list) => product * list.length, 1)
-  if (count > MAX_COMBINATIONS) {
-    const longest = Math.max(...choices.map((list) => list.length))
-    return Array.from({ length: longest }, (_, n) =>
-      choices.map((list) => list[Math.min(n, list.length - 1)])
-    )
+/** Die Begriffe als Zeichenbaum. */
+interface Node {
+  id: number
+  next: Map<string, Node>
+  term?: Term & { key: string; after: RegExp }
+}
+
+function trieOf(terms: Map<string, Term>): Node {
+  let id = 0
+  const root: Node = { id: id++, next: new Map() }
+  for (const [key, term] of terms) {
+    let node = root
+    for (let i = 0; i < key.length; i++) {
+      let child = node.next.get(key[i])
+      if (!child) node.next.set(key[i], (child = { id: id++, next: new Map() }))
+      node = child
+    }
+    node.term = { ...term, key, after: new RegExp(`^${ending(key)}`, 'u') }
   }
-  return choices.reduce<string[][]>(
-    (result, list) => result.flatMap((head) => list.map((value) => [...head, value])),
-    [[]]
-  )
+  return root
+}
+
+/** Ein angefangener Begriff. */
+interface State {
+  node: Node
+  /** Zuletzt stand ein Trenner; eine Folge davon zählt als einer. */
+  sep: boolean
+  /** Ab hier steht der Begriff im Klartext neben den Platzhaltern. */
+  start: number
+  /** Schon durch einen Platzhalter gelaufen. */
+  crossed: boolean
+  /** Das erste Zeichen ist nicht gross geschrieben. */
+  lower: boolean
+}
+
+type States = Map<string, State>
+
+function keep(states: States, state: State): void {
+  const { node, sep, start, crossed, lower } = state
+  states.set(`${node.id} ${+sep} ${start} ${+crossed} ${+lower}`, state)
+}
+
+const SEPARATOR = new RegExp(`^${SEPARATORS}$`)
+
+function step(state: State, char: string): State | null {
+  const separator = SEPARATOR.test(char)
+  if (separator && state.sep) return state
+  const node = state.node.next.get(separator ? ' ' : char)
+  return node ? { ...state, node, sep: separator } : null
+}
+
+/** Ein Stück des Texts: Klartext oder ein Platzhalter mit seinen Wortlauten. */
+interface Segment {
+  start: number
+  end: number
+  token?: string
+  variants: { raw: string; normalized: string; toOriginal: number[] }[]
+}
+
+function variantOf(raw: string): Segment['variants'][number] {
+  const { normalized, toOriginal } = normalizeWithMap(raw)
+  return { raw, normalized: foldApostrophes(normalized), toOriginal }
+}
+
+/** Darf hier ein Begriff beginnen? `before`: was davor stehen kann. */
+function opens(char: string, before: string[]): boolean {
+  const forbidden = /\p{N}/u.test(char) ? /\p{N}$/u : /[\p{L}\p{M}]$/u
+  return before.some((previous) => !forbidden.test(previous))
 }
 
 /** Ersatz eines Bereichs; Listen sind aufsteigend und überschneidungsfrei. */
@@ -444,7 +496,8 @@ export function createRedactor(source: RedactionSource): Redactor {
   const terms = collectTerms(source)
   const regexes = patterns([...terms.keys()])
   const originals = collectOriginals(source)
-  /** So weit reicht ein Begriff höchstens über einen Platzhalter hinaus. */
+  let trie: Node | null = null
+  /** So weit vor einem Platzhalter beginnt ein Begriff, der ihn erreicht, höchstens. */
   const reach = 2 * [...terms.keys()].reduce((max, key) => Math.max(max, key.length), 0) + 8
 
   const termHits = (text: string): (Hit & { type: PlaceholderType })[] => {
@@ -480,77 +533,140 @@ export function createRedactor(source: RedactionSource): Redactor {
   }
 
   /**
-   * Begriffe, von denen ein Teil als Platzhalter dasteht («[PERSON 1] Tobler»):
-   * gesucht wird im Klartext, ersetzt wird der Rest neben dem Platzhalter, immer
-   * ohne Nummer. `parts`: an ungeraden Stellen die Platzhalter.
+   * Begriffe, von denen ein Teil als Platzhalter dasteht («[PERSON 1] Tobler»),
+   * ersetzt wird der Rest neben dem Platzhalter, immer ohne Nummer. Statt jede
+   * Belegung als eigenen Text abzusuchen, läuft der Zeichenbaum einmal über den
+   * Text und verzweigt nur im Platzhalter: der Aufwand wächst mit der Summe der
+   * Wortlaute, nicht mit ihrem Produkt. `parts`: an ungeraden Stellen die Platzhalter.
    */
   const remainderHits = (parts: string[]): Hit[] => {
+    if (terms.size === 0 || !parts.some((part, i) => i % 2 === 1 && originals.has(part))) return []
+    const root = (trie ??= trieOf(terms))
+    const text = parts.join('')
+    const segments: Segment[] = []
     let offset = 0
-    const tokens: { index: number; start: number; end: number; choices: string[] }[] = []
     parts.forEach((part, index) => {
       const choices = index % 2 === 1 ? originals.get(part) : undefined
-      if (choices) tokens.push({ index, start: offset, end: offset + part.length, choices })
+      const start = offset
       offset += part.length
-    })
-    if (tokens.length === 0 || regexes.length === 0) return []
-    const text = parts.join('')
-    const hits: Hit[] = []
-    /** Klartext von [from, to) mit `values` an Stelle der Platzhalter `near`. */
-    const search = (from: number, to: number, near: typeof tokens, values: string[]): void => {
-      const pieces: string[] = []
-      /** Pro Zeichen des Klartexts: Stelle in `text`, -1 in einem Platzhalter. */
-      const at: number[] = []
-      let cursor = from
-      const keep = (end: number): void => {
-        pieces.push(text.slice(cursor, end))
-        for (; cursor < end; cursor++) at.push(cursor)
-      }
-      near.forEach((token, n) => {
-        keep(token.start)
-        pieces.push(values[n])
-        for (let c = 0; c < values[n].length; c++) at.push(-1)
-        cursor = token.end
+      if (!part) return
+      segments.push({
+        start,
+        end: offset,
+        token: choices && part,
+        variants: (choices ?? [part]).map(variantOf)
       })
-      keep(to)
-      const clear = pieces.join('')
-      for (const hit of termHits(clear)) {
-        if (!at.slice(hit.start, hit.end).includes(-1)) continue
-        let run = ''
-        let runStart = -1
-        for (let c = hit.start; c <= hit.end; c++) {
-          if (c < hit.end && at[c] >= 0) {
-            if (runStart < 0) runStart = at[c]
-            run += clear[c]
-            continue
-          }
-          const lead = /^[^\p{L}\p{M}\p{N}]*/u.exec(run)![0].length
-          const rest = run.slice(lead).replace(/[^\p{L}\p{M}\p{N}]+$/u, '')
-          // Eine blosse Genitivendung am Platzhalter verrät nichts
-          if (rest && !(lead === 0 && /^e?s$/u.test(rest))) {
-            const start = runStart + lead
-            const replacement = `[${hit.type}]`
-            hits.push({ start, end: start + rest.length, length: rest.length, replacement })
-          }
-          run = ''
-          runStart = -1
-        }
+    })
+    const addresses = [...text.matchAll(ADDRESS)].map((m) => [m.index, m.index + m[0].length])
+    const literals = segments.filter((segment) => !segment.token)
+    const hits: Hit[] = []
+
+    const lasts = (i: number): string[] =>
+      i < 0 ? [''] : segments[i].variants.map((variant) => variant.raw.slice(-1))
+    /** Was nach `from` in `normalized` folgen kann, höchstens drei Zeichen. */
+    const follow = (i: number, normalized: string, from: number): string[] => {
+      const rest = normalized.slice(from, from + 3)
+      if (rest.length === 3 || i + 1 >= segments.length) return [rest]
+      const next = segments[i + 1].variants.flatMap((v) => follow(i + 1, v.normalized, 0))
+      return [...new Set(next.map((tail) => (rest + tail).slice(0, 3)))]
+    }
+
+    /** Ein Begriff endet hier: was er vom Klartext abdeckt, wird ersetzt. */
+    const accept = (state: State, i: number, normalized: string, j: number, end: number): void => {
+      const term = state.node.term
+      if (!term || !state.crossed) return
+      const { rank, key, type, after } = term
+      if (
+        state.lower &&
+        (rank === NAME_PART || /^\p{L}$/u.test(key)) &&
+        !(rank === NAME_PART && addresses.some(([a, b]) => state.start >= a && state.start < b))
+      ) {
+        return
+      }
+      if (!follow(i, normalized, j + 1).some((next) => after.test(next))) return
+      for (const literal of literals) {
+        const from = Math.max(literal.start, state.start)
+        const run = text.slice(from, Math.min(literal.end, end))
+        if (from >= end || !run) continue
+        const lead = /^[^\p{L}\p{M}\p{N}]*/u.exec(run)![0].length
+        const rest = run.slice(lead).replace(/[^\p{L}\p{M}\p{N}]+$/u, '')
+        // Eine blosse Genitivendung am Platzhalter verrät nichts
+        if (!rest || (lead === 0 && from > 0 && /^e?s$/u.test(rest))) continue
+        const start = from + lead
+        const replacement = `[${type}]`
+        hits.push({ start, end: start + rest.length, length: rest.length, replacement })
       }
     }
 
-    // Einmal der ganze Text mit je dem ersten Wortlaut, dann die übrigen Belegungen in der Nähe
-    search(
-      0,
-      text.length,
-      tokens,
-      tokens.map((token) => token.choices[0])
-    )
-    tokens.forEach((first, i) => {
-      const near = tokens.slice(i).filter((token) => token.start - first.end <= reach)
-      if (near.every((token) => token.choices.length === 1)) return
-      const from = Math.max(0, first.start - reach)
-      const to = Math.min(text.length, near.at(-1)!.end + reach)
-      const choices = near.map((token) => token.choices)
-      for (const values of combinations(choices)) search(from, to, near, values)
+    /** Ein Wortlaut ab Zeichen für Zeichen; `begin` setzt an jeder Stelle neu an. */
+    const walk = (
+      i: number,
+      variant: Segment['variants'][number],
+      incoming: States,
+      begin: (at: number) => Pick<State, 'start' | 'crossed'> | null
+    ): States => {
+      const { raw, normalized, toOriginal } = variant
+      const segment = segments[i]
+      let states = incoming
+      for (let j = 0; j < normalized.length; j++) {
+        const char = normalized[j]
+        const at = toOriginal[j]
+        const next: States = new Map()
+        const advance = (state: State): void => {
+          const moved = step(state, char)
+          if (!moved) return
+          keep(next, moved)
+          if (moved.node === state.node) return
+          const end = segment.token ? segment.start : segment.start + originalEnd(variant, j + 1)
+          accept(moved, i, normalized, j, end)
+        }
+        states.forEach(advance)
+        const from = root.next.has(char) ? begin(at) : null
+        if (from && opens(char, at > 0 ? [raw.slice(0, at)] : lasts(i - 1))) {
+          const lower = !/^\p{Lu}/u.test(raw.slice(at))
+          advance({ node: root, sep: false, lower, ...from })
+        }
+        states = next
+      }
+      return states
+    }
+
+    /** Begriffe, die innerhalb eines Wortlauts beginnen; je Platzhalter und Vorzeichen einmal. */
+    const within = new Map<string, States>()
+    let states: States = new Map()
+    let upcoming = 0
+    segments.forEach((segment, i) => {
+      if (!segment.token) {
+        while (upcoming < segments.length && (upcoming <= i || !segments[upcoming].token)) {
+          upcoming++
+        }
+        const near = segments[upcoming]?.start ?? -Infinity
+        states = walk(i, segment.variants[0], states, (at) =>
+          near - (segment.start + at) <= reach
+            ? { start: segment.start + at, crossed: false }
+            : null
+        )
+        return
+      }
+      // Ob dort ein Begriff beginnen darf, hängt vom Zeichen davor ab
+      const cacheKey = JSON.stringify([segment.token, lasts(i - 1)])
+      let inside = within.get(cacheKey)
+      const first = !inside
+      inside ??= new Map()
+      const out: States = new Map()
+      const incoming: States = new Map()
+      for (const state of states.values()) keep(incoming, { ...state, crossed: true })
+      for (const variant of segment.variants) {
+        walk(i, variant, incoming, () => null).forEach((state) => keep(out, state))
+        if (!first) continue
+        // Beginn im Wortlaut: ersetzt wird erst, was hinter dem Platzhalter steht
+        walk(i, variant, new Map(), () => ({ start: segment.end, crossed: true })).forEach(
+          (state) => keep(inside, state)
+        )
+      }
+      within.set(cacheKey, inside)
+      for (const state of inside.values()) keep(out, { ...state, start: segment.end })
+      states = out
     })
     return hits
   }
