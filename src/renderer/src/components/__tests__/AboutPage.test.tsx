@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import AboutPage from '../AboutPage'
+import { AI_DISCLOSURE } from '../../../../shared/ai/disclosure'
 
 beforeEach(() => {
   Object.defineProperty(window, 'api', {
@@ -39,18 +40,19 @@ describe('AboutPage', () => {
     expect(screen.getByText(/The ggml authors/)).toBeInTheDocument()
   })
 
-  it('sagt, was eine verbundene KI-Anwendung lesen kann (#261)', () => {
+  it('verweist beim Versprechen auf die KI-Anwendung (#267)', () => {
     render(<AboutPage />)
     expect(screen.getByText(/übermittelt TheraScript nie von sich aus/)).toHaveTextContent(
-      'kann sie aus den Patientendossiers, die Sie freigeben, Zusammenfassungen und Transkripte pseudonymisiert lesen'
+      'an ihren Anbieter senden'
     )
   })
 
-  it('sagt, was eine KI-Anwendung mit Recht zum Schreiben ändern kann (#264)', () => {
+  it('nennt alle Aussagen zu KI-Anwendungen und Datenschutz (#267)', () => {
     render(<AboutPage />)
-    expect(screen.getByText(/übermittelt TheraScript nie von sich aus/)).toHaveTextContent(
-      'auch ändern, Titel neu setzen sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen.'
-    )
+    for (const { heading, text } of AI_DISCLOSURE) {
+      expect(screen.getByText(heading)).toBeInTheDocument()
+      expect(screen.getByText(text)).toBeInTheDocument()
+    }
   })
 
   it('says what copying puts on the clipboard in which view, and that it leaves the app (#203)', () => {

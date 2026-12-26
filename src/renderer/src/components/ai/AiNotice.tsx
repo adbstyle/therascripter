@@ -13,7 +13,7 @@ export function AiNotice({ heading, text }: { heading: string; text: string }): 
 }
 
 /**
- * Warnkasten mit den Pflichthinweisen zu Daten, Schreibrecht und Reichweite.
+ * Warnkasten mit den Pflichthinweisen zu Daten, Schreibrecht, Reichweite und Verantwortung.
  * `children`: weitere Hinweise darunter.
  */
 export function AiNotices({
@@ -34,6 +34,7 @@ export function AiNotices({
       <AiNotice heading={T.writeHeading} text={T.write(client)} />
       <AiNotice heading={T.scopeHeading} text={T.scope(client)} />
       {children}
+      <AiNotice heading={T.responsibilityHeading} text={T.responsibility} />
     </div>
   )
 }

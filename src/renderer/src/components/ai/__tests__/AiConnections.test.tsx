@@ -109,6 +109,8 @@ describe('Verbindungen verwalten (#240)', () => {
       /der Patientendossiers, die diese Verbindung lesen darf, gehen unverändert/,
       /noch bevor Sie sie durchgesehen haben/,
       /Dabei kann Text unwiderruflich verloren gehen/,
+      /kennzeichnet geänderte Einträge nicht/,
+      /unter Ihrer Gesetzeslage/,
       /anderen Patientendossiers zuordnen/,
       /gelten nur für diese Verbindung/,
       /Änderungen gelten sofort/

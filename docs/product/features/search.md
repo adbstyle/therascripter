@@ -4,7 +4,7 @@ Stories #209 (search), #210 (stock before the update), #211 (search within a pat
 
 This page describes the main-process side: the search index, the **text phase** of the preparation (Node only, no model), the **exact search** including clear names, dossier hits and the recent searches, the **search process**, the **vector phase**, the **vector store** and the **search by meaning**, plus the **user interface** (section «User interface» below) and the provisioning of the search model («Search model availability»). The acceptance test with the reference set, the threshold calibration and the measurements of the real implementation are in «Quality», «Threshold» and «Measurements (PR S6)» below. Headings and remarks naming «PR S2» … «PR S6» record in which pull request of the epic a measurement was taken; they describe the current state, not a pending step.
 
-Nothing leaves the Mac: index, queries and recent searches live only in `~/.therascript/data/therascript.db` (#209 AK 20).
+The search of the app sends nothing: index, queries and recent searches live only in `~/.therascript/data/therascript.db` (#209 AK 20). The search of a connected AI application is separate and never reads this index ([ai-connections.md](ai-connections.md)).
 
 ## Index
 

@@ -3,6 +3,8 @@ import type { AboutInfo } from '../../../shared/types'
 import { ConfirmDialog } from './ConfirmDialog'
 import { formatBytes } from '../utils/formatBytes'
 import AppLogo from './AppLogo'
+import { AiDisclosure } from './ai/AiDisclosure'
+import { AI_DISCLOSURE_HEADING } from '../../../shared/ai/disclosure'
 import {
   DISTRIBUTED_MODEL_ACKNOWLEDGMENTS,
   SOFTWARE_ACKNOWLEDGMENTS,
@@ -42,15 +44,10 @@ export default function AboutPage(): React.JSX.Element {
 
         <div className="space-y-2 text-sm text-text-secondary">
           <p>
-            Alle Verarbeitung findet auf Ihrem Mac statt. Aufnahmen, Transkripte, PDFs und
-            Zusammenfassungen übermittelt TheraScript nie von sich aus. Verbinden Sie eine
-            KI-Anwendung (Einstellungen → KI-Verbindungen), kann sie aus den Patientendossiers, die
-            Sie freigeben, Zusammenfassungen und Transkripte pseudonymisiert lesen, dazu Diagnosen,
-            Medikation, Sprecherrollen und KI-Notizen; Titel erhält sie nie. Geben Sie ihr das Recht
-            zum Schreiben, kann sie Zusammenfassungen und Transkripte auch ändern, Titel neu setzen
-            sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen, Zuordnungen lösen
-            und KI-Notizen ablegen. Sie kann diese Inhalte an ihren Anbieter senden, auch ins
-            Ausland. Was die Pseudonymisierung nicht erfasst hat, geht im Klartext mit.
+            Transkription, Pseudonymisierung, Zusammenfassung und Suche laufen auf Ihrem Mac.
+            Aufnahmen, Transkripte, PDFs und Zusammenfassungen übermittelt TheraScript nie von sich
+            aus. Eine KI-Anwendung, die Sie selbst verbinden, kann freigegebene Inhalte an ihren
+            Anbieter senden (siehe «KI-Anwendungen und Schutz Ihrer Daten»).
           </p>
           <p>
             Mit dem Internet verbindet sich TheraScript nur, um Sprachmodelle herunterzuladen (bei
@@ -78,7 +75,8 @@ export default function AboutPage(): React.JSX.Element {
             Erkannte personenbezogene Angaben werden durch typisierte Platzhalter ersetzt:{' '}
             <span className="whitespace-nowrap">[PERSON 1]</span>,{' '}
             <span className="whitespace-nowrap">[ORT 1]</span>,{' '}
-            <span className="whitespace-nowrap">[DATUM 1]</span>.
+            <span className="whitespace-nowrap">[DATUM 1]</span>. Die Erkennung kann Angaben
+            übersehen; diese bleiben im Klartext stehen.
           </p>
           <p className="mb-2 text-sm text-text-secondary">
             DSGVO-rechtlich heisst das <span className="font-medium">Pseudonymisierung</span> — die
@@ -90,6 +88,12 @@ export default function AboutPage(): React.JSX.Element {
             damit Sie Korrekturen rückgängig machen und Sitzungen im Klartext lesen können.
           </p>
         </section>
+
+        {/* KI-Anwendungen — Issue #267 */}
+        <div className="rounded-lg border border-border bg-surface-1 p-4">
+          <h4 className="mb-2 text-sm font-medium text-text-primary">{AI_DISCLOSURE_HEADING}</h4>
+          <AiDisclosure />
+        </div>
 
         {/* Quellcode */}
         <div>

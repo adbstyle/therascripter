@@ -1,0 +1,37 @@
+/**
+ * Was eine verbundene KI-Anwendung erhält, was sie ändern kann und wer entscheidet
+ * (#267, ADR-012). Dieselben Aussagen stehen in README, website/index.html#faq-ki und
+ * impressum.html#ki-verbindungen; privacy-statements.test.ts prüft alle Flächen.
+ */
+export const AI_DISCLOSURE_HEADING = 'KI-Anwendungen und Schutz Ihrer Daten'
+
+export const AI_DISCLOSURE: readonly { heading: string; text: string }[] = [
+  {
+    heading: 'Nur mit Ihrer Freigabe',
+    text: 'Ohne Ihre Freigabe gibt TheraScript keine Inhalte an eine KI-Anwendung heraus. Sie verbinden Claude Desktop oder Claude Code selbst (Einstellungen → KI-Verbindungen) und legen für jedes Patientendossier fest, ob die KI-Anwendung es lesen oder auch ändern darf.'
+  },
+  {
+    heading: 'Was sie erhält',
+    text: 'Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, KI-Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie Sie sie erfasst haben. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen und Patientendossiers. Nicht heraus gibt TheraScript die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.'
+  },
+  {
+    heading: 'Was damit geschehen kann',
+    text: 'Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in KI-Notizen und selbst benannten Sprecherrollen. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor Sie sie durchgesehen haben.'
+  },
+  {
+    heading: 'Wofür eine Freigabe gilt',
+    text: 'Eine Freigabe gilt für alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud, die mit Ihrem Mac verbunden sind. Ist TheraScript in Claude Desktop eingerichtet, gelten dessen Rechte auch im Bereich «Code» der Claude-Desktop-App.'
+  },
+  {
+    heading: 'Was sie ändern kann',
+    text: 'Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen. TheraScript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge, aber weder den früheren noch den neuen Text.'
+  },
+  {
+    heading: 'Wovor Ihre Daten auf dem Mac geschützt sind',
+    text: 'Andere Benutzerkonten ohne Administratorrechte können die gespeicherten Inhalte nicht öffnen. Ist FileVault aktiv, die Festplattenverschlüsselung von macOS, sind sie auf dem ausgeschalteten Mac ohne Passwort oder Wiederherstellungsschlüssel nicht lesbar. TheraScript selbst verschlüsselt sie nicht. Nicht geschützt sind sie vor Programmen, die unter Ihrem Benutzerkonto Dateien lesen dürfen: Diese können alle Daten von TheraScript im Klartext lesen, auch eine KI-Anwendung ohne Freigabe.'
+  },
+  {
+    heading: 'Ihre Verantwortung',
+    text: 'Sie entscheiden und verantworten selbst, ob Sie die KI-Anbindung in Ihrem Beruf und unter Ihrer Gesetzeslage einsetzen dürfen.'
+  }
+]

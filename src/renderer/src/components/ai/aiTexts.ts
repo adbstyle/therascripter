@@ -31,8 +31,10 @@ export const AI_SUMMARY_TEXTS = {
 }
 
 /** Was an die KI-Anwendung geht; `dossiers` benennt die betroffenen Patientendossiers. */
-const dataNotice = (client: AiClientKey, dossiers: string): string =>
-  `Nicht erkannte Klartext-Angaben in Sitzungen, PDF-Dokumenten und KI-Notizen sowie Diagnosen, Medikation und selbst benannte Sprecherrollen ${dossiers} gehen unverändert an ${label(client)}. ${label(client)} kann sie an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${label(client)} sofort lesen, noch bevor Sie sie durchgesehen haben.`
+const dataNotice = (client: AiClientKey, dossiers: string): string => {
+  const app = label(client)
+  return `Diagnosen und Medikation ${dossiers} gehen unverändert an ${app}, ebenso Klartext-Angaben, die in Sitzungen, PDF-Dokumenten, KI-Notizen und selbst benannten Sprecherrollen nicht erkannt wurden. Titel der Einträge, Name, Geburtsdatum und Ihre Notiz aus den Stammdaten gibt Therascript nicht heraus. ${app} kann alles, was es liest, an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${app} sofort lesen, noch bevor Sie sie durchgesehen haben.`
+}
 
 export const AI_REQUEST_TEXTS = {
   title: (client: AiClientKey): string => `${label(client)} möchte sich mit Therascript verbinden`,
@@ -55,7 +57,7 @@ export const AI_REQUEST_TEXTS = {
   data: (client: AiClientKey): string => dataNotice(client, 'der gewählten Patientendossiers'),
   writeHeading: 'Was beim Schreiben geschieht',
   write: (client: AiClientKey): string =>
-    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und KI-Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen, und Zuordnungen lösen.`,
+    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und KI-Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. Therascript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen, und Zuordnungen lösen.`,
   scopeHeading: 'Für wen die Rechte gelten',
   scope: (client: AiClientKey): string =>
     client === 'claude-desktop'
@@ -64,6 +66,9 @@ export const AI_REQUEST_TEXTS = {
   filesHeading: 'Wovor diese Rechte nicht schützen',
   files:
     'Ein Programm, das Dateien auf Ihrem Mac lesen darf, kann alle Daten von Therascript im Klartext lesen. Das gilt auch für eine KI-Anwendung.',
+  responsibilityHeading: 'Ihre Verantwortung',
+  responsibility:
+    'Sie entscheiden und verantworten selbst, ob Sie die KI-Anbindung in Ihrem Beruf und unter Ihrer Gesetzeslage einsetzen dürfen.',
   accept: 'Annehmen',
   decline: 'Ablehnen',
   accepted: (client: AiClientKey, name: string): string =>

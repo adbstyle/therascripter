@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Therascript is an Electron-based macOS desktop application for on-device transcription and anonymization of therapy sessions. All ML processing runs locally — no data leaves the machine.
+Therascript is an Electron-based macOS desktop application for on-device transcription and anonymization of therapy sessions. All ML processing runs locally. The app never sends content by itself; an AI application the user connects can read released patient dossiers and send them to its provider ([ADR-012](../decisions/012-ai-connections.md)).
 
 **Version:** 0.3.3 | **Platform:** macOS 26 (Tahoe) or newer, Apple Silicon (arm64)
 

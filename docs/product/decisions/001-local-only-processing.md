@@ -1,7 +1,8 @@
 # ADR-001: Vollständig lokale Verarbeitung
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-012](./012-ai-connections.md)
 **Datum:** 2025-02
+**Superseded:** 2026-12 — Die Verarbeitung bleibt lokal. Neu kann die Psychotherapeutin KI-Anwendungen verbinden und ihnen Patientendossiers freigeben.
 
 ## Kontext
 
@@ -27,7 +28,3 @@ Alle Verarbeitung — ASR, Diarization, NER-Anonymisierung und OCR — erfolgt a
 - **Sequenzielle Pipeline:** Nur ein ML-Modell gleichzeitig geladen (8 GB RAM-Constraint), was die Gesamtdauer erhöht.
 - **Kein Auto-Updater:** Electron Auto-Updater deaktiviert; Updates via manuellen DMG-Download. *Abgelöst durch ADR-009 (App-Updates in der App, signiertes Update-Manifest).*
 - **Spotlight-Ausschluss, FileVault-Check, chmod 700:** Ergänzende Massnahmen zum Schutz der lokalen Daten.
-
-## Nachtrag: KI-Verbindungen (#261)
-
-Die Verarbeitung bleibt vollständig lokal, und die App sendet Inhalte nie von sich aus. Neu kann eine KI-Anwendung, die der User verbindet, die je Patientendossier freigegebenen Inhalte pseudonymisiert lesen und an ihren Anbieter senden. Ohne Freigabe liest sie nichts. Mit dem Recht zum Schreiben kann sie Titel, Zusammenfassung und Transkript auch ändern (#263) und Einträge zuordnen oder Zuordnungen lösen (#264) sowie KI-Notizen ablegen, die lokal gespeichert bleiben (#265). Was sie liest und ändert, hält ein lokales Zugriffsprotokoll je Verbindung fest, ohne Wortlaut (#266). Leseweg und Restrisiken: [security.md](../architecture/security.md) «AI connections».

@@ -10,6 +10,8 @@ import { formatBytes } from '../utils/formatBytes'
 import { MINIMUM_DISK_SPACE_BYTES } from '../../../shared/constants/disk-space'
 import AppLogo from './AppLogo'
 import MicrophoneSetupRow from './MicrophoneSetupRow'
+import { AiDisclosure } from './ai/AiDisclosure'
+import { AI_DISCLOSURE_HEADING } from '../../../shared/ai/disclosure'
 
 interface FirstLaunchScreenProps {
   onComplete: () => void
@@ -99,139 +101,150 @@ export default function FirstLaunchScreen({
     (isVerifying ? status.modelId : null)
 
   return (
-    <div className="flex h-full flex-col items-center justify-center bg-surface-0">
-      <div className="w-full max-w-lg px-8">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <AppLogo size={72} className="mx-auto mb-3" />
-          <h1 className="mb-2 text-2xl font-bold text-text-primary">TheraScript</h1>
-          <p className="text-sm text-text-secondary">
-            Alle Verarbeitung findet auf Ihrem Mac statt, Inhalte aus Ihren Sitzungen übermittelt
-            TheraScript nie von sich aus. Mit dem Internet verbindet sich TheraScript nur, um
-            Sprachmodelle und neue Versionen herunterzuladen und nach neuen Versionen zu suchen.
-            Nach der Ersteinrichtung funktioniert es auch ohne Internet.
-          </p>
-        </div>
-
-        {!started && (
+    <div className="h-full overflow-y-auto bg-surface-0">
+      <div className="flex min-h-full flex-col items-center justify-center py-8">
+        <div className="w-full max-w-lg px-8">
+          {/* Header */}
           <div className="mb-8 text-center">
-            <p className="mb-6 text-sm text-text-secondary">
-              Zum Start werden die Standard-ML-Modelle heruntergeladen
-              {modelInfo && modelInfo.models.length > 0 && (
-                <> ({formatBytes(modelInfo.models.reduce((sum, m) => sum + m.sizeBytes, 0))})</>
-              )}
-              . Weitere oder alternative Modelle können Sie jederzeit unter Einstellungen &rarr;
-              Modelle hinzufügen.
+            <AppLogo size={72} className="mx-auto mb-3" />
+            <h1 className="mb-2 text-2xl font-bold text-text-primary">TheraScript</h1>
+            <p className="text-sm text-text-secondary">
+              Die Verarbeitung findet auf Ihrem Mac statt, Inhalte aus Ihren Sitzungen übermittelt
+              TheraScript nie von sich aus. Eine KI-Anwendung, die Sie später selbst verbinden, kann
+              freigegebene Inhalte an ihren Anbieter senden. Mit dem Internet verbindet sich
+              TheraScript nur, um Sprachmodelle und neue Versionen herunterzuladen und nach neuen
+              Versionen zu suchen. Nach der Ersteinrichtung funktioniert es auch ohne Internet.
             </p>
-            <button
-              className="rounded-lg bg-primary-solid px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover"
-              onClick={handleStart}
-            >
-              Download starten
-            </button>
+            <details className="mt-4 rounded-lg border border-border bg-surface-1 text-left">
+              <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-text-secondary">
+                {AI_DISCLOSURE_HEADING}
+              </summary>
+              <div className="border-t border-border px-3 py-3">
+                <AiDisclosure />
+              </div>
+            </details>
           </div>
-        )}
 
-        {/* Download progress */}
-        {started && (
-          <div className="rounded-lg border border-border p-5">
-            {modelInfo?.models.map((model) => {
-              const isCurrent = model.id === currentModelId
-              const isCompleted =
-                currentModelId &&
-                modelInfo.models.indexOf(model) <
-                  modelInfo.models.findIndex((m) => m.id === currentModelId)
+          {!started && (
+            <div className="mb-8 text-center">
+              <p className="mb-6 text-sm text-text-secondary">
+                Zum Start werden die Standard-ML-Modelle heruntergeladen
+                {modelInfo && modelInfo.models.length > 0 && (
+                  <> ({formatBytes(modelInfo.models.reduce((sum, m) => sum + m.sizeBytes, 0))})</>
+                )}
+                . Weitere oder alternative Modelle können Sie jederzeit unter Einstellungen &rarr;
+                Modelle hinzufügen.
+              </p>
+              <button
+                className="rounded-lg bg-primary-solid px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover"
+                onClick={handleStart}
+              >
+                Download starten
+              </button>
+            </div>
+          )}
 
-              return (
-                <div key={model.id} className="mb-3 last:mb-0">
-                  <div className="mb-1 flex items-center justify-between">
-                    <span
-                      className={`flex items-center gap-1.5 text-sm ${isCurrent ? 'font-medium text-text-primary' : 'text-text-tertiary'}`}
-                    >
-                      {isCompleted ? (
-                        <Check className="h-4 w-4 text-success" strokeWidth={2.5} aria-hidden />
-                      ) : isCurrent ? (
-                        <Loader2
-                          className="h-4 w-4 animate-spin text-primary"
-                          strokeWidth={2}
-                          aria-hidden
+          {/* Download progress */}
+          {started && (
+            <div className="rounded-lg border border-border p-5">
+              {modelInfo?.models.map((model) => {
+                const isCurrent = model.id === currentModelId
+                const isCompleted =
+                  currentModelId &&
+                  modelInfo.models.indexOf(model) <
+                    modelInfo.models.findIndex((m) => m.id === currentModelId)
+
+                return (
+                  <div key={model.id} className="mb-3 last:mb-0">
+                    <div className="mb-1 flex items-center justify-between">
+                      <span
+                        className={`flex items-center gap-1.5 text-sm ${isCurrent ? 'font-medium text-text-primary' : 'text-text-tertiary'}`}
+                      >
+                        {isCompleted ? (
+                          <Check className="h-4 w-4 text-success" strokeWidth={2.5} aria-hidden />
+                        ) : isCurrent ? (
+                          <Loader2
+                            className="h-4 w-4 animate-spin text-primary"
+                            strokeWidth={2}
+                            aria-hidden
+                          />
+                        ) : (
+                          <Circle
+                            className="h-4 w-4 text-text-tertiary"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        )}
+                        {model.label}
+                      </span>
+                      <span className="text-xs text-text-tertiary">
+                        {formatBytes(model.sizeBytes)}
+                      </span>
+                    </div>
+                    {isCurrent && isDownloading && progress && (
+                      <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all duration-300"
+                          style={{ width: `${progress.currentModelProgress}%` }}
                         />
-                      ) : (
-                        <Circle
-                          className="h-4 w-4 text-text-tertiary"
-                          strokeWidth={1.5}
-                          aria-hidden
-                        />
-                      )}
-                      {model.label}
-                    </span>
-                    <span className="text-xs text-text-tertiary">
-                      {formatBytes(model.sizeBytes)}
+                      </div>
+                    )}
+                    {isCurrent && isExtracting && (
+                      <p className="text-xs text-text-tertiary">Wird entpackt…</p>
+                    )}
+                    {isCurrent && isVerifying && (
+                      <p className="text-xs text-text-tertiary">Wird überprüft…</p>
+                    )}
+                  </div>
+                )
+              })}
+
+              {/* Overall progress */}
+              {displayProgress && (
+                <div className="mt-4 border-t border-border pt-3">
+                  <div className="mb-1 flex items-center justify-between text-xs text-text-tertiary">
+                    <span>Gesamt</span>
+                    <span>
+                      {formatBytes(displayProgress.overallDownloaded)} /{' '}
+                      {formatBytes(displayProgress.overallTotal)}
                     </span>
                   </div>
-                  {isCurrent && isDownloading && progress && (
-                    <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                      <div
-                        className="h-full rounded-full bg-primary transition-all duration-300"
-                        style={{ width: `${progress.currentModelProgress}%` }}
-                      />
-                    </div>
-                  )}
-                  {isCurrent && isExtracting && (
-                    <p className="text-xs text-text-tertiary">Wird entpackt…</p>
-                  )}
-                  {isCurrent && isVerifying && (
-                    <p className="text-xs text-text-tertiary">Wird überprüft…</p>
-                  )}
+                  <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all duration-300"
+                      style={{ width: `${displayProgress.overallPercent}%` }}
+                    />
+                  </div>
                 </div>
-              )
-            })}
+              )}
+            </div>
+          )}
 
-            {/* Overall progress */}
-            {displayProgress && (
-              <div className="mt-4 border-t border-border pt-3">
-                <div className="mb-1 flex items-center justify-between text-xs text-text-tertiary">
-                  <span>Gesamt</span>
-                  <span>
-                    {formatBytes(displayProgress.overallDownloaded)} /{' '}
-                    {formatBytes(displayProgress.overallTotal)}
-                  </span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                  <div
-                    className="h-full rounded-full bg-primary transition-all duration-300"
-                    style={{ width: `${displayProgress.overallPercent}%` }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+          {/* Error state */}
+          {isError && (
+            <div className="mt-4 rounded-lg border border-error-border bg-error-bg p-4">
+              <p className="mb-2 text-sm font-medium text-error-text-emphasis">
+                Download fehlgeschlagen
+              </p>
+              <p className="mb-3 text-sm text-error-text">{status.error}</p>
+              <button
+                className="rounded-lg bg-primary-solid px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover"
+                onClick={handleStart}
+              >
+                Erneut versuchen
+              </button>
+            </div>
+          )}
 
-        {/* Error state */}
-        {isError && (
-          <div className="mt-4 rounded-lg border border-error-border bg-error-bg p-4">
-            <p className="mb-2 text-sm font-medium text-error-text-emphasis">
-              Download fehlgeschlagen
+          {/* Resume hint */}
+          {started && !isError && (
+            <p className="mt-4 text-center text-xs text-text-tertiary">
+              Hinweis: Bei Abbruch wird der Download beim nächsten Start automatisch fortgesetzt.
             </p>
-            <p className="mb-3 text-sm text-error-text">{status.error}</p>
-            <button
-              className="rounded-lg bg-primary-solid px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover"
-              onClick={handleStart}
-            >
-              Erneut versuchen
-            </button>
-          </div>
-        )}
+          )}
 
-        {/* Resume hint */}
-        {started && !isError && (
-          <p className="mt-4 text-center text-xs text-text-tertiary">
-            Hinweis: Bei Abbruch wird der Download beim nächsten Start automatisch fortgesetzt.
-          </p>
-        )}
-
-        <MicrophoneSetupRow />
+          <MicrophoneSetupRow />
+        </div>
       </div>
     </div>
   )

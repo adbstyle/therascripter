@@ -123,8 +123,9 @@ export function DossierMasterDataForm({ autosave }: DossierMasterDataFormProps):
       <DossierFormField label="Notiz" rows={3} {...field('note')} />
 
       <p className="text-xs leading-[17px] text-text-secondary">
-        Änderungen werden laufend gespeichert und bleiben lokal auf diesem Mac, bis Sie das Dossier
-        löschen.
+        Änderungen werden laufend auf diesem Mac gespeichert und bleiben erhalten, bis Sie das
+        Dossier löschen. Diagnosen und Medikation kann eine KI-Anwendung lesen, der Sie dieses
+        Patientendossier freigeben.
       </p>
     </aside>
   )

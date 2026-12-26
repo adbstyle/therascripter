@@ -22,7 +22,7 @@
     <meta property="og:site_name" content="TheraScript" />
     <meta
       property="og:title"
-      content="TheraScript – Transkription, die Ihre Praxis nicht verlässt"
+      content="TheraScript – Transkription direkt auf Ihrem Mac"
     />
     <meta
       property="og:description"
@@ -30,11 +30,11 @@
     />
     <meta
       property="og:image"
-      content="https://adbstyle.github.io/therascripter/assets/og-image.png?v=4"
+      content="https://adbstyle.github.io/therascripter/assets/og-image.png?v=5"
     />
     <meta
       property="og:image:alt"
-      content="TheraScript-Logo mit dem Schriftzug TheraScript und der Botschaft: Transkription, die Ihre Praxis nicht verlässt."
+      content="TheraScript-Logo mit dem Schriftzug TheraScript und der Botschaft: Transkription direkt auf Ihrem Mac."
     />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -114,11 +114,11 @@
     <main id="main">
       <section class="hero" aria-labelledby="hero-h">
         <div class="hero-content">
-          <h1 id="hero-h">Transkription, die Ihre Praxis nicht verlässt.</h1>
+          <h1 id="hero-h">Transkription direkt auf Ihrem Mac.</h1>
           <p class="lede">
-            TheraScript schreibt Ihre Therapie-Sitzungen mit und ersetzt Namen und persönliche
-            Angaben durch Platzhalter – direkt auf Ihrem Mac. Mit Patientendossiers und Suche
-            behalten Sie den Überblick.
+            TheraScript schreibt Ihre Therapie-Sitzungen mit und ersetzt erkannte Namen und
+            persönliche Angaben durch Platzhalter. Mit Patientendossiers und Suche behalten Sie den
+            Überblick.
           </p>
           <div class="cta-group">
             <a class="btn btn-primary" href="installation.html">
@@ -171,7 +171,7 @@
               >
                 <path d="M20 6 9 17l-5-5" />
               </svg>
-              Ohne Cloud und ohne Konto
+              Ohne Konto und ohne Telemetrie
             </li>
             <li>
               <svg
@@ -210,13 +210,13 @@
         <h2 id="benefits-h">Warum TheraScript</h2>
         <div class="benefits-grid">
           <article class="benefit-card">
-            <h3>Daten bleiben auf Ihrem Mac</h3>
+            <h3>Verarbeitung auf Ihrem Mac</h3>
             <p>
               Aufnahme, Transkription, Pseudonymisierung und Zusammenfassung laufen auf Ihrem Mac.
-              TheraScript übermittelt von sich aus keine Inhalte aus Ihren Sitzungen; nur eine
-              KI-Anwendung, die Sie selbst verbinden, kann freigegebene Patientendossiers
-              pseudonymisiert lesen und, wenn Sie es erlauben, ändern. Keine eigene Cloud, kein
-              Online-Konto, keine Telemetrie.
+              TheraScript übermittelt von sich aus keine Inhalte aus Ihren Sitzungen. Eine
+              KI-Anwendung, die Sie selbst verbinden, kann freigegebene Patientendossiers lesen und
+              an ihren Anbieter senden (<a href="#faq-ki">was dabei gilt</a>). Keine eigene Cloud,
+              kein Online-Konto, keine Telemetrie.
             </p>
           </article>
           <article class="benefit-card">
@@ -238,8 +238,7 @@
             <h3>Alles an einem Ort</h3>
             <p>
               Sitzungen und PDF-Dokumente liegen in Patientendossiers. Die Suche findet sie nach
-              Bedeutung, nach genauen Begriffen und nach Namen – ohne dass etwas Ihren Mac
-              verlässt.
+              Bedeutung, nach genauen Begriffen und nach Namen – direkt auf Ihrem Mac.
             </p>
           </article>
         </div>
@@ -429,7 +428,7 @@
               TheraScript. Dazu kommen die Zuordnung der Sprecher sowie Personen mit ihrer Rolle.
               Sitzungen und PDF-Dokumente ordnen Sie zu – auch mehreren Dossiers – und sehen sie im
               Dossier als Zeitleiste, nach Monaten gegliedert. Aufnahmen und PDF-Importe starten Sie
-              direkt im Dossier. Änderungen werden laufend gespeichert und bleiben lokal auf Ihrem
+              direkt im Dossier. Änderungen speichert TheraScript laufend auf Ihrem
               Mac.
             </p>
           </div>
@@ -627,7 +626,7 @@
       </section>
 
       <section id="datenschutz" class="privacy" aria-labelledby="privacy-h">
-        <h2 id="privacy-h">Daten bleiben in Ihrer Hand</h2>
+        <h2 id="privacy-h">Was mit Ihren Daten geschieht</h2>
         <div class="privacy-grid">
           <article>
             <h3>Aufbewahrt, bis Sie löschen</h3>
@@ -659,12 +658,13 @@
               Für jede Patientin und jeden Patienten legen Sie ein Patientendossier an: Name,
               Geburtsdatum, Diagnosen, Medikation und eine freie Notiz, dazu eine von TheraScript
               vergebene Dossier-ID, die Zuordnung der Sprecher sowie Personen mit ihrer Rolle. Diese
-              Angaben speichert TheraScript ausschliesslich lokal auf Ihrem Mac und bewahrt sie auf,
+              Angaben speichert TheraScript auf Ihrem Mac und bewahrt sie auf,
               bis Sie das Patientendossier löschen oder TheraScript mit «TheraScript vollständig
               entfernen» von Ihrem Mac entfernen. Die App nur in den Papierkorb zu legen, löscht sie
               nicht. Löschen Sie ein Patientendossier, löscht TheraScript die Sitzungen und
               PDF-Dokumente mit, die nur ihm zugeordnet sind; was auch einem anderen Dossier
-              zugeordnet ist, bleibt erhalten.
+              zugeordnet ist, bleibt erhalten. Diagnosen und Medikation kann eine KI-Anwendung
+              lesen, der Sie das Patientendossier freigeben.
             </p>
           </article>
           <article>
@@ -678,16 +678,26 @@
             </p>
           </article>
           <article>
-            <h3>Hinweis auf Festplattenverschlüsselung</h3>
+            <h3>Wovor Ihre Daten geschützt sind</h3>
             <p>
-              Bei jedem Start prüft TheraScript, ob FileVault aktiviert ist – Apples
-              Festplattenverschlüsselung. Falls nicht, erscheint ein Hinweis.
+              Andere Benutzerkonten ohne Administratorrechte können die gespeicherten Inhalte nicht öffnen. Ist FileVault aktiv, die Festplattenverschlüsselung von macOS, sind sie auf dem ausgeschalteten Mac ohne Passwort oder Wiederherstellungsschlüssel nicht lesbar. TheraScript selbst verschlüsselt sie nicht. Nicht geschützt sind sie vor Programmen, die unter Ihrem Benutzerkonto Dateien lesen dürfen: Diese können alle Daten von TheraScript im Klartext lesen, auch eine KI-Anwendung ohne Freigabe. Bei jedem Start prüft TheraScript, ob FileVault aktiviert ist, und weist Sie
+              sonst darauf hin.
+            </p>
+          </article>
+          <article>
+            <h3>KI-Anwendungen nur mit Ihrer Freigabe</h3>
+            <p>
+              Ohne Ihre Freigabe gibt TheraScript keine Inhalte an eine KI-Anwendung heraus. Geben
+              Sie ihr ein Patientendossier frei, kann sie es lesen, je nach Recht auch ändern, und
+              Inhalte an ihren Anbieter senden. Die Pseudonymisierung kann Angaben übersehen. Ob Sie
+              die KI-Anbindung in Ihrem Beruf einsetzen dürfen, entscheiden und verantworten Sie
+              selbst. <a href="#faq-ki">Alles zu KI-Anwendungen</a>
             </p>
           </article>
           <article>
             <h3>Was bedeutet Pseudonymisierung?</h3>
             <p>
-              Im Transkript werden echte Namen durch Platzhalter wie [PERSON 1] oder [ORT 1]
+              Im Transkript werden erkannte Namen durch Platzhalter wie [PERSON 1] oder [ORT 1]
               ersetzt. Die Zuordnung zwischen Platzhalter und Original bleibt lokal auf Ihrem Mac
               gespeichert – im Editor sehen Sie jederzeit, wer mit [PERSON 1] gemeint ist. Mit dem
               Umschalter «Pseudonymisiert | Klartext» lesen Sie Sitzungen wahlweise mit Platzhaltern
@@ -716,19 +726,28 @@
           <p>
             Sämtliche Audio-, Transkript- und PDF-Daten sowie Ihre Patientendossiers mit Stammdaten,
             Diagnosen, Medikation, Notiz, der Zuordnung der Sprecher sowie Personen mit ihrer Rolle
-            werden ausschliesslich lokal auf Ihrem Mac gespeichert (Standardpfad:
+            werden auf Ihrem Mac gespeichert (Standardpfad:
             <code>~/.therascript/</code>). Patientendossiers bleiben erhalten, bis Sie sie löschen
             oder TheraScript in den Einstellungen unter «Über» vollständig entfernen; die App nur in
             den Papierkorb zu legen, löscht sie nicht. Auch der Suchindex (bis ~0.7 GB bei 2'000
             Sitzungen) liegt nur auf Ihrem Mac und wird mit der Sitzung gelöscht. KI-Notizen bleiben lokal gespeichert, bis Sie sie, eine verknüpfte Sitzung, ein verknüpftes PDF-Dokument oder ein verknüpftes Patientendossier löschen oder TheraScript vollständig entfernen. Löschen Sie die KI-Verbindung, bleiben sie erhalten. Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, KI-Notizen und Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt. TheraScript
-            übermittelt Inhalte aus Ihren Sitzungen nie von sich aus. Verbinden Sie eine
-            KI-Anwendung (Einstellungen → KI-Verbindungen), kann sie aus den Patientendossiers, die
-            Sie freigeben, Zusammenfassungen und Transkripte pseudonymisiert lesen, dazu
-            Diagnosen, Medikation, Sprecherrollen und KI-Notizen; Titel erhält sie nie. Geben Sie ihr das Recht zum Schreiben, kann sie Zusammenfassungen und Transkripte auch ändern, Titel neu setzen sowie
-            Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen. Sie kann diese Inhalte an ihren Anbieter
-            senden, auch ins Ausland. Was die Pseudonymisierung nicht erfasst hat, geht im Klartext
-            mit.
+            übermittelt Inhalte aus Ihren Sitzungen nie von sich aus. Was eine
+            KI-Anwendung erhält, die Sie verbinden, steht unter
+            <a href="#faq-ki">«Was erhält eine KI-Anwendung, die ich verbinde?»</a>.
           </p>
+        </details>
+
+        <details id="faq-ki">
+          <summary>Was erhält eine KI-Anwendung, die ich verbinde?</summary>
+          <div>
+            <p><strong>Nur mit Ihrer Freigabe:</strong> Ohne Ihre Freigabe gibt TheraScript keine Inhalte an eine KI-Anwendung heraus. Sie verbinden Claude Desktop oder Claude Code selbst (Einstellungen → KI-Verbindungen) und legen für jedes Patientendossier fest, ob die KI-Anwendung es lesen oder auch ändern darf.</p>
+            <p><strong>Was sie erhält:</strong> Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, KI-Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie Sie sie erfasst haben. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen und Patientendossiers. Nicht heraus gibt TheraScript die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.</p>
+            <p><strong>Was damit geschehen kann:</strong> Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in KI-Notizen und selbst benannten Sprecherrollen. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor Sie sie durchgesehen haben.</p>
+            <p><strong>Wofür eine Freigabe gilt:</strong> Eine Freigabe gilt für alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud, die mit Ihrem Mac verbunden sind. Ist TheraScript in Claude Desktop eingerichtet, gelten dessen Rechte auch im Bereich «Code» der Claude-Desktop-App.</p>
+            <p><strong>Was sie ändern kann:</strong> Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen. TheraScript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge, aber weder den früheren noch den neuen Text.</p>
+            <p><strong>Wovor Ihre Daten auf dem Mac geschützt sind:</strong> Andere Benutzerkonten ohne Administratorrechte können die gespeicherten Inhalte nicht öffnen. Ist FileVault aktiv, die Festplattenverschlüsselung von macOS, sind sie auf dem ausgeschalteten Mac ohne Passwort oder Wiederherstellungsschlüssel nicht lesbar. TheraScript selbst verschlüsselt sie nicht. Nicht geschützt sind sie vor Programmen, die unter Ihrem Benutzerkonto Dateien lesen dürfen: Diese können alle Daten von TheraScript im Klartext lesen, auch eine KI-Anwendung ohne Freigabe.</p>
+            <p><strong>Ihre Verantwortung:</strong> Sie entscheiden und verantworten selbst, ob Sie die KI-Anbindung in Ihrem Beruf und unter Ihrer Gesetzeslage einsetzen dürfen.</p>
+          </div>
         </details>
 
         <details id="faq-internet">
@@ -761,7 +780,9 @@
               Modelle und Versionsliste liegen beim Dienst Cloudflare, neue Versionen bei GitHub.
               Beide sehen dabei Ihre IP-Adresse, den Zeitpunkt und die abgerufene Datei. TheraScript
               sendet kein Konto, keine Kennung und keine Nutzungsdaten mit. Aufnahmen, Transkripte,
-              PDFs und Zusammenfassungen übermittelt TheraScript nie von sich aus. Links zu GitHub
+              PDFs und Zusammenfassungen übermittelt TheraScript nie von sich aus. Eine KI-Anwendung, die Sie
+              verbinden, hat ihre eigene Verbindung zum Internet (<a href="#faq-ki">was dabei gilt</a>).
+              Links zu GitHub
               oder Hugging
               Face öffnen sich in Ihrem Browser, nur wenn Sie sie anklicken.
             </p>

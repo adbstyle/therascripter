@@ -1,0 +1,139 @@
+/**
+ * Die öffentlichen Datenschutzaussagen (#267, ADR-012): fünf Flächen mit vollem Text,
+ * und keine Aussage, die eine Übermittlung ausnahmslos ausschliesst.
+ */
+import { existsSync, readdirSync, readFileSync } from 'fs'
+import { join } from 'path'
+import { describe, expect, it } from 'vitest'
+import { AI_DISCLOSURE, AI_DISCLOSURE_HEADING } from '../ai/disclosure'
+
+const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8')
+
+const collapse = (text: string): string => text.replace(/\s+/g, ' ')
+
+const normalize = (text: string): string =>
+  collapse(
+    text
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/\*\*/g, '')
+  )
+
+/** Ausschnitt ab `start` bis vor `end`; fehlt eines von beiden, schlägt der Test fehl. */
+function section(path: string, start: string, end: string): string {
+  const text = read(path)
+  const from = text.indexOf(start)
+  expect(from, `${path}: «${start}» fehlt`).toBeGreaterThanOrEqual(0)
+  const to = text.indexOf(end, from + start.length)
+  expect(to, `${path}: «${end}» fehlt`).toBeGreaterThan(from)
+  return normalize(text.slice(from, to))
+}
+
+const SURFACES: [string, () => string][] = [
+  [
+    'Über-Seite und Ersteinrichtung',
+    () => AI_DISCLOSURE.map(({ heading, text }) => `${heading} ${text}`).join(' ')
+  ],
+  ['README', () => section('README.md', '### KI-Anwendungen und Schutz Ihrer Daten', '\n## ')],
+  ['Startseite', () => section('website/index.html', '<details id="faq-ki">', '</details>')],
+  [
+    'Datenschutzerklärung',
+    () =>
+      section(
+        'website/impressum.html',
+        'id="ki-verbindungen"',
+        'Wie lange die App Daten aufbewahrt'
+      )
+  ]
+]
+
+const REQUIRED: [string, RegExp][] = [
+  ['AC2', /Zusammenfassungen, Transkripte, KI-Notizen und die Rollen der Sprecher/],
+  ['AC2', /Diagnosen und Medikation erhält sie unverändert/],
+  [
+    'AC2',
+    /Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs/
+  ],
+  ['AC3', /Ohne (Ihre )?Freigabe.*keine Inhalte an eine KI-Anwendung heraus/],
+  ['AC4', /an ihren Anbieter senden, auch ins Ausland/],
+  ['AC6', /Pseudonymisierung kann Angaben übersehen/],
+  ['AC7', /Benutzerkonten ohne Administratorrechte/],
+  ['AC7', /FileVault/],
+  ['AC7', /selbst verschlüsselt sie nicht/],
+  ['AC7', /im Klartext lesen, auch eine KI-Anwendung ohne Freigabe/],
+  ['AC8', /sofort nach der Pseudonymisierung lesen, noch bevor/],
+  ['AC9', /kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig/],
+  ['AC10', /entscheide[nt] und verantworte[nt]/],
+  ['AC10', /unter [Ii]hrer Gesetzeslage/],
+  ['AC11', /alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud/]
+]
+
+describe.each(SURFACES)('Datenschutzaussagen: %s', (_name, surface) => {
+  it.each(REQUIRED)('%s nennt %s', (_ac, pattern) => {
+    expect(surface()).toMatch(pattern)
+  })
+
+  it('kommt ohne scharfes S aus', () => {
+    expect(surface()).not.toContain('\u00DF')
+  })
+})
+
+it('die App-Aussagen haben eine Überschrift', () => {
+  expect(AI_DISCLOSURE_HEADING).toBeTruthy()
+})
+
+const markdownIn = (dir: string): string[] =>
+  readdirSync(join(process.cwd(), dir))
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => `${dir}/${name}`)
+
+const PUBLIC_FILES = [
+  'README.md',
+  ...readdirSync(join(process.cwd(), 'website'))
+    .filter((name) => name.endsWith('.html'))
+    .map((name) => `website/${name}`),
+  'scripts/website/og-image.html',
+  'src/renderer/src/components/AboutPage.tsx',
+  'src/renderer/src/components/FirstLaunchScreen.tsx',
+  'src/renderer/src/components/dossier/DossierMasterDataForm.tsx',
+  ...markdownIn('docs/product/architecture'),
+  ...markdownIn('docs/product/features')
+]
+
+/** AC5: Formulierungen, die eine Übermittlung ausnahmslos ausschliessen. */
+const FORBIDDEN: RegExp[] = [
+  /Praxis nicht verlässt/,
+  /etwas Ihren Mac verlässt/,
+  /Ohne Cloud/,
+  /Daten bleiben (auf Ihrem Mac|in Ihrer Hand)/,
+  /ausschlie(ss|\u00DF)lich lokal/i,
+  /bleiben lokal auf (diesem|Ihrem) Mac(?! gespeichert)/,
+  /Inhalte (der Suche )?sendet sie nie weg/,
+  /no data leaves the machine/i,
+  /all data stays on-device/i,
+  /nothing leaves the mac/i
+]
+
+describe.each(PUBLIC_FILES)('keine ausnahmslose Aussage: %s', (path) => {
+  it('schliesst eine Übermittlung nie ausnahmslos aus', () => {
+    const raw = read(path)
+    // Roh zusätzlich: og-Meta und alt-Text sind Attribute und fielen mit den Tags weg.
+    const texts = [normalize(raw), collapse(raw)]
+    for (const pattern of FORBIDDEN) {
+      for (const text of texts) expect(text).not.toMatch(pattern)
+    }
+  })
+})
+
+describe('AC1: ADR', () => {
+  it('ADR-012 löst ADR-001 ab', () => {
+    expect(existsSync(join(process.cwd(), 'docs/product/decisions/012-ai-connections.md'))).toBe(
+      true
+    )
+    const old = read('docs/product/decisions/001-local-only-processing.md')
+    expect(old).toContain('Superseded by [ADR-012]')
+    expect(old).not.toContain('Nachtrag')
+  })
+})

@@ -1,6 +1,6 @@
 # Security Architecture
 
-Therascript processes sensitive therapy session data. Every design decision prioritizes patient privacy: all data stays on-device, network access is blocked in production, and Electron's attack surface is reduced through hardened defaults.
+Therascript processes sensitive therapy session data. Every design decision prioritizes patient privacy: all processing stays on-device, the app never sends content by itself, the renderer has no network access in production, and Electron's attack surface is reduced through hardened defaults. The one way for content to another application is an AI connection the user sets up (see «AI connections»).
 
 ## Content Security Policy (CSP)
 
@@ -24,7 +24,7 @@ form-action 'none';
 Key directives:
 
 - **`default-src 'none'`** — Blocks everything not explicitly allowed.
-- **`connect-src 'none'`** — The renderer has zero network access (the main process still fetches the R2 manifest and model downloads, see [settings.md](../features/settings.md) and Issue #162). No XHR, fetch, WebSocket, or EventSource requests can be made from the renderer. This is the backbone of NFR-12 (no cloud communication).
+- **`connect-src 'none'`** — The renderer has zero network access (the main process still fetches the R2 manifest and model downloads, see [settings.md](../features/settings.md) and Issue #162). No XHR, fetch, WebSocket, or EventSource requests can be made from the renderer. This is the backbone of NFR-12: the app itself sends no content.
 - **`frame-src 'none'`** and **`object-src 'none'`** — No iframes, embeds, or plugins.
 - **`base-uri 'none'`** and **`form-action 'none'`** — Prevent base tag injection and form submission attacks.
 - **`style-src 'self' 'unsafe-inline'`** — Inline styles are allowed because Tailwind CSS and TipTap generate them at runtime.
@@ -108,6 +108,10 @@ If FileVault is **not enabled**, a warning dialog is shown (in German):
 
 The dialog directs the user to enable FileVault via System Settings. The check is non-blocking — the app continues to function regardless of the result. If `fdesetup` is unavailable or times out (5-second limit), the check is silently skipped.
 
+## Protection of stored data
+
+The app does not encrypt stored data (decision in [ADR-012](../decisions/012-ai-connections.md)). The folders under `~/.therascript/` have mode 0700, so other accounts without admin rights cannot open them. FileVault protects the switched-off Mac; the app checks it and does not enforce it. Any program of the same user that may read files reads everything in clear text.
+
 ## Code Signing
 
 Therascript does not use an Apple Developer certificate. The `electron-builder.yml` configuration sets:
@@ -143,9 +147,9 @@ The approval covers every file of the bundle, including the bundled ML tools, as
 
 **Safety net at runtime (Issue #168, ADR-009 decision 6).** `ToolHealthService` reads the quarantine mark (`/usr/bin/xattr -p com.apple.quarantine`) of every program file under `Contents/Resources/{whisper,crispasr,llama,bin,ml_sidecar}` (`TOOL_DIRS`; `whisper` and `crispasr` share the tool `asr`) — executables, `.so`, `.dylib` and read-only files (~600 of ~17'000 files, ~0.25 s, found via one `/usr/bin/find`) — in the background at startup; the task queue waits for it (`startToolCheck` → `TaskQueueService.holdUntil`, max. 10 s), the UI does not. A file whose mark lacks flag 0x40 (user approved) is blocked. If the app itself is approved (main executable carries 0x40 or no mark), the app restores the owner-write bit (`/bin/chmod u+w`) and deletes the mark (`xattr -d`) on exactly those files — never without the user's approval. Whatever stays blocked shows `ToolsBlockedBanner` (affected features, way without terminal: re-download, replace, «Dennoch öffnen»; the terminal command only behind «Hilft das nicht?»). At runtime a tool that ends with `SIGKILL` without our own timeout/abort (`SubprocessResult.exitSignal`) triggers a targeted recheck (`throwIfToolBlocked`); only a confirmed block turns into the readable message (`shared/tool-blocked.ts`) — an out-of-memory kill stays a normal error. Such failures do not count toward the 3-retry limit; a blocked summarization fails its task (session stays in review) and can be re-run from the Review editor (`summary:regenerate`). Only testable with a real browser download and Finder launch. Right-click → Open no longer bypasses the block on macOS 26. Details and the manual release check: ADR-009; end-user wording: `scripts/release-install-guide.md` and `website/installation.html`.
 
-## AI connections (Issues #260, #240, #261, #262, #263, #264, #265, #266)
+## AI connections
 
-Claude Desktop and Claude Code reach the app through `therascript-mcp` and the Unix socket `~/.therascript/run/mcp.sock` (folder 0700, socket 0600). Before reading a request, the app checks the Apple signatures of the peer and of its parent processes (`src/main/ai/judge.ts`); what the peer says about itself does not count. A connection holds rights per patient dossier and is read on every call. So changed rights and a deleted connection (Settings → KI-Verbindungen) apply from the next call on. Deleting a connection withdraws its open request and leaves the entry in the AI application's settings, so the application can ask again. When a connection changes, the form of its open request restarts from the saved state, so accepting cannot bring back revoked rights.
+The user decides which AI application may read or change which patient dossier ([ADR-012](../decisions/012-ai-connections.md), [ai-connections.md](../features/ai-connections.md)). Claude Desktop and Claude Code reach the app through `therascript-mcp` and the Unix socket `~/.therascript/run/mcp.sock` (folder 0700, socket 0600). Before reading a request, the app checks the Apple signatures of the peer and of its parent processes (`src/main/ai/judge.ts`); what the peer says about itself does not count. A connection holds rights per patient dossier and is read on every call. So changed rights and a deleted connection (Settings → KI-Verbindungen) apply from the next call on. Deleting a connection withdraws its open request and leaves the entry in the AI application's settings, so the application can ask again. When a connection changes, the form of its open request restarts from the saved state, so accepting cannot bring back revoked rights.
 
 **Limit of the caller check:** it keeps other AI applications and accidental access out. It does not stop a malicious program of the same macOS user: the check sees what runs behind the parent PIDs at the time of the check, not who started the helper, and a parent can replace itself with `execv`. Such a program can also read the files in `~/.therascript/` directly, which the request dialog says.
 

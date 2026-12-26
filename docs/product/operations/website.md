@@ -119,6 +119,10 @@ scripts/website/build-gifs.sh /tmp/cap
 
 ## Inhalte pflegen
 
+- Aussagen zu KI-Anwendungen und zum Schutz der Daten stehen auf fünf Flächen (README,
+  Startseite `#faq-ki`, `impressum.html#ki-verbindungen`, Über-Seite, Ersteinrichtung);
+  `privacy-statements.test.ts` prüft sie. Keine Aussage darf eine Übermittlung ausnahmslos
+  ausschliessen.
 - Jede Funktionsaussage muss auf die veröffentlichte App zutreffen. Bei UI-Änderungen
   Bilder neu aufnehmen.
 - Die Grösse des Suchmodells («rund 0.43 GB») steht zweimal in `website/index.html` und kommt aus

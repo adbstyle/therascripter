@@ -160,6 +160,7 @@
             <li>Einholung der Einwilligung der aufgenommenen Person vor jeder Aufnahme</li>
             <li>Einhaltung kantonaler oder berufsverbandlicher Aufbewahrungspflichten für Krankengeschichten</li>
             <li>Sichere Aufbewahrung der lokal gespeicherten Daten (z. B. mittels FileVault)</li>
+            <li>Entscheid, ob die KI-Anbindung im eigenen Beruf und unter der eigenen Gesetzeslage eingesetzt werden darf</li>
           </ul>
         </section>
 
@@ -211,21 +212,12 @@
           <h3 id="app-datenschutz">Daten in der App</h3>
           <p>
             Die TheraScript-App verarbeitet sämtliche Audio-, PDF- und Transkript-Daten sowie
-            Zusammenfassungen ausschliesslich lokal auf dem Gerät der nutzenden Person und
-            übermittelt diese Inhalte nie von sich aus. Sie verlassen das Gerät nur, wenn die
-            nutzende Person sie selbst kopiert oder weitergibt oder eine KI-Anwendung verbindet
-            (siehe «KI-Verbindungen»). Der Quellcode ist auf
+            Zusammenfassungen lokal auf dem Gerät der nutzenden Person und übermittelt diese Inhalte
+            nie von sich aus. Über die App verlassen sie das Gerät nur, wenn die nutzende Person sie
+            selbst kopiert oder weitergibt oder eine KI-Anwendung verbindet und ihr Patientendossiers
+            freigibt (siehe «KI-Verbindungen»). Der Quellcode ist auf
             <a href="https://github.com/adbstyle/therascripter" rel="noopener">GitHub</a>
             einsehbar und kann unabhängig überprüft werden.
-          </p>
-          <p>
-            <strong>KI-Verbindungen:</strong> Verbindet die nutzende Person eine KI-Anwendung
-            (Einstellungen → KI-Verbindungen), kann diese aus den Patientendossiers, die die
-            nutzende Person freigibt, Zusammenfassungen und Transkripte pseudonymisiert
-            lesen, dazu Diagnosen, Medikation, Sprecherrollen und KI-Notizen; Titel erhält sie nie. Gibt die nutzende Person ihr das Recht zum Schreiben, kann sie Zusammenfassungen und Transkripte auch ändern, Titel neu setzen sowie
-            Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen. Die KI-Anwendung kann diese
-            Inhalte an ihren Anbieter senden, auch ins Ausland. Was die Pseudonymisierung nicht
-            erfasst hat, geht im Klartext mit.
           </p>
           <p>
             <strong>Kopieren und Zwischenablage:</strong> Kopiert wird stets die in der App gewählte
@@ -244,6 +236,15 @@
             Datei, im Ordner der App auf dem Mac.
           </p>
 
+          <h4 id="ki-verbindungen">KI-Verbindungen</h4>
+          <p><strong>Nur mit Freigabe:</strong> Ohne Freigabe durch die nutzende Person gibt die App keine Inhalte an eine KI-Anwendung heraus. Die nutzende Person verbindet Claude Desktop oder Claude Code selbst (Einstellungen → KI-Verbindungen) und legt für jedes Patientendossier fest, ob die KI-Anwendung es lesen oder auch ändern darf.</p>
+          <p><strong>Was die KI-Anwendung erhält:</strong> Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, KI-Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie sie erfasst sind. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen und Patientendossiers. Nicht heraus gibt die App die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.</p>
+          <p><strong>Was damit geschehen kann:</strong> Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in KI-Notizen und selbst benannten Sprecherrollen. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor die nutzende Person sie durchgesehen hat.</p>
+          <p><strong>Wofür eine Freigabe gilt:</strong> Eine Freigabe gilt für alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud, die mit dem Gerät verbunden sind. Ist TheraScript in Claude Desktop eingerichtet, gelten dessen Rechte auch im Bereich «Code» der Claude-Desktop-App.</p>
+          <p><strong>Was die KI-Anwendung ändern kann:</strong> Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen und KI-Notizen ablegen. Die App kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge, aber weder den früheren noch den neuen Text.</p>
+          <p><strong>Wovor die gespeicherten Daten geschützt sind:</strong> Andere Benutzerkonten ohne Administratorrechte können die gespeicherten Inhalte nicht öffnen. Ist FileVault aktiv, die Festplattenverschlüsselung von macOS, sind sie auf dem ausgeschalteten Gerät ohne Passwort oder Wiederherstellungsschlüssel nicht lesbar. Die App selbst verschlüsselt sie nicht. Nicht geschützt sind sie vor Programmen, die unter dem Benutzerkonto der nutzenden Person Dateien lesen dürfen: Diese können alle Daten der App im Klartext lesen, auch eine KI-Anwendung ohne Freigabe.</p>
+          <p><strong>Verantwortung:</strong> Die nutzende Person entscheidet und verantwortet selbst, ob sie die KI-Anbindung in ihrem Beruf und unter ihrer Gesetzeslage einsetzen darf.</p>
+
           <h4>Wie lange die App Daten aufbewahrt</h4>
           <p>
             Der Text von Sitzungen und PDF-Dokumenten – Transkript, Pseudonymisierung samt
@@ -254,8 +255,8 @@
             erhalten, bis die nutzende Person die Sitzung selbst löscht. Beim Löschen einer Sitzung
             entfernt die App alle zugehörigen Daten aus ihren Dateien, auch ihre Einträge im
             Suchindex; Kopien in Backups des Geräts entfernt sie nicht. Den Suchindex legt die App
-            nur lokal auf dem Gerät an (bis ~0.7 GB bei 2'000 Sitzungen); Suchanfragen und Inhalte
-            der Suche sendet sie nie weg. Inhalte mit Aufbewahrungspflicht gehören weiterhin in die
+            nur lokal auf dem Gerät an (bis ~0.7 GB bei 2'000 Sitzungen); Suchanfragen in der App und den Suchindex
+            sendet sie nie weg. Inhalte mit Aufbewahrungspflicht gehören weiterhin in die
             rechtlich
             führende Praxissoftware.
           </p>
@@ -276,8 +277,10 @@
           </p>
           <p>
             <strong>Suche:</strong> Die App durchsucht Sitzungen, PDF-Dokumente und
-            Patientendossiers ausschliesslich lokal auf dem Gerät; Suchanfragen und Inhalte sendet
-            sie nie weg. Die Ausschnitte in den Treffern zeigt sie immer im Klartext, also mit den
+            Patientendossiers lokal auf dem Gerät; Suchanfragen in der App sendet sie nie weg. Eine
+            verbundene KI-Anwendung kann freigegebene Patientendossiers ebenfalls durchsuchen und
+            erhält Ausschnitte mit Platzhaltern an Stelle der erkannten Angaben. Die Ausschnitte in
+            den Treffern der App zeigt sie immer im Klartext, also mit den
             Klarnamen, auch in der pseudonymisierten Ansicht. Die fünf letzten Suchanfragen
             speichert sie lokal, bis die nutzende Person sie mit «Verlauf löschen» entfernt; beim
             Löschen eines Patientendossiers entfernt sie auch die letzten Suchanfragen, die seinen
@@ -286,8 +289,9 @@
           <p>
             <strong>Patientendossiers:</strong> Die App speichert Patientendossiers mit Stammdaten
             (Vor- und Nachname, Dossier-ID, Geburtsdatum), Diagnosen, Medikation, einer freien
-            Notiz, der Zuordnung der Sprecher sowie Personen mit ihrer Rolle ausschliesslich lokal
-            auf dem Gerät und übermittelt sie nie von sich aus. Sie bleiben ohne zeitliche
+            Notiz, der Zuordnung der Sprecher sowie Personen mit ihrer Rolle lokal
+            auf dem Gerät und übermittelt sie nie von sich aus. Was eine verbundene KI-Anwendung davon
+            erhält, steht unter «KI-Verbindungen». Die Patientendossiers bleiben ohne zeitliche
             Begrenzung
             gespeichert, bis die nutzende Person sie löscht oder die App über «TheraScript
             vollständig entfernen» (Einstellungen → Über) entfernt. Beim Löschen eines
@@ -381,7 +385,7 @@
           </p>
 
           <h3>Stand</h3>
-          <p>Diese Datenschutzerklärung wurde zuletzt am 14. November 2026 aktualisiert.</p>
+          <p>Diese Datenschutzerklärung wurde zuletzt am 26. Dezember 2026 aktualisiert.</p>
         </section>
       </article>
     </main>

@@ -150,7 +150,11 @@ describe('Anfrage einer KI-Anwendung', () => {
     show()
     await ready()
     const hints = [
-      /Nicht erkannte Klartext-Angaben in Sitzungen, PDF-Dokumenten und KI-Notizen sowie Diagnosen, Medikation und selbst benannte Sprecherrollen/,
+      /Diagnosen und Medikation der gewählten Patientendossiers gehen unverändert an Claude Desktop/,
+      /selbst benannten Sprecherrollen nicht erkannt/,
+      /gibt Therascript nicht heraus/,
+      /kennzeichnet geänderte Einträge nicht/,
+      /unter Ihrer Gesetzeslage/,
       /an seinen Anbieter senden, auch ins Ausland/,
       /Neue Einträge dieser Patientendossiers kann Claude Desktop sofort lesen, noch bevor Sie sie durchgesehen haben/,
       /Dabei kann Text unwiderruflich verloren gehen/,
