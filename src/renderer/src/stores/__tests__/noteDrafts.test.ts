@@ -133,4 +133,21 @@ describe('noteDrafts (#265 AK 3)', () => {
     await idle()
     expect(window.api.notes.discardIfEmpty).toHaveBeenCalledWith('n1')
   })
+
+  it('erzwingt nichts mehr, wenn «Meine Fassung» dem Stand der KI-Anwendung gleicht', async () => {
+    save.mockResolvedValueOnce({
+      ok: false,
+      reason: 'conflict',
+      note: makeNote({ text: 'gleich', rev: 3 })
+    })
+    const editor = acquireNoteEditor(makeNote())
+    editor.change('gleich')
+    await idle()
+    expect(editor.getState().conflict).toBe(true)
+    editor.keepMine()
+    await idle()
+    editor.change('gleich und mehr')
+    await idle()
+    expect(save).toHaveBeenLastCalledWith({ id: 'n1', text: 'gleich und mehr', baseRev: 3 })
+  })
 })

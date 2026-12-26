@@ -13,12 +13,9 @@ import { buildHit } from './snippet'
  * Notizen in der Suche (#265 AK 6). Ihre Abschnitte laufen durch dasselbe
  * Ranking wie die der Sitzungen; ihre IDs sind darin NEGATIV, damit sie sich
  * nicht mit `search_chunks.id` überschneiden. `sessionId` des Rankings ist
- * hier die Notiz-ID. Exakte Treffer haben keinen bm25 (Wert 0).
+ * hier die Notiz-ID. Exakte Treffer haben keinen bm25 (Wert 0);
+ * zur Reihenfolge siehe ranking.ts.
  */
-
-export function isNoteDocument(doc: RankedDocument): boolean {
-  return doc.hits[0].primary.chunkId < 0
-}
 
 interface CandidateRow {
   id: number

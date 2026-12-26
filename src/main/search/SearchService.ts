@@ -3,12 +3,17 @@ import { SearchIndexRepository, type StoredChunk } from '../db/repositories/Sear
 import { SearchRecentRepository } from '../db/repositories/SearchRecentRepository'
 import { SEARCH_SORT_DAY, SEARCH_VISIBLE_SESSION } from '../db/repositories/SearchIndexRepository'
 import { findExactCandidates, parseQuery, queryWords, type ExactSearchResult } from './exactSearch'
-import { filterAndLimit, rankDocuments, type ChunkCandidate, type RankedDocument } from './ranking'
+import {
+  filterAndLimit,
+  rankDocuments,
+  type ChunkCandidate,
+  type RankedDocument,
+  isNoteDocument
+} from './ranking'
 import { buildHit } from './snippet'
 import {
   buildNoteResults,
   findExactNoteCandidates,
-  isNoteDocument,
   noteIdsOfDossier,
   noteSortDays
 } from './noteSearch'

@@ -105,6 +105,25 @@ describe('search finds notes (#265)', () => {
     expect(scoped.results.map((r) => r.id)).toEqual([inside])
   })
 
+  it('keeps a note with an exact hit within the result limit', () => {
+    const docs = new Map<string, unknown>()
+    for (let i = 0; i < 120; i++) {
+      addIndexedSession(db, docs, { id: `angst${i}`, title: `Sitzung ${i}` }, [
+        { speaker: 'A', text: 'Die Angst war wieder Thema.' }
+      ])
+    }
+    new SearchIndexService(db, {
+      now: () => Date.now() + 60_000,
+      readDocument: (p) => docs.get(p)
+    }).runTextPhase(1000)
+    const id = write('Angst vor der Prüfung')
+    const answer = service.query(input('Angst'))
+    expect(answer.results).toHaveLength(100)
+    expect(answer.truncated).toBe(true)
+    expect(answer.results[1].id).toBe(id)
+    expect(answer.results[0].type).not.toBe('note')
+  })
+
   it('leaves results without notes unchanged', () => {
     const before = service.query(input('schlafe'))
     write('Etwas ganz anderes.')

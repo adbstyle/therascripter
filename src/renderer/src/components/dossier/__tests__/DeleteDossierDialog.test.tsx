@@ -190,14 +190,12 @@ describe('DeleteDossierDialog (#204 AK 16/17, #207 AK 1/2)', () => {
 
   it('«Aufnahme stoppen» stoppt wirklich, danach zeigt der Dialog den aktuellen Stand (#207 AK 2)', async () => {
     rec.recording = true
-    const deletePreview = vi
-      .fn()
-      .mockResolvedValue(
-        makeDeletePreview({
-          blockedByRecording: true,
-          exclusive: { sessions: 1, pdfs: 0, notes: 0 }
-        })
-      )
+    const deletePreview = vi.fn().mockResolvedValue(
+      makeDeletePreview({
+        blockedByRecording: true,
+        exclusive: { sessions: 1, pdfs: 0, notes: 0 }
+      })
+    )
     // Wie im Main-Prozess: der Stopp setzt die Sitzung auf «wartet» und meldet
     // sessions:changed — ab dann sperrt die Aufnahme nicht mehr
     rec.stop.mockImplementation(async () => {

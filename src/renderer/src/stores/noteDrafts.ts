@@ -118,6 +118,8 @@ function createEditor(note: Note): EditorInternals {
     while (!disposed && !suspended && !conflict && !gone && timer === undefined) {
       if (text === savedText) {
         error = null
+        // «Meine Fassung» war schon gespeichert: die nächste Änderung wird wieder geprüft
+        force = false
         return
       }
       // Ein längerer Bestand (wiederhergestellter Klartext) lässt sich kürzen
