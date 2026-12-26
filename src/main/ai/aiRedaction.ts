@@ -24,7 +24,7 @@ export interface RedactionSource {
   blocklist: Pick<BlocklistEntry, 'term' | 'placeholderType'>[]
 }
 
-const TYPE_PATTERN = Object.keys(PLACEHOLDER_TYPES).join('|')
+export const TYPE_PATTERN = Object.keys(PLACEHOLDER_TYPES).join('|')
 
 /** Ränge: je kleiner, desto verlässlicher die Zuordnung zu einem Platzhalter. */
 const CHIP = 1
@@ -92,7 +92,10 @@ const NOT_A_NAME = new Set(
 )
 
 /** Ohne Breite, Richtungszeichen und weiches Trennzeichen: sie zerteilten Namen unsichtbar. */
-const INVISIBLE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g
+const INVISIBLE_CHARS = '\\u00AD\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF'
+const INVISIBLE = new RegExp(`[${INVISIBLE_CHARS}]`, 'g')
+/** Ein Zeichen samt Kombinationszeichen und Unsichtbarem danach. */
+const CLUSTER = new RegExp(`\\P{M}[\\p{M}${INVISIBLE_CHARS}]*`, 'gu')
 const LIGATURES = /[\uFB00-\uFB06]/g
 
 export function cleanText(text: string): string {
@@ -254,18 +257,120 @@ function patterns(keys: string[]): RegExp[] {
 /** E-Mail- und Web-Adressen: dort stehen Namen klein geschrieben. */
 const ADDRESS = /[^\s<>()]*@[^\s<>()]+|(?:https?:\/\/|www\.)[^\s<>()]+/giu
 
-interface Hit {
+/** Ersatz eines Bereichs; Listen sind aufsteigend und überschneidungsfrei. */
+interface Edit {
   start: number
   end: number
-  length: number
   replacement: string
 }
 
-export function createRedactor(source: RedactionSource): (text: string) => string {
+interface Hit extends Edit {
+  length: number
+}
+
+/** Ein geschwärzter Text mit der Herkunft jedes Zeichens (#263). */
+export interface Traced {
+  source: string
+  text: string
+  /** Pro Zeichen (UTF-16) von `text`: Quellbereich [start, end). */
+  start: number[]
+  end: number[]
+  /** Pro Zeichen: stammt aus einer Schwärzung. */
+  locked: boolean[]
+}
+
+export type Redactor = ((text: string) => string) & { trace(text: string): Traced }
+
+function applyEdits(text: string, edits: Edit[]): string {
+  let result = ''
+  let at = 0
+  for (const edit of edits) {
+    result += text.slice(at, edit.start) + edit.replacement
+    at = edit.end
+  }
+  return result + text.slice(at)
+}
+
+/** Wie `applyEdits`, führt dabei die Herkunft nach. */
+function applyTraced(traced: Traced, edits: Edit[], lock: boolean): Traced {
+  if (edits.length === 0) return traced
+  const start: number[] = []
+  const end: number[] = []
+  const locked: boolean[] = []
+  let at = 0
+  const keep = (to: number): void => {
+    for (; at < to; at++) {
+      start.push(traced.start[at])
+      end.push(traced.end[at])
+      locked.push(traced.locked[at])
+    }
+  }
+  for (const edit of edits) {
+    keep(edit.start)
+    for (let i = 0; i < edit.replacement.length; i++) {
+      start.push(traced.start[edit.start])
+      end.push(traced.end[edit.end - 1])
+      locked.push(lock)
+    }
+    at = edit.end
+  }
+  keep(traced.text.length)
+  return { source: traced.source, text: applyEdits(traced.text, edits), start, end, locked }
+}
+
+/** `cleanText` mit Herkunft; geht die Zerlegung nicht auf, ist alles gesperrt. */
+function traceClean(source: string): Traced {
+  const edits: Edit[] = []
+  for (const match of source.matchAll(CLUSTER)) {
+    const replacement = cleanText(match[0])
+    if (replacement !== match[0]) {
+      edits.push({ start: match.index, end: match.index + match[0].length, replacement })
+    }
+  }
+  const identity: Traced = {
+    source,
+    text: source,
+    start: Array.from({ length: source.length }, (_, i) => i),
+    end: Array.from({ length: source.length }, (_, i) => i + 1),
+    locked: new Array<boolean>(source.length).fill(false)
+  }
+  const traced = applyTraced(identity, edits, false)
+  const clean = cleanText(source)
+  if (traced.text === clean) return traced
+  return {
+    source,
+    text: clean,
+    start: new Array<number>(clean.length).fill(0),
+    end: new Array<number>(clean.length).fill(source.length),
+    locked: new Array<boolean>(clean.length).fill(true)
+  }
+}
+
+function matches(text: string, pattern: RegExp, replacement: string): Edit[] {
+  return [...text.matchAll(pattern)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+    replacement
+  }))
+}
+
+/**
+ * true: Was in `text` an diesen Stellen steht, wird beim Lesen weiterhin
+ * ersetzt. Ein angeklebtes Zeichen («xAnna») gäbe den Namen sonst frei (#263).
+ */
+export function staysRedacted(redact: Redactor, text: string, spans: [number, number][]): boolean {
+  if (spans.length === 0) return true
+  const { start, end, locked } = redact.trace(text)
+  return spans.every(([from, to]) =>
+    locked.every((isLocked, i) => isLocked || end[i] <= from || start[i] >= to)
+  )
+}
+
+export function createRedactor(source: RedactionSource): Redactor {
   const terms = collectTerms(source)
   const regexes = patterns([...terms.keys()])
 
-  const replaceTerms = (text: string): string => {
+  const termHits = (text: string): Edit[] => {
     const haystack = normalizeWithMap(text)
     const addresses = [...text.matchAll(ADDRESS)].map((m) => [m.index, m.index + m[0].length])
     const inAddress = (at: number): boolean => addresses.some(([from, to]) => at >= from && at < to)
@@ -293,8 +398,6 @@ export function createRedactor(source: RedactionSource): (text: string) => strin
         })
       }
     }
-    if (hits.length === 0) return text
-
     // Überlappendes zu einem Bereich vereinigen, es gilt der Ersatz des längsten
     hits.sort((a, b) => a.start - b.start)
     const ranges: Hit[] = []
@@ -310,19 +413,34 @@ export function createRedactor(source: RedactionSource): (text: string) => strin
         last.replacement = hit.replacement
       }
     }
-    let result = text
-    for (const { start, end, replacement } of ranges.reverse()) {
-      result = result.slice(0, start) + replacement + result.slice(end)
-    }
-    return result
+    return ranges
   }
 
-  return (text) =>
-    cleanText(text)
-      .replace(SCOPE_NOTE, '')
-      .replace(PASTED_SPEAKER, '[Sprecher]:')
-      .split(PROTECTED)
-      // Ungerade Stellen sind die geschützten
-      .map((part, index) => (index % 2 === 1 ? part : replaceTerms(part)))
-      .join('')
+  const protectedEdits = (text: string): Edit[] => {
+    const edits: Edit[] = []
+    let offset = 0
+    // Ungerade Stellen sind die geschützten
+    text.split(PROTECTED).forEach((part, index) => {
+      if (index % 2 === 0) {
+        for (const hit of termHits(part)) {
+          edits.push({ ...hit, start: hit.start + offset, end: hit.end + offset })
+        }
+      }
+      offset += part.length
+    })
+    return edits
+  }
+
+  const steps: ((text: string) => Edit[])[] = [
+    (text) => matches(text, SCOPE_NOTE, ''),
+    (text) => matches(text, PASTED_SPEAKER, '[Sprecher]:'),
+    protectedEdits
+  ]
+
+  // Ohne Tabellen: Lesen und Suchen bleiben so schnell wie ohne Herkunft
+  const redact = (text: string): string =>
+    steps.reduce((result, step) => applyEdits(result, step(result)), cleanText(text))
+  const trace = (text: string): Traced =>
+    steps.reduce((traced, step) => applyTraced(traced, step(traced.text), true), traceClean(text))
+  return Object.assign(redact, { trace })
 }

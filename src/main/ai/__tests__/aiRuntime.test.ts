@@ -55,7 +55,9 @@ describe('AiRuntime', () => {
       setupComplete: () => true,
       judgeCaller: async () => verdict,
       showWindow,
-      notifyChanged
+      notifyChanged,
+      flushEdits: async () => {},
+      notifyEntryChanged: () => {}
     }
     runtime = new AiRuntime(deps)
     expect(await runtime.start()).toBe(true)

@@ -55,6 +55,7 @@ import {
 import { importDayIso } from '../utils/sessionDates'
 import { formatPlaceholderToken } from '../../../shared/utils/formatPlaceholderToken'
 import { serializeClipboardText } from '../utils/clipboardText'
+import { applyExternalDocument } from '../utils/applyExternalDocument'
 import { copyButtonClass, copyDetail, fileCopyLabel } from '../utils/copyButton'
 import { useAnonymizationOverview } from '../hooks/useAnonymizationOverview'
 import { useViewMode } from '../viewMode/useViewMode'
@@ -542,6 +543,52 @@ function ReviewEditor({
     [updateCounter],
     2000
   )
+
+  // #263 — ausserhalb des Editors geändert (KI-Anwendung): Titel und Transkript
+  // nachladen. Die Zusammenfassung lädt das SummaryPanel selbst.
+  const [externalChange, setExternalChange] = useState(0)
+  const [docRevision, setDocRevision] = useState(0)
+  useEffect(
+    () =>
+      window.api.summary.onChanged((changed) => {
+        if (changed === sessionId) setExternalChange((n) => n + 1)
+      }),
+    [sessionId]
+  )
+  useEffect(() => {
+    // Eine Änderung während des ersten Ladens gilt, sobald `loading` endet
+    if (!editor || loading || loadError || externalChange === 0) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const reload = async (): Promise<void> => {
+      try {
+        const data: ReviewData = await window.api.review.load(sessionId)
+        if (cancelled || editor.isDestroyed) return
+        setSessionTitle(data.sessionTitle)
+        setTitleSnapshot(data.titleSnapshot ?? null)
+        if (editor.view.composing) {
+          timer = setTimeout(() => void reload(), 200)
+          return
+        }
+        // Ungespeichertes gewinnt: es wird danach gespeichert (#263 PC 2)
+        const { changed, saved } = saveVersionRef.current
+        if (changed !== saved) return
+        if (applyExternalDocument(editor, data.document)) {
+          setSpeakerPick(null)
+          setDocRevision((n) => n + 1)
+        }
+      } catch (error) {
+        console.error('Nachladen fehlgeschlagen:', error)
+      }
+    }
+    void reload()
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [editor, loading, loadError, externalChange, sessionId])
+  // Alles, was den Inhalt anzeigt; der Autosave hängt nur an `updateCounter`
+  const contentRevision = updateCounter + docRevision
 
   // Issue #203 — Klartext is read-only. The same editor instance stays, so
   // the undo history and autosave are untouched; emitUpdate=false because
@@ -1036,9 +1083,9 @@ function ReviewEditor({
     })
     return count
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [updateCounter, loading, editor])
+  }, [contentRevision, loading, editor])
 
-  const overviewData = useAnonymizationOverview(loading ? null : editor, updateCounter)
+  const overviewData = useAnonymizationOverview(loading ? null : editor, contentRevision)
 
   const { state: selectionToolbar, hide: hideSelectionToolbar } = useSelectionToolbar({
     editor,
@@ -1069,7 +1116,7 @@ function ReviewEditor({
   const hasSpeakers = useMemo(
     () => !!editor && !loading && speakerKeysIn(editor.state.doc).length > 0,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [updateCounter, loading, editor]
+    [contentRevision, loading, editor]
   )
   // Ein zweiter Klick auf denselben Namen schliesst die Auswahl wieder. Ohne
   // geladene Zuordnung öffnet nichts — auch nicht später von selbst.
@@ -1291,7 +1338,7 @@ function ReviewEditor({
                 sessionId={sessionId}
                 sessionLabel={sessionLabel}
                 editor={editor}
-                updateCounter={updateCounter}
+                updateCounter={contentRevision}
                 view={speakerView}
                 dossiers={dossiers.data}
                 openKey={speakerPick?.key ?? null}

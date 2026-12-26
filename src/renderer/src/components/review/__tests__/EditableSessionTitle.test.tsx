@@ -33,3 +33,34 @@ describe('EditableSessionTitle — Esc', () => {
     expect(window.api.summary.updateTitle).not.toHaveBeenCalled()
   })
 })
+
+describe('EditableSessionTitle — Änderung von aussen (#263)', () => {
+  beforeEach(() => {
+    window.api = createMockApi()
+  })
+  const heading = (): HTMLElement => document.querySelector('h2') as HTMLElement
+  const title = (value: string): React.JSX.Element => (
+    <EditableSessionTitle sessionId="s1" title={value} fallback="Ohne Titel" />
+  )
+
+  it('mit Fokus ohne Entwurf: nachführen, Verlassen schreibt nichts', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(title('Alt'))
+    await user.click(heading())
+    rerender(title('Neu'))
+    expect(heading()).toHaveTextContent('Neu')
+    await user.tab()
+    expect(window.api.summary.updateTitle).not.toHaveBeenCalled()
+  })
+
+  it('ein Entwurf bleibt und gewinnt beim Verlassen', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(title('Alt'))
+    await user.click(heading())
+    heading().textContent = 'Entwurf'
+    rerender(title('Neu'))
+    expect(heading()).toHaveTextContent('Entwurf')
+    await user.tab()
+    expect(window.api.summary.updateTitle).toHaveBeenCalledWith('s1', 'Entwurf')
+  })
+})

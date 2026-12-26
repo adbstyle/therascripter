@@ -212,3 +212,37 @@ describe('Muster je Endung (#262)', () => {
     expect(performance.now() - started).toBeLessThan(2000)
   })
 })
+
+describe('Herkunft jedes Zeichens (#263)', () => {
+  const redact = createRedactor({
+    document: doc(chip('Anna', 'PERSON', 1)),
+    entityMap: {},
+    snapshots: [],
+    blocklist: blocked('Zürich', 'Fischer')
+  })
+
+  it.each([
+    'Anna in Zu\u0308rich, gut.',
+    'Die Pﬂege von Fi\u00ADscher',
+    'Sprechernamen aus der Sicht eines von 2 Patientendossiers.\n[Mutter 2]: Anna',
+    '[PERSON 1] und Person A: Annas Haus',
+    '',
+    '\u200BAnna\u200B',
+    '\u1100\u1161 Anna'
+  ])('trace liefert denselben Text: %j', (text) => {
+    const traced = redact.trace(text)
+    expect(traced.text).toBe(redact(text))
+    expect(traced.start).toHaveLength(traced.text.length)
+    expect(traced.end).toHaveLength(traced.text.length)
+    expect(traced.locked).toHaveLength(traced.text.length)
+  })
+
+  it('Quellbereiche ergeben den Wortlaut und sperren Geschwärztes', () => {
+    const traced = redact.trace('Bei Zu\u0308rich.')
+    const from = traced.text.indexOf('[ORT]') >= 0 ? traced.text.indexOf('[ORT]') : 4
+    const to = traced.text.length - 1
+    expect(traced.source.slice(traced.start[from], traced.end[to - 1])).toBe('Zu\u0308rich')
+    expect(traced.locked.slice(from, to).every(Boolean)).toBe(true)
+    expect(traced.locked[0]).toBe(false)
+  })
+})

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { SummaryPanel } from '../SummaryPanel'
 
 type TaskCompletedHandler = (data: { sessionId: string; taskType: string }) => void
@@ -168,5 +168,60 @@ describe('SummaryPanel — blockiertes Werkzeug (#168)', () => {
     await screen.findByText(/wird erstellt/)
     summaryChangedHandler?.('abc')
     expect(await screen.findByRole('button', { name: 'Zusammenfassung erstellen' })).toBeTruthy()
+  })
+})
+
+describe('SummaryPanel — Änderung von aussen (#263)', () => {
+  const record = (text: string): unknown => ({ title: 'T', text, textSnapshot: null })
+
+  async function open(): Promise<{
+    api: ReturnType<typeof makeApi>
+    paragraph: () => HTMLElement
+    change: (text: string) => Promise<void>
+  }> {
+    let stored = 'Alt.'
+    const api = makeApi({ get: vi.fn().mockImplementation(async () => record(stored)) })
+    ;(globalThis as unknown as { window: { api: unknown } }).window.api = api
+    render(<SummaryPanel sessionId="abc" />)
+    await screen.findByText('Alt.')
+    return {
+      api,
+      paragraph: () => document.querySelector('p[contenteditable]') as HTMLElement,
+      change: async (text) => {
+        stored = text
+        await act(async () => summaryChangedHandler?.('abc'))
+      }
+    }
+  }
+
+  it('mit Fokus ohne Entwurf: nachführen, Verlassen schreibt nichts', async () => {
+    const { api, paragraph, change } = await open()
+    act(() => paragraph().focus())
+    await change('Neu.')
+    expect(paragraph().textContent).toBe('Neu.')
+    act(() => paragraph().blur())
+    expect(api.summary.updateText).not.toHaveBeenCalled()
+  })
+
+  it('ein Entwurf bleibt und gewinnt', async () => {
+    const { api, paragraph, change } = await open()
+    act(() => paragraph().focus())
+    paragraph().textContent = 'Entwurf.'
+    await change('Neu.')
+    expect(paragraph().textContent).toBe('Entwurf.')
+    await act(async () => paragraph().blur())
+    expect(api.summary.updateText).toHaveBeenCalledWith('abc', 'Entwurf.')
+  })
+
+  it('mit Esc verworfener Entwurf: die fremde Fassung erscheint', async () => {
+    const { api, paragraph, change } = await open()
+    act(() => paragraph().focus())
+    paragraph().textContent = 'Entwurf.'
+    await change('Neu.')
+    await act(async () => {
+      fireEvent.keyDown(paragraph(), { key: 'Escape' })
+    })
+    await waitFor(() => expect(paragraph().textContent).toBe('Neu.'))
+    expect(api.summary.updateText).not.toHaveBeenCalled()
   })
 })

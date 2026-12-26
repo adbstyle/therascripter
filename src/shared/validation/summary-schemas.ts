@@ -1,13 +1,16 @@
 import { z } from 'zod'
 
-const MAX_TITLE_CHARS = 120
-const MAX_SUMMARY_CHARS = 2_000
+export const MAX_TITLE_CHARS = 120
+export const MAX_SUMMARY_CHARS = 2_000
 
 export const SummaryGetInputSchema = z.object({
   sessionId: z.string().min(1)
 })
 
-/** Push summary:changed (#168). */
+/**
+ * Push summary:changed (#168): Titel, Zusammenfassung oder Transkript wurden
+ * ausserhalb des Editors geändert (Zusammenfassungsschritt, KI-Anwendung #263).
+ */
 export const SummaryChangedSchema = z.object({ sessionId: z.string().min(1) })
 
 export const SummaryUpdateTitleInputSchema = z.object({

@@ -98,6 +98,33 @@ export class AiReadRepository {
     return { ...row, titleReplaced: row.titleReplaced === 1, dayIsImport: row.dayIsImport === 1 }
   }
 
+  /** true: mindestens ein Dossier des Eintrags darf diese Verbindung schreiben (#263). */
+  canWrite(connectionId: string, entryId: string): boolean {
+    return (
+      this.db
+        .prepare(
+          `SELECT 1 FROM ${READABLE}
+           JOIN session_dossiers sd ON sd.dossier_id = a.dossier_id
+           WHERE a.connection_id = ? AND sd.session_id = ? AND a.can_write = 1
+           LIMIT 1`
+        )
+        .get(connectionId, entryId) !== undefined
+    )
+  }
+
+  /** Titel und Zusammenfassung werden noch erstellt und überschrieben die Änderung. */
+  isSummarizing(entryId: string): boolean {
+    return (
+      this.db
+        .prepare(
+          `SELECT 1 FROM task_queue
+           WHERE session_id = ? AND type = 'summarization' AND status IN ('pending', 'running')
+           LIMIT 1`
+        )
+        .get(entryId) !== undefined
+    )
+  }
+
   /** Nur lesbare Dossiers des Eintrags. */
   readableDossiers(connectionId: string, entryId: string): { id: string; publicId: string }[] {
     return this.db

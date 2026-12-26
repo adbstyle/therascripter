@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
 import Database from 'better-sqlite3'
 import type { z } from 'zod'
 import tools from '../../../shared/ai/tools.json'
@@ -14,7 +17,10 @@ import {
 import { AiConnectionService } from '../AiConnectionService'
 import { AiReadService } from '../AiReadService'
 import { AiRequestService, DECLINE_COOLDOWN_MS } from '../AiRequestService'
+import { AiWriteService } from '../AiWriteService'
 import { DossierService } from '../../services/DossierService'
+import { SessionRepository } from '../../db/repositories/SessionRepository'
+import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 
 describe('tools.json und Handler', () => {
@@ -55,6 +61,8 @@ describe('AI-Werkzeuge', () => {
   let dossier: { id: string; publicId: string }
 
   let reader: AiReadService
+  let onSaved: ReturnType<typeof vi.fn<(sessionId: string) => void>>
+  let flush: () => Promise<void>
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -63,6 +71,8 @@ describe('AI-Werkzeuge', () => {
     applyTestSchema(db)
     connections = new AiConnectionService(db)
     reader = new AiReadService(db)
+    onSaved = vi.fn()
+    flush = async () => {}
     newRequests = vi.fn<() => void>()
     requests = new AiRequestService(newRequests)
     ready = true
@@ -81,7 +91,9 @@ describe('AI-Werkzeuge', () => {
     setupComplete: () => ready,
     connections,
     requests,
-    reader
+    reader,
+    writer: new AiWriteService(db, reader, onSaved),
+    flushEdits: () => flush()
   })
   const call = (tool: string, args: Record<string, unknown> = {}): Promise<AiToolResult> =>
     callAiTool(context(), tool, args)
@@ -369,6 +381,118 @@ describe('AI-Werkzeuge', () => {
       isError: true
     })
     expect(newRequests).not.toHaveBeenCalled()
+  })
+
+  describe('eintrag_aendern', () => {
+    let dir: string
+    let entry: string
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'ai-change-'))
+      const sessions = new SessionRepository(db)
+      entry = sessions.create({ title: 'Sitzung', type: 'audio' }).id
+      const path = join(dir, 'doc.json')
+      writeFileSync(
+        path,
+        JSON.stringify({
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ein Hauss. Ja ja.' }] }]
+        })
+      )
+      sessions.update(entry, { status: 'review', anonymizedPath: path })
+      new SessionDossierRepository(db).assign(entry, dossier.id, new Date().toISOString())
+    })
+
+    afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+    const allow = (right: 'read' | 'write' = 'write'): void => {
+      connections.accept('claude-desktop', 'Praxis', [{ dossierId: dossier.id, right }])
+    }
+    const change = (args: Record<string, unknown>): Promise<AiToolResult> =>
+      call('eintrag_aendern', { eintrag_id: entry, ...args })
+
+    it('speichert und sagt, was', async () => {
+      allow()
+      expect(
+        await change({
+          titel: 'Neu',
+          zusammenfassung: 'Kurz.',
+          korrekturen: [{ alt: 'Hauss', neu: 'Haus' }]
+        })
+      ).toEqual({
+        text: 'Gespeichert: Titel, Zusammenfassung, 1 Korrektur im Transkript.',
+        isError: false
+      })
+      expect(onSaved).toHaveBeenCalledWith(entry)
+      expect(await change({ titel: 'Neu' })).toEqual({
+        text: AI_TOOL_TEXTS.unchanged,
+        isError: false
+      })
+    })
+
+    it.each([
+      [{ korrekturen: [{ alt: 'x y', neu: '' }] }, AI_TOOL_TEXTS.textNotFound(1)],
+      [
+        {
+          korrekturen: [
+            { alt: 'ja', neu: 'so' },
+            { alt: 'a', neu: 'o' }
+          ]
+        },
+        'mehrmals'
+      ],
+      [{ korrekturen: [{ alt: 'Ja ja', neu: 'Ja\nja' }] }, AI_TOOL_TEXTS.structure(1)],
+      [{ titel: '' }, AI_TOOL_TEXTS.empty],
+      [{ titel: '[PERSON]' }, AI_TOOL_TEXTS.placeholder],
+      [{ titel: 'x'.repeat(121) }, AI_TOOL_TEXTS.titleTooLong],
+      [{ zusammenfassung: 'x'.repeat(2001) }, AI_TOOL_TEXTS.summaryTooLong]
+    ])('lehnt %j ab', async (args, expected) => {
+      allow()
+      const result = await change(args)
+      expect(result.isError).toBe(true)
+      expect(result.text).toContain(expected)
+      expect(onSaved).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      {},
+      { titel: 1 },
+      { titel: 'a\u0007' },
+      { titel: '\ud800' },
+      { korrekturen: [] },
+      { korrekturen: [{ alt: '', neu: 'x' }] },
+      { korrekturen: [{ alt: 'a' }] },
+      { titel: 'a', mehr: 1 }
+    ])('ungültige Angaben: %j', async (args) => {
+      allow()
+      expect(await change(args)).toEqual({ text: AI_TOOL_TEXTS.invalidChange, isError: true })
+    })
+
+    it('nur Leserecht und unbekannter Eintrag', async () => {
+      allow('read')
+      expect(await change({ titel: 'Neu' })).toEqual({
+        text: AI_TOOL_TEXTS.readOnly,
+        isError: true
+      })
+      expect(await call('eintrag_aendern', { eintrag_id: 'weg', titel: 'Neu' })).toEqual({
+        text: AI_TOOL_TEXTS.changeNotFound,
+        isError: true
+      })
+    })
+
+    it.each([
+      ['Recht entzogen', (): void => allow('read'), AI_TOOL_TEXTS.readOnly],
+      [
+        'Verbindung gelöscht',
+        (): void => void connections.remove('claude-desktop'),
+        AI_TOOL_TEXTS.withdrawn
+      ]
+    ])('während des Speicherns im Editor: %s', async (_name, during, expected) => {
+      allow()
+      flush = async () => during()
+      expect(await change({ titel: 'Neu' })).toEqual({ text: expected, isError: true })
+      expect(onSaved).not.toHaveBeenCalled()
+    })
   })
 
   function accept0(): void {

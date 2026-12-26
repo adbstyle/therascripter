@@ -115,6 +115,8 @@ Tests: `022-dossier-people.test.ts`, `speakerRepositories.test.ts`, `DossierPeop
 
 A connected AI application reads a released dossier: diagnoses and medication as recorded, and every entry with a finished transcript, pseudonymized, with the speakers seen from each dossier the connection may read. Name, birth date and note never go out. It can also search that text for an exact wording, in all released dossiers or in one, and names entry, page and excerpt for each hit. Details: [security.md](../architecture/security.md) «AI connections».
 
+With the right to write, the application can also change title, summary and transcript of an entry (#263): see [security.md](../architecture/security.md) «Changing an entry».
+
 ## IPC
 
 Channels `dossier:list`, `dossier:get`, `dossier:create`, `dossier:update`, `dossier:deletePreview`, `dossier:delete`, `dossier:timeline`, `dossier:listForSession`, `dossier:assign`, `dossier:unassign`, `dossier:exportMarkdownFile`, `session:setDocumentDate` and the event `dossiers:changed` — see [ipc-api.md](../architecture/ipc-api.md) «Dossier Handlers». In the renderer: `window.api.dossiers`. People and speakers: `speakers:*`, `window.api.speakers` («Speaker Handlers»).

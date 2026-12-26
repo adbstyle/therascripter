@@ -8,7 +8,9 @@ import type { BlocklistEntry } from '../../shared/types/NerTypes'
 import { entryDateLabel } from '../../shared/utils/sessionMarkdown'
 import { PRESET_ROLES } from '../../shared/utils/speakerRoles'
 import { tiptapToText } from '../../shared/utils/tiptapToText'
-import { createRedactor } from './aiRedaction'
+import type { TipTapDocument } from '../../shared/types/TipTapDocument'
+import { createRedactor, type Redactor } from './aiRedaction'
+import { TRANSCRIPT_TEXT } from './aiTranscriptPatch'
 import { describeError } from './describeError'
 import { ENTRIES_PER_PAGE } from './aiReadFormat'
 import { findPlaces, type AiMatcher, type AiPlaces } from './aiSearch'
@@ -24,6 +26,18 @@ import { findPlaces, type AiMatcher, type AiPlaces } from './aiSearch'
 
 export const SEARCH_BUDGET_MS = 10_000
 export const HITS_PER_ANSWER = 10
+
+export type AiEditable =
+  | { readable: false }
+  | {
+      readable: true
+      row: AiEntryRow
+      document: TipTapDocument
+      redact: Redactor
+      /** Titel und Zusammenfassung, wie die KI-Anwendung sie liest. */
+      title: string
+      summary: string | null
+    }
 
 interface EntryHead {
   id: string
@@ -85,7 +99,7 @@ function parseObject(json: string | null): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
-function readDocument(path: string | null): { type: 'doc'; content: unknown[] } {
+function readDocument(path: string | null): TipTapDocument {
   if (!path) throw new TypeError()
   const doc = JSON.parse(readFileSync(path, 'utf-8'))
   if (doc?.type !== 'doc' || !Array.isArray(doc.content)) throw new TypeError()
@@ -152,6 +166,17 @@ export class AiReadService {
   entry(connectionId: string, entryId: string): AiEntryView | null {
     const row = this.repository.entry(connectionId, entryId)
     return row ? this.view(connectionId, row, this.blocklist.findAll()) : null
+  }
+
+  /** Grundlage einer Änderung (#263). null: nicht lesbar für diese Verbindung. */
+  editable(connectionId: string, entryId: string): AiEditable | null {
+    const row = this.repository.entry(connectionId, entryId)
+    if (!row) return null
+    const built = this.guarded(row, () => {
+      const texts = this.texts(row, this.blocklist.findAll())
+      return { readable: true as const, row, ...texts }
+    })
+    return built.readable ? built : { readable: false }
   }
 
   /**
@@ -248,14 +273,7 @@ export class AiReadService {
   private view(connectionId: string, row: AiEntryRow, blocklist: BlocklistEntry[]): AiEntryView {
     return this.guarded(row, (head) => {
       const { document, redact, title, summary } = this.texts(row, blocklist)
-      const transcript = redact(
-        tiptapToText(document, {
-          includeSpeakers: true,
-          includeTimestamps: false,
-          compact: true,
-          hardBreak: '\n'
-        })
-      )
+      const transcript = redact(tiptapToText(document, TRANSCRIPT_TEXT))
       const speakers = [...speakersOf(document)].sort(([, a], [, b]) => a.localeCompare(b))
       const dossiers = this.repository.readableDossiers(connectionId, row.id).map((dossier) => {
         // Nur mit lesbarem Dossier: ohne Zuordnung fiele die Sicht auf ein anderes zurück

@@ -30,4 +30,4 @@ Alle Verarbeitung — ASR, Diarization, NER-Anonymisierung und OCR — erfolgt a
 
 ## Nachtrag: KI-Verbindungen (#261)
 
-Die Verarbeitung bleibt vollständig lokal, und die App sendet Inhalte nie von sich aus. Neu kann eine KI-Anwendung, die der User verbindet, die je Patientendossier freigegebenen Inhalte pseudonymisiert lesen und an ihren Anbieter senden. Ohne Freigabe liest sie nichts. Leseweg und Restrisiken: [security.md](../architecture/security.md) «AI connections».
+Die Verarbeitung bleibt vollständig lokal, und die App sendet Inhalte nie von sich aus. Neu kann eine KI-Anwendung, die der User verbindet, die je Patientendossier freigegebenen Inhalte pseudonymisiert lesen und an ihren Anbieter senden. Ohne Freigabe liest sie nichts. Mit dem Recht zum Schreiben kann sie Titel, Zusammenfassung und Transkript auch ändern (#263). Leseweg und Restrisiken: [security.md](../architecture/security.md) «AI connections».

@@ -17,13 +17,14 @@ import { getDatabase, getDataDir } from '../db/connection'
 import { onDossiersDeleted } from '../services/ChangeEvents'
 import { checkModelsExist } from '../services/ModelDownloadService'
 import { getTray } from '../services/TrayService'
-import { sendToRenderer } from '../utils/ipc-helpers'
+import { flushRendererEdits, sendToRenderer } from '../utils/ipc-helpers'
 import { readAiAppState, removeFromAiApp, setUpAiApp } from './aiAppConfig'
 import { AiConnectionService } from './AiConnectionService'
 import { AiGateway } from './AiGateway'
 import { AiReadService } from './AiReadService'
 import { AiRequestService } from './AiRequestService'
 import { callAiTool } from './aiTools'
+import { AiWriteService } from './AiWriteService'
 import { createCallerJudge } from './callerCheck'
 import type { Verdict } from './judge'
 
@@ -43,6 +44,10 @@ export interface AiRuntimeDeps {
   judgeCaller: (socket: Socket) => Promise<Verdict>
   showWindow: () => void
   notifyChanged: () => void
+  /** Der offene Editor speichert, bevor eine KI-Anwendung schreibt (#263). */
+  flushEdits: () => Promise<unknown>
+  /** Eine KI-Anwendung hat diesen Eintrag geändert (#263). */
+  notifyEntryChanged: (sessionId: string) => void
 }
 
 export class AiRuntime {
@@ -50,10 +55,12 @@ export class AiRuntime {
   private requests: AiRequestService
   private gateway: AiGateway
   private reader: AiReadService
+  private writer: AiWriteService
 
   constructor(private deps: AiRuntimeDeps) {
     this.connections = new AiConnectionService(deps.db)
     this.reader = new AiReadService(deps.db)
+    this.writer = new AiWriteService(deps.db, this.reader, deps.notifyEntryChanged)
     this.requests = new AiRequestService(() => {
       // Nur Anfragen holen das Fenster nach vorn, nie ein Zugriff mit Verbindung
       deps.showWindow()
@@ -69,7 +76,9 @@ export class AiRuntime {
             setupComplete: deps.setupComplete,
             connections: this.connections,
             requests: this.requests,
-            reader: this.reader
+            reader: this.reader,
+            writer: this.writer,
+            flushEdits: deps.flushEdits
           },
           tool,
           args
@@ -205,6 +214,14 @@ function electronDeps(): AiRuntimeDeps {
     notifyChanged: () => {
       try {
         sendToRenderer(AI_CHANGED_CHANNEL, null)
+      } catch {
+        // kein Fenster
+      }
+    },
+    flushEdits: flushRendererEdits,
+    notifyEntryChanged: (sessionId) => {
+      try {
+        sendToRenderer('summary:changed', { sessionId })
       } catch {
         // kein Fenster
       }

@@ -2,7 +2,6 @@ import {
   app,
   BrowserWindow,
   dialog,
-  ipcMain,
   nativeTheme,
   Notification,
   screen,
@@ -17,7 +16,8 @@ import {
   getDataDir,
   isDatabaseOpen
 } from './db/connection'
-import { requestRendererFlush, runQuitCleanup } from './services/PendingEditsFlush'
+import { runQuitCleanup } from './services/PendingEditsFlush'
+import { flushRendererEdits } from './utils/ipc-helpers'
 import { initSettings, getSettings } from './services/SettingsService'
 import { initTaskQueue, getTaskQueue } from './services/TaskQueueService'
 import { registerSessionHandlers } from './ipc/session-handlers'
@@ -595,17 +595,7 @@ app.on('before-quit', (event) => {
       // Vor dem Schliessen der Datenbank und vor einem Update-Tausch: der
       // Renderer speichert ausstehende Änderungen (höchstens 3 s). Nach der
       // Deinstallation ist die Datenbank schon zu — dann nichts anfragen.
-      flushRendererEdits: () =>
-        isDatabaseOpen()
-          ? requestRendererFlush({
-              getTargets: () =>
-                BrowserWindow.getAllWindows().map((win) => ({
-                  isDestroyed: () => win.isDestroyed() || win.webContents.isDestroyed(),
-                  send: (channel, requestId) => win.webContents.send(channel, requestId)
-                })),
-              replies: ipcMain
-            })
-          : Promise.resolve(),
+      flushRendererEdits: () => (isDatabaseOpen() ? flushRendererEdits() : Promise.resolve()),
       // #260 — keine Anfragen von KI-Anwendungen mehr; zählt nie als Arbeit
       stopAiGateway,
       cleanupRecording: cleanupRecordingOnQuit,

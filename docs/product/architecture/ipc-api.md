@@ -396,4 +396,4 @@ Source: `src/main/ipc/tool-health-handlers.ts`
 | `summary:regenerate` | invoke | `SummaryGetInputSchema` | `boolean` | Enqueue one summarization task for a review session; false if nothing to do |
 
 Since Issue #203, `summary:updateTitle` and `summary:updateText` resolve with the updated `SummaryRecord` (incl. `titleSnapshot`/`textSnapshot`), and `session:list` rows carry `titlePlain`/`summaryPlain`, resolved in the main process.
-| `summary:changed` | event | — | `{ sessionId }` (`SummaryChangedSchema`) | A summarization attempt failed — reload the hint |
+| `summary:changed` | event | — | `{ sessionId }` (`SummaryChangedSchema`) | Title, summary or transcript changed outside the editor (AI application, #263), or a summarization attempt failed — reload |

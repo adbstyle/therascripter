@@ -7,6 +7,8 @@ import { formatEntry, formatEntryList, formatMasterData, formatSearch } from './
 import { createMatcher } from './aiSearch'
 import type { AiReadService } from './AiReadService'
 import type { AiDecision, AiRequestService } from './AiRequestService'
+import type { AiEntryChange, AiWriteResult, AiWriteService } from './AiWriteService'
+import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
 
 /**
  * Werkzeuge aus `shared/ai/tools.json`. Die Texte gehen an die KI-Anwendung:
@@ -30,7 +32,12 @@ export interface AiToolContext {
   connections: Pick<AiConnectionService, 'findByClient' | 'dossierAccess'>
   requests: Pick<AiRequestService, 'open' | 'hasOpen' | 'declinedRecently'>
   reader: Pick<AiReadService, 'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult'>
+  writer: Pick<AiWriteService, 'change'>
+  /** Speichert ausstehende Eingaben im offenen Editor; wirft nie. */
+  flushEdits: () => Promise<unknown>
 }
+
+const REJECTED = 'Abgelehnt, nichts gespeichert:'
 
 export const AI_TOOL_TEXTS = {
   notSetUp:
@@ -59,7 +66,32 @@ export const AI_TOOL_TEXTS = {
     'Diese Suche lässt sich so nicht fortsetzen: Der Eintrag unter fortsetzung gehört nicht (mehr) dazu. Bitte ohne fortsetzung neu suchen.',
   nothingToSearch:
     'Diese Verbindung kann derzeit keinen Eintrag mit fertigem Transkript lesen. dossiers_auflisten nennt die lesbaren Patientendossiers.',
-  noSuchPage: (lastPage: number) => `Diese Seite gibt es nicht. Letzte Seite: ${lastPage}.`
+  noSuchPage: (lastPage: number) => `Diese Seite gibt es nicht. Letzte Seite: ${lastPage}.`,
+  saved: (parts: string[]) => `Gespeichert: ${parts.join(', ')}.`,
+  unchanged: 'Nichts geändert: Der Eintrag enthält diesen Text bereits.',
+  invalidChange: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. eintrag_id und mindestens eines von titel, zusammenfassung oder korrekturen angeben; korrekturen ist eine Liste mit alt und neu.`,
+  changeNotFound:
+    'Abgelehnt, nichts gespeichert. Unter dieser Eintrags-ID gibt es keinen fertigen Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.',
+  changeUnreadable:
+    'Abgelehnt, nichts gespeichert. Therascript kann diesen Eintrag nicht lesen und gibt ihn deshalb nicht heraus.',
+  readOnly: `${REJECTED} Diese Verbindung darf diesen Eintrag lesen, aber nicht ändern. Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.`,
+  summarizing: `${REJECTED} Therascript erstellt Titel und Zusammenfassung dieses Eintrags noch. Später nochmals versuchen; Korrekturen am Transkript allein sind schon möglich.`,
+  textNotFound: (n: number) =>
+    `${REJECTED} Der Wortlaut in alt von Korrektur ${n} steht so nicht im Transkript. Den Eintrag mit eintrag_lesen neu lesen und den Wortlaut genau übernehmen.`,
+  ambiguous: (n: number) =>
+    `${REJECTED} Der Wortlaut in alt von Korrektur ${n} kommt mehrmals vor. In alt und neu mehr Text davor oder danach mitgeben.`,
+  overlap: (n: number) =>
+    `${REJECTED} Korrektur ${n} überschneidet sich mit einer anderen. Beide zu einer zusammenfassen.`,
+  structure: (n: number | null) =>
+    `${REJECTED} Zeilen, Sprecher, Zeitmarken und Platzhalter müssen unverändert bleiben, und keine Zeile darf leer werden. Das trifft auf ${n === null ? 'diese Korrekturen' : `Korrektur ${n}`} nicht zu.`,
+  protectedPlace: `${REJECTED} Diese Stelle kann Therascript nicht sicher ändern. Die Person kann sie in Therascript selbst bearbeiten.`,
+  placeholder: `${REJECTED} Ein Platzhalter ohne Nummer wie [PERSON] in Titel oder Zusammenfassung lässt sich nicht eindeutig zuordnen. Ihn gleich oft wie bisher verwenden oder neutral umschreiben.`,
+  empty: `${REJECTED} Titel und Zusammenfassung dürfen nicht leer sein. Weglassen, was gleich bleiben soll.`,
+  titleTooLong: `${REJECTED} Der Titel darf höchstens ${MAX_TITLE_CHARS} Zeichen haben, gerechnet mit dem Wortlaut hinter den Platzhaltern.`,
+  summaryTooLong: `${REJECTED} Die Zusammenfassung darf höchstens ${MAX_SUMMARY_CHARS} Zeichen haben, gerechnet mit dem Wortlaut hinter den Platzhaltern.`,
+  saveFailed: `${REJECTED} Therascript konnte die Änderung nicht speichern. Bitte später nochmals versuchen.`,
+  saveUncertain:
+    'Therascript kann nicht sagen, ob die Änderung gespeichert ist. Den Eintrag mit eintrag_lesen neu lesen.'
 } as const
 
 const done = (text: string): AiToolResult => ({ text, isError: false })
@@ -166,6 +198,69 @@ async function searchEntries(
   return done(formatSearch(result))
 }
 
+function changeAnswer(result: AiWriteResult): AiToolResult {
+  if (result.ok) {
+    const { corrections } = result
+    const parts = [
+      ...(result.title ? ['Titel'] : []),
+      ...(result.summary ? ['Zusammenfassung'] : []),
+      ...(corrections > 0
+        ? [`${corrections} ${corrections === 1 ? 'Korrektur' : 'Korrekturen'} im Transkript`]
+        : [])
+    ]
+    return done(parts.length > 0 ? AI_TOOL_TEXTS.saved(parts) : AI_TOOL_TEXTS.unchanged)
+  }
+  switch (result.reason) {
+    case 'not-found':
+      return failed(AI_TOOL_TEXTS.changeNotFound)
+    case 'unreadable':
+      return failed(AI_TOOL_TEXTS.changeUnreadable)
+    case 'read-only':
+      return failed(AI_TOOL_TEXTS.readOnly)
+    case 'summarizing':
+      return failed(AI_TOOL_TEXTS.summarizing)
+    case 'title-empty':
+    case 'summary-empty':
+      return failed(AI_TOOL_TEXTS.empty)
+    case 'title-too-long':
+      return failed(AI_TOOL_TEXTS.titleTooLong)
+    case 'summary-too-long':
+      return failed(AI_TOOL_TEXTS.summaryTooLong)
+    case 'placeholder':
+      return failed(AI_TOOL_TEXTS.placeholder)
+    case 'failed':
+      return failed(AI_TOOL_TEXTS.saveFailed)
+    case 'uncertain':
+      return failed(AI_TOOL_TEXTS.saveUncertain)
+    case 'text-not-found':
+      return failed(AI_TOOL_TEXTS.textNotFound((result.index ?? 0) + 1))
+    case 'ambiguous':
+      return failed(AI_TOOL_TEXTS.ambiguous((result.index ?? 0) + 1))
+    case 'overlap':
+      return failed(AI_TOOL_TEXTS.overlap((result.index ?? 0) + 1))
+    case 'structure':
+      return failed(AI_TOOL_TEXTS.structure(result.index === null ? null : result.index + 1))
+    case 'protected':
+    case 'not-editable':
+      return failed(AI_TOOL_TEXTS.protectedPlace)
+  }
+}
+
+async function changeEntry(
+  context: AiToolContext,
+  args: AiEntryChange & { eintrag_id: string }
+): Promise<AiToolResult> {
+  const found = await connected(context)
+  if ('answer' in found) return found.answer
+  const { id } = found.connection
+  // Der offene Editor speichert zuerst; ab hier kein `await` mehr (#263)
+  await context.flushEdits()
+  if (context.connections.findByClient(context.client)?.id !== id) {
+    return failed(AI_TOOL_TEXTS.withdrawn)
+  }
+  return changeAnswer(context.writer.change(id, args.eintrag_id, args))
+}
+
 export interface AiToolHandler {
   args: ZodType<object>
   /** Antwort, wenn die Angaben nicht passen. */
@@ -189,6 +284,21 @@ const searchText = z
   .string()
   .max(SEARCH_MAX_QUERY_LENGTH)
   .refine((value) => createMatcher(value) !== null)
+/** Steuerzeichen ausser Umbruch und Tabulator, halbe Surrogatpaare. */
+const INVALID_CHARS = /[^\P{Cc}\n\r\t]|\p{Cs}/u
+const written = z.string().refine((value) => !INVALID_CHARS.test(value))
+const correction = z.object({ alt: written.min(1).max(20_000), neu: written.max(20_000) }).strict()
+const entryChange = z
+  .object({
+    eintrag_id: entryId,
+    titel: written.optional(),
+    zusammenfassung: written.optional(),
+    korrekturen: z.array(correction).min(1).max(100).optional()
+  })
+  .strict()
+  .refine(
+    (a) => a.titel !== undefined || a.zusammenfassung !== undefined || a.korrekturen !== undefined
+  )
 
 export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
   verbindung_anfragen: tool(NO_ARGS, requestConnection, AI_TOOL_TEXTS.unexpectedArguments),
@@ -231,7 +341,8 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
       .strict(),
     searchEntries,
     AI_TOOL_TEXTS.invalidSearch
-  )
+  ),
+  eintrag_aendern: tool(entryChange, changeEntry, AI_TOOL_TEXTS.invalidChange)
 }
 
 export async function callAiTool(
