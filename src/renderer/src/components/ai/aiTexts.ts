@@ -55,7 +55,9 @@ export const AI_REQUEST_TEXTS = {
     `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und eigene Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen.`,
   scopeHeading: 'Für wen die Rechte gelten',
   scope: (client: AiClientKey): string =>
-    `Die Rechte gelten nur für diese Verbindung, und zwar für alle Bereiche von ${label(client)}, auch für Sessions in der Cloud, die mit Ihrem Mac verbunden sind.`,
+    client === 'claude-desktop'
+      ? `Die Rechte gelten nur für diese Verbindung, und zwar für alle Bereiche von ${label(client)}, auch für Sessions in der Cloud, die mit Ihrem Mac verbunden sind. Sie gelten auch für den Bereich «Code» in der Desktop-App.`
+      : `Die Rechte gelten nur für diese Verbindung, und zwar für ${label(client)}, auch für Sessions in der Cloud, die mit Ihrem Mac verbunden sind. Im Bereich «Code» der Claude-Desktop-App gelten stattdessen die Rechte von Claude Desktop, falls Therascript auch dort eingerichtet ist.`,
   filesHeading: 'Wovor diese Rechte nicht schützen',
   files:
     'Ein Programm, das Dateien auf Ihrem Mac lesen darf, kann alle Daten von Therascript im Klartext lesen. Das gilt auch für eine KI-Anwendung.',

@@ -16,7 +16,7 @@ export function AiConnectionList({
         id={headingId}
         tabIndex={-1}
         data-ai-connections-heading=""
-        className="rounded-md text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="-mx-1 rounded-md px-1 text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         {T.heading}
       </h2>
