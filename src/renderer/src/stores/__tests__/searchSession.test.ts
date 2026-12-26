@@ -6,7 +6,7 @@ import {
   isLatestSearchRequest,
   mergeSemanticResult,
   purgeDeletedDossiers,
-  purgeDeletedSessions,
+  purgeDeletedDocuments,
   updateSearchEntry
 } from '../searchSession'
 import {
@@ -33,15 +33,15 @@ describe('searchSession', () => {
     const next = answer(1, { results: [doc('s3'), doc('s2'), doc('s1')], truncated: true })
     expect(mergeSemanticResult(shown, next, false)).toBe(next)
     const kept = mergeSemanticResult(shown, next, true)
-    expect(kept.results.map((r) => r.sessionId)).toEqual(['s1', 's2', 's3'])
+    expect(kept.results.map((r) => r.id)).toEqual(['s1', 's2', 's3'])
     expect(kept.truncated).toBe(true)
   })
 
   it('entfernt gelöschte Sitzungen aus allen Suchen', () => {
     updateSearchEntry('all', { result: answer(1, { results: [doc('s1'), doc('s2')] }) })
     updateSearchEntry('dossier:d1', { result: answer(2, { results: [doc('s1')] }) })
-    purgeDeletedSessions(['s1'])
-    expect(getSearchEntry('all').result!.results.map((r) => r.sessionId)).toEqual(['s2'])
+    purgeDeletedDocuments(['s1'])
+    expect(getSearchEntry('all').result!.results.map((r) => r.id)).toEqual(['s2'])
     expect(getSearchEntry('dossier:d1').result!.results).toEqual([])
   })
 

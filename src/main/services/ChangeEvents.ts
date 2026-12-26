@@ -79,6 +79,7 @@ export function notifySessionsChanged(deletedIds: readonly string[] = []): void 
 type DeletionListener = (deletedIds: readonly string[]) => void
 const deletionListeners = new Set<DeletionListener>()
 const dossierDeletionListeners = new Set<DeletionListener>()
+const noteDeletionListeners = new Set<DeletionListener>()
 type OutdatedListener = (kind: keyof ExportSources, ids: readonly string[]) => void
 const outdatedListeners = new Set<OutdatedListener>()
 
@@ -102,6 +103,12 @@ function informListeners<A extends unknown[]>(
 export function onSessionsDeleted(listener: (deletedIds: readonly string[]) => void): () => void {
   deletionListeners.add(listener)
   return () => deletionListeners.delete(listener)
+}
+
+/** Main-seitig, synchron: gelöschte Notizen (Vektorspeicher der Suche, #265). */
+export function onNotesDeleted(listener: DeletionListener): () => void {
+  noteDeletionListeners.add(listener)
+  return () => noteDeletionListeners.delete(listener)
 }
 
 /** Main-seitig, synchron: gelöschte Patientendossiers (kopierte Datei, #247). */
@@ -133,6 +140,7 @@ export function notifyDossiersChanged(deletedIds: readonly string[] = []): void 
 
 /** Notizen haben sich geändert (#265); `deletedIds` nennt gelöschte. */
 export function notifyNotesChanged(deletedIds: readonly string[] = []): void {
+  if (deletedIds.length > 0) informListeners(noteDeletionListeners, deletedIds)
   enqueue('notes:changed', deletedIds)
 }
 

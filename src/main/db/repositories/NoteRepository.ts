@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3'
 import type { DossierRef } from '../../../shared/types/Dossier'
+import { indexNote } from '../../search/noteIndex'
 
 export interface NoteRow {
   id: string
@@ -44,6 +45,7 @@ export class NoteRepository {
         'INSERT OR IGNORE INTO note_sources (note_id, session_id, origin) VALUES (?, ?, 1)'
       )
       for (const sessionId of sourceIds) source.run(id, sessionId)
+      indexNote(this.db, id)
     })()
   }
 
@@ -92,9 +94,12 @@ export class NoteRepository {
   }
 
   updateText(id: string, text: string): void {
-    this.db
-      .prepare('UPDATE notes SET text = ?, rev = rev + 1, updated_at = ? WHERE id = ?')
-      .run(text, new Date().toISOString(), id)
+    this.db.transaction(() => {
+      this.db
+        .prepare('UPDATE notes SET text = ?, rev = rev + 1, updated_at = ? WHERE id = ?')
+        .run(text, new Date().toISOString(), id)
+      indexNote(this.db, id)
+    })()
   }
 
   /** true, wenn die Zuordnung neu ist. */

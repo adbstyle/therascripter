@@ -248,7 +248,7 @@ describe('Treffer in zwei Stufen', () => {
     // Gleichnamige Dossiers unterscheidbar über ID · Geburtsdatum (AK 25)
     expect(within(dossiers).getByText('03.02.1978 · K7QF-2M9X')).toBeTruthy()
     expect(within(dossiers).getByText('12.07.1990 · F5GH-2JZM')).toBeTruthy()
-    expect(screen.getByText('Sitzungen und PDF-Dokumente · 2 Treffer')).toBeTruthy()
+    expect(screen.getByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')).toBeTruthy()
     // Ladeanzeige nur für die Suche nach Bedeutung
     expect(screen.getByTestId('semantic-pending')).toBeTruthy()
     // Reihenfolge: Dossiers vor den Inhalten (AK 24)
@@ -282,7 +282,7 @@ describe('Treffer in zwei Stufen', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 2 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')
     const input = screen.getByRole('combobox')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -347,7 +347,7 @@ describe('Treffer in zwei Stufen', () => {
     renderHost()
     await openModal()
     for (const q of ['H', 'Ho', 'Hof', 'Hofe', 'Hofer']) await typeQuery(q)
-    await screen.findByText('Sitzungen und PDF-Dokumente · 2 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')
     expect(window.api.search.query).toHaveBeenCalledTimes(1)
     expect(vi.mocked(window.api.search.query).mock.calls[0][0].query).toBe('Hofer')
   })
@@ -382,7 +382,9 @@ describe('Treffer in zwei Stufen', () => {
       (await screen.findAllByText('Keine Treffer für «Kündigung Mietwohnung»')).length
     ).toBeGreaterThan(0)
     expect(
-      screen.getByText(/Kein Patientendossier, keine Sitzung und kein PDF-Dokument passt/)
+      screen.getByText(
+        /Kein Patientendossier, keine Sitzung, kein PDF-Dokument und keine Notiz passt/
+      )
     ).toBeTruthy()
     expect(screen.getByRole('status')).toHaveTextContent(
       'Keine Treffer für «Kündigung Mietwohnung»'
@@ -405,7 +407,7 @@ describe('Tastatur und Zugänglichkeit', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 3 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 3 Treffer')
     const input = screen.getByRole('combobox')
     expect(input).toHaveAttribute('aria-controls', screen.getByRole('listbox').id)
     expect(input).not.toHaveAttribute('aria-activedescendant')
@@ -429,9 +431,7 @@ describe('Tastatur und Zugänglichkeit', () => {
     await openModal()
     await typeQuery('Hofer')
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent(
-        '2 Patientendossiers, 2 Sitzungen und PDF-Dokumente'
-      )
+      expect(screen.getByRole('status')).toHaveTextContent('2 Patientendossiers, 2 Einträge')
     )
   })
 
@@ -453,7 +453,7 @@ describe('Treffer öffnen und zurückkehren (#209 AK 11/12, AK 26)', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 3 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 3 Treffer')
     const hitOption = screen.getAllByRole('option').find((o) => o.textContent?.includes('Brändli'))!
     const list = screen.getByRole('listbox').parentElement!
     list.scrollTop = 40
@@ -471,7 +471,7 @@ describe('Treffer öffnen und zurückkehren (#209 AK 11/12, AK 26)', () => {
     await userEvent.click(screen.getByText('Zurück im Verlauf'))
     await screen.findByRole('dialog')
     expect(screen.getByRole('combobox')).toHaveValue('Hofer')
-    expect(screen.getByText('Sitzungen und PDF-Dokumente · 3 Treffer')).toBeTruthy()
+    expect(screen.getByText('Sitzungen, PDF-Dokumente und Notizen · 3 Treffer')).toBeTruthy()
     const input = screen.getByRole('combobox')
     const active = document.getElementById(input.getAttribute('aria-activedescendant')!)
     expect(active).toHaveTextContent('Brändli')
@@ -514,7 +514,7 @@ describe('Treffer öffnen und zurückkehren (#209 AK 11/12, AK 26)', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 2 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')
     await userEvent.click(screen.getAllByRole('option')[2])
     expect(route()).toEqual({ kind: 'session', sessionId: 's1' })
   })
@@ -523,17 +523,17 @@ describe('Treffer öffnen und zurückkehren (#209 AK 11/12, AK 26)', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 3 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 3 Treffer')
     act(() => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: ['s1'] }))
     expect(screen.queryByText(/Sitzung s1/)).toBeNull()
-    expect(screen.getByText('Sitzungen und PDF-Dokumente · 2 Treffer')).toBeTruthy()
+    expect(screen.getByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')).toBeTruthy()
   })
 
   it('verwirft Anfrage und Klartext-Ausschnitte, sobald ein Dossier aus den Treffern gelöscht wird', async () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 3 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 3 Treffer')
     act(() => emitApiEvent(window.api, 'dossiers.onChanged', { deletedIds: ['d-lukas'] }))
     expect(screen.getByRole('combobox')).toHaveValue('')
     expect(screen.queryByText(/Brändli/)).toBeNull()
@@ -688,7 +688,7 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 2 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')
     expect(screen.getByTestId('search-results')).toHaveClass('select-none')
     expect(screen.getByRole('note', { name: 'Ausschnitte im Klartext' })).toHaveTextContent(
       'Auswählen und kopieren lassen sie sich nur in der Klartext-Ansicht'
@@ -700,7 +700,7 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     act(() => setViewMode('plain'))
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 2 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')
     expect(screen.getByTestId('search-results')).not.toHaveClass('select-none')
     expect(screen.queryByRole('note', { name: 'Ausschnitte im Klartext' })).toBeNull()
   })
@@ -714,7 +714,7 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 2 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')
     fireEvent.mouseMove(screen.getByTestId('search-results'))
     second.resolve(answer(0, { results: [doc('s3', { hits: [semanticHit()] }), doc('s1')] }))
     await waitFor(() => expect(screen.queryByTestId('semantic-pending')).toBeNull())
@@ -731,7 +731,7 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 2 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')
     fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
     second.resolve(
       answer(0, {
@@ -771,7 +771,7 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 2 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 2 Treffer')
     fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
     second.resolve(
       answer(0, { results: [doc('s3', { hits: [semanticHit()] }), doc('s1'), doc('s2')] })
@@ -831,7 +831,7 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     renderHost()
     await openModal()
     await typeQuery('Hofer')
-    await screen.findByText('Sitzungen und PDF-Dokumente · 3 Treffer')
+    await screen.findByText('Sitzungen, PDF-Dokumente und Notizen · 3 Treffer')
     const before = searchRowRenders.count
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Hofer ' } })
     const list = screen.getByTestId('search-results')
@@ -874,5 +874,29 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('Notizen unter den Treffern (#265)', () => {
+  it('öffnet die Notiz an der Fundstelle und entfernt sie, sobald sie gelöscht ist', async () => {
+    const focus = { kind: 'noteHit', start: 0, end: 5, anchor: 'Lukas' } as const
+    const note = doc('n1', { type: 'note', titlePlain: 'Meine Notiz', title: 'Meine Notiz' })
+    window.api.search.query = vi.fn().mockImplementation(async (input: SearchQueryInput) =>
+      answer(input.requestId, {
+        results: [{ ...note, hits: [exactHit({ label: {}, focus })] }]
+      })
+    )
+    renderHost()
+    await openModal()
+    await typeQuery('Lukas')
+    expect(await screen.findByLabelText('Notiz')).toBeTruthy()
+    fireEvent.click(screen.getByText('Textstelle'))
+    expect(route()).toEqual({ kind: 'note', noteId: 'n1', focus })
+
+    act(() => emitApiEvent(window.api, 'notes.onChanged', { deletedIds: ['n1'] }))
+    // Der Eintrag der Notiz fällt weg, die Suche geht dort wieder auf
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(route()).toEqual({ kind: 'sessions' })
+    expect(screen.queryByText('Meine Notiz')).toBeNull()
   })
 })

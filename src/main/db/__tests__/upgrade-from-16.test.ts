@@ -254,7 +254,7 @@ describe('Update von Schema-Version 16 (Stand main) auf den Endstand von Epic #1
     expect(indexed).toBe(2)
     const hits = new SearchService(db)
       .query({ requestId: 1, query: 'prüfungsangst', scope: { kind: 'all' } })
-      .results.map((r) => r.sessionId)
+      .results.map((r) => r.id)
       .sort()
     expect(hits).toEqual(['audio-review', 'pdf-review'])
     service.stop()

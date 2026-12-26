@@ -3,11 +3,12 @@ import type {
   SearchDocumentResult,
   SearchDossierResult,
   SearchHit,
+  SearchNoteFocus,
   SearchQueryResult
 } from '../../../../shared/types/Search'
 import type { SpeakerNames } from '../../../../shared/types/Speakers'
 import { resolveSpeakerName, speakerKeyFromLabel } from '../../../../shared/utils/speakerNames'
-import type { SessionFocus } from '../../navigation/routes'
+import type { Route, SessionFocus } from '../../navigation/routes'
 
 /**
  * Einträge der Trefferliste in Anzeigereihenfolge (#209): ↑/↓ gehen durch
@@ -37,9 +38,9 @@ export function resultOptions(
     }
   }
   for (const doc of result.results) {
-    options.push({ key: `doc:${doc.sessionId}`, kind: 'document', doc })
+    options.push({ key: `doc:${doc.id}`, kind: 'document', doc })
     doc.hits.forEach((hit, index) => {
-      options.push({ key: `hit:${doc.sessionId}:${index}`, kind: 'hit', doc, hit, index })
+      options.push({ key: `hit:${doc.id}:${index}`, kind: 'hit', doc, hit, index })
     })
   }
   return options
@@ -69,21 +70,47 @@ export function optionId(listId: string, index: number): string {
  * Stelle des Treffers links: Titel, Zusammenfassung, Sprecher · Zeit; PDFs ohne Seite.
  * Der Treffer kennt nur das gespeicherte Label («Person B»), `names` den aktuellen Namen.
  */
-export function hitLabel(hit: SearchHit, type: 'audio' | 'pdf', names?: SpeakerNames): string {
+export function hitLabel(
+  hit: SearchHit,
+  type: SearchDocumentResult['type'],
+  names?: SpeakerNames
+): string {
   if (hit.field === 'title') return 'Titel'
   if (hit.field === 'summary') return 'Zusammenfassung'
   const label = hit.label.speaker
   const speaker = label && resolveSpeakerName(speakerKeyFromLabel(label), label, names)
   const parts = [speaker, hit.label.timestamp].filter(Boolean)
   if (parts.length > 0) return parts.join(' · ')
-  return type === 'pdf' ? 'Textstelle' : 'Transkript'
+  return type === 'audio' ? 'Transkript' : 'Textstelle'
 }
 
-/** Ziel einer Fundstelle in der Route; Treffer alter Fassungen suchen über den Anker (#212). */
-export function hitRouteFocus(hit: SearchHit): SessionFocus {
-  return hit.fromEarlierVersion && hit.focus.kind === 'hit'
-    ? { ...hit.focus, fromEarlierVersion: true }
-    : hit.focus
+/**
+ * Ziel eines Dokuments bzw. einer Fundstelle; Treffer alter Fassungen suchen
+ * über den Anker (#212). `dossierId`: Sicht der Sitzung aus der Dossier-Suche.
+ */
+export function documentRoute(
+  doc: SearchDocumentResult,
+  hit?: SearchHit,
+  dossierId?: string
+): Route {
+  if (doc.type === 'note') {
+    const focus = hit?.focus as SearchNoteFocus | undefined
+    return { kind: 'note', noteId: doc.id, ...(focus ? { focus } : {}) }
+  }
+  const route: Route = { kind: 'session', sessionId: doc.id, ...(dossierId ? { dossierId } : {}) }
+  return hit ? { ...route, focus: hitRouteFocus(hit) } : route
+}
+
+function hitRouteFocus(hit: SearchHit): SessionFocus {
+  const focus = hit.focus as SessionFocus
+  return hit.fromEarlierVersion && focus.kind === 'hit'
+    ? { ...focus, fromEarlierVersion: true }
+    : focus
+}
+
+/** Sitzungen und PDF-Dokumente unter den Treffern (Notizen haben keine Sprecher). */
+export function resultSessionIds(result: SearchQueryResult | null): string[] {
+  return result?.results.filter((doc) => doc.type !== 'note').map((doc) => doc.id) ?? []
 }
 
 /** Zähler gerenderter Zeilen — nur für den Leistungstest (#209, Review S5). */

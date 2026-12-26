@@ -68,7 +68,7 @@ export function doc(
   overrides: Partial<SearchDocumentResult> = {}
 ): SearchDocumentResult {
   return {
-    sessionId,
+    id: sessionId,
     type: 'audio',
     title: `[PERSON 1] Sitzung ${sessionId}`,
     titlePlain: `Lukas Hofer Sitzung ${sessionId}`,

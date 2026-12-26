@@ -56,6 +56,8 @@ export default function RouteView(): React.JSX.Element {
         <NotePage
           key={route.noteId}
           noteId={route.noteId}
+          focus={route.focus}
+          onFocusConsumed={focusConsumed}
           onBack={closeSession}
           onOpenDossier={openDossier}
         />

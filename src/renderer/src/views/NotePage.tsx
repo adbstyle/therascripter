@@ -11,10 +11,17 @@ import { noteHeadingAndExcerpt } from '../../../shared/utils/noteText'
 import { PageContainer, PageHeader } from '../components/shell/PageHeader'
 import { DossierBadges } from '../components/dossier/DossierBadges'
 import { DeleteNoteDialog } from '../components/note/DeleteNoteDialog'
+import { NoteTextarea } from '../components/note/NoteTextarea'
+import { resolveNoteFocus, type NoteMark } from '../utils/noteFocus'
+import type { SearchNoteFocus } from '../../../shared/types/Search'
 import type { Note } from '../../../shared/types/Note'
 
 interface NotePageProps {
   noteId: string
+  /** Fundstelle der Suche, die gezeigt werden soll. */
+  focus?: SearchNoteFocus
+  /** Die Fundstelle ist gezeigt bzw. gemeldet; sie gilt nur einmal. */
+  onFocusConsumed?: () => void
   /** Esc und nach dem Löschen. */
   onBack: () => void
   onOpenDossier: (dossierId: string) => void
@@ -31,6 +38,8 @@ const LINK =
  */
 export default function NotePage({
   noteId,
+  focus,
+  onFocusConsumed,
   onBack,
   onOpenDossier
 }: NotePageProps): React.JSX.Element {
@@ -50,6 +59,9 @@ export default function NotePage({
   const textRef = useRef<HTMLTextAreaElement>(null)
   const cursor = useRef(0)
   const focused = useRef(false)
+  const [mark, setMark] = useState<NoteMark | null>(null)
+  const [markMissing, setMarkMissing] = useState(false)
+  const shownFocus = useRef<SearchNoteFocus>(undefined)
 
   useScrollRestoration(!note.loading)
 
@@ -61,9 +73,21 @@ export default function NotePage({
     if (textRef.current?.value === '') textRef.current.focus()
   }, [ready])
 
+  const text = draft?.state.text
+  useEffect(() => {
+    // Jede Fundstelle einmal: eine spätere Eingabe holt die Markierung nicht zurück
+    if (!focus || text === undefined || shownFocus.current === focus) return
+    shownFocus.current = focus
+    const found = resolveNoteFocus(text, focus)
+    setMark(found)
+    setMarkMissing(!found)
+    onFocusConsumed?.()
+  }, [focus, text, onFocusConsumed])
+
   // Von aussen übernommener Text: der Cursor bleibt, wo er war
   const externalSeq = draft?.state.externalSeq ?? 0
   useLayoutEffect(() => {
+    if (externalSeq) setMark(null)
     const element = textRef.current
     if (!externalSeq || !element || document.activeElement !== element) return
     const at = Math.min(cursor.current, element.value.length)
@@ -191,20 +215,25 @@ export default function NotePage({
       {viewMode === 'plain' && (
         <p className="text-xs text-text-secondary">Platzhalter bleiben in Notizen stehen.</p>
       )}
-      <textarea
+      {markMissing && (
+        <p role="status" className="text-xs text-text-secondary">
+          Die gefundene Stelle gibt es in dieser Notiz nicht mehr.
+        </p>
+      )}
+      <NoteTextarea
         ref={textRef}
-        aria-label="Text der Notiz"
-        placeholder="Schreiben Sie hier Ihre Notiz …"
         value={state.text}
+        mark={mark}
         onChange={(e) => {
           cursor.current = e.target.selectionStart
+          setMark(null)
+          setMarkMissing(false)
           editor.change(e.target.value)
         }}
         onSelect={(e) => {
           cursor.current = e.currentTarget.selectionStart
         }}
         onBlur={() => void editor.flush()}
-        className="min-h-[50vh] w-full flex-1 resize-none rounded-lg border border-border-strong bg-surface-0 p-4 text-sm leading-relaxed text-text-primary placeholder:text-text-tertiary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
       />
 
       {deleting && (

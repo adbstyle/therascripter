@@ -13,7 +13,7 @@ export type SubPage =
   | 'neuerungen'
   | 'ueber'
 
-import type { SearchFocus } from '../../../shared/types/Search'
+import type { SearchFocus, SearchNoteFocus } from '../../../shared/types/Search'
 
 /**
  * Stelle in einer Sitzung, zu der gesprungen wird (#209 AK 11): eine
@@ -41,7 +41,8 @@ export type Route =
    * benennt; fehlt es, wählt der Editor die Sicht selbst.
    */
   | { kind: 'session'; sessionId: string; dossierId?: string; focus?: SessionFocus }
-  | { kind: 'note'; noteId: string }
+  /** `focus`: Fundstelle der Suche im Text der Notiz. */
+  | { kind: 'note'; noteId: string; focus?: SearchNoteFocus }
   | { kind: 'settings'; subpage: SubPage | null }
 
 export type RouteKind = Route['kind']

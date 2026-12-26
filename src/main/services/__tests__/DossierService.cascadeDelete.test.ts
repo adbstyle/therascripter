@@ -271,7 +271,7 @@ describe('DossierService.deleteDossier — Mitlöschen (#207)', () => {
     function search(query: string): string[] {
       return new SearchService(db)
         .query({ requestId: 1, query, scope: { kind: 'all' } })
-        .results.map((r) => r.sessionId)
+        .results.map((r) => r.id)
         .sort()
     }
 

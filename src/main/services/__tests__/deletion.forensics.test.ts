@@ -242,7 +242,7 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
   function hits(query: string): string[] {
     return new SearchService(getDatabase())
       .query({ requestId: 1, query, scope: { kind: 'all' } })
-      .results.map((r) => r.sessionId)
+      .results.map((r) => r.id)
   }
 
   /** Inhalt in der Datei UND eine jüngere Fassung im WAL — der schwere Fall. */
