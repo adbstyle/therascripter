@@ -68,7 +68,7 @@ Sessions, PDF documents and notes share one header (`components/review/ItemHeade
 - **Row 1:** kind icon (microphone, document), title (editable, starts at 56 px like row 2), then the buttons:
   - **Copy** («Pseudonymisiert kopieren» / «Klartext kopieren»): see Clipboard Export. Both copy buttons take the warning colors of the view toggle in the Klartext view.
   - **Copy as file** («Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren», #246): see Markdown File Export.
-  - **Delete** («Transkription löschen»): confirmation dialog, then back.
+  - **Delete** («Eintrag löschen»): confirmation dialog, then back.
   - **«Übersicht ein-/ausblenden»**: the right panel; laid over the text when the column is narrow.
 - **Row 2:** date (recordings: date and time, not clickable; PDFs: document date, click to change), dossiers, «+ Zuordnen» and «Sprechernamen aus: …» (only with speakers and several dossiers, see [Speakers](#speakers-257)).
 

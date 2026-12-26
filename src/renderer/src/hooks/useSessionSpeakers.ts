@@ -36,9 +36,7 @@ export function useSessionSpeakers(sessionId: string, dossierId?: string): Sessi
   const loadFailed = data === null && error !== null
   useEffect(() => {
     if (!loadFailed) return
-    toast.error(
-      'Die Sprechernamen konnten nicht geladen werden. Öffnen Sie die Transkription erneut.'
-    )
+    toast.error('Die Sprechernamen konnten nicht geladen werden. Öffnen Sie den Eintrag erneut.')
   }, [loadFailed, toast])
 
   const loadedDossierId = useRef(dossierId)

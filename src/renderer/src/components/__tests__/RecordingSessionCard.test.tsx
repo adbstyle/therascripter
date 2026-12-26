@@ -60,11 +60,11 @@ describe('RecordingSessionCard', () => {
 
   it('bietet keinen Lösch-Button an', () => {
     render(<RecordingSessionCard session={session} live={defaultLive} />)
-    expect(screen.queryByLabelText('Transkription löschen')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Eintrag löschen')).not.toBeInTheDocument()
   })
 
   it('zeigt Fallback-Titel bei leerem Titel', () => {
     render(<RecordingSessionCard session={{ ...session, title: '' }} live={defaultLive} />)
-    expect(screen.getByText('Unbenannte Transkription')).toBeInTheDocument()
+    expect(screen.getByText('Unbenannter Eintrag')).toBeInTheDocument()
   })
 })

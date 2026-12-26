@@ -58,7 +58,7 @@ export function moveActive(
   return options[next].key
 }
 
-export const UNTITLED_DOCUMENT = 'Transkription ohne Titel'
+export const UNTITLED_DOCUMENT = 'Eintrag ohne Titel'
 
 /** Id eines Eintrags für `aria-activedescendant`. */
 export function optionId(listId: string, index: number): string {

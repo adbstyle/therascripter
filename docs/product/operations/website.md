@@ -46,7 +46,7 @@ Patientendaten gehören nie in ein Bild, auch nicht zu Testzwecken.
 | --- | --- | --- |
 | `editor-{light,dark}.webp` | Hero: Editor mit Chips, Zusammenfassung und Seitenleiste | `capture.mjs stills` |
 | `sprecher-{light,dark}.webp` | Transkript mit drei Gesprächsbeteiligten | `capture.mjs stills` |
-| `sitzungen-{light,dark}.webp` | Übersicht «Transkriptionen» mit Dossier-Plaketten | `capture.mjs stills` |
+| `sitzungen-{light,dark}.webp` | Übersicht «Einträge» mit Dossier-Plaketten | `capture.mjs stills` |
 | `dossiers-{light,dark}.webp` | Übersicht «Patientendossiers»; zeigt Seitenleiste, «Zuletzt geöffnet» und Zurück/Vorwärts | `capture.mjs stills` |
 | `dossier-{light,dark}.webp` | Patientendossier mit Zeitleiste und Stammdaten | `capture.mjs stills` |
 | `suche-{light,dark}.webp` | Suchfenster: Dossier-Treffer und Fundstellen zu «Brunner» | `capture.mjs stills` |

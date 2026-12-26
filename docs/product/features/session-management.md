@@ -83,7 +83,7 @@ For example: `Sitzung 08.03.2026 14:30`. This is generated in `recording-handler
 
 ## Entry card
 
-Recordings, PDF documents and notes share one card, `components/entry/EntryCard.tsx`, in the list «Transkriptionen», in the timeline of a patient dossier and (same header, frame and badges) in the search results. `SessionCard.tsx` (recordings and PDF documents, variant `list` or `timeline`) and `note/NoteCard.tsx` fill it. From top to bottom, everything under the title indented with it:
+Recordings, PDF documents and notes share one card, `components/entry/EntryCard.tsx`, in the list «Einträge», in the timeline of a patient dossier and (same header, frame and badges) in the search results. `SessionCard.tsx` (recordings and PDF documents, variant `list` or `timeline`) and `note/NoteCard.tsx` fill it. From top to bottom, everything under the title indented with it:
 
 1. **Header** -- type icon (microphone, document, notebook-with-pen), title on one line, at the top right the time of the recording, import or creation (also for PDFs). The list shows «21:57», «Gestern, 14:00», «06.11., 14:00»; the timeline and search always show the day («26.12., 15:40», earlier years «06.11.25»). On hover or keyboard focus the delete button takes the place of the time (not in search, not on the running recording).
 2. **Text line** -- summary or first lines of the note, at most two lines; left out when empty.
@@ -127,7 +127,7 @@ Renaming calls `SessionService.renameSession()` which updates only the `title` f
 
 Sessions are kept until the user deletes them — there is no automatic deletion by age (#202). **Deliberate extension of #202 OOS 3** («nicht mehrere Sitzungen in einem Schritt löschen»): deleting a patient dossier (#207) deletes all sessions and PDF documents assigned only to it in one step, after a confirmation that names their number ([patient-dossiers.md](patient-dossiers.md#deleting)). The session list itself still deletes one session at a time. Deleting a session (card menu in the list, trash button in the Review Editor) shows `DeleteSessionDialog.tsx`, the one delete dialog for both places, built on `ConfirmDialog.tsx`:
 
-- Title: «Transkription löschen»
+- Title: «Eintrag löschen»
 - Message: the session title in guillemets, asking for confirmation
 - «Gelöscht werden:» — a list of exactly what exists for this session (`sessionDeletionDetails` in `src/shared/utils/`):
   - «Audioaufnahme» / «Original-PDF» — only while the source file still exists (at the earliest 24 h after successful processing, at the latest until the next cleanup run — see below; for failed sessions until deleted)

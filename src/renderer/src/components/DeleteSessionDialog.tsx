@@ -38,7 +38,7 @@ export function DeleteSessionDialog({
   const message =
     title.length > 0
       ? `«${title}» und alle zugehörigen Daten unwiderruflich löschen?`
-      : 'Diese Transkription und alle zugehörigen Daten unwiderruflich löschen?'
+      : 'Diesen Eintrag und alle zugehörigen Daten unwiderruflich löschen?'
   // Notizen aus diesem Eintrag bleiben (#265 PC 2)
   const notes = useLiveQuery<number>(
     () => window.api.notes.countFromSession(session.id),
@@ -53,7 +53,7 @@ export function DeleteSessionDialog({
 
   return (
     <ConfirmDialog
-      title="Transkription löschen"
+      title="Eintrag löschen"
       message={message}
       details={sessionDeletionDetails(session)}
       sections={[

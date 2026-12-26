@@ -19,7 +19,7 @@ interface NoteCardProps {
   onSelectionOpenChange?: (noteId: string, open: boolean) => void
 }
 
-/** Notiz in «Transkriptionen» und im Verlauf eines Patientendossiers (#265 AK 2). */
+/** Notiz in «Einträge» und im Verlauf eines Patientendossiers (#265 AK 2). */
 export const NoteCard = memo(function NoteCard({
   note,
   variant,

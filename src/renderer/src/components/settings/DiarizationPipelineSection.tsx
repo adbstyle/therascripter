@@ -62,7 +62,7 @@ export default function DiarizationPipelineSection(): React.JSX.Element {
       await window.api.pipeline.setDiarization(pipeline)
       setActive(pipeline)
       toast.success(
-        'Pipeline aktiviert. Neue Transkriptionen verwenden ab jetzt diese Pipeline — bereits verarbeitete Transkriptionen bleiben unverändert.'
+        'Pipeline aktiviert. Neue Aufnahmen verwenden ab jetzt diese Pipeline — bereits verarbeitete Aufnahmen bleiben unverändert.'
       )
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
@@ -72,7 +72,7 @@ export default function DiarizationPipelineSection(): React.JSX.Element {
   return (
     <div className="space-y-3">
       <p className="text-sm text-text-secondary">
-        Das pyannote-Paket enthält zwei Pipelines. Wähle, welche für neue Transkriptionen verwendet
+        Das pyannote-Paket enthält zwei Pipelines. Wählen Sie, welche für neue Aufnahmen verwendet
         werden soll.
       </p>
 

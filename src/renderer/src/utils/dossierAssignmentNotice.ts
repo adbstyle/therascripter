@@ -5,7 +5,7 @@
  * die Zuordnung nachzuholen.
  */
 
-const LATER = 'Sie können das in der Liste «Transkriptionen» über «Dossier zuordnen» nachholen.'
+const LATER = 'Sie können das in der Liste «Einträge» über «Dossier zuordnen» nachholen.'
 
 /** «14.11.2026, 10:05» — Zeitpunkt des Aufnahmestarts in Lokalzeit. */
 export function formatRecordingStart(date: Date): string {

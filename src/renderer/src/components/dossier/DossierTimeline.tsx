@@ -248,15 +248,15 @@ export function DossierTimeline({
           </p>
           <p className="max-w-md text-sm text-text-secondary">
             Starten Sie oben eine Aufnahme oder importieren Sie ein PDF – oder ziehen Sie ein PDF
-            hierher. Bestehende Transkriptionen ordnen Sie in der Liste «Transkriptionen» über
-            «Dossier zuordnen» zu.
+            hierher. Bestehende Einträge ordnen Sie in der Liste «Einträge» über «Dossier zuordnen»
+            zu.
           </p>
           <button
             type="button"
             onClick={() => navigate({ kind: 'sessions' })}
             className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            Zu den Transkriptionen
+            Zu den Einträgen
           </button>
         </div>
       ) : (

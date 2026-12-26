@@ -374,7 +374,7 @@ describe('SessionCard — Callbacks', () => {
     const onClick = vi.fn()
     render(<SessionCard session={session} onDelete={onDelete} onClick={onClick} />)
 
-    await user.click(screen.getByLabelText('Transkription löschen'))
+    await user.click(screen.getByLabelText('Eintrag löschen'))
     expect(onDelete).toHaveBeenCalledWith(session)
 
     await user.click(screen.getByLabelText('Erstgespräch öffnen'))

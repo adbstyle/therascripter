@@ -70,7 +70,7 @@ function toItem(
     key: `session:${session.id}`,
     icon: isPdf ? FileText : Mic,
     kindLabel: isPdf ? 'PDF-Dokument' : 'Sitzung',
-    label: title.length > 0 ? title : 'Unbenannte Transkription',
+    label: title.length > 0 ? title : 'Unbenannter Eintrag',
     recording: entry.recording,
     current: route.kind === 'session' && route.sessionId === session.id,
     // Nur Fertiges öffnet den Editor; alles andere zeigt die Sitzungsliste
@@ -120,7 +120,7 @@ export default function RecentList(): React.JSX.Element {
       {items.length === 0 ? (
         !recent.loading && (
           <p className="px-2.5 py-1 text-xs leading-[17px] text-text-secondary">
-            Geöffnete Dossiers, Transkriptionen und Notizen erscheinen hier.
+            Geöffnete Dossiers und Einträge erscheinen hier.
           </p>
         )
       ) : (

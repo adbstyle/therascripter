@@ -16,7 +16,7 @@ beforeEach(() => {
 })
 
 describe('Notizen in Listen (#265)', () => {
-  it('zeigt Notizen in «Transkriptionen», auch ohne Sitzungen, und ordnet sie zu (AK 2/4)', async () => {
+  it('zeigt Notizen in «Einträge», auch ohne Sitzungen, und ordnet sie zu (AK 2/4)', async () => {
     const user = userEvent.setup()
     window.api = createMockApi({
       notes: { list: vi.fn().mockResolvedValue([makeNoteListItem()]) },

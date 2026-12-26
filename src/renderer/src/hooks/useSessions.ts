@@ -57,7 +57,7 @@ export function useSessions(): UseSessionsResult {
       ? null
       : query.error instanceof Error
         ? query.error.message
-        : 'Transkriptionen konnten nicht geladen werden'
+        : 'Einträge konnten nicht geladen werden'
 
   return {
     sessions: query.data,

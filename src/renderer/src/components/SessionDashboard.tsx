@@ -170,9 +170,7 @@ export default function SessionDashboard({
             </>
           ) : (
             <>
-              <p className="mb-1 text-lg font-medium text-text-secondary">
-                Noch keine Transkriptionen oder Notizen
-              </p>
+              <p className="mb-1 text-lg font-medium text-text-secondary">Noch keine Einträge</p>
               <p className="text-sm text-text-tertiary">
                 Starten Sie eine Aufnahme, importieren Sie ein PDF-Dokument oder legen Sie eine
                 Notiz an.

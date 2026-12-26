@@ -106,10 +106,10 @@ describe('DossierTimeline (#205)', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Starten Sie oben eine Aufnahme oder importieren Sie ein PDF – oder ziehen Sie ein PDF hierher. Bestehende Transkriptionen ordnen Sie in der Liste «Transkriptionen» über «Dossier zuordnen» zu.'
+        'Starten Sie oben eine Aufnahme oder importieren Sie ein PDF – oder ziehen Sie ein PDF hierher. Bestehende Einträge ordnen Sie in der Liste «Einträge» über «Dossier zuordnen» zu.'
       )
     ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Zu den Transkriptionen' }))
+    await user.click(screen.getByRole('button', { name: 'Zu den Einträgen' }))
     expect(screen.getByTestId('route')).toHaveTextContent('sessions')
   })
 
@@ -311,8 +311,8 @@ describe('DossierTimeline (#205)', () => {
   // 8-GB-Mac) ist nur in der laufenden App messbar.
   it('deletes an entry of the timeline through the existing dialog', async () => {
     const { user } = renderTimeline([makeTimelineEntry({ id: 'e1', title: 'Weg damit' })])
-    await user.click(await screen.findByRole('button', { name: 'Transkription löschen' }))
-    const dialog = screen.getByRole('dialog', { name: 'Transkription löschen' })
+    await user.click(await screen.findByRole('button', { name: 'Eintrag löschen' }))
+    const dialog = screen.getByRole('dialog', { name: 'Eintrag löschen' })
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }))
     expect(window.api.sessions.delete).toHaveBeenCalledWith('e1')
   })

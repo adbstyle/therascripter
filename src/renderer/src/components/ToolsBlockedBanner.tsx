@@ -46,7 +46,7 @@ export default function ToolsBlockedBanner({
             <p>
               So beheben Sie es: Laden Sie Therascript neu von der Website, ersetzen Sie die App im
               Ordner «Programme» und bestätigen Sie unter Systemeinstellungen → Datenschutz &amp;
-              Sicherheit «Dennoch öffnen». Ihre Transkriptionen bleiben erhalten.
+              Sicherheit «Dennoch öffnen». Ihre Einträge bleiben erhalten.
             </p>
           </div>
         </div>

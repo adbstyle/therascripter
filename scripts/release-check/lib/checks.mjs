@@ -308,7 +308,7 @@ export async function checkSeededRun({ appPath, logFile, expectations, fixtures,
   const app = await launchInstance({ appPath, home: SEED_HOME, logFile, label: 'Start mit Seed' })
   const { page } = app
   try {
-    // ── AK 2: bedienbare Transkriptionsliste mit allen Sitzungen ────────────
+    // ── AK 2: bedienbare Eintragsliste mit allen Sitzungen ────────────
     try {
       const status = await page.eval('window.api.modelDownload.status()')
       if (!status.modelsReady)
@@ -318,24 +318,24 @@ export async function checkSeededRun({ appPath, logFile, expectations, fixtures,
       const shown = await waitFor(
         () =>
           page.eval(`(() => {
-            const title = [...document.querySelectorAll('main h1, main h2')].some((h) => h.textContent === 'Transkriptionen')
+            const title = [...document.querySelectorAll('main h1, main h2')].some((h) => h.textContent === 'Einträge')
             const ids = [...document.querySelectorAll('[data-session-id]')].map((e) => e.dataset.sessionId)
             return title && ids.length >= ${expectedIds.length} ? ids : null
           })()`),
         {
-          what: 'Transkriptionsliste mit allen Seed-Sitzungen',
+          what: 'Eintragsliste mit allen Seed-Sitzungen',
           timeoutMs: 60_000,
           intervalMs: 1000
         }
       )
       const missing = expectedIds.filter((id) => !shown.includes(id))
       record(
-        'Transkriptionsliste zeigt alle Sitzungen der Vorversion',
+        'Eintragsliste zeigt alle Sitzungen der Vorversion',
         missing.length ? `Fehlt in der Liste: ${missing.join(', ')}` : null,
         `${shown.length} Sitzungen`
       )
     } catch (err) {
-      record('Transkriptionsliste zeigt alle Sitzungen der Vorversion', err.message)
+      record('Eintragsliste zeigt alle Sitzungen der Vorversion', err.message)
     }
 
     // ── AK 3: Inhalte erhalten ─────────────────────────────────────────────

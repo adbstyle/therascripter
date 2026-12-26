@@ -91,7 +91,7 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
   it('zeigt die Seitenleiste als benannte Navigation mit aktivem Eintrag', async () => {
     renderShell()
     const nav = await screen.findByRole('navigation', { name: 'Seitenleiste' })
-    const transcriptions = within(nav).getByRole('button', { name: 'Transkriptionen' })
+    const transcriptions = within(nav).getByRole('button', { name: 'Einträge' })
     expect(transcriptions).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('button', { name: 'Einstellungen' })).not.toHaveAttribute(
       'aria-current'
@@ -201,7 +201,7 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
 
     await user.click(back)
-    expect(await screen.findByRole('heading', { name: 'Transkriptionen' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Vorwärts' }))
     expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
@@ -305,7 +305,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     await user.click(screen.getByRole('button', { name: 'Aufnahme starten' }))
 
     expect((await recordingMocks()).startRecording).toHaveBeenCalled()
-    expect(await screen.findByRole('heading', { name: 'Transkriptionen' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
   })
 
   it('zeigt die Aufnahme-Leiste überall ausser auf der Sitzungsliste', async () => {
@@ -313,7 +313,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     rec.set(true)
     window.api.sessions.list = vi.fn().mockResolvedValue([recordingSession, reviewSession])
     renderShell()
-    await screen.findByRole('heading', { name: 'Transkriptionen' })
+    await screen.findByRole('heading', { name: 'Einträge' })
     expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
 
     // Einstellungen
@@ -322,7 +322,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
 
     // Zurück zur Liste über die Leiste
     await user.click(bar)
-    await screen.findByRole('heading', { name: 'Transkriptionen' })
+    await screen.findByRole('heading', { name: 'Einträge' })
     expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
 
     // Sitzung im Editor
@@ -338,7 +338,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     )
     window.api.sessions.list = vi.fn().mockResolvedValue([recordingSession])
     renderShell()
-    await screen.findByRole('heading', { name: 'Transkriptionen' })
+    await screen.findByRole('heading', { name: 'Einträge' })
 
     await user.click(screen.getAllByRole('button', { name: 'Aufnahme starten' })[0])
     expect(await screen.findByText(/StGB/)).toBeInTheDocument()
@@ -349,7 +349,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     await user.click(screen.getByRole('button', { name: 'Einstellungen' }))
     await screen.findByRole('heading', { name: 'Einstellungen' })
     await user.click(screen.getByLabelText('Zur laufenden Aufnahme wechseln'))
-    await screen.findByRole('heading', { name: 'Transkriptionen' })
+    await screen.findByRole('heading', { name: 'Einträge' })
     expect(screen.queryByText(/StGB/)).not.toBeInTheDocument()
 
     // Neue Aufnahme: der Hinweis kommt wieder
@@ -387,7 +387,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     await user.click(await screen.findByRole('button', { name: 'Erstgespräch öffnen' }))
     await user.click(await screen.findByRole('button', { name: 'Editor verlassen' }))
 
-    await screen.findByRole('heading', { name: 'Transkriptionen' })
+    await screen.findByRole('heading', { name: 'Einträge' })
     await waitFor(() => {
       const card = document.querySelector('[data-session-id="s1"]')
       expect(card).toHaveClass('session-highlight')
@@ -398,7 +398,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     const user = userEvent.setup()
     renderShell({ kind: 'session', sessionId: 's1' })
     await user.click(await screen.findByRole('button', { name: 'Editor verlassen' }))
-    expect(await screen.findByRole('heading', { name: 'Transkriptionen' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
   })
 
   it('schliesst eine im Editor gelöschte Sitzung und entfernt sie aus dem Verlauf', async () => {
@@ -408,7 +408,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     await screen.findByText('Editor s1')
 
     act(() => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: ['s1'] }))
-    await screen.findByRole('heading', { name: 'Transkriptionen' })
+    await screen.findByRole('heading', { name: 'Einträge' })
     expect(screen.getByRole('button', { name: 'Vorwärts' })).toBeDisabled()
   })
 
@@ -416,7 +416,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     const user = userEvent.setup()
     window.api.import.showPDFDialog = vi.fn().mockResolvedValue(['/tmp/a.pdf'])
     renderShell()
-    await screen.findByRole('heading', { name: 'Transkriptionen' })
+    await screen.findByRole('heading', { name: 'Einträge' })
 
     const [sidebarButton, headerButton] = screen.getAllByRole('button', {
       name: 'PDF importieren'
@@ -576,7 +576,7 @@ describe('AppShell — Befunde aus dem Review', () => {
       dialog.remove()
     }
     act(() => emitApiEvent(window.api, 'nav.onCommand', 'back'))
-    expect(await screen.findByRole('heading', { name: 'Transkriptionen' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
   })
 
   it('löst vor jedem Seitenwechsel den Fokus, damit Speichern-beim-Verlassen greift', async () => {
@@ -593,7 +593,7 @@ describe('AppShell — Befunde aus dem Review', () => {
     try {
       act(() => emitApiEvent(window.api, 'nav.onCommand', 'back'))
       expect(onBlur).toHaveBeenCalledTimes(1)
-      expect(await screen.findByRole('heading', { name: 'Transkriptionen' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
     } finally {
       input.remove()
     }

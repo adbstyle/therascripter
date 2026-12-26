@@ -128,8 +128,8 @@ describe('ReviewEditor — Patientendossiers im Kopf (#205 AK 5)', () => {
 
   it('names the dossiers in the delete dialog, as of opening it (AK 23)', async () => {
     const { user } = await openEditor()
-    await user.click(screen.getByRole('button', { name: 'Transkription löschen' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Transkription löschen' })
+    await user.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Eintrag löschen' })
     expect(within(dialog).getByText('Hofer, Lukas (03.02.1978 · K7QF-2M9X)')).toBeInTheDocument()
     expect(within(dialog).getByText('Hofer, Maria (B4RT-7HWD)')).toBeInTheDocument()
   })
@@ -176,7 +176,7 @@ describe('ReviewEditor — Notizen (#265)', () => {
     [vi.fn().mockRejectedValue(new Error('x')), 'Notizen, die daraus entstanden sind']
   ])('nennt im Lösch-Dialog der Sitzung, was erhalten bleibt (%#)', async (notes, line) => {
     await openEditor({ notes })
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Transkription löschen' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Eintrag löschen' }))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText(line)).toBeInTheDocument()
     expect(dialog).toHaveTextContent('Erhalten bleiben:')

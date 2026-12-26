@@ -815,7 +815,7 @@ function ReviewEditor({
     )
   }
 
-  const sessionLabel = displayTitle.trim() || 'Transkription ohne Titel'
+  const sessionLabel = displayTitle.trim() || 'Eintrag ohne Titel'
   const speakerView = speakers.view
   const scopeDossierId = speakerView?.dossierId
   const showSpeakerScope =
@@ -844,7 +844,7 @@ function ReviewEditor({
               sessionId={sessionId}
               title={sessionTitle}
               readOnlyText={isPlain ? displayTitle : null}
-              fallback="Transkription ohne Titel"
+              fallback="Eintrag ohne Titel"
               onSaved={(next, record) => {
                 setSessionTitle(next)
                 if (record) setTitleSnapshot(record.titleSnapshot)
@@ -864,7 +864,7 @@ function ReviewEditor({
               fileTitle={`${fileCopyLabel(viewMode)} — kopiert den Text als Markdown-Datei ${copyDetail(viewMode)}`}
               onCopyFile={handleExportMarkdownFile}
             />
-            <DeleteButton label="Transkription löschen" onClick={handleDeleteRequest} />
+            <DeleteButton label="Eintrag löschen" onClick={handleDeleteRequest} />
             <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={panelToggleRef} />
           </>
         }

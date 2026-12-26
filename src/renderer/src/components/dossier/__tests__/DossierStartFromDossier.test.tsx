@@ -136,7 +136,7 @@ describe('Aufnahme aus dem Patientendossier (#206 AK 1, PC 1)', () => {
     act(() => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: [] }))
     // Bleibt auf der Dossier-Seite …
     expect(await screen.findByRole('heading', { name: 'Lukas Hofer' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Transkriptionen' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Einträge' })).not.toBeInTheDocument()
     // … der Verlauf zeigt die Live-Karte, deshalb keine Aufnahme-Leiste doppelt
     const timeline = screen.getByRole('region', { name: 'Verlauf' })
     expect(
@@ -170,7 +170,7 @@ describe('Aufnahme aus dem Patientendossier (#206 AK 1, PC 1)', () => {
     })
     renderWithProviders(<AppShell />)
     const user = userEvent.setup()
-    const heading = await screen.findByRole('heading', { name: 'Transkriptionen' })
+    const heading = await screen.findByRole('heading', { name: 'Einträge' })
     const header = heading.closest('header') ?? heading.parentElement!.parentElement!
     await user.click(
       within(header as HTMLElement).getByRole('button', { name: 'Aufnahme starten' })
@@ -203,7 +203,7 @@ describe('Aufnahme aus dem Patientendossier (#206 AK 1, PC 1)', () => {
 
     expect(
       await screen.findByText(
-        'Die Aufnahme vom 14.11.2026, 10:05 läuft, konnte dem Patientendossier «Hofer, Lukas» aber nicht zugeordnet werden. Sie können das in der Liste «Transkriptionen» über «Dossier zuordnen» nachholen.'
+        'Die Aufnahme vom 14.11.2026, 10:05 läuft, konnte dem Patientendossier «Hofer, Lukas» aber nicht zugeordnet werden. Sie können das in der Liste «Einträge» über «Dossier zuordnen» nachholen.'
       )
     ).toBeInTheDocument()
     // Nicht im Verlauf dieses Dossiers → die Aufnahme-Leiste führt zur Aufnahme
@@ -238,7 +238,7 @@ describe('Import aus dem Patientendossier (#206 AK 1, PC 2)', () => {
     await user.click(await headerButton('PDF importieren'))
     expect(
       await screen.findByText(
-        'Die PDF-Dokumente «Austrittsbericht», «Zuweisung» wurden importiert, konnten dem Patientendossier «Hofer, Lukas» aber nicht zugeordnet werden. Sie können das in der Liste «Transkriptionen» über «Dossier zuordnen» nachholen.'
+        'Die PDF-Dokumente «Austrittsbericht», «Zuweisung» wurden importiert, konnten dem Patientendossier «Hofer, Lukas» aber nicht zugeordnet werden. Sie können das in der Liste «Einträge» über «Dossier zuordnen» nachholen.'
       )
     ).toBeInTheDocument()
   })
@@ -261,7 +261,7 @@ describe('Import aus dem Patientendossier (#206 AK 1, PC 2)', () => {
     await user.click(await headerButton('PDF importieren'))
     expect(
       await screen.findByText(
-        '2 PDF-Dokumente wurden importiert. Nicht importiert: «Labor» (Die Datei konnte nicht kopiert werden. Ist sie lokal verfügbar?). Das PDF-Dokument «Zuweisung» wurde importiert, konnte dem Patientendossier «Hofer, Lukas» aber nicht zugeordnet werden. Sie können das in der Liste «Transkriptionen» über «Dossier zuordnen» nachholen.'
+        '2 PDF-Dokumente wurden importiert. Nicht importiert: «Labor» (Die Datei konnte nicht kopiert werden. Ist sie lokal verfügbar?). Das PDF-Dokument «Zuweisung» wurde importiert, konnte dem Patientendossier «Hofer, Lukas» aber nicht zugeordnet werden. Sie können das in der Liste «Einträge» über «Dossier zuordnen» nachholen.'
       )
     ).toBeInTheDocument()
   })

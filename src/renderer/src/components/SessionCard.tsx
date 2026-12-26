@@ -52,7 +52,7 @@ export const SessionCard = memo(function SessionCard({
   )
   const viewMode = useViewMode()
   const title = sessionTitleIn(session, viewMode)
-  const displayTitle = title.trim().length > 0 ? title : 'Unbenannte Transkription'
+  const displayTitle = title.trim().length > 0 ? title : 'Unbenannter Eintrag'
   const format = variant === 'list' ? formatCardTimestamp : formatDatedTimestamp
   const audioLabel = variant === 'list' ? 'Sprachaufnahme' : 'Sitzung'
 
@@ -69,7 +69,7 @@ export const SessionCard = memo(function SessionCard({
       // Session-Erstellung (main) und isRecording=true (renderer) kann diese
       // Karte den 'recording'-Status zeigen.
       onDelete={session.status !== 'recording' ? () => onDelete(session) : undefined}
-      deleteLabel="Transkription löschen"
+      deleteLabel="Eintrag löschen"
       text={sessionSummaryIn(session, viewMode)?.trim()}
       status={
         <div className={ENTRY_INDENT}>

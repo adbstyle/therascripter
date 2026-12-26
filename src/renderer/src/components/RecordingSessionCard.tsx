@@ -39,7 +39,7 @@ export function RecordingSessionCard({
   const duration = useSyncExternalStore(live.duration.subscribe, live.duration.get)
   const remaining = Math.max(0, AUTO_STOP_SECONDS - duration)
   const title = sessionTitleIn(session, useViewMode())
-  const displayTitle = title.trim().length > 0 ? title : 'Unbenannte Transkription'
+  const displayTitle = title.trim().length > 0 ? title : 'Unbenannter Eintrag'
   const stopRef = useRef<HTMLButtonElement>(null)
 
   // Nach «Aufnahme starten» landet der Fokus hier (Review #225). Layout-Effekt:

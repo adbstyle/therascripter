@@ -447,7 +447,7 @@ describe('ReviewEditor — Auswahl am Namen im Text (#257)', () => {
     const { user } = await openEditor({ failFirstView: true })
     expect(
       screen.getByText(
-        'Die Sprechernamen konnten nicht geladen werden. Öffnen Sie die Transkription erneut.'
+        'Die Sprechernamen konnten nicht geladen werden. Öffnen Sie den Eintrag erneut.'
       )
     ).toBeInTheDocument()
     await user.click(within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0])

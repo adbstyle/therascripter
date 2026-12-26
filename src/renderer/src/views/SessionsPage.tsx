@@ -7,7 +7,7 @@ import { useNavigation } from '../navigation/navigation'
 import { useRecordingState } from '../contexts/recording'
 import { useWorkspaceActions } from '../contexts/workspaceActions'
 
-/** Sitzungsliste «Transkriptionen» — Startseite der App. */
+/** Sitzungsliste «Einträge» — Startseite der App. */
 export default function SessionsPage(): React.JSX.Element {
   const { navigate } = useNavigation()
   const { isRecording, duration, level, stopRecording, consentDismissed, dismissConsent } =
@@ -34,7 +34,7 @@ export default function SessionsPage(): React.JSX.Element {
   return (
     <PageContainer>
       <PageHeader
-        title="Transkriptionen"
+        title="Einträge"
         actions={
           <>
             <button

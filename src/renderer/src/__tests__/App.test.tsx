@@ -45,12 +45,12 @@ describe('App', () => {
     renderApp()
     expect(await screen.findByRole('navigation', { name: 'Seitenleiste' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Transkriptionen' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
   })
 
-  it('zeigt den Leerzustand ohne Transkriptionen', async () => {
+  it('zeigt den Leerzustand ohne Einträge', async () => {
     renderApp()
-    expect(await screen.findByText('Noch keine Transkriptionen oder Notizen')).toBeInTheDocument()
+    expect(await screen.findByText('Noch keine Einträge')).toBeInTheDocument()
   })
 
   it('zeigt die Ersteinrichtung ohne Seitenleiste und ohne Navigation', async () => {

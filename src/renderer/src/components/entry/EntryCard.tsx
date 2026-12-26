@@ -4,7 +4,7 @@ import { FULL_TIMESTAMP_FORMAT } from '../../utils/sessionDates'
 
 /**
  * Die eine Karte für Aufnahme, PDF-Dokument und Notiz — Liste
- * «Transkriptionen», Verlauf im Patientendossier und Suche. Von oben:
+ * «Einträge», Verlauf im Patientendossier und Suche. Von oben:
  * Kopfzeile (Symbol, Titel, Zeit bzw. Papierkorb), Textzeile, Stand,
  * Fusszeile (Dossiers links, Dokumentdatum rechts). Alles unter dem Titel
  * steht bündig mit ihm (`ENTRY_INDENT`).

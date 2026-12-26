@@ -10,7 +10,7 @@ import { openSearchModal } from '../../stores/searchSession'
 /**
  * Seitenleiste der App (Epic #192, ersetzt die frühere untere Leiste).
  * Reihenfolge wie im abgenommenen Prototyp: Suchen ⌘K (#209) —
- * Transkriptionen mit PDF-Import und Aufnahme — Alle Patientendossiers mit
+ * Einträge mit PDF-Import und Aufnahme — Alle Patientendossiers mit
  * «Neues Patientendossier» (#204) — Zuletzt geöffnet (#213) — unten
  * Einstellungen, Update, Feedback.
  */
@@ -44,7 +44,7 @@ export default function Sidebar(): React.JSX.Element {
       </button>
       <SidebarRow
         icon={Files}
-        label="Transkriptionen"
+        label="Einträge"
         active={sessionsActive}
         onClick={() => navigate({ kind: 'sessions' })}
       >

@@ -129,7 +129,7 @@ export default function AboutPage(): React.JSX.Element {
           {info ? (
             <div className="text-sm text-text-secondary">
               <p>App + Modelle: {formatBytes(info.storageModelsBytes)}</p>
-              <p>Transkriptionsdaten: {formatBytes(info.storageSessionsBytes)}</p>
+              <p>Daten Ihrer Einträge: {formatBytes(info.storageSessionsBytes)}</p>
             </div>
           ) : (
             <p className="text-sm text-text-tertiary">Wird berechnet…</p>
@@ -258,7 +258,7 @@ export default function AboutPage(): React.JSX.Element {
           message="Alle Daten werden unwiderruflich gelöscht:"
           details={[
             'ML-Modelle (mehrere GB)',
-            'Alle Transkriptionen und Audiodateien',
+            'Alle Einträge und Audiodateien',
             'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
             'Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen',
             'Suchindex und letzte Suchanfragen',

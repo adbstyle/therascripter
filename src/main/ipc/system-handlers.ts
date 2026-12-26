@@ -108,7 +108,7 @@ export function registerSystemHandlers(): void {
       message: 'Alle Daten werden unwiderruflich gelöscht:',
       detail:
         '• ML-Modelle (mehrere GB)\n' +
-        '• Alle Transkriptionen und Audiodateien\n' +
+        '• Alle Einträge und Audiodateien\n' +
         '• Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, ' +
         'Zuordnung der Sprecher sowie Personen mit ihrer Rolle)\n' +
         '• Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen\n' +

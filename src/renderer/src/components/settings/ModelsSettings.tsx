@@ -138,7 +138,7 @@ export default function ModelsSettings(): React.JSX.Element {
       await window.api.modelCatalog.setActive(model.group, model.id)
       await reload()
       toast.success(
-        `"${model.label}" aktiviert. Neue Transkriptionen verwenden ab jetzt dieses Modell — bereits verarbeitete Transkriptionen bleiben unverändert.`
+        `"${model.label}" aktiviert. Neue Einträge verwenden ab jetzt dieses Modell — bereits verarbeitete Einträge bleiben unverändert.`
       )
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
@@ -150,7 +150,7 @@ export default function ModelsSettings(): React.JSX.Element {
       await window.api.modelCatalog.clearActive(model.group)
       await reload()
       toast.success(
-        `"${model.label}" deaktiviert. Zukünftige Transkriptionen werden ohne diesen Schritt verarbeitet.`
+        `"${model.label}" deaktiviert. Zukünftige Einträge werden ohne diesen Schritt verarbeitet.`
       )
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))

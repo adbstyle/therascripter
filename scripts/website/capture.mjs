@@ -251,7 +251,7 @@ async function sidebarGo(label) {
   await sleep(800)
 }
 async function toList() {
-  await sidebarGo('Transkriptionen')
+  await sidebarGo('Einträge')
 }
 async function toDossiers() {
   await sidebarGo('Alle Patientendossiers')

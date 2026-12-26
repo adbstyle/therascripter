@@ -104,7 +104,7 @@ export const SOFTWARE_ACKNOWLEDGMENTS: Acknowledgment[] = [
   },
   {
     name: 'better-sqlite3',
-    description: 'Lokale Datenbank — speichert Transkriptionen und Sperrliste auf dem Gerät',
+    description: 'Lokale Datenbank — speichert Einträge und Sperrliste auf dem Gerät',
     license: 'MIT',
     notice: BETTER_SQLITE3
   },

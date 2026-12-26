@@ -240,7 +240,7 @@ describe('ReviewEditor — delete dialog in the chosen view (#203 AK 12)', () =>
     ['pseudonymized' as const, '«Gespräch mit [PERSON 1]»']
   ])('%s', async (mode, expected) => {
     await openEditor(mode)
-    fireEvent.click(screen.getByRole('button', { name: 'Transkription löschen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(expected)
   })
