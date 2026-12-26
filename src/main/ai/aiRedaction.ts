@@ -255,8 +255,11 @@ function patterns(keys: string[]): RegExp[] {
   )
 }
 
-/** E-Mail- und Web-Adressen: dort stehen Namen klein geschrieben. */
-const ADDRESS = /[^\s<>()]*@[^\s<>()]+|(?:https?:\/\/|www\.)[^\s<>()]+/giu
+/**
+ * E-Mail- und Web-Adressen: dort stehen Namen klein geschrieben. Die E-Mail setzt
+ * nur am Anfang einer Zeichenfolge an, sonst bräuchten lange Folgen quadratisch Zeit.
+ */
+const ADDRESS = /(?<![^\s<>()])[^\s<>()]{0,254}@[^\s<>()]+|(?:https?:\/\/|www\.)[^\s<>()]+/giu
 
 /** Ersatz eines Bereichs; Listen sind aufsteigend und überschneidungsfrei. */
 interface Edit {

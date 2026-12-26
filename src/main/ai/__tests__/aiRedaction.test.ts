@@ -75,6 +75,19 @@ describe('Quellen und Ränge', () => {
 })
 
 describe('Namen in anderer Form', () => {
+  it('lange Zeichenfolgen ohne Leerraum bleiben schnell', () => {
+    const redact = createRedactor({
+      document: {},
+      entityMap: { a: { original: 'Anna Müller', type: 'PERSON' } },
+      snapshots: [],
+      blocklist: []
+    })
+    const text = 'x.'.repeat(50_000)
+    const start = Date.now()
+    expect(redact(text)).toBe(text)
+    expect(Date.now() - start).toBeLessThan(1_000)
+  })
+
   it('klein geschrieben in E-Mail- und Web-Adressen', () => {
     const redact = createRedactor({
       document: {},
