@@ -117,6 +117,8 @@ A connected AI application reads a released dossier: diagnoses and medication as
 
 With the right to write, the application can also change title, summary and transcript of an entry (#263): see [security.md](../architecture/security.md) «Changing an entry».
 
+With the same right it can assign an entry to another dossier and remove an assignment (#264), see [security.md](../architecture/security.md) «Changing the assignment». If an entry lies in only one dossier after that, deleting this dossier deletes the entry too.
+
 ## IPC
 
 Channels `dossier:list`, `dossier:get`, `dossier:create`, `dossier:update`, `dossier:deletePreview`, `dossier:delete`, `dossier:timeline`, `dossier:listForSession`, `dossier:assign`, `dossier:unassign`, `dossier:exportMarkdownFile`, `session:setDocumentDate` and the event `dossiers:changed` — see [ipc-api.md](../architecture/ipc-api.md) «Dossier Handlers». In the renderer: `window.api.dossiers`. People and speakers: `speakers:*`, `window.api.speakers` («Speaker Handlers»).

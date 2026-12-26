@@ -13,6 +13,7 @@ vi.mock('electron', () => ({ ...electron, BrowserWindow: { getAllWindows: () => 
 vi.mock('../../services/ModelDownloadService', () => ({ checkModelsExist: () => true }))
 
 import { AiRuntime, isInApplicationsFolder, type AiRuntimeDeps } from '../aiRuntime'
+import { AI_TOOL_TEXTS } from '../aiTools'
 import { aiConfigFile } from '../aiAppConfig'
 import type { Verdict } from '../judge'
 import { DossierService } from '../../services/DossierService'
@@ -225,11 +226,35 @@ describe('AiRuntime', () => {
     expect(runtime.overview().connections).toHaveLength(1)
   })
 
+  it('hängt einen Eintrag über den Socket um (#264)', async () => {
+    const target = new DossierService(db).create({ firstName: 'Ben', lastName: 'Muster' })
+    if (!target.ok) throw new Error(target.reason)
+    const sessions = new SessionRepository(db)
+    const entry = sessions.create({ title: 'Sitzung', type: 'audio' }).id
+    const path = join(home, 'entry.json')
+    writeFileSync(path, JSON.stringify({ type: 'doc', content: [] }))
+    sessions.update(entry, { status: 'review', anonymizedPath: path })
+    new SessionDossierRepository(db).assign(entry, dossier.id, '2026-01-01')
+    runtime.setRights(await connect(), [
+      { dossierId: dossier.id, right: 'write' },
+      { dossierId: target.dossier.id, right: 'write' }
+    ])
+
+    const args = { eintrag_id: entry, dossier_id: target.dossier.publicId }
+    expect((await call('eintrag_zuordnen', args)).isError).toBe(false)
+    const from = { eintrag_id: entry, dossier_id: dossier.publicId }
+    expect((await call('zuordnung_loesen', from)).isError).toBe(false)
+    const list = (dossier_id: string): Promise<{ text: string }> =>
+      call('eintraege_auflisten', { dossier_id })
+    expect((await list(target.dossier.publicId)).text).toContain(entry)
+    expect((await list(dossier.publicId)).text).not.toContain(entry)
+  })
+
   it('gibt über den Socket keinen Klartext heraus (Leck-Test)', async () => {
     const logs = (['log', 'warn', 'error'] as const).map((level) =>
       vi.spyOn(console, level).mockImplementation(() => {})
     )
-    await connect()
+    const connectionId = await connect()
     db.prepare(
       `UPDATE dossiers SET first_name = 'MARKvorname', last_name = 'MARKnachname',
          note = 'MARKnotiz' WHERE id = ?`
@@ -295,6 +320,22 @@ describe('AiRuntime', () => {
       await call('eintraege_durchsuchen', { suchtext: 'MARKdateiname' }),
       await call('eintraege_durchsuchen', { suchtext: 'Person' })
     ]
+    const assignments = (): unknown[] =>
+      db.prepare('SELECT * FROM session_dossiers ORDER BY session_id, dossier_id').all()
+    const before = assignments()
+    const hidden = { eintrag_id: id, dossier_id: foreign.dossier.publicId }
+    const denied = [await call('eintrag_zuordnen', hidden), await call('zuordnung_loesen', hidden)]
+    runtime.setRights(connectionId, [{ dossierId: dossier.id, right: 'write' }])
+    // Der Eintrag liegt auch in `foreign`: das zählt nicht und wird nicht gesagt
+    denied.push(await call('zuordnung_loesen', { eintrag_id: id, dossier_id: dossier.publicId }))
+    expect(denied.map((answer) => answer.text)).toEqual([
+      AI_TOOL_TEXTS.assignDossierNotFound,
+      AI_TOOL_TEXTS.assignDossierNotFound,
+      AI_TOOL_TEXTS.lastWritable
+    ])
+    expect(assignments()).toEqual(before)
+    answers.push(...denied)
+
     for (const none of answers.slice(6, 9)) expect(none.text).toContain('Kein Treffer.')
     expect(answers[9].text).toContain('Treffer in 1 Eintrag,')
     expect(answers[2].isError).toBe(false)

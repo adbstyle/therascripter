@@ -55,7 +55,7 @@ export const AI_REQUEST_TEXTS = {
   data: (client: AiClientKey): string => dataNotice(client, 'der gewählten Patientendossiers'),
   writeHeading: 'Was beim Schreiben geschieht',
   write: (client: AiClientKey): string =>
-    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und eigene Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen.`,
+    `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und eigene Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen, und Zuordnungen lösen.`,
   scopeHeading: 'Für wen die Rechte gelten',
   scope: (client: AiClientKey): string =>
     client === 'claude-desktop'

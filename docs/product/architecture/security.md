@@ -143,7 +143,7 @@ The approval covers every file of the bundle, including the bundled ML tools, as
 
 **Safety net at runtime (Issue #168, ADR-009 decision 6).** `ToolHealthService` reads the quarantine mark (`/usr/bin/xattr -p com.apple.quarantine`) of every program file under `Contents/Resources/{whisper,crispasr,llama,bin,ml_sidecar}` (`TOOL_DIRS`; `whisper` and `crispasr` share the tool `asr`) — executables, `.so`, `.dylib` and read-only files (~600 of ~17'000 files, ~0.25 s, found via one `/usr/bin/find`) — in the background at startup; the task queue waits for it (`startToolCheck` → `TaskQueueService.holdUntil`, max. 10 s), the UI does not. A file whose mark lacks flag 0x40 (user approved) is blocked. If the app itself is approved (main executable carries 0x40 or no mark), the app restores the owner-write bit (`/bin/chmod u+w`) and deletes the mark (`xattr -d`) on exactly those files — never without the user's approval. Whatever stays blocked shows `ToolsBlockedBanner` (affected features, way without terminal: re-download, replace, «Dennoch öffnen»; the terminal command only behind «Hilft das nicht?»). At runtime a tool that ends with `SIGKILL` without our own timeout/abort (`SubprocessResult.exitSignal`) triggers a targeted recheck (`throwIfToolBlocked`); only a confirmed block turns into the readable message (`shared/tool-blocked.ts`) — an out-of-memory kill stays a normal error. Such failures do not count toward the 3-retry limit; a blocked summarization fails its task (session stays in review) and can be re-run from the Review editor (`summary:regenerate`). Only testable with a real browser download and Finder launch. Right-click → Open no longer bypasses the block on macOS 26. Details and the manual release check: ADR-009; end-user wording: `scripts/release-install-guide.md` and `website/installation.html`.
 
-## AI connections (Issues #260, #240, #261, #262, #263)
+## AI connections (Issues #260, #240, #261, #262, #263, #264)
 
 Claude Desktop and Claude Code reach the app through `therascript-mcp` and the Unix socket `~/.therascript/run/mcp.sock` (folder 0700, socket 0600). Before reading a request, the app checks the Apple signatures of the peer and of its parent processes (`src/main/ai/judge.ts`); what the peer says about itself does not count. A connection holds rights per patient dossier and is read on every call. So changed rights and a deleted connection (Settings → KI-Verbindungen) apply from the next call on. Deleting a connection withdraws its open request and leaves the entry in the AI application's settings, so the application can ask again. When a connection changes, the form of its open request restarts from the saved state, so accepting cannot bring back revoked rights.
 
@@ -169,6 +169,16 @@ Four tools read: `stammdaten_lesen` (diagnoses and medication, unchanged as reco
 - **Guessing through writing (residual risk, not closed):** text the AI application writes is redacted on the next read like any other. A connection with the right to write can therefore write guessed names into an entry and read back which ones turn into a placeholder, including terms of the Sperrliste that come from other dossiers. This needs write access, changes the entry visibly and permanently, and rejecting such writes would give the same answer. Search has no such channel.
 - **No history:** the previous text cannot be restored, and changes are not marked. Text the AI application writes is not pseudonymized.
 - The log names only error type and code.
+
+### Changing the assignment (#264)
+
+`eintrag_zuordnen` assigns a readable entry to a further patient dossier, `zuordnung_loesen` removes one assignment. Moving an entry is the two calls in this order; if the second does not happen, the entry stays in both dossiers.
+
+- **Rights:** assigning needs the right to write in the target dossier and in at least one dossier the entry already lies in. Unassigning needs the right to write in that dossier and in at least one other dossier the entry then still lies in.
+- **Order of checks** (`AiWriteService.changeAssignment`): entry readable, target readable, target writable, current state, rights of the entry. The order is part of the leak protection. There is no `await` between the checks and the write, and the write goes only through `SessionDossierService`, as in the app.
+- **No leak:** unknown and forbidden answer alike, and assignments to dossiers the connection may not read influence no answer. So unassigning is also refused when the entry would still lie in such a hidden dossier, without saying so.
+- **Residual risk:** assigning makes the entry readable for every connection that may read the target dossier, including clear text that was not recognised. The connection request says so.
+- **Lost on unassigning:** the speaker assignments of that dossier, and a Markdown file copied last that was made from the entry or the dossier is deleted. There is no undo.
 
 ## Preload Security
 

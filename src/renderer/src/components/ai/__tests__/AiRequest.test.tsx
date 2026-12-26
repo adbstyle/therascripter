@@ -155,6 +155,7 @@ describe('Anfrage einer KI-Anwendung', () => {
       /Neue Einträge dieser Patientendossiers kann Claude Desktop sofort lesen, noch bevor Sie sie durchgesehen haben/,
       /Dabei kann Text unwiderruflich verloren gehen/,
       /anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen/,
+      /und Zuordnungen lösen/,
       /gelten nur für diese Verbindung/,
       /auch für Sessions in der Cloud, die mit Ihrem Mac verbunden sind/,
       /Ein Programm, das Dateien auf Ihrem Mac lesen darf, kann alle Daten von Therascript im Klartext lesen/

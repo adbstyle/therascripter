@@ -23,7 +23,8 @@ import { AiConnectionService } from '../AiConnectionService'
 import { AiReadService } from '../AiReadService'
 import { AiWriteService, type AiEntryChange } from '../AiWriteService'
 import { DossierService } from '../../services/DossierService'
-import { onExportOutdated } from '../../services/ChangeEvents'
+import { onExportOutdated, setChangeEventSenderForTests } from '../../services/ChangeEvents'
+import { SessionSpeakerService } from '../../services/SessionSpeakerService'
 import { SessionRepository } from '../../db/repositories/SessionRepository'
 import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
@@ -57,11 +58,9 @@ describe('AiWriteService', () => {
   let outdated: ReturnType<typeof vi.fn>
   let unsubscribe: () => void
   let count: number
-  const dossiers: Record<'write' | 'read' | 'foreign', string> = {
-    write: '',
-    read: '',
-    foreign: ''
-  }
+  type Key = 'write' | 'write2' | 'read' | 'foreign'
+  const dossiers: Record<Key, string> = { write: '', write2: '', read: '', foreign: '' }
+  const publicIds: Record<Key, string> = { write: '', write2: '', read: '', foreign: '' }
 
   beforeEach(() => {
     failWrite.on = false
@@ -76,13 +75,15 @@ describe('AiWriteService', () => {
     outdated = vi.fn()
     unsubscribe = onExportOutdated(outdated)
     count = 0
-    for (const key of ['write', 'read', 'foreign'] as const) {
+    for (const key of ['write', 'write2', 'read', 'foreign'] as const) {
       const created = new DossierService(db).create({ firstName: key, lastName: 'Nachname' })
       if (!created.ok) throw new Error(created.reason)
       dossiers[key] = created.dossier.id
+      publicIds[key] = created.dossier.publicId
     }
     const accepted = new AiConnectionService(db).accept('claude-desktop', 'Praxis', [
       { dossierId: dossiers.write, right: 'write' },
+      { dossierId: dossiers.write2, right: 'write' },
       { dossierId: dossiers.read, right: 'read' }
     ])
     if (!accepted.ok) throw new Error(accepted.reason)
@@ -330,5 +331,187 @@ describe('AiWriteService', () => {
       reason: 'failed'
     })
     expect(snapshot(id, path)).toBe(before)
+  })
+
+  describe('changeAssignment', () => {
+    let events: ReturnType<typeof vi.fn<(channel: string) => void>>
+
+    beforeEach(async () => {
+      // Offene Meldungen aus dem Aufbau abwarten
+      await new Promise(setImmediate)
+      events = vi.fn()
+      setChangeEventSenderForTests((channel) => events(channel))
+    })
+
+    afterEach(() => setChangeEventSenderForTests(null))
+
+    const assign = (id: string, key: Key): string =>
+      service.changeAssignment(connectionId, id, publicIds[key], 'assign')
+    const unassign = (id: string, key: Key): string =>
+      service.changeAssignment(connectionId, id, publicIds[key], 'unassign')
+    const assignments = (): unknown[] =>
+      db.prepare('SELECT * FROM session_dossiers ORDER BY session_id, dossier_id').all()
+    const dossiersOf = (id: string): string[] =>
+      new SessionDossierRepository(db)
+        .listForSession(id)
+        .map((ref) => ref.id)
+        .sort()
+    const sentEvents = async (): Promise<string[]> => {
+      await new Promise(setImmediate)
+      return events.mock.calls.map(([channel]) => channel as string).sort()
+    }
+    const unchanged = async (run: () => string, expected: string): Promise<void> => {
+      const before = assignments()
+      expect(run()).toBe(expected)
+      expect(assignments()).toEqual(before)
+      expect(await sentEvents()).toEqual([])
+      expect(outdated).not.toHaveBeenCalled()
+      expect(onSaved).not.toHaveBeenCalled()
+    }
+
+    it('AK 1: ordnet zusätzlich zu und meldet beide Änderungen', async () => {
+      const { id } = addEntry()
+      expect(assign(id, 'write2')).toBe('changed')
+      expect(dossiersOf(id)).toEqual([dossiers.write, dossiers.write2].sort())
+      expect(await sentEvents()).toEqual(['dossiers:changed', 'sessions:changed'])
+      expect(outdated).not.toHaveBeenCalled()
+      expect(onSaved).not.toHaveBeenCalled()
+    })
+
+    it('AK 1: Schreibrecht in einem der bisherigen Dossiers genügt', () => {
+      const { id } = addEntry({ to: [dossiers.read, dossiers.write] })
+      expect(assign(id, 'write2')).toBe('changed')
+    })
+
+    it.each([[['read']], [['read', 'foreign']]] as const)(
+      'AK 1: liegt der Eintrag nur in %j, wird nicht zugeordnet',
+      async (keys) => {
+        const { id } = addEntry({ to: keys.map((key) => dossiers[key]) })
+        await unchanged(() => assign(id, 'write'), 'entry-read-only')
+      }
+    )
+
+    it.each(['assign', 'unassign'] as const)(
+      '%s: Ziel nur lesbar, fremd oder unbekannt',
+      async (action) => {
+        const { id } = addEntry({ to: [dossiers.write, dossiers.read, dossiers.foreign] })
+        const run = (publicId: string) => (): string =>
+          service.changeAssignment(connectionId, id, publicId, action)
+        await unchanged(run(publicIds.read), 'dossier-read-only')
+        await unchanged(run(publicIds.foreign), 'dossier-not-found')
+        await unchanged(run('ZZZZ-ZZZZ'), 'dossier-not-found')
+      }
+    )
+
+    it('AK 2: löst, wenn ein anderes schreibbares Dossier bleibt', async () => {
+      const { id } = addEntry({ to: [dossiers.write, dossiers.write2] })
+      expect(unassign(id, 'write')).toBe('changed')
+      expect(dossiersOf(id)).toEqual([dossiers.write2])
+      expect(await sentEvents()).toEqual(['dossiers:changed', 'sessions:changed'])
+      expect(outdated).toHaveBeenCalledWith('sessionIds', [id])
+      expect(outdated).toHaveBeenCalledWith('dossierIds', [dossiers.write])
+      expect(onSaved).not.toHaveBeenCalled()
+    })
+
+    it.each([[['write']], [['write', 'read']], [['write', 'foreign']]] as const)(
+      'AK 2: aus %j wird nicht gelöst',
+      async (keys) => {
+        const { id } = addEntry({ to: keys.map((key) => dossiers[key]) })
+        await unchanged(() => unassign(id, 'write'), 'last-writable')
+      }
+    )
+
+    it('PC 1: ein bereits erreichter Zustand ändert nichts', async () => {
+      const { id } = addEntry()
+      await unchanged(() => assign(id, 'write'), 'unchanged')
+      await unchanged(() => unassign(id, 'write2'), 'unchanged')
+    })
+
+    it('fremde, unbekannte, unfertige und gelöschte Einträge', async () => {
+      const foreign = addEntry({ to: [dossiers.foreign] })
+      const processing = addEntry({ status: 'processing' })
+      const deleted = addEntry()
+      sessions.markDeleting(deleted.id)
+      for (const id of [foreign.id, 'weg', processing.id, deleted.id]) {
+        await unchanged(() => assign(id, 'write2'), 'entry-not-found')
+        await unchanged(() => unassign(id, 'write'), 'entry-not-found')
+      }
+    })
+
+    it('ein entzogenes Recht gilt beim nächsten Aufruf', async () => {
+      const { id } = addEntry()
+      expect(assign(id, 'write2')).toBe('changed')
+      new AiConnectionService(db).setRights(connectionId, [
+        { dossierId: dossiers.write, right: 'read' },
+        { dossierId: dossiers.write2, right: 'write' }
+      ])
+      const before = assignments()
+      expect(unassign(id, 'write')).toBe('dossier-read-only')
+      expect(unassign(id, 'write2')).toBe('last-writable')
+      expect(assignments()).toEqual(before)
+    })
+
+    it('Lösen nimmt nur die Sprecherzuordnung dieses Dossiers mit', () => {
+      const { id } = addEntry({ to: [dossiers.write, dossiers.write2] })
+      const speakers = new SessionSpeakerService(db)
+      for (const [speakerKey, dossierId] of [
+        ['A', dossiers.write],
+        ['B', dossiers.write2]
+      ]) {
+        const result = speakers.assign({
+          sessionId: id,
+          dossierId,
+          speakerKey,
+          speakerKeys: ['A', 'B', 'C'],
+          target: { kind: 'newPerson', role: 'Mutter' }
+        })
+        expect(result.ok).toBe(true)
+      }
+      db.prepare("INSERT INTO session_therapists VALUES (?, ?, 'user')").run(id, 'C')
+      const count = (table: string): unknown[] => db.prepare(`SELECT * FROM ${table}`).all()
+      const therapists = count('session_therapists')
+      expect(unassign(id, 'write')).toBe('changed')
+      expect(db.prepare('SELECT DISTINCT dossier_id AS d FROM session_speakers').all()).toEqual([
+        { d: dossiers.write2 }
+      ])
+      expect(count('session_therapists')).toEqual(therapists)
+    })
+
+    it('PDF, laufende Zusammenfassung und kaputte Datei: Eintrag und Datei bleiben', () => {
+      const pdf = addEntry({ type: 'pdf' })
+      const summarizing = addEntry()
+      db.prepare(
+        `INSERT INTO task_queue (id, session_id, type, status, created_at)
+         VALUES ('t', ?, 'summarization', 'pending', ?)`
+      ).run(summarizing.id, new Date().toISOString())
+      const broken = addEntry()
+      writeFileSync(broken.path, 'kaputt')
+      for (const { id, path } of [pdf, summarizing, broken]) {
+        const before = snapshot(id, path)
+        expect(assign(id, 'write2')).toBe('changed')
+        expect(unassign(id, 'write')).toBe('changed')
+        expect(snapshot(id, path)).toBe(before)
+      }
+    })
+
+    it.each(['assign', 'unassign'] as const)(
+      '%s: ein Fehler beim Speichern ändert nichts und loggt keine IDs',
+      async (action) => {
+        const { id } = addEntry(
+          action === 'assign' ? {} : { to: [dossiers.write, dossiers.write2] }
+        )
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.spyOn(SessionDossierRepository.prototype, action).mockImplementation(() => {
+          throw new Error(`voll ${id}`)
+        })
+        const key = action === 'assign' ? 'write2' : 'write'
+        await unchanged(
+          () => service.changeAssignment(connectionId, id, publicIds[key], action),
+          'failed'
+        )
+        expect(log).toHaveBeenCalledTimes(1)
+        expect(JSON.stringify(log.mock.calls)).not.toContain(id)
+      }
+    )
   })
 })

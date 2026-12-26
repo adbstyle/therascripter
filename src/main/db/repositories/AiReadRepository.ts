@@ -49,6 +49,17 @@ export class AiReadRepository {
     return row ?? null
   }
 
+  /** null: unbekannt oder nicht lesbar, ohne Unterschied. */
+  dossier(connectionId: string, publicId: string): { id: string; canWrite: boolean } | null {
+    const row = this.db
+      .prepare(
+        `SELECT d.id, a.can_write AS canWrite FROM ${READABLE}
+         WHERE a.connection_id = ? AND d.public_id = ?`
+      )
+      .get(connectionId, publicId) as { id: string; canWrite: number } | undefined
+    return row ? { id: row.id, canWrite: row.canWrite === 1 } : null
+  }
+
   /**
    * Älteste zuerst. Mit `publicId` die Einträge dieses Dossiers, null: unbekannt
    * oder nicht lesbar. Ohne (null) die aller lesbaren Dossiers, jeder einmal.
@@ -56,9 +67,7 @@ export class AiReadRepository {
   entryIds(connectionId: string, publicId: string | null): string[] | null {
     let dossierId: string | null = null
     if (publicId !== null) {
-      const dossier = this.db
-        .prepare(`SELECT d.id FROM ${READABLE} WHERE a.connection_id = ? AND d.public_id = ?`)
-        .get(connectionId, publicId) as { id: string } | undefined
+      const dossier = this.dossier(connectionId, publicId)
       if (!dossier) return null
       dossierId = dossier.id
     }
@@ -98,18 +107,16 @@ export class AiReadRepository {
     return { ...row, titleReplaced: row.titleReplaced === 1, dayIsImport: row.dayIsImport === 1 }
   }
 
-  /** true: mindestens ein Dossier des Eintrags darf diese Verbindung schreiben (#263). */
-  canWrite(connectionId: string, entryId: string): boolean {
-    return (
-      this.db
-        .prepare(
-          `SELECT 1 FROM ${READABLE}
-           JOIN session_dossiers sd ON sd.dossier_id = a.dossier_id
-           WHERE a.connection_id = ? AND sd.session_id = ? AND a.can_write = 1
-           LIMIT 1`
-        )
-        .get(connectionId, entryId) !== undefined
-    )
+  /** Dossiers des Eintrags, die diese Verbindung schreiben darf (#263, #264). */
+  writableDossierIds(connectionId: string, entryId: string): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT d.id FROM ${READABLE}
+         JOIN session_dossiers sd ON sd.dossier_id = a.dossier_id
+         WHERE a.connection_id = ? AND sd.session_id = ? AND a.can_write = 1`
+      )
+      .all(connectionId, entryId) as { id: string }[]
+    return rows.map((row) => row.id)
   }
 
   /** Titel und Zusammenfassung werden noch erstellt und überschrieben die Änderung. */

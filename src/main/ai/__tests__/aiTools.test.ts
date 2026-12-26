@@ -495,6 +495,106 @@ describe('AI-Werkzeuge', () => {
     })
   })
 
+  describe.each(['eintrag_zuordnen', 'zuordnung_loesen'])('%s', (tool) => {
+    const assign = tool === 'eintrag_zuordnen'
+    let entry: string
+    let other: { id: string; publicId: string }
+    let third: { id: string; publicId: string }
+
+    beforeEach(() => {
+      const service = new DossierService(db)
+      const create = (firstName: string): { id: string; publicId: string } => {
+        const created = service.create({ firstName, lastName: 'X' })
+        if (!created.ok) throw new Error(created.reason)
+        return created.dossier
+      }
+      other = create('Zwei')
+      third = create('Drei')
+      const sessions = new SessionRepository(db)
+      entry = sessions.create({ title: 'Sitzung', type: 'audio' }).id
+      sessions.update(entry, { status: 'review' })
+      link(dossier.id)
+      if (!assign) link(other.id)
+    })
+
+    afterEach(() => void vi.restoreAllMocks())
+
+    const link = (dossierId: string): void => {
+      new SessionDossierRepository(db).assign(entry, dossierId, new Date().toISOString())
+    }
+    const allow = (rights: Record<string, 'read' | 'write'>): void => {
+      const list = Object.entries(rights).map(([dossierId, right]) => ({ dossierId, right }))
+      connections.accept('claude-desktop', 'Praxis', list)
+    }
+    const allowAll = (): void => allow({ [dossier.id]: 'write', [other.id]: 'write' })
+    const run = (args: Record<string, unknown> = {}): Promise<AiToolResult> =>
+      call(tool, { eintrag_id: entry, dossier_id: other.publicId, ...args })
+    const answer = (text: string, isError = true): AiToolResult => ({ text, isError })
+
+    it('PC 1: geändert, danach nichts geändert; ID normalisiert; ohne flushEdits', async () => {
+      allowAll()
+      const flushed = vi.fn(async () => {})
+      flush = flushed
+      expect(await run({ dossier_id: ` ${other.publicId.toLowerCase()} ` })).toEqual(
+        answer((assign ? AI_TOOL_TEXTS.assigned : AI_TOOL_TEXTS.unassigned)(other.publicId), false)
+      )
+      expect(await run()).toEqual(
+        answer(
+          (assign ? AI_TOOL_TEXTS.alreadyAssigned : AI_TOOL_TEXTS.notAssigned)(other.publicId),
+          false
+        )
+      )
+      expect(flushed).not.toHaveBeenCalled()
+    })
+
+    it('PC 1: unbekannter Eintrag und unbekanntes Dossier', async () => {
+      allowAll()
+      expect(await run({ eintrag_id: 'weg' })).toEqual(answer(AI_TOOL_TEXTS.assignEntryNotFound))
+      expect(await run({ dossier_id: third.publicId })).toEqual(
+        answer(AI_TOOL_TEXTS.assignDossierNotFound)
+      )
+    })
+
+    it('PC 1: Dossier nur lesbar', async () => {
+      allow({ [dossier.id]: 'write', [other.id]: 'read' })
+      expect(await run()).toEqual(answer(AI_TOOL_TEXTS.dossierReadOnly))
+    })
+
+    it('PC 1: Regeln zu den bisherigen Dossiers', async () => {
+      allow({ [dossier.id]: 'read', [other.id]: 'write' })
+      expect(await run()).toEqual(
+        answer(assign ? AI_TOOL_TEXTS.assignReadOnly : AI_TOOL_TEXTS.lastWritable)
+      )
+    })
+
+    it('PC 1: Speicherfehler', async () => {
+      allowAll()
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(
+        SessionDossierRepository.prototype,
+        assign ? 'assign' : 'unassign'
+      ).mockImplementation(() => {
+        throw new Error('voll')
+      })
+      expect(await run()).toEqual(answer(AI_TOOL_TEXTS.assignFailed))
+    })
+
+    it('ungültige Angaben öffnen nie eine Anfrage', async () => {
+      for (const args of [
+        {},
+        { eintrag_id: 'x' },
+        { dossier_id: 'x' },
+        { eintrag_id: '', dossier_id: 'x' },
+        { eintrag_id: 'x', dossier_id: '' },
+        { eintrag_id: 'x', dossier_id: 1 },
+        { eintrag_id: 'x', dossier_id: 'y', mehr: 1 }
+      ]) {
+        expect(await call(tool, args)).toEqual(answer(AI_TOOL_TEXTS.invalidAssignment))
+      }
+      expect(newRequests).not.toHaveBeenCalled()
+    })
+  })
+
   function accept0(): void {
     connections.accept('claude-desktop', 'Praxis', [{ dossierId: dossier.id, right: 'read' }])
   }

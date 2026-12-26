@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import { readFileSync } from 'fs'
 import { AiReadRepository } from '../db/repositories/AiReadRepository'
 import { notifyExportOutdated } from '../services/ChangeEvents'
+import { SessionDossierService } from '../services/SessionDossierService'
 import { SessionService } from '../services/SessionService'
 import { writeFileAtomic } from '../utils/file-ops'
 import type { EntityMap, PlaceholderSnapshot, UpdateSessionInput } from '../../shared/types'
@@ -19,7 +20,7 @@ import {
 import { describeError } from './describeError'
 
 /**
- * Was eine KI-Anwendung ändern darf (#263). Vollständig synchron: zwischen
+ * Was eine KI-Anwendung ändern (#263) und zuordnen (#264) darf. Vollständig synchron: zwischen
  * Rechteprüfung, Abgleich mit dem gelesenen Text und Speichern liegt nie ein
  * `await`. Ein Aufruf gilt ganz oder gar nicht.
  */
@@ -48,6 +49,17 @@ export type AiWriteResult =
         | 'uncertain'
     }
   | { ok: false; reason: PatchProblem; index: number | null }
+
+export type AiAssignmentAction = 'assign' | 'unassign'
+export type AiAssignmentResult =
+  | 'changed'
+  | 'unchanged'
+  | 'entry-not-found'
+  | 'dossier-not-found'
+  | 'dossier-read-only'
+  | 'entry-read-only'
+  | 'last-writable'
+  | 'failed'
 
 interface Field {
   /** Was die KI-Anwendung schickt und was sie gelesen hat, gleich normalisiert. */
@@ -90,6 +102,7 @@ function rewriteField(
 export class AiWriteService {
   private repository: AiReadRepository
   private sessions: SessionService
+  private assignments: SessionDossierService
 
   constructor(
     private db: Database.Database,
@@ -98,13 +111,41 @@ export class AiWriteService {
   ) {
     this.repository = new AiReadRepository(db)
     this.sessions = new SessionService(db)
+    this.assignments = new SessionDossierService(db)
+  }
+
+  /**
+   * Zuordnen oder lösen (#264). Keine äussere Transaktion: das Lösen leert den
+   * WAL. Ein verborgenes Dossier darf keine Antwort beeinflussen, auch nicht,
+   * wenn der Eintrag dort noch läge. Die Reihenfolge der Prüfungen nicht ändern.
+   */
+  changeAssignment(
+    connectionId: string,
+    entryId: string,
+    publicId: string,
+    action: AiAssignmentAction
+  ): AiAssignmentResult {
+    try {
+      if (!this.repository.entry(connectionId, entryId)) return 'entry-not-found'
+      const target = this.repository.dossier(connectionId, publicId)
+      if (!target) return 'dossier-not-found'
+      if (!target.canWrite) return 'dossier-read-only'
+      const writable = this.repository.writableDossierIds(connectionId, entryId)
+      if (writable.includes(target.id) === (action === 'assign')) return 'unchanged'
+      if (action === 'assign' && writable.length === 0) return 'entry-read-only'
+      if (action === 'unassign' && writable.length < 2) return 'last-writable'
+      return this.assignments[action](entryId, target.id).ok ? 'changed' : 'failed'
+    } catch (error) {
+      console.error(`[AI] Zuordnung nicht geändert: ${describeError(error)}`)
+      return 'failed'
+    }
   }
 
   change(connectionId: string, entryId: string, change: AiEntryChange): AiWriteResult {
     const source = this.reader.editable(connectionId, entryId)
     if (!source) return { ok: false, reason: 'not-found' }
     // Erst nach dem Lesen: nie verraten, dass es einen unsichtbaren Eintrag gibt
-    if (!this.repository.canWrite(connectionId, entryId)) {
+    if (this.repository.writableDossierIds(connectionId, entryId).length === 0) {
       return { ok: false, reason: 'read-only' }
     }
     if (!source.readable) return { ok: false, reason: 'unreadable' }

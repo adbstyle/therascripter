@@ -46,6 +46,13 @@ describe('AboutPage', () => {
     )
   })
 
+  it('sagt, was eine KI-Anwendung mit Recht zum Schreiben ändern kann (#264)', () => {
+    render(<AboutPage />)
+    expect(screen.getByText(/übermittelt TheraScript nie von sich aus/)).toHaveTextContent(
+      'auch ändern sowie Sitzungen und PDF-Dokumente anderen Patientendossiers zuordnen und Zuordnungen lösen.'
+    )
+  })
+
   it('says what copying puts on the clipboard in which view, and that it leaves the app (#203)', () => {
     render(<AboutPage />)
     expect(screen.getByText(/Kopiert wird immer die gewählte Ansicht/)).toHaveTextContent(

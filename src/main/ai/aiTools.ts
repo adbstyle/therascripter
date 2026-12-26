@@ -7,7 +7,13 @@ import { formatEntry, formatEntryList, formatMasterData, formatSearch } from './
 import { createMatcher } from './aiSearch'
 import type { AiReadService } from './AiReadService'
 import type { AiDecision, AiRequestService } from './AiRequestService'
-import type { AiEntryChange, AiWriteResult, AiWriteService } from './AiWriteService'
+import type {
+  AiAssignmentAction,
+  AiAssignmentResult,
+  AiEntryChange,
+  AiWriteResult,
+  AiWriteService
+} from './AiWriteService'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
 
 /**
@@ -32,7 +38,7 @@ export interface AiToolContext {
   connections: Pick<AiConnectionService, 'findByClient' | 'dossierAccess'>
   requests: Pick<AiRequestService, 'open' | 'hasOpen' | 'declinedRecently'>
   reader: Pick<AiReadService, 'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult'>
-  writer: Pick<AiWriteService, 'change'>
+  writer: Pick<AiWriteService, 'change' | 'changeAssignment'>
   /** Speichert ausstehende Eingaben im offenen Editor; wirft nie. */
   flushEdits: () => Promise<unknown>
 }
@@ -42,6 +48,9 @@ const ENTRY_NOT_FOUND =
   'Unter dieser Eintrags-ID gibt es keinen fertigen Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.'
 const ENTRY_UNREADABLE =
   'Therascript kann diesen Eintrag nicht lesen und gibt ihn deshalb nicht heraus.'
+const DOSSIER_NOT_FOUND =
+  'Unter dieser Dossier-ID gibt es kein Patientendossier, das diese Verbindung lesen darf. dossiers_auflisten nennt die lesbaren.'
+const NOT_CHANGED = 'Abgelehnt, nichts geändert:'
 
 export const AI_TOOL_TEXTS = {
   notSetUp:
@@ -58,8 +67,7 @@ export const AI_TOOL_TEXTS = {
   unexpectedArguments: 'Dieses Werkzeug nimmt keine Angaben entgegen.',
   invalidArguments:
     'Die Angaben passen nicht zu diesem Werkzeug. Bitte die Felder aus seiner Beschreibung verwenden.',
-  dossierNotFound:
-    'Unter dieser Dossier-ID gibt es kein Patientendossier, das diese Verbindung lesen darf. dossiers_auflisten nennt die lesbaren.',
+  dossierNotFound: DOSSIER_NOT_FOUND,
   entryNotFound: ENTRY_NOT_FOUND,
   entryUnreadable: ENTRY_UNREADABLE,
   noEntries: 'Dieses Patientendossier hat noch keinen Eintrag mit fertigem Transkript.',
@@ -92,7 +100,22 @@ export const AI_TOOL_TEXTS = {
   summaryTooLong: `${REJECTED} Die Zusammenfassung darf höchstens ${MAX_SUMMARY_CHARS} Zeichen haben.`,
   saveFailed: `${REJECTED} Therascript konnte die Änderung nicht speichern. Bitte später nochmals versuchen.`,
   saveUncertain:
-    'Therascript kann nicht sagen, ob die Änderung gespeichert ist. Den Eintrag mit eintrag_lesen neu lesen.'
+    'Therascript kann nicht sagen, ob die Änderung gespeichert ist. Den Eintrag mit eintrag_lesen neu lesen.',
+  assigned: (id: string) =>
+    `Geändert: Der Eintrag ist jetzt auch dem Patientendossier ${id} zugeordnet.`,
+  unassigned: (id: string) =>
+    `Geändert: Der Eintrag ist dem Patientendossier ${id} nicht mehr zugeordnet.`,
+  alreadyAssigned: (id: string) =>
+    `Nichts geändert: Der Eintrag ist dem Patientendossier ${id} bereits zugeordnet.`,
+  notAssigned: (id: string) =>
+    `Nichts geändert: Der Eintrag ist dem Patientendossier ${id} nicht zugeordnet.`,
+  assignEntryNotFound: `Abgelehnt, nichts geändert. ${ENTRY_NOT_FOUND}`,
+  assignDossierNotFound: `Abgelehnt, nichts geändert. ${DOSSIER_NOT_FOUND}`,
+  dossierReadOnly: `${NOT_CHANGED} Diese Verbindung darf dieses Patientendossier lesen, aber nicht ändern. Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.`,
+  assignReadOnly: `${NOT_CHANGED} Diese Verbindung darf kein Patientendossier ändern, in dem der Eintrag bisher liegt. Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.`,
+  lastWritable: `${NOT_CHANGED} Der Eintrag muss danach noch in einem anderen Patientendossier liegen, das diese Verbindung ändern darf. Soll er umziehen, ihn zuerst mit eintrag_zuordnen dem neuen zuordnen.`,
+  assignFailed: `${NOT_CHANGED} Therascript konnte die Zuordnung nicht speichern. Bitte später nochmals versuchen.`,
+  invalidAssignment: `${NOT_CHANGED} Die Angaben passen nicht zu diesem Werkzeug. eintrag_id und dossier_id angeben.`
 } as const
 
 const done = (text: string): AiToolResult => ({ text, isError: false })
@@ -158,7 +181,7 @@ async function listDossiers(context: AiToolContext): Promise<AiToolResult> {
 }
 
 /**
- * Lesen mit Verbindung. `read` ist synchron: nach der Rechteprüfung darf kein
+ * Lesen oder Zuordnen mit Verbindung. `read` ist synchron: nach der Rechteprüfung darf kein
  * `await` mehr kommen (#261).
  */
 async function reading(
@@ -262,6 +285,33 @@ async function changeEntry(
   return changeAnswer(context.writer.change(id, args.eintrag_id, args))
 }
 
+/** Nur Texte nach bestandener Prüfung nennen die Dossier-ID, Ablehnungen nie. */
+function assignmentAnswer(
+  result: AiAssignmentResult,
+  action: AiAssignmentAction,
+  publicId: string
+): AiToolResult {
+  const assign = action === 'assign'
+  switch (result) {
+    case 'changed':
+      return done((assign ? AI_TOOL_TEXTS.assigned : AI_TOOL_TEXTS.unassigned)(publicId))
+    case 'unchanged':
+      return done((assign ? AI_TOOL_TEXTS.alreadyAssigned : AI_TOOL_TEXTS.notAssigned)(publicId))
+    case 'entry-not-found':
+      return failed(AI_TOOL_TEXTS.assignEntryNotFound)
+    case 'dossier-not-found':
+      return failed(AI_TOOL_TEXTS.assignDossierNotFound)
+    case 'dossier-read-only':
+      return failed(AI_TOOL_TEXTS.dossierReadOnly)
+    case 'entry-read-only':
+      return failed(AI_TOOL_TEXTS.assignReadOnly)
+    case 'last-writable':
+      return failed(AI_TOOL_TEXTS.lastWritable)
+    case 'failed':
+      return failed(AI_TOOL_TEXTS.assignFailed)
+  }
+}
+
 export interface AiToolHandler {
   args: ZodType<object>
   /** Antwort, wenn die Angaben nicht passen. */
@@ -299,6 +349,23 @@ const entryChange = z
   .strict()
   .refine(
     (a) => a.titel !== undefined || a.zusammenfassung !== undefined || a.korrekturen !== undefined
+  )
+
+const assignment = z.object({ eintrag_id: entryId, dossier_id: dossierId }).strict()
+
+/** Kein flushEdits: es wird kein Text geschrieben. */
+const assignmentTool = (action: AiAssignmentAction): AiToolHandler =>
+  tool(
+    assignment,
+    (context, args) =>
+      reading(context, (connectionId) =>
+        assignmentAnswer(
+          context.writer.changeAssignment(connectionId, args.eintrag_id, args.dossier_id, action),
+          action,
+          args.dossier_id
+        )
+      ),
+    AI_TOOL_TEXTS.invalidAssignment
   )
 
 export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
@@ -343,7 +410,9 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
     searchEntries,
     AI_TOOL_TEXTS.invalidSearch
   ),
-  eintrag_aendern: tool(entryChange, changeEntry, AI_TOOL_TEXTS.invalidChange)
+  eintrag_aendern: tool(entryChange, changeEntry, AI_TOOL_TEXTS.invalidChange),
+  eintrag_zuordnen: assignmentTool('assign'),
+  zuordnung_loesen: assignmentTool('unassign')
 }
 
 export async function callAiTool(
