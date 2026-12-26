@@ -1,19 +1,31 @@
 import { execFile } from 'child_process'
 import { dialog } from 'electron'
 
-export function checkFileVaultOnStartup(): void {
+/** Erfüllt, sobald die Prüfung erledigt und eine allfällige Warnung bestätigt ist. */
+export function checkFileVaultOnStartup(): Promise<void> {
+  return new Promise((resolve) => {
+    checkFileVault(resolve)
+  })
+}
+
+function checkFileVault(done: () => void): void {
   // Async (execFile statt execSync): der synchrone Aufruf blockierte den
   // Main-Process-Event-Loop bis zu 5 s — genau während der Renderer lädt
   // und seine ersten IPC-Calls (session:list, review:load) absetzt.
   execFile('fdesetup', ['status'], { encoding: 'utf-8', timeout: 5000 }, (error, stdout) => {
     if (error) {
       // fdesetup not available or timed out — skip silently
+      done()
       return
     }
     const isEnabled = stdout.includes('FileVault is On')
 
-    if (!isEnabled) {
-      void dialog.showMessageBox({
+    if (isEnabled) {
+      done()
+      return
+    }
+    void dialog
+      .showMessageBox({
         type: 'warning',
         title: 'FileVault nicht aktiv',
         message: 'FileVault ist auf diesem Mac nicht aktiviert.',
@@ -25,6 +37,6 @@ export function checkFileVaultOnStartup(): void {
           'Systemeinstellungen → Datenschutz & Sicherheit → FileVault',
         buttons: ['Verstanden']
       })
-    }
+      .finally(done)
   })
 }

@@ -4,7 +4,14 @@
  */
 
 /** Unterseiten der Einstellungen; Teil der Route, damit ‹ auch dort zurückführt. */
-export type SubPage = 'sperrliste' | 'darstellung' | 'modelle' | 'ki' | 'updates' | 'ueber'
+export type SubPage =
+  | 'sperrliste'
+  | 'darstellung'
+  | 'modelle'
+  | 'ki'
+  | 'updates'
+  | 'neuerungen'
+  | 'ueber'
 
 import type { SearchFocus } from '../../../shared/types/Search'
 

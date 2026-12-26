@@ -47,6 +47,7 @@ python3 scripts/make-search-golden.py <out.json>  # Goldvektoren des Suchdienste
 npm run sidecar:upload             # Upload model packages to Cloudflare R2
 npm run sidecar:deploy             # Build + package + upload (full pipeline)
 scripts/publish-manifest.sh --from-catalog [--dmg <DMG>] [--dry-run]  # Signierte Update-Beschreibung (#163) aus model-catalog.ts + HEAD-Prüfung gegen R2, App-Eintrag aus dem DMG; Signatur unter signatures/<sha256>.json (ruft release.sh auf)
+npx tsx scripts/check-release-highlights.ts <version>  # Neuerungs-Texte (#151/#152): VOR jedem Release Eintrag in src/shared/release-highlights.ts ergänzen (1–3 Einträge, Art/Titel/Text, Sie-Form); release.sh bricht sonst ab
 npx tsx scripts/check-unpublished-models.ts  # Exit 1, solange ein Pflichtmodell im Katalog published: false trägt (Mechanismus für künftige Modelle; das Suchmodell ist seit 2026-11-15 veröffentlicht, Cohere Transcribe 2 seit v0.12.0, Exit 0; läuft in release.sh vor dem Build; Übersteuerung --allow-unpublished-models "<Begründung>")
 npx tsx scripts/generate-signing-keys.ts  # Einmalig: Ed25519-Haupt- (Schlüsselbund) und Reserveschlüssel (Datei → Passwort-Manager), öffentliche Schlüssel nach src/shared/update-keys.ts
 scripts/sim-clean-install.sh       # Simulate fresh/upgrade/models-only install; A|B|C als Arg (non-interactive), --launch-clean (sandboxed App-Start ohne Homebrew/Dev-Caches), --status, --restore

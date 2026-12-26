@@ -7,6 +7,7 @@ import {
 import type { ThemePreference, ViewMode } from '../../shared/types'
 import type { InstalledModelVersion } from '../../shared/types/ModelUpdate'
 import type { PersistedUpdate } from './AppUpdateService'
+import type { WhatsNewRecord } from './WhatsNewService'
 import type { ReconcileEvent } from '../../shared/types/ReconcileEvent'
 import {
   getModelDefinitions,
@@ -59,6 +60,8 @@ export interface AppSettings {
   /** Issue #164 — nach einem Update-Neustart Fenster nicht zeigen (war versteckt). */
   startHiddenAfterUpdate: boolean
   reconcileEvents: ReconcileEvent[]
+  /** Issue #151 — Neuerungen: zuletzt gelaufene Version und ob geschlossen. */
+  whatsNew?: WhatsNewRecord
   /**
    * Issue #161 — war die Mikrofon-Berechtigung schon einmal erteilt?
    * Bewusst OHNE Default: electron-store schreibt Defaults beim Init in den

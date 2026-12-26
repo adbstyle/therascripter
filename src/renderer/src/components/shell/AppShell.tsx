@@ -4,6 +4,7 @@ import Sidebar from './Sidebar'
 import RecordingBar from './RecordingBar'
 import RouteView from './RouteView'
 import { SearchHost } from '../search/SearchHost'
+import { WhatsNewDialog } from '../whatsnew/WhatsNewDialog'
 import { PageScroll } from './PageScroll'
 import MicrophoneBanner from '../MicrophoneBanner'
 import ToolsBlockedBanner from '../ToolsBlockedBanner'
@@ -25,7 +26,7 @@ import { pruneScrollPositions } from '../../navigation/useScrollRestoration'
  */
 export default function AppShell(): React.JSX.Element {
   const { route, entryId, anchorId, entryIds, navigate, consumeAnchor } = useNavigation()
-  const { isRecording, duration, microphone } = useRecordingState()
+  const { isRecording, isStarting, duration, microphone } = useRecordingState()
   const toolHealth = useToolHealth()
   const { sidebarOpen, toggleSidebar } = useSidebarOpen()
   // «Zuletzt geöffnet» (#213) — auch bei ausgeblendeter Seitenleiste
@@ -53,6 +54,21 @@ export default function AppShell(): React.JSX.Element {
     (route.kind === 'dossier' && recordingDossierIds.includes(route.dossierId))
   const showRecordingBar = isRecording && !liveCardVisible
 
+  // Beide Hinweise nie während einer Aufnahme
+  const toolsBlocked = toolHealth.state?.status === 'blocked' && !toolsHintDismissed
+  const toolsHintShown = toolsBlocked && !isRecording
+  const microphoneHintShown = !!microphone.hint && !isRecording
+  // Die Neuerungen kommen erst nach den Start-Hinweisen (#151 AK 3) und nie in
+  // eine Aufnahme hinein — eine Aufnahme behandelt keinen Hinweis
+  const startupHintsHandled =
+    !isRecording &&
+    !isStarting &&
+    microphone.checked &&
+    toolHealth.state !== null &&
+    toolHealth.state.status !== 'checking' &&
+    !toolsBlocked &&
+    !microphone.hint
+
   return (
     <div className="flex h-screen flex-col bg-surface-0">
       <TitleBar sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} />
@@ -60,7 +76,7 @@ export default function AppShell(): React.JSX.Element {
         {sidebarOpen && <Sidebar />}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Von macOS blockierte Werkzeuge (Issue #168) — nie während einer Aufnahme */}
-          {toolHealth.state?.status === 'blocked' && !toolsHintDismissed && !isRecording && (
+          {toolsHintShown && toolHealth.state && (
             <ToolsBlockedBanner
               state={toolHealth.state}
               checking={toolHealth.checking}
@@ -71,7 +87,7 @@ export default function AppShell(): React.JSX.Element {
           )}
 
           {/* Mikrofon-Berechtigung (Issue #161) — nie während einer Aufnahme */}
-          {microphone.hint && !isRecording && (
+          {microphoneHintShown && microphone.hint && (
             <MicrophoneBanner
               variant={microphone.hint}
               onAllow={microphone.allow}
@@ -100,6 +116,7 @@ export default function AppShell(): React.JSX.Element {
       </div>
       {/* Suchfenster (#209) — ⌘K, Seitenleiste, Rücksprung aus einem Treffer */}
       <SearchHost />
+      <WhatsNewDialog ready={startupHintsHandled} />
     </div>
   )
 }

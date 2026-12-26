@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ChevronRight, Cpu, Info, Palette, Plug, RefreshCw, ShieldCheck } from 'lucide-react'
+import {
+  ChevronRight,
+  Cpu,
+  Info,
+  Palette,
+  Plug,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import BlocklistManager, { type BlocklistManagerHandle } from '../components/BlocklistManager'
 import AppearanceSettings from '../components/AppearanceSettings'
@@ -10,6 +19,7 @@ import UpdateSettings from '../components/settings/UpdateSettings'
 import AiSettings from '../components/ai/AiSettings'
 import { AI_SUMMARY_TEXTS } from '../components/ai/aiTexts'
 import { useAiOverview } from '../hooks/useAiOverview'
+import WhatsNewHistory from '../components/whatsnew/WhatsNewHistory'
 import { useTheme } from '../hooks/useTheme'
 import { useAppUpdate } from '../hooks/useAppUpdate'
 import { updateTitle } from '../../../shared/utils/updateTitle'
@@ -25,6 +35,7 @@ const SUBPAGE_TITLES: Record<SubPage, string> = {
   modelle: 'Modelle',
   ki: 'KI-Verbindungen',
   updates: 'Updates',
+  neuerungen: 'Neuerungen',
   ueber: 'Über'
 }
 
@@ -74,6 +85,7 @@ export default function Settings({ subpage, onSubpageChange }: SettingsProps): R
           {subpage === 'modelle' && <ModelsSettings />}
           {subpage === 'ki' && <AiSettings />}
           {subpage === 'updates' && <UpdateSettings />}
+          {subpage === 'neuerungen' && <WhatsNewHistory />}
           {subpage === 'ueber' && <AboutPage />}
         </div>
       )}
@@ -218,6 +230,12 @@ function SettingsHome({ onSelect }: HomeProps): React.JSX.Element {
       title: 'Updates',
       summary: updateSummary,
       summaryAccent: updateHighlighted ? 'primary' : undefined
+    },
+    {
+      id: 'neuerungen',
+      icon: Sparkles,
+      title: 'Neuerungen',
+      summary: 'Was sich in den letzten Versionen geändert hat'
     },
     {
       id: 'ueber',
