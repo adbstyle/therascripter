@@ -15,6 +15,7 @@ export function RecordingProvider({ children }: { children: ReactNode }): React.
   const microphone = useMicrophonePermission()
   const {
     isRecording,
+    isStarting,
     sessionId,
     dossierId,
     level,
@@ -44,6 +45,7 @@ export function RecordingProvider({ children }: { children: ReactNode }): React.
   const value = useMemo<RecordingState>(
     () => ({
       isRecording,
+      isStarting,
       sessionId,
       recordingDossierId: dossierId,
       level,
@@ -56,6 +58,7 @@ export function RecordingProvider({ children }: { children: ReactNode }): React.
     }),
     [
       isRecording,
+      isStarting,
       sessionId,
       dossierId,
       level,

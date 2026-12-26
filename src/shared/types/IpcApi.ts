@@ -1,3 +1,4 @@
+import type { WhatsNewApi } from './WhatsNew'
 import type { PendingEditsApi } from './ipc/PendingEditsApi'
 import type { Session, SessionType } from './Session'
 import type { Task, TaskType } from './Task'
@@ -385,4 +386,5 @@ export interface IpcApi {
   search: SearchApi
   recent: RecentApi
   pendingEdits: PendingEditsApi
+  whatsNew: WhatsNewApi
 }

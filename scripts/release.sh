@@ -75,6 +75,9 @@ Aufnahme und PDF bis zur Zusammenfassung. Ist sie rot, bricht der Release ab.
 landet in der Tag-Nachricht und im Release-Text. Interaktiv fragt das Skript
 bei Rot nach einer Begründung.
 
+Vorbedingung: Für die neue Version stehen Neuerungs-Texte in
+src/shared/release-highlights.ts (1–3 Einträge). Nicht übersteuerbar.
+
 Vorbedingung: kein Pflichtmodell im Katalog trägt published: false
 (scripts/check-unpublished-models.ts, Mechanismus für künftige Modelle) —
 README und Website beschreiben jedes Pflichtmodell schon.
@@ -298,6 +301,12 @@ else
     minor) NEW_VERSION="$NEXT_MINOR" ;;
     major) NEW_VERSION="$NEXT_MAJOR" ;;
   esac
+fi
+
+# Neuerungs-Texte (Issue #152): ohne gültigen Eintrag keine Version — vor dem
+# Bump, damit nichts teilweise veröffentlicht zurückbleibt.
+if ! (cd "$ROOT_DIR" && npx --no-install tsx scripts/check-release-highlights.ts "$NEW_VERSION"); then
+  exit 1
 fi
 
 if [ "$INTERACTIVE" = true ]; then

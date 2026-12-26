@@ -99,10 +99,12 @@ async function setTheme(theme) {
   await overlay()
 }
 
-/** Update-Hinweise gehören nicht ins Bild. */
+/** Update-Hinweise und die Neuerungen (#151) gehören nicht ins Bild. */
 async function dismissBanners() {
   await evalInApp(`(() => {
     document.querySelector('[aria-label="Update-Hinweis ausblenden"]')?.click()
+    const news = document.querySelector('[role="dialog"][aria-label^="Neu in Version"]')
+    ;[...(news?.querySelectorAll('button') ?? [])].find((b) => b.innerText === 'Schliessen')?.click()
     return true
   })()`)
   await sleep(300)

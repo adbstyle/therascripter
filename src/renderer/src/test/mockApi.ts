@@ -220,6 +220,10 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
         semantic: 'model-missing'
       }))
     },
+    whatsNew: {
+      state: vi.fn().mockResolvedValue({ version: '0.9.0', autoShow: false }),
+      dismiss: vi.fn().mockResolvedValue(undefined)
+    },
     recent: {
       list: vi.fn().mockResolvedValue([]),
       touch: vi.fn().mockResolvedValue(undefined),

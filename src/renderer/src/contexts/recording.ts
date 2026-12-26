@@ -5,6 +5,8 @@ import type { RecordingStartOptions, RecordingStartResult } from '../../../share
 
 export interface RecordingState {
   isRecording: boolean
+  /** Ein Start ist unterwegs, die Aufnahme läuft noch nicht. */
+  isStarting: boolean
   /** Sitzung der laufenden Aufnahme, sonst null. */
   sessionId: string | null
   /**

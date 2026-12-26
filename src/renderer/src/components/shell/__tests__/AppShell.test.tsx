@@ -447,6 +447,23 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     )
   })
 
+  it('zeigt die Neuerungen erst nach den Start-Hinweisen und nie in eine Aufnahme (#151 AK 3)', async () => {
+    const user = userEvent.setup()
+    window.api.whatsNew.state = vi.fn().mockResolvedValue({ version: '0.12.2', autoShow: true })
+    window.api.microphone.getState = vi
+      .fn()
+      .mockResolvedValue({ status: 'not-determined', previouslyGranted: true })
+    renderShell()
+    expect(
+      await screen.findByText(/braucht Therascript die Mikrofon-Berechtigung/)
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Aufnahme starten' })[0])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    act(() => rec.set(false))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('rendert die Shell nicht bei jedem Pegel- oder Dauerwert neu (ValueStores)', async () => {
     rec.set(true)
     window.api.sessions.list = vi.fn().mockResolvedValue([recordingSession])

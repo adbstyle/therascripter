@@ -285,6 +285,10 @@ const api: IpcApi = {
   search: searchApi,
   recent: recentApi,
   pendingEdits: pendingEditsApi,
+  whatsNew: {
+    state: () => ipcRenderer.invoke('whatsNew:state'),
+    dismiss: () => ipcRenderer.invoke('whatsNew:dismiss')
+  },
   nav: {
     initialSidebarOpen: readInitialSidebarOpen(),
     onOpenSettings: (callback) => {
