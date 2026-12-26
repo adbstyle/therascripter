@@ -232,7 +232,9 @@ export class SessionRepository {
       sets.push('title = ?')
       values.push(input.title)
       // #261 PC 2 — erst ein anderer Titel ersetzt den Dateinamen eines PDFs
-      if (titleKey(input.title) !== titleKey(current.title)) sets.push('title_replaced = 1')
+      if (input.titleReplaced || titleKey(input.title) !== titleKey(current.title)) {
+        sets.push('title_replaced = 1')
+      }
     }
     if (input.status !== undefined) {
       sets.push('status = ?')

@@ -145,7 +145,8 @@ function isType(value: unknown): value is PlaceholderType {
 }
 
 function typeOfToken(token: unknown): PlaceholderType {
-  const type = typeof token === 'string' ? /^\[([A-ZÄÖÜ]+) \d+\]$/.exec(token)?.[1] : undefined
+  const type =
+    typeof token === 'string' ? /^\[([A-ZÄÖÜ]+) \d+\](?:#\d+)?$/.exec(token)?.[1] : undefined
   return isType(type) ? type : 'SONSTIGES'
 }
 
@@ -361,9 +362,12 @@ function matches(text: string, pattern: RegExp, replacement: string): Edit[] {
 export function staysRedacted(redact: Redactor, text: string, spans: [number, number][]): boolean {
   if (spans.length === 0) return true
   const { start, end, locked } = redact.trace(text)
-  return spans.every(([from, to]) =>
-    locked.every((isLocked, i) => isLocked || end[i] <= from || start[i] >= to)
-  )
+  // Einmal über den Text, dann je Bereich nur seine Zeichen: linear auch bei langen Sitzungen
+  const readable = new Uint8Array(text.length)
+  locked.forEach((isLocked, i) => {
+    if (!isLocked) readable.fill(1, start[i], end[i])
+  })
+  return spans.every(([from, to]) => !readable.subarray(from, to).includes(1))
 }
 
 export function createRedactor(source: RedactionSource): Redactor {

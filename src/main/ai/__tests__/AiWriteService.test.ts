@@ -225,7 +225,7 @@ describe('AiWriteService', () => {
     [{ titel: '  ' }, 'title-empty'],
     [{ zusammenfassung: '' }, 'summary-empty'],
     [{ titel: 'x'.repeat(121) }, 'title-too-long'],
-    [{ titel: `${'x'.repeat(116)} [PERSON 1]` }, 'title-too-long'],
+    [{ titel: `${'x'.repeat(120)} [PERSON 1]` }, 'title-too-long'],
     [{ zusammenfassung: 'x'.repeat(2001) }, 'summary-too-long'],
     [{ titel: '[ORT]' }, 'placeholder']
   ])('lehnt %j ab, ohne etwas zu schreiben', (input, reason) => {
@@ -234,6 +234,26 @@ describe('AiWriteService', () => {
     expect(change(id, { ...input })).toEqual({ ok: false, reason })
     expect(snapshot(id, path)).toBe(before)
     expect(outdated).not.toHaveBeenCalled()
+  })
+
+  it('die Länge zählt wie geschickt, nicht mit dem Wortlaut dahinter', () => {
+    const { id } = addEntry()
+    const titel = `[PERSON 1] ${'x'.repeat(109)}`
+    expect(change(id, { titel })).toMatchObject({ ok: true, title: true })
+    expect(row(id).title).toBe(`Anna ${'x'.repeat(109)}`)
+  })
+
+  it('ein erratener Wortlaut antwortet wie jeder andere Text', () => {
+    const { id } = addEntry()
+    expect(change(id, { titel: 'Gespräch mit Anna' })).toMatchObject({ ok: true, title: true })
+    expect(change(id, { zusammenfassung: 'Anna war da.' })).toMatchObject({ summary: true })
+  })
+
+  it('der erratene Dateiname eines PDFs wird gespeichert und als Titel gelesen', () => {
+    const { id } = addEntry({ type: 'pdf', title: 'Austrittsbericht' })
+    expect(change(id, { titel: 'Austrittsbericht' })).toMatchObject({ ok: true, title: true })
+    expect(row(id).title_replaced).toBe(1)
+    expect(reader.entry(connectionId, id)).toMatchObject({ title: 'Austrittsbericht' })
   })
 
   it('Transkript: Datei, Wortzahl und search_rev; entity_map bleibt', () => {

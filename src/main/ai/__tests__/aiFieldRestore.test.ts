@@ -56,6 +56,43 @@ describe('restoreField', () => {
   })
 })
 
+describe('restoreField mit Nummer: unveränderte Stellen behalten ihren Wortlaut', () => {
+  const chips = createRedactor({
+    document: {
+      type: 'doc',
+      content: [
+        {
+          type: 'placeholderChip',
+          attrs: { original: 'Anna', type: 'PERSON', number: 1, entityId: 'p1' }
+        }
+      ]
+    },
+    entityMap: {},
+    snapshots: [],
+    blocklist: []
+  })
+  const rewrite = (old: string, next: string): string | undefined =>
+    restoreField(chips.trace(old), next)?.text
+
+  it.each([
+    [
+      'davor eingefügt',
+      'Anna kam zu spät.',
+      'Gespräch mit [PERSON 1]. [PERSON 1] kam zu spät.',
+      'Gespräch mit [PERSON 1]. Anna kam zu spät.'
+    ],
+    ['erstes entfernt', '[PERSON 1] rief an. Anna weinte.', '[PERSON 1] weinte.', 'Anna weinte.'],
+    [
+      'vorne und hinten ergänzt',
+      'Heute war Anna müde.',
+      '[PERSON 1] zuerst. Heute war [PERSON 1] müde. Dann [PERSON 1].',
+      '[PERSON 1] zuerst. Heute war Anna müde. Dann [PERSON 1].'
+    ]
+  ])('%s', (_name, old, next, expected) => {
+    expect(rewrite(old, next)).toBe(expected)
+  })
+})
+
 describe('mergeSnapshot', () => {
   const map: EntityMap = { a: entry('Anna', 1), b: entry('Berta', 2) }
 
@@ -69,6 +106,21 @@ describe('mergeSnapshot', () => {
   it('eine festgehaltene Bedeutung eines alten Tokens bleibt, alte Einträge auch', () => {
     const previous = { '[PERSON 1]': 'Carla', '[ORT 1]': 'Uster' }
     expect(mergeSnapshot('[PERSON 1]', '[PERSON 1]', previous, map)).toEqual(previous)
+  })
+
+  it('eine neu vergebene Nummer verdrängt den alten Wortlaut nicht', () => {
+    const previous = { '[PERSON 1]': 'Carla Muster' }
+    const first = mergeSnapshot('Neu', '[PERSON 1]', previous, map)
+    const second = mergeSnapshot('Mit [PERSON 1]', 'Neu', first, map)
+    expect(second).toEqual({ '[PERSON 1]': 'Anna', '[PERSON 1]#1': 'Carla Muster' })
+    // Auch die Namensteile bleiben geschwärzt
+    const after = createRedactor({
+      document: null,
+      entityMap: {},
+      snapshots: [second!],
+      blocklist: []
+    })
+    expect(after('Carla und Muster')).toBe('[PERSON] und [PERSON]')
   })
 
   it('nichts festzuhalten: null', () => {

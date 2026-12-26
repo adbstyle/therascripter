@@ -38,6 +38,10 @@ export interface AiToolContext {
 }
 
 const REJECTED = 'Abgelehnt, nichts gespeichert:'
+const ENTRY_NOT_FOUND =
+  'Unter dieser Eintrags-ID gibt es keinen fertigen Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.'
+const ENTRY_UNREADABLE =
+  'Therascript kann diesen Eintrag nicht lesen und gibt ihn deshalb nicht heraus.'
 
 export const AI_TOOL_TEXTS = {
   notSetUp:
@@ -56,9 +60,8 @@ export const AI_TOOL_TEXTS = {
     'Die Angaben passen nicht zu diesem Werkzeug. Bitte die Felder aus seiner Beschreibung verwenden.',
   dossierNotFound:
     'Unter dieser Dossier-ID gibt es kein Patientendossier, das diese Verbindung lesen darf. dossiers_auflisten nennt die lesbaren.',
-  entryNotFound:
-    'Unter dieser Eintrags-ID gibt es keinen fertigen Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.',
-  entryUnreadable: 'Therascript kann diesen Eintrag nicht lesen und gibt ihn deshalb nicht heraus.',
+  entryNotFound: ENTRY_NOT_FOUND,
+  entryUnreadable: ENTRY_UNREADABLE,
   noEntries: 'Dieses Patientendossier hat noch keinen Eintrag mit fertigem Transkript.',
   invalidSearch:
     'Die Angaben passen nicht zu diesem Werkzeug. suchtext braucht 2 bis 200 Zeichen mit mindestens einem Buchstaben oder einer Ziffer; dossier_id und fortsetzung sind freiwillig.',
@@ -70,10 +73,8 @@ export const AI_TOOL_TEXTS = {
   saved: (parts: string[]) => `Gespeichert: ${parts.join(', ')}.`,
   unchanged: 'Nichts geändert: Der Eintrag enthält diesen Text bereits.',
   invalidChange: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. eintrag_id und mindestens eines von titel, zusammenfassung oder korrekturen angeben; korrekturen ist eine Liste mit alt und neu.`,
-  changeNotFound:
-    'Abgelehnt, nichts gespeichert. Unter dieser Eintrags-ID gibt es keinen fertigen Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.',
-  changeUnreadable:
-    'Abgelehnt, nichts gespeichert. Therascript kann diesen Eintrag nicht lesen und gibt ihn deshalb nicht heraus.',
+  changeNotFound: `Abgelehnt, nichts gespeichert. ${ENTRY_NOT_FOUND}`,
+  changeUnreadable: `Abgelehnt, nichts gespeichert. ${ENTRY_UNREADABLE}`,
   readOnly: `${REJECTED} Diese Verbindung darf diesen Eintrag lesen, aber nicht ändern. Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.`,
   summarizing: `${REJECTED} Therascript erstellt Titel und Zusammenfassung dieses Eintrags noch. Später nochmals versuchen; Korrekturen am Transkript allein sind schon möglich.`,
   textNotFound: (n: number) =>
@@ -87,8 +88,8 @@ export const AI_TOOL_TEXTS = {
   protectedPlace: `${REJECTED} Diese Stelle kann Therascript nicht sicher ändern. Die Person kann sie in Therascript selbst bearbeiten.`,
   placeholder: `${REJECTED} Ein Platzhalter ohne Nummer wie [PERSON] in Titel oder Zusammenfassung lässt sich nicht eindeutig zuordnen. Ihn gleich oft wie bisher verwenden oder neutral umschreiben.`,
   empty: `${REJECTED} Titel und Zusammenfassung dürfen nicht leer sein. Weglassen, was gleich bleiben soll.`,
-  titleTooLong: `${REJECTED} Der Titel darf höchstens ${MAX_TITLE_CHARS} Zeichen haben, gerechnet mit dem Wortlaut hinter den Platzhaltern.`,
-  summaryTooLong: `${REJECTED} Die Zusammenfassung darf höchstens ${MAX_SUMMARY_CHARS} Zeichen haben, gerechnet mit dem Wortlaut hinter den Platzhaltern.`,
+  titleTooLong: `${REJECTED} Der Titel darf höchstens ${MAX_TITLE_CHARS} Zeichen haben.`,
+  summaryTooLong: `${REJECTED} Die Zusammenfassung darf höchstens ${MAX_SUMMARY_CHARS} Zeichen haben.`,
   saveFailed: `${REJECTED} Therascript konnte die Änderung nicht speichern. Bitte später nochmals versuchen.`,
   saveUncertain:
     'Therascript kann nicht sagen, ob die Änderung gespeichert ist. Den Eintrag mit eintrag_lesen neu lesen.'

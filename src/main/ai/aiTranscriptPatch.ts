@@ -152,7 +152,8 @@ function difference(before: string, after: string): { a: number; b: number; text
   }
 }
 
-const normalize = (text: string): string => cleanText(text).replace(/\r\n/g, '\n')
+/** So wird Text der KI-Anwendung verglichen und gespeichert. */
+export const normalizeLines = (text: string): string => cleanText(text).replace(/\r\n/g, '\n')
 
 /** Änderungen im geschwärzten Text, je Korrektur gegen denselben Ausgangstext. */
 function locate(text: string, corrections: Correction[]): { changes: Change[]; changed: number } {
@@ -160,8 +161,8 @@ function locate(text: string, corrections: Correction[]): { changes: Change[]; c
   const changes: Change[] = []
   let changed = 0
   corrections.forEach((correction, index) => {
-    const alt = normalize(correction.alt)
-    const neu = normalize(correction.neu)
+    const alt = normalizeLines(correction.alt)
+    const neu = normalizeLines(correction.neu)
     const at = alt ? text.indexOf(alt) : -1
     if (at < 0) throw new Rejected('text-not-found', index)
     if (text.indexOf(alt, at + 1) >= 0) throw new Rejected('ambiguous', index)
@@ -237,6 +238,8 @@ function redactedSpans(traced: Traced, changes: Change[]): [number, number][] {
     if (!isLocked) return
     const from = traced.start[i]
     const to = traced.end[i]
+    // Alle Zeichen eines Ersatzes teilen sich eine Quelle: ein Bereich genügt
+    if (traced.locked[i - 1] && traced.start[i - 1] === from && traced.end[i - 1] === to) return
     const shift = changes.reduce(
       (sum, change) => (change.b <= from ? sum + change.text.length - (change.b - change.a) : sum),
       0

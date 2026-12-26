@@ -4,13 +4,18 @@ import { AiReadRepository } from '../db/repositories/AiReadRepository'
 import { notifyExportOutdated } from '../services/ChangeEvents'
 import { SessionService } from '../services/SessionService'
 import { writeFileAtomic } from '../utils/file-ops'
-import type { UpdateSessionInput } from '../../shared/types'
+import type { EntityMap, PlaceholderSnapshot, UpdateSessionInput } from '../../shared/types'
 import { countWords } from '../../shared/utils/countWords'
 import { MAX_SUMMARY_CHARS, MAX_TITLE_CHARS } from '../../shared/validation/summary-schemas'
 import { mergeSnapshot, restoreField } from './aiFieldRestore'
-import { cleanText, staysRedacted } from './aiRedaction'
+import { cleanText, staysRedacted, type Redactor } from './aiRedaction'
 import type { AiReadService } from './AiReadService'
-import { patchTranscript, type Correction, type PatchProblem } from './aiTranscriptPatch'
+import {
+  normalizeLines,
+  patchTranscript,
+  type Correction,
+  type PatchProblem
+} from './aiTranscriptPatch'
 import { describeError } from './describeError'
 
 /**
@@ -43,6 +48,44 @@ export type AiWriteResult =
         | 'uncertain'
     }
   | { ok: false; reason: PatchProblem; index: number | null }
+
+interface Field {
+  /** Was die KI-Anwendung schickt und was sie gelesen hat, gleich normalisiert. */
+  next: string
+  shown: string
+  /** Gespeicherter Text; null: sie kennt ihn nicht. */
+  previous: string | null
+  snapshot: PlaceholderSnapshot | null
+  max: number
+  redact: Redactor
+  entityMap: EntityMap | null
+}
+
+/**
+ * Titel oder Zusammenfassung zum Speichern. Ob der neue Text dem gespeicherten
+ * gleicht, wird nie geprüft und seine Länge nur so, wie er geschickt wurde:
+ * beides verriete, was hinter einem Platzhalter steht.
+ */
+function rewriteField(
+  field: Field
+):
+  | 'unchanged'
+  | 'empty'
+  | 'too-long'
+  | 'placeholder'
+  | 'protected'
+  | { text: string; snapshot: PlaceholderSnapshot | null } {
+  const { next, shown, previous, redact } = field
+  if (!next) return 'empty'
+  // Unverändert zurückgeschickt: nicht schreiben, so bleibt ein PDF-Dateiname
+  if (next === shown) return 'unchanged'
+  if (next.length > field.max) return 'too-long'
+  const restored = restoreField(redact.trace(previous ?? ''), next)
+  if (restored === null) return 'placeholder'
+  const { text, spans } = restored
+  if (!staysRedacted(redact, text, spans)) return 'protected'
+  return { text, snapshot: mergeSnapshot(text, previous, field.snapshot, field.entityMap) }
+}
 
 export class AiWriteService {
   private repository: AiReadRepository
@@ -78,53 +121,47 @@ export class AiWriteService {
     const input: UpdateSessionInput = {}
 
     if (titel !== undefined) {
-      const next = cleanText(titel).replace(/\s+/g, ' ').trim()
-      if (!next) return { ok: false, reason: 'title-empty' }
-      // Unverändert zurückgeschickt: nicht schreiben, so bleibt ein PDF-Dateiname
-      if (next !== source.title) {
-        // Den Dateinamen eines PDFs kennt die KI-Anwendung nicht
-        const previous = row.type === 'pdf' && !row.titleReplaced ? null : row.title
-        const restored = restoreField(redact.trace(previous ?? ''), next)
-        if (restored === null) return { ok: false, reason: 'placeholder' }
-        const { text: title, spans } = restored
-        if (!staysRedacted(redact, title, spans)) {
-          return { ok: false, reason: 'protected', index: null }
-        }
-        if (title.length > MAX_TITLE_CHARS) return { ok: false, reason: 'title-too-long' }
-        if (title !== row.title) {
-          input.title = title
-          input.titleEntitySnapshot = mergeSnapshot(
-            title,
-            previous,
-            session.titleEntitySnapshot ?? null,
-            session.entityMap
-          )
-        }
+      // Den Dateinamen eines PDFs kennt die KI-Anwendung nicht
+      const fileName = row.type === 'pdf' && !row.titleReplaced
+      const field = rewriteField({
+        next: cleanText(titel).replace(/\s+/g, ' ').trim(),
+        shown: source.title,
+        previous: fileName ? null : row.title,
+        snapshot: session.titleEntitySnapshot ?? null,
+        max: MAX_TITLE_CHARS,
+        redact,
+        entityMap: session.entityMap
+      })
+      if (typeof field === 'string') {
+        if (field === 'protected') return { ok: false, reason: field, index: null }
+        if (field === 'placeholder') return { ok: false, reason: field }
+        if (field !== 'unchanged') return { ok: false, reason: `title-${field}` }
+      } else {
+        input.title = field.text
+        input.titleEntitySnapshot = field.snapshot
+        // Auch wenn er zufällig dem Dateinamen gleicht: gelesen wird jetzt der Titel
+        if (fileName) input.titleReplaced = true
       }
     }
 
     if (zusammenfassung !== undefined) {
-      const normalize = (text: string): string => cleanText(text).replace(/\r\n/g, '\n').trim()
-      const next = normalize(zusammenfassung)
-      if (!next) return { ok: false, reason: 'summary-empty' }
-      if (next !== normalize(source.summary ?? '')) {
-        const restored = restoreField(redact.trace(row.summary ?? ''), next)
-        if (restored === null) return { ok: false, reason: 'placeholder' }
-        const { text: summary, spans } = restored
-        if (!staysRedacted(redact, summary, spans)) {
-          return { ok: false, reason: 'protected', index: null }
-        }
-        if (summary.length > MAX_SUMMARY_CHARS) return { ok: false, reason: 'summary-too-long' }
-        if (summary !== row.summary) {
-          input.summary = summary
-          input.summaryModelId = null
-          input.summaryEntitySnapshot = mergeSnapshot(
-            summary,
-            row.summary,
-            session.summaryEntitySnapshot ?? null,
-            session.entityMap
-          )
-        }
+      const field = rewriteField({
+        next: normalizeLines(zusammenfassung).trim(),
+        shown: normalizeLines(source.summary ?? '').trim(),
+        previous: row.summary,
+        snapshot: session.summaryEntitySnapshot ?? null,
+        max: MAX_SUMMARY_CHARS,
+        redact,
+        entityMap: session.entityMap
+      })
+      if (typeof field === 'string') {
+        if (field === 'protected') return { ok: false, reason: field, index: null }
+        if (field === 'placeholder') return { ok: false, reason: field }
+        if (field !== 'unchanged') return { ok: false, reason: `summary-${field}` }
+      } else {
+        input.summary = field.text
+        input.summaryModelId = null
+        input.summaryEntitySnapshot = field.snapshot
       }
     }
 
