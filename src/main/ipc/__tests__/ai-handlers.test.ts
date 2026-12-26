@@ -18,7 +18,10 @@ const service = {
   setUp: vi.fn(),
   remove: vi.fn(),
   accept: vi.fn(),
-  decline: vi.fn()
+  decline: vi.fn(),
+  rename: vi.fn(),
+  setRights: vi.fn(),
+  deleteConnection: vi.fn()
 }
 
 const invoke = (channel: string, args?: unknown): unknown => handlers.get(channel)!({}, args)
@@ -44,7 +47,24 @@ describe('ai-handlers', () => {
     expect(service.decline).toHaveBeenCalledWith('r1')
   })
 
+  it('reicht Ändern und Löschen weiter (#240)', () => {
+    const rights = [{ dossierId: 'd1', right: 'read' }]
+    invoke('ai:rename', { connectionId: 'c1', name: 'Praxis' })
+    invoke('ai:setRights', { connectionId: 'c1', rights })
+    invoke('ai:deleteConnection', { connectionId: 'c1' })
+    expect(service.rename).toHaveBeenCalledWith('c1', 'Praxis')
+    expect(service.setRights).toHaveBeenCalledWith('c1', rights)
+    expect(service.deleteConnection).toHaveBeenCalledWith('c1')
+  })
+
   it.each([
+    ['ai:rename', { connectionId: 'c1', name: '  ' }],
+    ['ai:rename', { connectionId: 'c1', name: 'x', extra: 1 }],
+    ['ai:rename', { connectionId: '', name: 'x' }],
+    ['ai:setRights', { connectionId: 'c1', rights: [{ dossierId: 'd', right: 'admin' }] }],
+    ['ai:setRights', { connectionId: 'c1', rights: [], extra: 1 }],
+    ['ai:deleteConnection', { connectionId: 'c1', client: 'claude-code' }],
+    ['ai:deleteConnection', {}],
     ['ai:setUp', { client: 'andere' }],
     ['ai:setUp', undefined],
     ['ai:remove', { client: 'claude-code' }],

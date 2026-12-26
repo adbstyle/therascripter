@@ -1,7 +1,12 @@
 import type Database from 'better-sqlite3'
 import { randomUUID } from 'crypto'
 import { AI_CLIENTS, type AiClientKey } from '../../shared/ai/clients'
-import type { AiConnection, AiDossierRight } from '../../shared/types/AiConnection'
+import type {
+  AiConnection,
+  AiDossierRight,
+  AiRenameResult,
+  AiSetRightsResult
+} from '../../shared/types/AiConnection'
 import {
   cleanDossierText,
   hasControlChars,
@@ -17,6 +22,14 @@ import {
 export type AcceptConnectionResult =
   | { ok: true; connection: AiConnection }
   | { ok: false; reason: 'name-taken' }
+
+/** Bereinigter Name und sein Vergleichsschlüssel; wirft bei leerem oder unzulässigem Namen. */
+function checkedName(name: string): { cleanName: string; nameNorm: string } {
+  if (hasControlChars(name)) throw new Error('Name enthält Steuerzeichen')
+  if (isBlankDossierText(name)) throw new Error('Name darf nicht leer sein')
+  const cleanName = cleanDossierText(name)
+  return { cleanName, nameNorm: normalizeDossierKey(cleanName) }
+}
 
 /** Je Dossier ein Recht; widersprechen sich zwei Angaben, gilt das schwächere. */
 function uniqueRights(rights: readonly AiDossierRight[]): AiDossierRight[] {
@@ -44,6 +57,10 @@ export class AiConnectionService {
     return this.repository.findByClient(client)
   }
 
+  find(id: string): AiConnection | null {
+    return this.list().find((c) => c.id === id) ?? null
+  }
+
   /** Name der bestehenden Verbindung, sonst ein freier nach der KI-Anwendung. */
   suggestName(client: AiClientKey): string {
     const existing = this.repository.findByClient(client)
@@ -65,10 +82,7 @@ export class AiConnectionService {
     name: string,
     rights: readonly AiDossierRight[]
   ): AcceptConnectionResult {
-    if (hasControlChars(name)) throw new Error('Name enthält Steuerzeichen')
-    if (isBlankDossierText(name)) throw new Error('Name darf nicht leer sein')
-    const cleanName = cleanDossierText(name)
-    const nameNorm = normalizeDossierKey(cleanName)
+    const { cleanName, nameNorm } = checkedName(name)
 
     let replaced = false
     const result = this.db.transaction((): AcceptConnectionResult => {
@@ -94,6 +108,35 @@ export class AiConnectionService {
     })()
 
     if (replaced) checkpointAfterDelete(this.db, 'AiConnectionService')
+    return result
+  }
+
+  /** id und Rechte bleiben (#240 AK 2). */
+  rename(id: string, name: string): AiRenameResult {
+    const { cleanName, nameNorm } = checkedName(name)
+    const result = this.db.transaction((): AiRenameResult => {
+      const connection = this.find(id)
+      if (!connection) return { ok: false, reason: 'connection-gone' }
+      if (this.repository.isNameTaken(nameNorm, connection.client)) {
+        return { ok: false, reason: 'name-taken' }
+      }
+      this.repository.rename(id, cleanName, nameNorm, new Date().toISOString())
+      return { ok: true, connection: this.find(id)! }
+    })()
+    // Der alte Name soll nicht in der WAL-Datei stehen bleiben
+    if (result.ok) checkpointAfterDelete(this.db, 'AiConnectionService')
+    return result
+  }
+
+  /** Ersetzt die Rechte ganz (#240 AK 3). */
+  setRights(id: string, rights: readonly AiDossierRight[]): AiSetRightsResult {
+    const result = this.db.transaction((): AiSetRightsResult => {
+      if (!this.find(id)) return { ok: false, reason: 'connection-gone' }
+      this.repository.replaceRights(id, uniqueRights(rights))
+      this.repository.touch(id, new Date().toISOString())
+      return { ok: true, connection: this.find(id)! }
+    })()
+    if (result.ok) checkpointAfterDelete(this.db, 'AiConnectionService')
     return result
   }
 

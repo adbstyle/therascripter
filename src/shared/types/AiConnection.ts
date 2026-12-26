@@ -66,6 +66,14 @@ export type AiRemoveResult =
   | { ok: true }
   | { ok: false; reason: 'has-connection' | 'unreadable' | 'write-failed' }
 
+export type AiRenameResult =
+  | { ok: true; connection: AiConnection }
+  | { ok: false; reason: 'name-taken' | 'connection-gone' }
+
+export type AiSetRightsResult =
+  | { ok: true; connection: AiConnection }
+  | { ok: false; reason: 'connection-gone' }
+
 export type AiAcceptResult =
   | { ok: true; connection: AiConnection }
   | { ok: false; reason: 'name-taken' | 'request-gone' }

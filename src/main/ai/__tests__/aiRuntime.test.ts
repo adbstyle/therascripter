@@ -171,6 +171,52 @@ describe('AiRuntime', () => {
     expect(runtime.overview().apps[1].state).toBe('not-set-up')
   })
 
+  const connect = async (): Promise<string> => {
+    void call('verbindung_anfragen').catch(() => {})
+    const result = runtime.accept(await openRequest(), 'Praxis', [
+      { dossierId: dossier.id, right: 'read' }
+    ])
+    if (!result.ok) throw new Error(result.reason)
+    return result.connection.id
+  }
+
+  it('ein entzogenes Recht gilt beim nächsten Zugriff (#240 PC 1)', async () => {
+    const id = await connect()
+    expect((await call('dossiers_auflisten')).text).toContain(dossier.publicId)
+    notifyChanged.mockClear()
+    expect(runtime.setRights(id, []).ok).toBe(true)
+    expect((await call('dossiers_auflisten')).text).not.toContain(dossier.publicId)
+    expect(runtime.rename(id, 'Neu').ok).toBe(true)
+    expect(notifyChanged).toHaveBeenCalledTimes(2)
+  })
+
+  it('nach dem Löschen öffnet der nächste Zugriff eine Anfrage (#240 PC 1)', async () => {
+    runtime.setUp('claude-code')
+    const id = await connect()
+    runtime.deleteConnection(id)
+    expect(runtime.overview().connections).toEqual([])
+    expect(runtime.overview().apps[1].state).toBe('set-up')
+    void call('dossiers_auflisten').catch(() => {})
+    await openRequest()
+  })
+
+  it('löscht auch bei kaputter Einstellungsdatei und verwirft die offene Anfrage', async () => {
+    const id = await connect()
+    writeFileSync(aiConfigFile('claude-code', home), 'kaputt')
+    const answer = call('verbindung_anfragen')
+    await openRequest()
+    runtime.deleteConnection(id)
+    expect((await answer).isError).toBe(true)
+    expect(runtime.overview()).toMatchObject({ connections: [], requests: [] })
+    expect(readFileSync(aiConfigFile('claude-code', home), 'utf-8')).toBe('kaputt')
+  })
+
+  it('eine unbekannte ID löscht nichts', async () => {
+    await connect()
+    expect(() => runtime.deleteConnection('weg')).not.toThrow()
+    expect(runtime.overview().connections).toHaveLength(1)
+  })
+
   it('stop verwirft Anfragen und beantwortet nichts mehr', async () => {
     const answer = call('verbindung_anfragen')
     const failed = expect(answer).rejects.toThrow()

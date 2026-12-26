@@ -8,6 +8,8 @@ import type {
   AiDossierRight,
   AiOverview,
   AiRemoveResult,
+  AiRenameResult,
+  AiSetRightsResult,
   AiSetUpResult
 } from '../../shared/types/AiConnection'
 import { AiClientKeySchema } from '../../shared/validation/ai-schemas'
@@ -135,6 +137,32 @@ export class AiRuntime {
 
   decline(requestId: string): void {
     if (this.requests.settle(requestId, 'declined')) this.deps.notifyChanged()
+  }
+
+  rename(connectionId: string, name: string): AiRenameResult {
+    const result = this.connections.rename(connectionId, name)
+    if (result.ok) this.deps.notifyChanged()
+    return result
+  }
+
+  setRights(connectionId: string, rights: AiDossierRight[]): AiSetRightsResult {
+    const result = this.connections.setRights(connectionId, rights)
+    if (result.ok) this.deps.notifyChanged()
+    return result
+  }
+
+  /**
+   * Löscht die Verbindung und ihre offene Anfrage; die Einstellungsdatei der
+   * KI-Anwendung bleibt unberührt (#240 AK 5). Die ID und nicht die
+   * KI-Anwendung: ein später Klick trifft keine danach angelegte Verbindung.
+   */
+  deleteConnection(connectionId: string): void {
+    const connection = this.connections.find(connectionId)
+    if (connection) {
+      this.connections.remove(connection.client)
+      this.requests.withdraw(connection.client)
+    }
+    this.deps.notifyChanged()
   }
 }
 

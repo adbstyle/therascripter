@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { AiClientKey } from '../../../../shared/ai/clients'
+import type { AiConnection } from '../../../../shared/types/AiConnection'
+import { normalizeDossierKey } from '../../../../shared/utils/dossier-normalize'
 import { useAiOverview } from '../../hooks/useAiOverview'
 import { useToast } from '../../hooks/useToast'
 import { AiConnectionList } from './AiConnectionList'
@@ -13,7 +15,7 @@ import { AI_PAGE_TEXTS as T, AI_REQUEST_TEXTS } from './aiTexts'
  */
 export default function AiSettings(): React.JSX.Element {
   const toast = useToast()
-  const { data: overview, error, refresh } = useAiOverview()
+  const { data: overview, error, refresh, setData } = useAiOverview()
   const rootRef = useRef<HTMLDivElement>(null)
   /** Anfragen der zuletzt gezeigten Übersicht. */
   const shown = useRef(new Map<string, AiClientKey>())
@@ -60,6 +62,30 @@ export default function AiSettings(): React.JSX.Element {
 
   const reload = useCallback(() => void refresh(), [refresh])
 
+  // Sofort übernehmen: das Anfrageformular setzt sich damit ohne Umweg zurück.
+  // Gleich sortiert wie im Main-Prozess, sonst verschöbe das Nachladen die Karte
+  // mit dem Fokus.
+  const onUpdated = useCallback(
+    (connection: AiConnection) => {
+      setData((current) => {
+        if (!current) return current
+        const key = (c: AiConnection): string => normalizeDossierKey(c.name)
+        return {
+          ...current,
+          connections: current.connections
+            .map((c) => (c.id === connection.id ? connection : c))
+            .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)),
+          requests: current.requests.map((r) =>
+            r.existing?.id === connection.id
+              ? { ...r, existing: connection, suggestedName: connection.name }
+              : r
+          )
+        }
+      })
+    },
+    [setData]
+  )
+
   if (!overview) {
     if (!error) return <div className="text-sm text-text-tertiary">{T.loading}</div>
     return (
@@ -84,7 +110,12 @@ export default function AiSettings(): React.JSX.Element {
       {overview.requests.length > 0 && (
         <AiRequestList requests={overview.requests} onAnswering={onAnswering} onAnswered={reload} />
       )}
-      <AiConnectionList connections={overview.connections} />
+      <AiConnectionList
+        overview={overview}
+        onUpdated={onUpdated}
+        onRemoving={onRemoving}
+        onChanged={reload}
+      />
       <AiSetupSection overview={overview} onRemoving={onRemoving} onChanged={reload} />
     </div>
   )

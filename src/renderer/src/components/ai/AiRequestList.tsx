@@ -69,7 +69,8 @@ export function AiRequestList({
       )}
       {requests.map((request) => (
         <AiRequestForm
-          key={request.id}
+          // Eine geänderte Verbindung setzt das Formular auf den gespeicherten Stand zurück
+          key={`${request.id}@${request.existing?.updatedAt ?? ''}`}
           request={request}
           dossiers={dossiers.data}
           dossiersFailed={dossiers.error !== null}

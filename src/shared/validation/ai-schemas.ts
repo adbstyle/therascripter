@@ -29,3 +29,9 @@ export const AiAcceptSchema = z
   })
   .strict()
 export const AiDeclineSchema = z.object({ requestId: z.string().min(1).max(64) }).strict()
+
+const connectionId = z.string().min(1).max(64)
+
+export const AiRenameSchema = z.object({ connectionId, name: AiConnectionNameSchema }).strict()
+export const AiSetRightsSchema = z.object({ connectionId, rights: AiDossierRightsSchema }).strict()
+export const AiDeleteConnectionSchema = z.object({ connectionId }).strict()

@@ -11,5 +11,8 @@ export const aiApi: AiApi = {
   remove: (client, confirmed) => ipcRenderer.invoke('ai:remove', { client, confirmed }),
   accept: (requestId, name, rights) => ipcRenderer.invoke('ai:accept', { requestId, name, rights }),
   decline: (requestId) => ipcRenderer.invoke('ai:decline', { requestId }),
+  rename: (connectionId, name) => ipcRenderer.invoke('ai:rename', { connectionId, name }),
+  setRights: (connectionId, rights) => ipcRenderer.invoke('ai:setRights', { connectionId, rights }),
+  deleteConnection: (connectionId) => ipcRenderer.invoke('ai:deleteConnection', { connectionId }),
   onChanged: (callback) => onAiChanged(() => callback())
 }

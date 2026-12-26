@@ -2,18 +2,16 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { AI_CLIENTS } from '../../../../shared/ai/clients'
 import type { AiConnectionRequest } from '../../../../shared/types/AiConnection'
 import type { DossierListItem } from '../../../../shared/types/Dossier'
-import {
-  cleanDossierText,
-  hasControlChars,
-  isBlankDossierText
-} from '../../../../shared/utils/dossier-normalize'
+import { cleanDossierText } from '../../../../shared/utils/dossier-normalize'
 import { MAX_AI_CONNECTION_NAME_LENGTH } from '../../../../shared/validation/ai-schemas'
 import { useToast } from '../../hooks/useToast'
 import { readAiRequestDraft, writeAiRequestDraft } from '../../stores/aiRequestDrafts'
 import { DossierFormField } from '../dossier/DossierFormField'
-import { AiRightsTable } from './AiRightsTable'
+import { AiNotice } from './AiNotice'
+import { AiRightsField } from './AiRightsField'
 import { toRightsList, toRightsMap, type AiRightsMap } from './aiRights'
-import { AI_PAGE_TEXTS, AI_REQUEST_TEXTS as T, AI_RIGHTS_TEXTS } from './aiTexts'
+import { AI_REQUEST_TEXTS as T, AI_RIGHTS_TEXTS } from './aiTexts'
+import { connectionNameError } from './connectionName'
 
 export interface AiRequestFormProps {
   request: AiConnectionRequest
@@ -35,7 +33,8 @@ const SECONDARY_BUTTON =
  * Anfrage einer KI-Anwendung (#260 AK 2–6): Name, Rechte je Patientendossier
  * und die Hinweise, die vor den Knöpfen stehen (AK 4, 9, 11, 13). Die Eingaben
  * leben so lange wie die Anfrage: weder ein Neuladen der Übersicht noch ein
- * Seitenwechsel ändert sie.
+ * Seitenwechsel ändert sie. Nur eine Änderung an der bestehenden Verbindung
+ * setzt sie zurück (#240).
  */
 export function AiRequestForm({
   request,
@@ -48,11 +47,12 @@ export function AiRequestForm({
   const toast = useToast()
   const { client, existing } = request
   const titleId = useId()
+  const basis = existing?.updatedAt ?? null
   const [name, setName] = useState(
-    () => readAiRequestDraft(request.id)?.name ?? request.suggestedName
+    () => readAiRequestDraft(request.id, basis)?.name ?? request.suggestedName
   )
   const [rights, setRights] = useState<AiRightsMap>(
-    () => readAiRequestDraft(request.id)?.rights ?? toRightsMap(existing?.rights ?? [])
+    () => readAiRequestDraft(request.id, basis)?.rights ?? toRightsMap(existing?.rights ?? [])
   )
   const [nameError, setNameError] = useState<string | undefined>()
   const [failure, setFailure] = useState<string | null>(null)
@@ -62,8 +62,8 @@ export function AiRequestForm({
   const nameRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    writeAiRequestDraft(request.id, { name, rights })
-  }, [request.id, name, rights])
+    writeAiRequestDraft(request.id, { name, rights, basis })
+  }, [request.id, name, rights, basis])
 
   /** `action` meldet true, wenn die Anfrage damit erledigt ist. */
   async function answer(action: () => Promise<boolean>, failedText: string): Promise<void> {
@@ -87,11 +87,7 @@ export function AiRequestForm({
   }
 
   function accept(): void {
-    const invalid = isBlankDossierText(name)
-      ? T.nameEmpty
-      : hasControlChars(name)
-        ? T.nameInvalid
-        : undefined
+    const invalid = connectionNameError(name)
     if (invalid) {
       setNameError(invalid)
       nameRef.current?.focus()
@@ -158,32 +154,22 @@ export function AiRequestForm({
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-text-primary">{T.rightsHeading}</h3>
-        {dossiers === null ? (
-          dossiersFailed ? (
-            <div className="space-y-2">
-              <p role="alert" className="text-sm text-error-text">
-                {AI_RIGHTS_TEXTS.loadFailed}
-              </p>
-              <button type="button" className={SECONDARY_BUTTON} onClick={onReloadDossiers}>
-                {AI_PAGE_TEXTS.retry}
-              </button>
-            </div>
-          ) : (
-            <p className="text-sm text-text-tertiary">{AI_RIGHTS_TEXTS.loading}</p>
-          )
-        ) : dossiers.length === 0 ? (
-          <p className="text-sm text-text-secondary">{AI_RIGHTS_TEXTS.empty}</p>
-        ) : (
-          <AiRightsTable dossiers={dossiers} rights={rights} onChange={setRights} />
-        )}
+        <AiRightsField
+          dossiers={dossiers}
+          failed={dossiersFailed}
+          onReload={onReloadDossiers}
+          rights={rights}
+          onChange={setRights}
+          texts={AI_RIGHTS_TEXTS}
+        />
       </div>
 
       <div className="space-y-3 rounded-lg border border-warning-border bg-warning-bg px-4 py-3 text-warning-text">
         <h3 className="text-sm font-semibold">{T.beforeHeading}</h3>
-        <Notice heading={T.dataHeading} text={T.data(client)} />
-        <Notice heading={T.writeHeading} text={T.write(client)} />
-        <Notice heading={T.scopeHeading} text={T.scope(client)} />
-        <Notice heading={T.filesHeading} text={T.files} />
+        <AiNotice heading={T.dataHeading} text={T.data(client)} />
+        <AiNotice heading={T.writeHeading} text={T.write(client)} />
+        <AiNotice heading={T.scopeHeading} text={T.scope(client)} />
+        <AiNotice heading={T.filesHeading} text={T.files} />
       </div>
 
       {failure && (
@@ -214,14 +200,5 @@ export function AiRequestForm({
         </button>
       </div>
     </section>
-  )
-}
-
-function Notice({ heading, text }: { heading: string; text: string }): React.JSX.Element {
-  return (
-    <div className="space-y-0.5">
-      <h4 className="text-xs font-semibold">{heading}</h4>
-      <p className="text-sm">{text}</p>
-    </div>
   )
 }

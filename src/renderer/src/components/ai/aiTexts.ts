@@ -30,6 +30,10 @@ export const AI_SUMMARY_TEXTS = {
     count === 0 ? 'Keine Verbindung' : pluralize(count, 'Verbindung', 'Verbindungen')
 }
 
+/** Was an die KI-Anwendung geht; `dossiers` benennt die betroffenen Patientendossiers. */
+const dataNotice = (client: AiClientKey, dossiers: string): string =>
+  `Nicht erkannte Klartext-Angaben in Sitzungen und PDF-Dokumenten sowie Diagnosen, Medikation und selbst benannte Sprecherrollen ${dossiers} gehen unverändert an ${label(client)}. ${label(client)} kann sie an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${label(client)} sofort lesen, noch bevor Sie sie durchgesehen haben.`
+
 export const AI_REQUEST_TEXTS = {
   title: (client: AiClientKey): string => `${label(client)} möchte sich mit Therascript verbinden`,
   openCount: (count: number): string => `${count} Anfragen offen:`,
@@ -48,8 +52,7 @@ export const AI_REQUEST_TEXTS = {
   rightsHeading: 'Rechte pro Patientendossier',
   beforeHeading: 'Bevor Sie annehmen',
   dataHeading: 'Was an die KI-Anwendung geht',
-  data: (client: AiClientKey): string =>
-    `Nicht erkannte Klartext-Angaben in Sitzungen und PDF-Dokumenten sowie Diagnosen, Medikation und selbst benannte Sprecherrollen der gewählten Patientendossiers gehen unverändert an ${label(client)}. ${label(client)} kann sie an seinen Anbieter senden, auch ins Ausland. Neue Einträge dieser Patientendossiers kann ${label(client)} sofort lesen, noch bevor Sie sie durchgesehen haben.`,
+  data: (client: AiClientKey): string => dataNotice(client, 'der gewählten Patientendossiers'),
   writeHeading: 'Was beim Schreiben geschieht',
   write: (client: AiClientKey): string =>
     `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern und eigene Notizen ablegen. Dabei kann Text unwiderruflich verloren gehen. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen.`,
@@ -97,7 +100,55 @@ export const AI_CONNECTION_TEXTS = {
   heading: 'Verbindungen',
   empty: 'Keine Verbindung vorhanden.',
   counts: (readable: number, writable: number): string =>
-    `Patientendossiers: ${readable} lesbar, ${writable} schreibbar`
+    `Patientendossiers: ${readable} lesbar, ${writable} schreibbar`,
+  editRights: 'Rechte ändern',
+  rename: 'Umbenennen',
+  delete: 'Löschen',
+  actionLabel: (action: string, name: string): string => `${action}: ${name}`,
+  requestOpen: (client: AiClientKey): string =>
+    `${label(client)} fragt gerade an. Wenn Sie hier etwas ändern, beginnt das Formular der Anfrage oben neu mit diesem Stand.`,
+  rightsOf: (name: string): string => `Rechte von «${name}»`,
+  beforeHeading: 'Bevor Sie Rechte geben',
+  data: (client: AiClientKey): string =>
+    dataNotice(client, 'der Patientendossiers, die diese Verbindung lesen darf,'),
+  immediate: 'Änderungen gelten sofort.',
+  loadFailed:
+    'Die Patientendossiers konnten nicht geladen werden. Die bestehenden Rechte gelten weiter.',
+  noDossiers: 'Noch keine Patientendossiers.',
+  rightsFailed:
+    'Die Rechte konnten nicht gespeichert werden. Es gelten die angezeigten Rechte. Bitte versuchen Sie es erneut.',
+  renameTitle: 'Verbindung umbenennen',
+  newName: 'Neuer Name',
+  save: 'Speichern',
+  cancel: 'Abbrechen',
+  renamed: (name: string): string => `Name geändert in «${name}».`,
+  renameFailed: 'Der Name konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+  gone: 'Diese Verbindung besteht nicht mehr.',
+  deleteTitle: (name: string): string => `Verbindung «${name}» löschen?`,
+  deleteConfirm: 'Verbindung löschen',
+  deleteText: (
+    client: AiClientKey,
+    {
+      staysSetUp,
+      requestOpen,
+      desktopRightsApply
+    }: { staysSetUp: boolean; requestOpen: boolean; desktopRightsApply: boolean }
+  ): string =>
+    [
+      `${label(client)} kann danach über diese Verbindung nicht mehr auf Patientendossiers zugreifen.`,
+      staysSetUp
+        ? `Therascript bleibt in ${label(client)} eingerichtet, und ${label(client)} kann erneut eine Verbindung anfragen.`
+        : '',
+      requestOpen ? 'Die offene Anfrage verfällt.' : '',
+      desktopRightsApply
+        ? 'Im Bereich «Code» der Claude-Desktop-App gelten weiterhin die Rechte von Claude Desktop.'
+        : ''
+    ]
+      .filter(Boolean)
+      .join(' '),
+  deleted: (name: string): string => `Verbindung «${name}» gelöscht.`,
+  deleteFailed:
+    'Die Verbindung konnte nicht gelöscht werden. Sie gilt weiter. Bitte versuchen Sie es erneut.'
 }
 
 /** Wo die Person die Einstellungsdatei findet. */

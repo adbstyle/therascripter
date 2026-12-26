@@ -82,6 +82,10 @@ export class AiConnectionRepository {
       .run(name, nameNorm, updatedAt, id)
   }
 
+  touch(id: string, updatedAt: string): void {
+    this.db.prepare('UPDATE ai_connections SET updated_at = ? WHERE id = ?').run(updatedAt, id)
+  }
+
   /** Ersetzt alle Rechte; Dossiers, die es nicht (mehr) gibt, fallen still weg. */
   replaceRights(connectionId: string, rights: readonly AiDossierRight[]): void {
     this.db.prepare('DELETE FROM ai_connection_dossiers WHERE connection_id = ?').run(connectionId)

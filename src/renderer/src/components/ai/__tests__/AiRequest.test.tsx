@@ -251,6 +251,38 @@ describe('Anfrage einer KI-Anwendung', () => {
     expect(read('berger')).not.toBeChecked()
   })
 
+  it('beginnt neu mit dem gespeicherten Stand, wenn sich die Verbindung ändert (#240)', async () => {
+    const existing = makeAiConnection({
+      name: 'Praxis',
+      rights: [{ dossierId: 'd2', right: 'write' }]
+    })
+    const state = (connection: typeof existing): AiOverview =>
+      makeAiOverview({
+        connections: [connection],
+        requests: [makeAiRequest({ existing: connection, suggestedName: connection.name })]
+      })
+    overview = state(existing)
+    const first = renderWithProviders(<AiSettings />)
+    await ready()
+    await userEvent.click(read('berger'))
+    await changed(state(existing))
+    expect(read('berger')).toBeChecked()
+    first.unmount()
+
+    overview = state({ ...existing, rights: [], updatedAt: '2030-01-01T00:00:00.000Z' })
+    renderWithProviders(<AiSettings />)
+    await ready()
+    expect(read('berger')).not.toBeChecked()
+    expect(read('keller')).not.toBeChecked()
+
+    await userEvent.click(read('berger'))
+    await changed(state({ ...existing, name: 'Neu', updatedAt: '2030-02-01T00:00:00.000Z' }))
+    await ready()
+    expect(nameField()).toHaveValue('Neu')
+    expect(read('berger')).not.toBeChecked()
+    expect(write('keller')).toBeChecked()
+  })
+
   it('macht auf eine weitere Anfrage aufmerksam, ohne den Fokus zu verschieben', async () => {
     show()
     await ready()

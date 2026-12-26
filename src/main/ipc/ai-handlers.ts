@@ -4,13 +4,26 @@ import { validateIpc } from '../utils/ipc-helpers'
 import {
   AiAcceptSchema,
   AiDeclineSchema,
+  AiDeleteConnectionSchema,
   AiRemoveSchema,
+  AiRenameSchema,
+  AiSetRightsSchema,
   AiSetUpSchema
 } from '../../shared/validation/ai-schemas'
 
 // IPC für KI-Verbindungen (#260).
 
-type Service = Pick<AiRuntime, 'overview' | 'setUp' | 'remove' | 'accept' | 'decline'>
+type Service = Pick<
+  AiRuntime,
+  | 'overview'
+  | 'setUp'
+  | 'remove'
+  | 'accept'
+  | 'decline'
+  | 'rename'
+  | 'setRights'
+  | 'deleteConnection'
+>
 
 export function registerAiHandlers(getService: () => Service = getAiRuntime): void {
   ipcMain.handle('ai:overview', () => getService().overview())
@@ -29,5 +42,17 @@ export function registerAiHandlers(getService: () => Service = getAiRuntime): vo
   ipcMain.handle('ai:decline', (_event, args: unknown) => {
     const { requestId } = validateIpc(AiDeclineSchema, args, 'ai:decline')
     getService().decline(requestId)
+  })
+  ipcMain.handle('ai:rename', (_event, args: unknown) => {
+    const { connectionId, name } = validateIpc(AiRenameSchema, args, 'ai:rename')
+    return getService().rename(connectionId, name)
+  })
+  ipcMain.handle('ai:setRights', (_event, args: unknown) => {
+    const { connectionId, rights } = validateIpc(AiSetRightsSchema, args, 'ai:setRights')
+    return getService().setRights(connectionId, rights)
+  })
+  ipcMain.handle('ai:deleteConnection', (_event, args: unknown) => {
+    const { connectionId } = validateIpc(AiDeleteConnectionSchema, args, 'ai:deleteConnection')
+    getService().deleteConnection(connectionId)
   })
 }

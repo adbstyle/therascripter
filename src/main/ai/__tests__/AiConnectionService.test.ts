@@ -180,6 +180,71 @@ describe('AiConnectionService', () => {
     expect(service.findByClient('claude-code')!.rights).toEqual([])
   })
 
+  const inFiles = (needle: string): boolean =>
+    ['test.db', 'test.db-wal'].some((file) => {
+      const path = join(dir, file)
+      return existsSync(path) && readFileSync(path).includes(needle)
+    })
+
+  it('benennt um und behält ID und Rechte (#240 AK 2)', () => {
+    const a = dossier('Anna')
+    const before = accepted('claude-code', 'Unverwechselbarname', [
+      { dossierId: a.id, right: 'write' }
+    ])
+    const result = service.rename(before.id, '  Praxis  ')
+    expect(result).toMatchObject({
+      ok: true,
+      connection: { id: before.id, name: 'Praxis', rights: before.rights }
+    })
+    expect(inFiles('nverwechselbar')).toBe(false)
+  })
+
+  it('weist beim Umbenennen den Namen der anderen Verbindung ab (#240 AK 2)', () => {
+    accepted('claude-desktop', 'Praxis Müller', [])
+    const before = accepted('claude-code', 'Zwei', [])
+    expect(service.rename(before.id, ' praxis mueller ')).toEqual({
+      ok: false,
+      reason: 'name-taken'
+    })
+    expect(service.findByClient('claude-code')).toEqual(before)
+    expect(service.rename(before.id, 'ZWEI').ok).toBe(true)
+  })
+
+  it('ändert die Rechte, behält den Namen und setzt updatedAt (#240 AK 3)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-01T10:00:00Z'))
+    const a = dossier('Anna')
+    const b = dossier('Ben')
+    const before = accepted('claude-code', 'Praxis', [{ dossierId: a.id, right: 'write' }])
+    vi.setSystemTime(new Date('2026-02-01T10:00:00Z'))
+    expect(service.setRights(before.id, [{ dossierId: b.id, right: 'read' }])).toEqual({
+      ok: true,
+      connection: {
+        ...before,
+        rights: [{ dossierId: b.id, right: 'read' }],
+        updatedAt: '2026-02-01T10:00:00.000Z'
+      }
+    })
+    expect(service.setRights(before.id, [])).toMatchObject({ connection: { rights: [] } })
+  })
+
+  it('meldet beim Ändern eine Verbindung, die es nicht mehr gibt', () => {
+    expect(service.rename('weg', 'x')).toEqual({ ok: false, reason: 'connection-gone' })
+    expect(service.setRights('weg', [])).toEqual({ ok: false, reason: 'connection-gone' })
+  })
+
+  it('behält Name und Rechte über einen Neustart (#240 PC 2)', () => {
+    const a = dossier('Anna')
+    const connection = accepted('claude-code', 'Alt', [])
+    service.rename(connection.id, 'Neu')
+    service.setRights(connection.id, [{ dossierId: a.id, right: 'write' }])
+    const before = service.list()
+    db.close()
+    db = new Database(join(dir, 'test.db'))
+    expect(new AiConnectionService(db).list()).toEqual(before)
+    expect(before[0]).toMatchObject({ name: 'Neu', rights: [{ right: 'write' }] })
+  })
+
   it('entfernt Verbindung und Rechte, ohne Reste in den Dateien', () => {
     const a = dossier('Anna')
     accepted('claude-code', 'Unverwechselbarname', [{ dossierId: a.id, right: 'read' }])

@@ -10,6 +10,8 @@ interface AiRightsTableProps {
   rights: AiRightsMap
   /** Bekommt eine Änderungsfunktion, damit die Zeilen nicht bei jedem Klick alle neu rendern. */
   onChange: (change: (rights: AiRightsMap) => AiRightsMap) => void
+  /** Zugänglicher Name, falls mehrere Tabellen auf der Seite stehen. */
+  label?: string
 }
 
 const CHECKBOX =
@@ -25,7 +27,8 @@ const CELL_LABEL = 'flex cursor-pointer justify-center px-2 py-2'
 export function AiRightsTable({
   dossiers,
   rights,
-  onChange
+  onChange,
+  label = T.tableLabel
 }: AiRightsTableProps): React.JSX.Element {
   const ambiguous = useMemo(() => ambiguousDossierNames(dossiers), [dossiers])
   const readable = dossiers.filter((d) => rights.has(d.id)).length
@@ -43,7 +46,7 @@ export function AiRightsTable({
 
   return (
     <div className="space-y-2">
-      <table aria-label={T.tableLabel} className="w-full table-fixed text-sm">
+      <table aria-label={label} className="w-full table-fixed text-sm">
         <thead>
           <tr className="text-left text-xs font-medium text-text-secondary">
             <th scope="col" className="py-2 pr-2 align-bottom font-medium">
