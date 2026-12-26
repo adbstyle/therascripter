@@ -252,11 +252,6 @@ describe('AiConnectionService', () => {
     expect(service.remove('claude-code')).toBe(false)
     expect(service.dossierAccess('claude-code')).toBeNull()
     expect(db.prepare('SELECT COUNT(*) AS n FROM ai_connection_dossiers').get()).toEqual({ n: 0 })
-    for (const file of ['test.db', 'test.db-wal']) {
-      const path = join(dir, file)
-      if (existsSync(path)) {
-        expect(readFileSync(path).includes('nverwechselbar')).toBe(false)
-      }
-    }
+    expect(inFiles('nverwechselbar')).toBe(false)
   })
 })

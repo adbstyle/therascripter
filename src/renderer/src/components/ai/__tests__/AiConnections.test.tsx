@@ -157,6 +157,35 @@ describe('Verbindungen verwalten (#240)', () => {
     expect(screen.getByText('Patientendossiers: 2 lesbar, 0 schreibbar')).toBeInTheDocument()
   })
 
+  it('ein Klick zwischen Antwort und neuem Rendern baut auf dem Gespeicherten auf', async () => {
+    let reply = (): void => {}
+    window.api.ai.setRights = vi.fn().mockReturnValueOnce(
+      new Promise((resolve) => {
+        reply = () => resolve({ ok: true, connection: saved('c1', { rights: [] }) })
+      })
+    )
+    vi.mocked(window.api.ai.setRights).mockReturnValue(new Promise(() => {}))
+    show({ connections: [{ ...desktop, rights: [{ dossierId: 'd1', right: 'read' }] }] })
+    const group = await expand()
+    await userEvent.click(box(group, BERGER_READ)) // Recht entziehen
+
+    // Ausserhalb von act: React rendert erst in einem späteren Task
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    const before = env.IS_REACT_ACT_ENVIRONMENT
+    env.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      reply()
+      for (let i = 0; i < 5; i++) await Promise.resolve()
+      box(group, KELLER_READ).click()
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = before
+    }
+
+    expect(window.api.ai.setRights).toHaveBeenLastCalledWith('c1', [
+      { dossierId: 'd2', right: 'read' }
+    ])
+  })
+
   it('zeigt nach einem Fehler den gespeicherten Stand und eine Meldung', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     window.api.ai.setRights = vi.fn().mockRejectedValue(new Error('x'))

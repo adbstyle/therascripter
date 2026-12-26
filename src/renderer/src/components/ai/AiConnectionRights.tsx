@@ -1,10 +1,10 @@
 import type { AiClientKey } from '../../../../shared/ai/clients'
 import type { DossierListItem } from '../../../../shared/types/Dossier'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
-import { AiNotice } from './AiNotice'
+import { AiNotices } from './AiNotice'
 import { AiRightsField } from './AiRightsField'
 import type { AiRightsMap } from './aiRights'
-import { AI_CONNECTION_TEXTS as T, AI_REQUEST_TEXTS } from './aiTexts'
+import { AI_CONNECTION_TEXTS as T } from './aiTexts'
 
 /**
  * Aufgeklappter Bereich einer Verbindung (#240 AK 3, 4, 6). Die Hinweise stehen
@@ -30,12 +30,7 @@ export function AiConnectionRights({
 
   return (
     <div role="group" aria-label={T.rightsOf(name)} className="space-y-3">
-      <div className="space-y-3 rounded-lg border border-warning-border bg-warning-bg px-4 py-3 text-warning-text">
-        <h3 className="text-sm font-semibold">{T.beforeHeading}</h3>
-        <AiNotice heading={AI_REQUEST_TEXTS.dataHeading} text={T.data(client)} />
-        <AiNotice heading={AI_REQUEST_TEXTS.writeHeading} text={AI_REQUEST_TEXTS.write(client)} />
-        <AiNotice heading={AI_REQUEST_TEXTS.scopeHeading} text={AI_REQUEST_TEXTS.scope(client)} />
-      </div>
+      <AiNotices client={client} heading={T.beforeHeading} data={T.data(client)} />
       <p className="text-sm text-text-secondary">{T.immediate}</p>
       <AiRightsField
         dossiers={dossiers.data}

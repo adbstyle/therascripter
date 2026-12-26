@@ -7,7 +7,7 @@ import { MAX_AI_CONNECTION_NAME_LENGTH } from '../../../../shared/validation/ai-
 import { useToast } from '../../hooks/useToast'
 import { readAiRequestDraft, writeAiRequestDraft } from '../../stores/aiRequestDrafts'
 import { DossierFormField } from '../dossier/DossierFormField'
-import { AiNotice } from './AiNotice'
+import { AiNotice, AiNotices } from './AiNotice'
 import { AiRightsField } from './AiRightsField'
 import { toRightsList, toRightsMap, type AiRightsMap } from './aiRights'
 import { AI_REQUEST_TEXTS as T, AI_RIGHTS_TEXTS } from './aiTexts'
@@ -164,13 +164,9 @@ export function AiRequestForm({
         />
       </div>
 
-      <div className="space-y-3 rounded-lg border border-warning-border bg-warning-bg px-4 py-3 text-warning-text">
-        <h3 className="text-sm font-semibold">{T.beforeHeading}</h3>
-        <AiNotice heading={T.dataHeading} text={T.data(client)} />
-        <AiNotice heading={T.writeHeading} text={T.write(client)} />
-        <AiNotice heading={T.scopeHeading} text={T.scope(client)} />
+      <AiNotices client={client} heading={T.beforeHeading} data={T.data(client)}>
         <AiNotice heading={T.filesHeading} text={T.files} />
-      </div>
+      </AiNotices>
 
       {failure && (
         <p role="alert" className="text-sm text-error-text">
