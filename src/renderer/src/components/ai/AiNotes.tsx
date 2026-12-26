@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Sparkles, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '../ConfirmDialog'
-import { useLiveQuery } from '../../hooks/useLiveQuery'
+import { useAiNotes } from '../../hooks/useAiNotes'
 import { useToast } from '../../hooks/useToast'
 import { FULL_TIMESTAMP_FORMAT } from '../../utils/sessionDates'
 import type { AiNote, AiNoteTarget } from '../../../../shared/types/AiNote'
@@ -22,14 +22,7 @@ interface AiNotesProps {
  */
 export function AiNotes({ target, className }: AiNotesProps): React.JSX.Element | null {
   const toast = useToast()
-  const notes = useLiveQuery<AiNote[]>(
-    () => window.api.ai.notes(target),
-    [
-      (cb) => window.api.sessions.onChanged(() => cb()),
-      (cb) => window.api.dossiers.onChanged(() => cb())
-    ],
-    []
-  )
+  const notes = useAiNotes(target)
   const [deleting, setDeleting] = useState<AiNote | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   /** Doppelklick bzw. doppeltes Enter: nur einmal löschen. */

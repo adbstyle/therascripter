@@ -5,8 +5,7 @@ import {
   aiNotesDeletionLine,
   sessionDeletionDetails
 } from '../../../shared/utils/sessionDeletionDetails'
-import { useLiveQuery } from '../hooks/useLiveQuery'
-import type { AiNote } from '../../../shared/types/AiNote'
+import { useAiNotes } from '../hooks/useAiNotes'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface DeleteSessionDialogProps {
@@ -43,14 +42,7 @@ export function DeleteSessionDialog({
       ? `«${title}» und alle zugehörigen Daten unwiderruflich löschen?`
       : 'Diese Transkription und alle zugehörigen Daten unwiderruflich löschen?'
   // KI-Notizen dieser Sitzung verschwinden mit (#265), auch anderswo verknüpfte
-  const notes = useLiveQuery<AiNote[]>(
-    () => window.api.ai.notes({ sessionId: session.id }),
-    [
-      (cb) => window.api.sessions.onChanged(() => cb()),
-      (cb) => window.api.dossiers.onChanged(() => cb())
-    ],
-    []
-  )
+  const notes = useAiNotes({ sessionId: session.id })
   const noteLines = notes.error
     ? ['Verknüpfte KI-Notizen, falls vorhanden']
     : notes.data.length > 0
