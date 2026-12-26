@@ -111,6 +111,10 @@ Assignments follow their session, dossier, person and dossier assignment via `ON
 
 Tests: `022-dossier-people.test.ts`, `speakerRepositories.test.ts`, `DossierPeopleService.test.ts`, `SessionSpeakerService.test.ts` and both `*.secureDelete.test.ts`, `speaker-handlers.test.ts` (main), `speakerRoles.test.ts`, `speakerNames.test.ts` (shared), `DossierPeople.test.tsx`, `ReviewEditor.speakers.test.tsx`, `speakerClipboard.test.ts`, `speakerExcerpts.test.ts` (renderer).
 
+## Reading by AI applications (#261)
+
+A connected AI application reads a released dossier: diagnoses and medication as recorded, and every entry with a finished transcript, pseudonymized, with the speakers seen from each dossier the connection may read. Name, birth date and note never go out. Details: [security.md](../architecture/security.md) «AI connections».
+
 ## IPC
 
 Channels `dossier:list`, `dossier:get`, `dossier:create`, `dossier:update`, `dossier:deletePreview`, `dossier:delete`, `dossier:timeline`, `dossier:listForSession`, `dossier:assign`, `dossier:unassign`, `dossier:exportMarkdownFile`, `session:setDocumentDate` and the event `dossiers:changed` — see [ipc-api.md](../architecture/ipc-api.md) «Dossier Handlers». In the renderer: `window.api.dossiers`. People and speakers: `speakers:*`, `window.api.speakers` («Speaker Handlers»).

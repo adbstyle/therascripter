@@ -1,0 +1,149 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest'
+import { createRedactor, type RedactionSource } from '../aiRedaction'
+import { speakerScopeNote } from '../../../shared/utils/speakerNames'
+
+const chip = (original: unknown, type: string, number: number, entityId = `${type}${number}`) => ({
+  type: 'placeholderChip',
+  attrs: { original, type, number, entityId }
+})
+const doc = (...content: unknown[]): unknown => ({
+  type: 'doc',
+  content: [{ type: 'paragraph', content }]
+})
+const redactor = (source: Partial<RedactionSource> = {}): ((text: string) => string) =>
+  createRedactor({ document: doc(), entityMap: {}, snapshots: [], blocklist: [], ...source })
+const blocked = (...terms: string[]): RedactionSource['blocklist'] =>
+  terms.map((term) => ({ term, placeholderType: 'PERSON' as const }))
+
+describe('Quellen und Ränge', () => {
+  it('Chip → Token mit Nummer; abweichendes Map-Original gilt ebenso', () => {
+    const redact = redactor({
+      document: doc(chip('Anna', 'PERSON', 1)),
+      entityMap: { PERSON1: { original: 'Anni', placeholder: '[PERSON 1]', type: 'PERSON' } }
+    })
+    expect(redact('Anna und Anni')).toBe('[PERSON 1] und [PERSON 1]')
+  })
+
+  it('Chip ohne Original nimmt das der EntityMap; Einträge ohne Text zählen nicht', () => {
+    const redact = redactor({
+      document: doc(chip(null, 'ORT', 2)),
+      entityMap: {
+        ORT2: { original: 'Winterthur', placeholder: '[ORT 2]', type: 'ORT' },
+        kaputt: { original: 7, type: 'ORT' },
+        leer: null
+      }
+    })
+    expect(redact('in Winterthur')).toBe('in [ORT 2]')
+  })
+
+  it('Map, Snapshot und Sperrliste ohne Nummer', () => {
+    const redact = redactor({
+      entityMap: { x: { original: 'Uster', placeholder: '[ORT 9]', type: 'ORT' } },
+      snapshots: [{ '[ORGANISATION 1]': 'Klinik Sonnenhalde' }],
+      blocklist: blocked('Brändli')
+    })
+    expect(redact('Uster, Klinik Sonnenhalde, Brändli')).toBe('[ORT], [ORGANISATION], [PERSON]')
+  })
+
+  it('zwei Token für denselben Text: ohne Nummer; zwei Typen: SONSTIGES', () => {
+    const redact = redactor({
+      document: doc(
+        chip('Kim', 'PERSON', 1),
+        chip('Kim', 'PERSON', 2),
+        chip('Zug', 'ORT', 1),
+        chip('Zug', 'PERSON', 3)
+      )
+    })
+    expect(redact('Kim in Zug')).toBe('[PERSON] in [SONSTIGES]')
+  })
+
+  it('der Chip gewinnt gegen die Sperrliste', () => {
+    const redact = redactor({
+      document: doc(chip('Anna', 'PERSON', 1)),
+      blocklist: blocked('anna')
+    })
+    expect(redact('ANNA')).toBe('[PERSON 1]')
+  })
+
+  it('Namensteile: gross ja, klein nein, Verwandtschaft nie', () => {
+    const redact = redactor({ document: doc(chip('Tante Rosa Stark', 'PERSON', 1)) })
+    expect(redact('Rosa ist stark, sagt Tante. Stark.')).toBe(
+      '[PERSON] ist stark, sagt Tante. [PERSON].'
+    )
+  })
+})
+
+describe('Treffer', () => {
+  const anna = redactor({ blocklist: blocked('Anna Müller', 'Anna') })
+
+  it.each([
+    ['«Anna» sagt', '«[PERSON]» sagt'],
+    ['„Anna“ und Anna’s', '„[PERSON]“ und [PERSON]’s'],
+    ['ANNA-MUELLER', '[PERSON]'],
+    ['Anna\nMüller', '[PERSON]'],
+    ['Anna\u00a0Müller', '[PERSON]'],
+    ['Bericht_Anna_2026', 'Bericht_[PERSON]_2026'],
+    ['Annas Heft', '[PERSON]s Heft'],
+    ['An\u00adna Mu\u0308ller', '[PERSON]'],
+    ['Die Annahme', 'Die Annahme']
+  ])('%j', (input, expected) => {
+    expect(anna(input)).toBe(expected)
+  })
+
+  it('kurze Begriffe und Zahlen nur als Ganzes', () => {
+    const redact = redactor({ blocklist: blocked('Jan', '12.03.1980') })
+    expect(redact('Januar, 12.03.19801, am 12.03.1980.')).toBe('Januar, 12.03.19801, am [PERSON].')
+  })
+
+  it('ß/ss, Ligaturen und Umlaute', () => {
+    const redact = redactor({ blocklist: blocked('Gross', 'Steffi') })
+    expect(redact('Groß und Ste\ufb00i')).toBe('[PERSON] und [PERSON]')
+  })
+
+  it('Überlappendes ohne Rest', () => {
+    const redact = redactor({ blocklist: blocked('Anna Maria', 'Maria Huber') })
+    expect(redact('Anna Maria Huber kommt')).toBe('[PERSON] kommt')
+  })
+
+  it('Platzhalter bleiben heil, ähnliche Klammern werden geprüft', () => {
+    const redact = redactor({ blocklist: blocked('Ort', 'Person', 'Müller', '0791234567') })
+    expect(redact('[ORT 1] [Person A]: Ort')).toBe('[ORT 1] [Person A]: [PERSON]')
+    expect(redact('[MÜLLER 1] [KONTAKT 0791234567]')).toBe('[[PERSON] 1] [KONTAKT [PERSON]]')
+  })
+
+  it('eingefügte Rollen aus anderen Sitzungen', () => {
+    expect(redactor()('[Klient:in 1]: Hallo [Mutter 2]: ja [PERSON 3]')).toBe(
+      '[Sprecher]: Hallo [Sprecher]: ja [PERSON 3]'
+    )
+  })
+
+  it('eingefügte Sicht-Zeilen', () => {
+    const dossiers = [
+      { id: 'a', firstName: 'Anna', lastName: 'Meier' },
+      { id: 'b', firstName: 'Ben', lastName: 'Frei' }
+    ]
+    for (const form of ['text', 'markdown'] as const) {
+      for (const viewMode of ['plain', 'pseudonymized'] as const) {
+        const note = speakerScopeNote({
+          form,
+          viewMode,
+          speakerNames: { A: 'Klient:in 1' },
+          dossiers,
+          dossierId: 'a'
+        })
+        expect(redactor()(`${note}\nWeiter`)).toBe('Weiter')
+      }
+    }
+  })
+
+  it('150\u2019000 Zeichen und 1\u2019000 Begriffe unter 3 s', () => {
+    const terms = Array.from({ length: 1000 }, (_, i) => `Name${i}x`)
+    const text = 'Ein längerer Satz über Name7x und andere Dinge. '.repeat(3200)
+    const start = performance.now()
+    const result = redactor({ blocklist: blocked(...terms) })(text)
+    expect(performance.now() - start).toBeLessThan(3000)
+    expect(text.length).toBeGreaterThan(150_000)
+    expect(result).not.toContain('Name7x')
+  })
+})

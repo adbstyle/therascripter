@@ -21,6 +21,7 @@ import { sendToRenderer } from '../utils/ipc-helpers'
 import { readAiAppState, removeFromAiApp, setUpAiApp } from './aiAppConfig'
 import { AiConnectionService } from './AiConnectionService'
 import { AiGateway } from './AiGateway'
+import { AiReadService } from './AiReadService'
 import { AiRequestService } from './AiRequestService'
 import { callAiTool } from './aiTools'
 import { createCallerJudge } from './callerCheck'
@@ -48,9 +49,11 @@ export class AiRuntime {
   private connections: AiConnectionService
   private requests: AiRequestService
   private gateway: AiGateway
+  private reader: AiReadService
 
   constructor(private deps: AiRuntimeDeps) {
     this.connections = new AiConnectionService(deps.db)
+    this.reader = new AiReadService(deps.db)
     this.requests = new AiRequestService(() => {
       // Nur Anfragen holen das Fenster nach vorn, nie ein Zugriff mit Verbindung
       deps.showWindow()
@@ -65,7 +68,8 @@ export class AiRuntime {
             client,
             setupComplete: deps.setupComplete,
             connections: this.connections,
-            requests: this.requests
+            requests: this.requests,
+            reader: this.reader
           },
           tool,
           args

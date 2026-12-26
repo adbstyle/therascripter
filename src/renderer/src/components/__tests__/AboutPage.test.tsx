@@ -39,6 +39,13 @@ describe('AboutPage', () => {
     expect(screen.getByText(/The ggml authors/)).toBeInTheDocument()
   })
 
+  it('sagt, was eine verbundene KI-Anwendung lesen kann (#261)', () => {
+    render(<AboutPage />)
+    expect(screen.getByText(/übermittelt TheraScript nie von sich aus/)).toHaveTextContent(
+      'kann sie aus den Patientendossiers, die Sie freigeben, Titel, Zusammenfassungen und Transkripte pseudonymisiert lesen'
+    )
+  })
+
   it('says what copying puts on the clipboard in which view, and that it leaves the app (#203)', () => {
     render(<AboutPage />)
     expect(screen.getByText(/Kopiert wird immer die gewählte Ansicht/)).toHaveTextContent(

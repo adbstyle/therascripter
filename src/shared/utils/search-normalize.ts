@@ -113,7 +113,7 @@ export function findNormalizedRanges(
  * eines Zeichens («ue» aus «ü», Anfrage «mu» in «müller»), gehört das ganze
  * Zeichen zur Markierung.
  */
-function originalEnd(haystack: NormalizedSearchText, end: number): number {
+export function originalEnd(haystack: NormalizedSearchText, end: number): number {
   const { toOriginal } = haystack
   if (end >= toOriginal.length - 1) return toOriginal[toOriginal.length - 1]
   if (end > 0 && toOriginal[end] === toOriginal[end - 1]) {

@@ -22,6 +22,7 @@ import searchIndex from './021-search-index.sql?raw'
 import dossierPeople from './022-dossier-people.sql?raw'
 import dossierPublicId from './023-dossier-public-id.sql?raw'
 import aiConnections from './024-ai-connections.sql?raw'
+import titleReplaced from './025-title-replaced.sql?raw'
 
 // REGEL für Table-Rebuild-Migrationen (CREATE new → DROP old → RENAME):
 // Der Migration-Runner läuft mit PRAGMA foreign_keys = ON. Ein
@@ -84,5 +85,6 @@ export const migrations: Migration[] = [
   { version: 21, sql: searchIndex },
   { version: 22, sql: dossierPeople },
   { version: 23, sql: dossierPublicId },
-  { version: 24, sql: aiConnections }
+  { version: 24, sql: aiConnections },
+  { version: 25, sql: titleReplaced }
 ]

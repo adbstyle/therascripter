@@ -1,0 +1,288 @@
+import type { PlaceholderType } from '../../shared/types'
+import type { BlocklistEntry } from '../../shared/types/NerTypes'
+import {
+  normalizeSearchText,
+  normalizeWithMap,
+  originalEnd
+} from '../../shared/utils/search-normalize'
+
+/**
+ * Schwärzung für Antworten an KI-Anwendungen (#261 PC 1): Alles, was in einem
+ * Eintrag durch einen Platzhalter ersetzt ist, und jeder Begriff der Sperrliste
+ * wird auch dort ersetzt, wo es als Klartext wiederkommt (Titel,
+ * Zusammenfassung, Wiederholung im Transkript). Im Zweifel mehr schwärzen.
+ * Rein: keine Datenbank, keine Dateien.
+ */
+
+export interface RedactionSource {
+  document: unknown
+  entityMap: Record<string, unknown>
+  /** Titel- und Zusammenfassungs-Snapshot: Token → Original. */
+  snapshots: Record<string, unknown>[]
+  blocklist: Pick<BlocklistEntry, 'term' | 'placeholderType'>[]
+}
+
+/** Ein neuer Platzhaltertyp muss hier stehen, sonst meldet es der Compiler. */
+const TYPES: Record<PlaceholderType, true> = {
+  PERSON: true,
+  ORT: true,
+  DATUM: true,
+  KONTAKT: true,
+  ORGANISATION: true,
+  MEDIZINISCH: true,
+  SONSTIGES: true
+}
+const TYPE_PATTERN = Object.keys(TYPES).join('|')
+
+/** Ränge: je kleiner, desto verlässlicher die Zuordnung zu einem Platzhalter. */
+const CHIP = 1
+const ORIGINAL = 2
+const BLOCKLIST = 3
+const NAME_PART = 4
+
+interface Term {
+  rank: number
+  type: PlaceholderType
+  /** Nur Rang 1: das Token mit Nummer, null wenn mehrdeutig. */
+  token: string | null
+}
+
+/** Wörter, die allein nie als Namensteil zählen. */
+const NOT_A_NAME = new Set(
+  [
+    'Frau',
+    'Herr',
+    'Herrn',
+    'Fräulein',
+    'Doktor',
+    'Professor',
+    'Prof',
+    'Med',
+    'Lic',
+    'Phil',
+    'Dipl',
+    'Familie',
+    'Mutter',
+    'Vater',
+    'Mama',
+    'Papa',
+    'Tante',
+    'Onkel',
+    'Oma',
+    'Opa',
+    'Bruder',
+    'Schwester',
+    'Von',
+    'Van',
+    'Der',
+    'Die',
+    'Das',
+    'Den',
+    'Und'
+  ].map(normalizeSearchText)
+)
+
+/** Ohne Breite, Richtungszeichen und weiches Trennzeichen: sie zerteilten Namen unsichtbar. */
+const INVISIBLE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g
+const LIGATURES = /[\uFB00-\uFB06]/g
+
+function clean(text: string): string {
+  return text
+    .replace(INVISIBLE, '')
+    .replace(LIGATURES, (ligature) => ligature.normalize('NFKC'))
+    .normalize('NFC')
+}
+
+/** Eingefügt aus einer anderen Sitzung: Sicht-Zeile (in Klartext mit Patientennamen). */
+const SCOPE_NOTE =
+  /Sprechernamen aus der Sicht (?:von «Patientendossier[^»]*»|eines von \d+ Patientendossiers)\.\n?/g
+/** Eingefügt aus einer anderen Sitzung: `[Mutter 2]:`. */
+const PASTED_SPEAKER = new RegExp(
+  `\\[(?!(?:${TYPE_PATTERN}) \\d)[^[\\]\\n]{1,60} \\d{1,4}\\]:`,
+  'g'
+)
+/** Bleibt unberührt; absichtlich eng, `[MÜLLER 1]` wird geprüft. */
+const PROTECTED = new RegExp(`(\\[(?:${TYPE_PATTERN})(?: \\d{1,4})?\\]|\\[Person [A-Z]{1,2}\\]:)`)
+
+const SEPARATORS = '[\\s_\\-\\u2010-\\u2015]+'
+const SEPARATOR_RUN = new RegExp(SEPARATORS, 'g')
+
+function keyOf(term: string): string {
+  return normalizeSearchText(clean(term))
+    .replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')
+    .replace(SEPARATOR_RUN, ' ')
+}
+
+function isType(value: unknown): value is PlaceholderType {
+  return typeof value === 'string' && Object.hasOwn(TYPES, value)
+}
+
+function typeOfToken(token: unknown): PlaceholderType {
+  const type = typeof token === 'string' ? /^\[([A-ZÄÖÜ]+) \d+\]$/.exec(token)?.[1] : undefined
+  return isType(type) ? type : 'SONSTIGES'
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+}
+
+/** Attribute aller Platzhalter-Chips des Dokuments. */
+function chipsOf(node: unknown, into: Record<string, unknown>[] = []): Record<string, unknown>[] {
+  const { type, attrs, content } = record(node)
+  if (type === 'placeholderChip') into.push(record(attrs))
+  if (Array.isArray(content)) for (const child of content) chipsOf(child, into)
+  return into
+}
+
+function collectTerms(source: RedactionSource): Map<string, Term> {
+  const terms = new Map<string, Term>()
+  const personNames: string[] = []
+
+  const add = (
+    original: unknown,
+    rank: number,
+    type: PlaceholderType,
+    token: string | null = null
+  ): void => {
+    if (typeof original !== 'string') return
+    const key = keyOf(original)
+    if (!key) return
+    if (type === 'PERSON' && rank <= ORIGINAL) personNames.push(clean(original))
+    const known = terms.get(key)
+    if (!known || rank < known.rank) {
+      terms.set(key, { rank, type, token })
+    } else if (rank === known.rank) {
+      if (known.type !== type) known.type = 'SONSTIGES'
+      if (known.token !== token) known.token = null
+    }
+  }
+
+  for (const attrs of chipsOf(source.document)) {
+    const entry = record(
+      typeof attrs.entityId === 'string' && Object.hasOwn(source.entityMap, attrs.entityId)
+        ? source.entityMap[attrs.entityId]
+        : null
+    )
+    const numbered = isType(attrs.type) && typeof attrs.number === 'number'
+    const type = isType(attrs.type) ? attrs.type : typeOfToken(entry.placeholder)
+    const token = numbered ? `[${attrs.type} ${attrs.number}]` : null
+    for (const original of [attrs.original, entry.original]) {
+      add(original, numbered ? CHIP : ORIGINAL, type, token)
+    }
+  }
+  for (const value of Object.values(source.entityMap)) {
+    const entry = record(value)
+    add(entry.original, ORIGINAL, isType(entry.type) ? entry.type : typeOfToken(entry.placeholder))
+  }
+  for (const snapshot of source.snapshots) {
+    for (const [token, original] of Object.entries(snapshot)) {
+      add(original, ORIGINAL, typeOfToken(token))
+    }
+  }
+  for (const entry of source.blocklist) add(entry.term, BLOCKLIST, entry.placeholderType)
+
+  for (const name of personNames) {
+    const words = name.split(/[^\p{L}\p{M}]+/u).filter(Boolean)
+    if (words.length < 2) continue
+    for (const word of words) {
+      if (word.length < 3 || !/^\p{Lu}/u.test(word)) continue
+      if (!NOT_A_NAME.has(normalizeSearchText(word))) add(word, NAME_PART, 'PERSON')
+    }
+  }
+  return terms
+}
+
+/** Ein Schlüssel als Alternative samt Ende: Wortgrenze, Genitiv, keine weitere Ziffer. */
+function alternative(key: string): string {
+  const body = key
+    .split(' ')
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join(SEPARATORS)
+  if (/\p{N}$/u.test(key)) return `${body}(?!\\p{N})`
+  if (key.length < 3) return `${body}(?![\\p{L}\\p{M}])`
+  return `${body}(?=(?:e?s)?(?![\\p{L}\\p{M}]))`
+}
+
+/** Der Treffer steht im Lookahead, damit auch überlappende Funde sichtbar werden. */
+function patterns(keys: string[]): RegExp[] {
+  const sorted = [...keys].sort((a, b) => b.length - a.length)
+  const groups = [
+    { before: '(?<![\\p{L}\\p{M}])', keys: sorted.filter((key) => !/^\p{N}/u.test(key)) },
+    { before: '(?<!\\p{N})', keys: sorted.filter((key) => /^\p{N}/u.test(key)) }
+  ]
+  return groups
+    .filter((group) => group.keys.length > 0)
+    .map(
+      (group) => new RegExp(`${group.before}(?=(${group.keys.map(alternative).join('|')}))`, 'gu')
+    )
+}
+
+interface Hit {
+  start: number
+  end: number
+  length: number
+  replacement: string
+}
+
+export function createRedactor(source: RedactionSource): (text: string) => string {
+  const terms = collectTerms(source)
+  const regexes = patterns([...terms.keys()])
+
+  const replaceTerms = (text: string): string => {
+    const haystack = normalizeWithMap(text)
+    const hits: Hit[] = []
+    for (const regex of regexes) {
+      for (const match of haystack.normalized.matchAll(regex)) {
+        const found = match[1]
+        const key = found.replace(SEPARATOR_RUN, ' ')
+        const term = terms.get(key)
+        if (!term) continue
+        const start = haystack.toOriginal[match.index]
+        // Namensteile und einzelne Buchstaben nur gross geschrieben
+        if (
+          (term.rank === NAME_PART || /^\p{L}$/u.test(key)) &&
+          !/^\p{Lu}/u.test(text.slice(start))
+        ) {
+          continue
+        }
+        hits.push({
+          start,
+          end: originalEnd(haystack, match.index + found.length),
+          length: found.length,
+          replacement: term.token ?? `[${term.type}]`
+        })
+      }
+    }
+    if (hits.length === 0) return text
+
+    // Überlappendes zu einem Bereich vereinigen, es gilt der Ersatz des längsten
+    hits.sort((a, b) => a.start - b.start)
+    const ranges: Hit[] = []
+    for (const hit of hits) {
+      const last = ranges.at(-1)
+      if (!last || hit.start >= last.end) {
+        ranges.push({ ...hit })
+        continue
+      }
+      last.end = Math.max(last.end, hit.end)
+      if (hit.length > last.length) {
+        last.length = hit.length
+        last.replacement = hit.replacement
+      }
+    }
+    let result = text
+    for (const { start, end, replacement } of ranges.reverse()) {
+      result = result.slice(0, start) + replacement + result.slice(end)
+    }
+    return result
+  }
+
+  return (text) =>
+    clean(text)
+      .replace(SCOPE_NOTE, '')
+      .replace(PASTED_SPEAKER, '[Sprecher]:')
+      .split(PROTECTED)
+      // Ungerade Stellen sind die geschützten
+      .map((part, index) => (index % 2 === 1 ? part : replaceTerms(part)))
+      .join('')
+}

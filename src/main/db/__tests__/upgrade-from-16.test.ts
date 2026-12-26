@@ -20,7 +20,7 @@ import { SearchService } from '../../search/SearchService'
 // (Schema-Version 16, vor dem Epic) auf den Endstand des Epics.
 //  1. Ein frisch angelegtes und ein von Version 16 migriertes Schema sind gleich.
 //  2. Realistische Bestandsdaten (Sitzungen in allen Zuständen, Sperrliste,
-//     Tasks) überstehen Migrationen 017–024 und die einmalige Wartung
+//     Tasks) überstehen Migrationen 017–025 und die einmalige Wartung
 //     (Klartext-Backfill, VACUUM) unverändert (#202 PC 3, Epic NFR 7), und die
 //     Aufbereitung des Bestands für die Suche startet ohne Zutun (#210 AK 1).
 
@@ -136,7 +136,8 @@ const NEW_SESSION_COLUMNS = [
   'title_plain',
   'summary_plain',
   'document_date',
-  'search_rev'
+  'search_rev',
+  'title_replaced'
 ]
 
 describe('Update von Schema-Version 16 (Stand main) auf den Endstand von Epic #192', () => {
@@ -158,12 +159,12 @@ describe('Update von Schema-Version 16 (Stand main) auf den Endstand von Epic #1
     return dir
   }
 
-  it('registriert 017–024 lückenlos und aufsteigend nach den 16 Migrationen von main', () => {
+  it('registriert 017–025 lückenlos und aufsteigend nach den 16 Migrationen von main', () => {
     expect(migrations.map((m) => m.version)).toEqual(
       Array.from({ length: migrations.length }, (_, i) => i + 1)
     )
     expect(migrations.filter((m) => m.version > MAIN_SCHEMA_VERSION).map((m) => m.version)).toEqual(
-      [17, 18, 19, 20, 21, 22, 23, 24]
+      [17, 18, 19, 20, 21, 22, 23, 24, 25]
     )
   })
 

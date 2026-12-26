@@ -212,10 +212,17 @@
           <p>
             Die TheraScript-App verarbeitet sämtliche Audio-, PDF- und Transkript-Daten sowie
             Zusammenfassungen ausschliesslich lokal auf dem Gerät der nutzenden Person und
-            übermittelt diese Inhalte nie. Sie verlassen das Gerät nur, wenn die nutzende Person sie
-            selbst kopiert oder weitergibt. Der Quellcode ist auf
+            übermittelt diese Inhalte nie von sich aus. Sie verlassen das Gerät nur, wenn die nutzende Person sie selbst kopiert oder weitergibt oder eine KI-Anwendung verbindet (siehe «KI-Verbindungen»). Der Quellcode ist auf
             <a href="https://github.com/adbstyle/therascripter" rel="noopener">GitHub</a>
             einsehbar und kann unabhängig überprüft werden.
+          </p>
+          <p>
+            <strong>KI-Verbindungen:</strong> Verbindet die nutzende Person eine KI-Anwendung
+            (Einstellungen → KI-Verbindungen), kann diese aus den Patientendossiers, die die
+            nutzende Person freigibt, Titel, Zusammenfassungen und Transkripte pseudonymisiert
+            lesen, dazu Diagnosen, Medikation und Sprecherrollen. Die KI-Anwendung kann diese
+            Inhalte an ihren Anbieter senden, auch ins Ausland. Was die Pseudonymisierung nicht
+            erfasst hat, geht im Klartext mit.
           </p>
           <p>
             <strong>Kopieren und Zwischenablage:</strong> Kopiert wird stets die in der App gewählte
@@ -244,8 +251,7 @@
             erhalten, bis die nutzende Person die Sitzung selbst löscht. Beim Löschen einer Sitzung
             entfernt die App alle zugehörigen Daten aus ihren Dateien, auch ihre Einträge im
             Suchindex; Kopien in Backups des Geräts entfernt sie nicht. Den Suchindex legt die App
-            nur lokal auf dem Gerät an (bis ~0.7 GB bei 2'000 Sitzungen); Suchanfragen und Inhalte
-            sendet sie nie weg. Inhalte mit Aufbewahrungspflicht gehören weiterhin in die rechtlich
+            nur lokal auf dem Gerät an (bis ~0.7 GB bei 2'000 Sitzungen); Suchanfragen und Inhalte der Suche sendet sie nie weg. Inhalte mit Aufbewahrungspflicht gehören weiterhin in die rechtlich
             führende Praxissoftware.
           </p>
           <p>
@@ -261,7 +267,7 @@
             <strong>Patientendossiers:</strong> Die App speichert Patientendossiers mit Stammdaten
             (Vor- und Nachname, Dossier-ID, Geburtsdatum), Diagnosen, Medikation, einer freien
             Notiz, der Zuordnung der Sprecher sowie Personen mit ihrer Rolle ausschliesslich lokal
-            auf dem Gerät und übermittelt sie nie. Sie bleiben ohne zeitliche Begrenzung
+            auf dem Gerät und übermittelt sie nie von sich aus. Sie bleiben ohne zeitliche Begrenzung
             gespeichert, bis die nutzende Person sie löscht oder die App über «TheraScript
             vollständig entfernen» (Einstellungen → Über) entfernt. Beim Löschen eines
             Patientendossiers entfernt die App seine Angaben aus ihren Dateien und löscht die
@@ -307,7 +313,8 @@
             Technisch notwendige Verbindungsdaten: die IP-Adresse, der Zeitpunkt und die
             abgerufene Datei (Sprachmodell, Versionsliste oder Installationspaket). Die App sendet kein Konto, keine
             Gerätekennung, keine Nutzungsdaten und keine Inhalte aus Sitzungen. Sie setzt keine
-            Cookies.
+            Cookies. Was eine verbundene KI-Anwendung lesen kann, steht oben unter
+            «KI-Verbindungen».
           </p>
 
           <h4>Empfängerin und Länder</h4>

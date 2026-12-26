@@ -149,6 +149,9 @@ export const SESSION_LIST_COLUMNS = `s.id, s.title, s.type, s.status, s.audio_pa
   NULL AS processed_with_models,
   s.title_plain, s.summary_plain, s.document_date`
 
+/** Ohne Leerraum am Rand und Unicode-Form: `updateTitle` trimmt, macOS-Dateinamen sind zerlegt. */
+const titleKey = (title: string): string => title.normalize('NFC').replace(/\s+/g, ' ').trim()
+
 export class SessionRepository {
   constructor(private db: Database.Database) {}
 
@@ -219,7 +222,8 @@ export class SessionRepository {
   }
 
   update(id: string, input: UpdateSessionInput): Session | null {
-    if (!this.findById(id)) return null
+    const current = this.findById(id)
+    if (!current) return null
 
     const sets: string[] = []
     const values: unknown[] = []
@@ -227,6 +231,8 @@ export class SessionRepository {
     if (input.title !== undefined) {
       sets.push('title = ?')
       values.push(input.title)
+      // #261 PC 2 — erst ein anderer Titel ersetzt den Dateinamen eines PDFs
+      if (titleKey(input.title) !== titleKey(current.title)) sets.push('title_replaced = 1')
     }
     if (input.status !== undefined) {
       sets.push('status = ?')

@@ -4,6 +4,7 @@ import { dirname } from 'path'
 import { z } from 'zod'
 import type { AiClientKey } from '../../shared/ai/clients'
 import type { AiToolResult } from './aiTools'
+import { describeError } from './describeError'
 import type { Verdict } from './judge'
 
 /**
@@ -47,12 +48,6 @@ export interface AiGatewayDeps {
     tool: string,
     args: Record<string, unknown>
   ) => Promise<AiToolResult>
-}
-
-/** Ohne Namen und Inhalte: bei Fehlern nur Art und Code. */
-function describeError(error: unknown): string {
-  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown }
-  return [name, code].filter((part) => typeof part === 'string').join(' ') || 'unbekannt'
 }
 
 /** Antwortet unter dem Pfad schon jemand? Im Zweifel ja: dann fassen wir nichts an. */

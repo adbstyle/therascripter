@@ -27,3 +27,7 @@ Alle Verarbeitung — ASR, Diarization, NER-Anonymisierung und OCR — erfolgt a
 - **Sequenzielle Pipeline:** Nur ein ML-Modell gleichzeitig geladen (8 GB RAM-Constraint), was die Gesamtdauer erhöht.
 - **Kein Auto-Updater:** Electron Auto-Updater deaktiviert; Updates via manuellen DMG-Download. *Abgelöst durch ADR-009 (App-Updates in der App, signiertes Update-Manifest).*
 - **Spotlight-Ausschluss, FileVault-Check, chmod 700:** Ergänzende Massnahmen zum Schutz der lokalen Daten.
+
+## Nachtrag: KI-Verbindungen (#261)
+
+Die Verarbeitung bleibt vollständig lokal, und die App sendet Inhalte nie von sich aus. Neu kann eine KI-Anwendung, die der User verbindet, die je Patientendossier freigegebenen Inhalte pseudonymisiert lesen und an ihren Anbieter senden. Ohne Freigabe liest sie nichts. Leseweg und Restrisiken: [security.md](../architecture/security.md) «AI connections».

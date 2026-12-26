@@ -234,6 +234,21 @@ describe.skipIf(!existsSync(BUILT))(
       })
     })
 
+    it('reicht Angaben samt ganzer Zahl unverändert weiter (#261)', async () => {
+      const connection = await appServer()
+      const bridge = startBridge()
+      const args = { eintrag_id: 'abc', seite: 2 }
+      bridge.send({
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'eintrag_lesen', arguments: args }
+      })
+      const socket = await connection()
+      expect(await request(socket)).toEqual({ v: 1, tool: 'eintrag_lesen', args })
+      answer(socket, { text: 'ok', isError: false })
+      expect((await bridge.next()).id).toBe(1)
+    })
+
     it('bittet bei einem veralteten Stand darum, nochmals zu fragen', async () => {
       const connection = await appServer()
       const bridge = startBridge()

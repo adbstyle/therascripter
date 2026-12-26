@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import Database from 'better-sqlite3'
+import type { z } from 'zod'
 import tools from '../../../shared/ai/tools.json'
 import {
   AI_TOOL_HANDLERS,
@@ -11,6 +12,7 @@ import {
   type AiToolResult
 } from '../aiTools'
 import { AiConnectionService } from '../AiConnectionService'
+import { AiReadService } from '../AiReadService'
 import { AiRequestService, DECLINE_COOLDOWN_MS } from '../AiRequestService'
 import { DossierService } from '../../services/DossierService'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
@@ -20,13 +22,26 @@ describe('tools.json und Handler', () => {
     expect(tools.tools.map((t) => t.name).sort()).toEqual(Object.keys(AI_TOOL_HANDLERS).sort())
   })
 
-  it('kein Werkzeug nimmt Angaben entgegen', () => {
-    for (const tool of tools.tools) {
+  it('die zwei Verbindungs-Werkzeuge nehmen keine Angaben entgegen', () => {
+    for (const tool of tools.tools.slice(0, 2)) {
       expect(tool.inputSchema).toEqual({
         type: 'object',
         properties: {},
         additionalProperties: false
       })
+    }
+  })
+
+  it('JSON-Schema und Zod nennen dieselben Felder und Pflichtfelder', () => {
+    for (const tool of tools.tools) {
+      const shape = (AI_TOOL_HANDLERS[tool.name].args as z.ZodObject).shape
+      const fields = Object.keys(shape)
+      const required = fields.filter(
+        (key) => !(shape[key] as z.ZodType).safeParse(undefined).success
+      )
+      const schema = tool.inputSchema as { properties: object; required?: string[] }
+      expect(Object.keys(schema.properties)).toEqual(fields)
+      expect(schema.required ?? []).toEqual(required)
     }
   })
 })
@@ -39,12 +54,15 @@ describe('AI-Werkzeuge', () => {
   let ready: boolean
   let dossier: { id: string; publicId: string }
 
+  let reader: AiReadService
+
   beforeEach(() => {
     vi.useFakeTimers()
     db = new Database(':memory:')
     db.pragma('foreign_keys = ON')
     applyTestSchema(db)
     connections = new AiConnectionService(db)
+    reader = new AiReadService(db)
     newRequests = vi.fn<() => void>()
     requests = new AiRequestService(newRequests)
     ready = true
@@ -62,7 +80,8 @@ describe('AI-Werkzeuge', () => {
     client: 'claude-desktop',
     setupComplete: () => ready,
     connections,
-    requests
+    requests,
+    reader
   })
   const call = (tool: string, args: Record<string, unknown> = {}): Promise<AiToolResult> =>
     callAiTool(context(), tool, args)
@@ -233,4 +252,65 @@ describe('AI-Werkzeuge', () => {
     requests.settle(requests.list()[0].id, 'accepted')
     expect(await answer).toEqual({ text: AI_TOOL_TEXTS.withdrawn, isError: true })
   })
+
+  const READING = [
+    ['stammdaten_lesen', 'dossier_id'],
+    ['eintraege_auflisten', 'dossier_id'],
+    ['eintrag_lesen', 'eintrag_id']
+  ]
+
+  it.each(READING)('%s: ungültige Angaben öffnen nie eine Anfrage', async (tool, field) => {
+    for (const args of [{}, { [field]: '' }, { [field]: 1 }, { [field]: 'x', mehr: 1 }]) {
+      expect(await call(tool, args)).toEqual({
+        text: AI_TOOL_TEXTS.invalidArguments,
+        isError: true
+      })
+    }
+    expect(newRequests).not.toHaveBeenCalled()
+  })
+
+  it('unbekannte und verbotene Dossiers antworten wortgleich', async () => {
+    connections.accept('claude-desktop', 'Praxis', [])
+    for (const tool of ['stammdaten_lesen', 'eintraege_auflisten']) {
+      const forbidden = await call(tool, { dossier_id: dossier.publicId })
+      expect(forbidden).toEqual({ text: AI_TOOL_TEXTS.dossierNotFound, isError: true })
+      expect(await call(tool, { dossier_id: 'ZZZZ-ZZZZ' })).toEqual(forbidden)
+    }
+    expect(await call('eintrag_lesen', { eintrag_id: 'nix' })).toEqual({
+      text: AI_TOOL_TEXTS.entryNotFound,
+      isError: true
+    })
+  })
+
+  it('liest mit Recht; die Dossier-ID darf klein geschrieben sein', async () => {
+    accept0()
+    const result = await call('stammdaten_lesen', {
+      dossier_id: ` ${dossier.publicId.toLowerCase()} `
+    })
+    expect(result.isError).toBe(false)
+    expect(result.text).toContain(`Patientendossier ${dossier.publicId}`)
+    expect(await call('eintraege_auflisten', { dossier_id: dossier.publicId })).toEqual({
+      text: AI_TOOL_TEXTS.noEntries,
+      isError: false
+    })
+  })
+
+  it('ein Entzug gilt für den nächsten Aufruf', async () => {
+    accept0()
+    const args = { dossier_id: dossier.publicId }
+    expect((await call('stammdaten_lesen', args)).isError).toBe(false)
+    connections.accept('claude-desktop', 'Praxis', [])
+    expect((await call('stammdaten_lesen', args)).text).toBe(AI_TOOL_TEXTS.dossierNotFound)
+  })
+
+  it('ohne Verbindung fragt das Lesen; gegeben wird nur, was angenommen wurde', async () => {
+    const answer = call('stammdaten_lesen', { dossier_id: dossier.publicId })
+    expect(newRequests).toHaveBeenCalledTimes(1)
+    accept(null)
+    expect((await answer).text).toBe(AI_TOOL_TEXTS.dossierNotFound)
+  })
+
+  function accept0(): void {
+    connections.accept('claude-desktop', 'Praxis', [{ dossierId: dossier.id, right: 'read' }])
+  }
 })

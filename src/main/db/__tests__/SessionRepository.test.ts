@@ -131,6 +131,22 @@ describe('SessionRepository', () => {
     })
   })
 
+  describe('title_replaced (#261 PC 2)', () => {
+    const replaced = (id: string): unknown =>
+      db.prepare('SELECT title_replaced FROM sessions WHERE id = ?').pluck().get(id)
+
+    it('erst ein anderer Titel zählt, nicht Leerraum oder Unicode-Form', () => {
+      const { id } = repo.create({ title: 'Bericht Mu\u0308ller', type: 'pdf' })
+      expect(replaced(id)).toBe(0)
+      repo.update(id, { title: '  Bericht M\u00fcller ' })
+      expect(replaced(id)).toBe(0)
+      repo.update(id, { title: 'Austritt' })
+      expect(replaced(id)).toBe(1)
+      repo.update(id, { title: 'Austritt' })
+      expect(replaced(id)).toBe(1)
+    })
+  })
+
   describe('update', () => {
     it('updates the title', () => {
       const session = repo.create({ title: 'Old Title', type: 'audio' })

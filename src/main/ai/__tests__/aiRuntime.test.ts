@@ -16,6 +16,9 @@ import { AiRuntime, isInApplicationsFolder, type AiRuntimeDeps } from '../aiRunt
 import { aiConfigFile } from '../aiAppConfig'
 import type { Verdict } from '../judge'
 import { DossierService } from '../../services/DossierService'
+import { SessionSpeakerService } from '../../services/SessionSpeakerService'
+import { SessionRepository } from '../../db/repositories/SessionRepository'
+import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 
 const HELPER = '/Applications/Therascript.app/Contents/Resources/mcp/therascript-mcp'
@@ -65,14 +68,17 @@ describe('AiRuntime', () => {
     vi.restoreAllMocks()
   })
 
-  function call(tool: string): Promise<{ text: string; isError: boolean }> {
+  function call(
+    tool: string,
+    args: Record<string, unknown> = {}
+  ): Promise<{ text: string; isError: boolean }> {
     return new Promise((resolve, reject) => {
       const socket = createConnection(join(home, 'run', 'mcp.sock'))
       let data = ''
       socket.on('data', (chunk) => (data += chunk.toString()))
       socket.on('error', reject)
       socket.on('close', () => (data ? resolve(JSON.parse(data)) : reject(new Error('leer'))))
-      socket.write(`${JSON.stringify({ v: 1, tool, args: {} })}\n`)
+      socket.write(`${JSON.stringify({ v: 1, tool, args })}\n`)
     })
   }
 
@@ -215,6 +221,79 @@ describe('AiRuntime', () => {
     await connect()
     expect(() => runtime.deleteConnection('weg')).not.toThrow()
     expect(runtime.overview().connections).toHaveLength(1)
+  })
+
+  it('gibt über den Socket keinen Klartext heraus (Leck-Test)', async () => {
+    const logs = (['log', 'warn', 'error'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => {})
+    )
+    await connect()
+    db.prepare(
+      `UPDATE dossiers SET first_name = 'MARKvorname', last_name = 'MARKnachname',
+         note = 'MARKnotiz' WHERE id = ?`
+    ).run(dossier.id)
+    const foreign = new DossierService(db).create({ firstName: 'MARKfremd', lastName: 'X' })
+    if (!foreign.ok) throw new Error(foreign.reason)
+
+    const chip = {
+      type: 'placeholderChip',
+      attrs: { entityId: 'e1', type: 'PERSON', number: 1, original: 'MARKchip' }
+    }
+    const content = [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'speakerLabel', attrs: { speaker: 'A', label: 'Person A' } },
+          chip,
+          { type: 'text', text: ' MARKchip MARKmap' }
+        ]
+      }
+    ]
+    const sessions = new SessionRepository(db)
+    const assign = new SessionDossierRepository(db)
+    const speakers = new SessionSpeakerService(db)
+    const add = (title: string, type: 'audio' | 'pdf', body: string): string => {
+      const { id } = sessions.create({ title, type })
+      const path = join(home, `${id}.json`)
+      writeFileSync(path, body)
+      sessions.update(id, { status: 'review', anonymizedPath: path })
+      assign.assign(id, foreign.dossier.id, '2026-01-01')
+      assign.assign(id, dossier.id, '2026-01-02')
+      return id
+    }
+    const id = add('Titel MARKchip', 'audio', JSON.stringify({ type: 'doc', content }))
+    speakers.assign({
+      sessionId: id,
+      dossierId: foreign.dossier.id,
+      speakerKey: 'A',
+      speakerKeys: ['A'],
+      target: { kind: 'newPerson', role: 'MARKrolle' }
+    })
+    db.prepare(
+      `UPDATE sessions SET summary = 'MARKmap und MARKsnapshot', title_plain = 'MARKtitelklar',
+         summary_plain = 'MARKklar', error_message = 'MARKfehler', entity_map = ?,
+         summary_entity_snapshot = ? WHERE id = ?`
+    ).run(
+      JSON.stringify({ e2: { original: 'MARKmap', placeholder: '[ORT 1]', type: 'ORT' } }),
+      JSON.stringify({ '[PERSON 2]': 'MARKsnapshot' }),
+      id
+    )
+    const pdf = add('MARKdateiname', 'pdf', JSON.stringify({ type: 'doc', content: [] }))
+    const broken = add('MARKkaputt', 'audio', 'MARKinhalt {')
+
+    const answers = [
+      await call('stammdaten_lesen', { dossier_id: dossier.publicId }),
+      await call('eintraege_auflisten', { dossier_id: dossier.publicId }),
+      await call('eintrag_lesen', { eintrag_id: id }),
+      await call('eintrag_lesen', { eintrag_id: pdf }),
+      await call('eintrag_lesen', { eintrag_id: broken }),
+      await call('eintrag_lesen', { eintrag_id: id, seite: 9 })
+    ]
+    expect(answers[2].isError).toBe(false)
+    expect(answers[2].text).toContain('[PERSON 1]')
+    const everything = JSON.stringify([answers, ...logs.map((spy) => spy.mock.calls)])
+    expect(everything).not.toContain('MARK')
+    expect(everything).not.toContain(foreign.dossier.publicId)
   })
 
   it('stop verwirft Anfragen und beantwortet nichts mehr', async () => {
