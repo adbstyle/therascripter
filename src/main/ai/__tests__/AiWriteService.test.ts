@@ -25,6 +25,7 @@ import { AiWriteService, type AiEntryChange } from '../AiWriteService'
 import { DossierService } from '../../services/DossierService'
 import { onExportOutdated, setChangeEventSenderForTests } from '../../services/ChangeEvents'
 import { SessionSpeakerService } from '../../services/SessionSpeakerService'
+import { BlocklistRepository } from '../../db/repositories/BlocklistRepository'
 import { SessionRepository } from '../../db/repositories/SessionRepository'
 import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
@@ -176,6 +177,17 @@ describe('AiWriteService', () => {
     })
     expect(outdated).toHaveBeenCalledWith('sessionIds', [id])
     expect(onSaved).toHaveBeenCalledWith(id)
+  })
+
+  it('PC 4: verschiedene Personen hinter [PERSON] werden nie vertauscht', () => {
+    for (const term of ['Berta', 'Carla']) new BlocklistRepository(db).create(term, 'PERSON')
+    const { id, path } = addEntry({ summary: 'Carla schlägt Berta.' })
+    const before = snapshot(id, path)
+    expect(change(id, { zusammenfassung: '[PERSON] wird von [PERSON] geschlagen.' })).toEqual({
+      ok: false,
+      reason: 'placeholder'
+    })
+    expect(snapshot(id, path)).toBe(before)
   })
 
   it('PC 1: ein Platzhalter, der noch nicht im Feld stand, ist im Klartext aufgelöst', () => {

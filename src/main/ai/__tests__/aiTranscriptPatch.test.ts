@@ -263,3 +263,33 @@ describe('patchTranscript: Zufallsprobe', () => {
     expect(accepted).toBeGreaterThan(200)
   })
 })
+
+describe('patchTranscript: nie vertauschen, wer gemeint ist', () => {
+  const mixed = doc(
+    p(speaker('A'), t(' Anna schlegt Berta. Anna weinte.')),
+    p(speaker('B'), t(' Ja, ja.'))
+  )
+  const redact = redactorFor(mixed, 'Anna', 'Berta')
+  const run = (alt: string, neu: string): ReturnType<typeof patchTranscript> =>
+    patch(alt, neu, mixed, redact)
+
+  it.each([
+    ['Passiv', '[PERSON] schlegt [PERSON].', '[PERSON] wird von [PERSON] geschlagen.'],
+    ['nur ein Wort dazwischen', 'schlegt', 'fürchtet sich vor'],
+    ['Satz geteilt', 'schlegt [PERSON].', 'schlegt. [PERSON].']
+  ])('%s: ein Satz mit zwei Personen bleibt', (_name, alt, neu) => {
+    expect(run(alt, neu)).toEqual({ ok: false, problem: 'placeholder', index: null })
+  })
+
+  it.each([
+    ['anderer Satz derselben Zeile', 'weinte', 'lachte'],
+    ['andere Zeile', 'Ja, ja.', 'Nein.']
+  ])('%s: wird korrigiert', (_name, alt, neu) => {
+    expect(run(alt, neu)).toMatchObject({ ok: true, changed: 1 })
+  })
+
+  it('derselbe Wortlaut hinter allen: der Satz darf sich ändern', () => {
+    const same = doc(p(t('Anna schlegt Anna.')))
+    expect(patch('schlegt', 'schlägt', same, redactorFor(same, 'Anna'))).toMatchObject({ ok: true })
+  })
+})

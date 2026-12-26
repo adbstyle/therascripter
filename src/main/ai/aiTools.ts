@@ -95,7 +95,7 @@ export const AI_TOOL_TEXTS = {
   structure: (n: number | null) =>
     `${REJECTED} Zeilen, Sprecher, Zeitmarken und Platzhalter müssen unverändert bleiben, und keine Zeile darf leer werden. Das trifft auf ${n === null ? 'diese Korrekturen' : `Korrektur ${n}`} nicht zu.`,
   protectedPlace: `${REJECTED} Diese Stelle kann Therascript nicht sicher ändern. Die Person kann sie in Therascript selbst bearbeiten.`,
-  placeholder: `${REJECTED} Ein Platzhalter ohne Nummer wie [PERSON] in Titel oder Zusammenfassung lässt sich nicht eindeutig zuordnen. Ihn gleich oft wie bisher verwenden oder neutral umschreiben.`,
+  placeholder: `${REJECTED} Ein Platzhalter ohne Nummer wie [PERSON] lässt sich so nicht eindeutig zuordnen. Im Titel keinen verwenden. In Zusammenfassung und Transkript Sätze mit solchen Platzhaltern unverändert lassen; in der Zusammenfassung kann man sie auch alle weglassen und neutral umschreiben. Sonst kann die Person die Stelle in Therascript selbst bearbeiten.`,
   empty: `${REJECTED} Titel und Zusammenfassung dürfen nicht leer sein. Weglassen, was gleich bleiben soll.`,
   titleTooLong: `${REJECTED} Der Titel darf höchstens ${MAX_TITLE_CHARS} Zeichen haben.`,
   summaryTooLong: `${REJECTED} Die Zusammenfassung darf höchstens ${MAX_SUMMARY_CHARS} Zeichen haben.`,

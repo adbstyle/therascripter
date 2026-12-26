@@ -4,6 +4,7 @@ import {
   tiptapToText,
   type TipTapTextOptions
 } from '../../shared/utils/tiptapToText'
+import { rearranges } from './aiFieldRestore'
 import { cleanText, staysRedacted, TYPE_PATTERN, type Redactor, type Traced } from './aiRedaction'
 
 /**
@@ -33,6 +34,7 @@ export type PatchProblem =
   | 'structure'
   | 'protected'
   | 'not-editable'
+  | 'placeholder'
 
 export type PatchResult =
   | { ok: true; changed: number; document: TipTapDocument }
@@ -338,7 +340,9 @@ export function patchTranscript(
 
     const { changes, changed } = locate(traced.text, corrections)
     if (changed === 0) return { ok: true, changed: 0, document }
-    checkStructure(traced.text, applyChanges(traced.text, changes))
+    const wanted = applyChanges(traced.text, changes)
+    checkStructure(traced.text, wanted)
+    if (rearranges(traced, wanted)) throw new Rejected('placeholder')
 
     const mapped = changes
       .map((change) => toSource(traced, change))

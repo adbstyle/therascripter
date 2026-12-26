@@ -23,7 +23,32 @@ const entry = (original: string, number: number): EntityMap[string] => ({
 describe('restoreField', () => {
   it.each([
     ['ein Wortlaut, überall', 'Anna kam', '[PERSON] und [PERSON]', 'Anna und Anna'],
-    ['mehrere, gleiche Anzahl', 'Anna, Berta', '[PERSON] vor [PERSON]', 'Anna vor Berta'],
+    ['mehrere, anderer Satz dazwischen', 'Anna, Berta', '[PERSON] vor [PERSON]', null],
+    [
+      'mehrere, Passiv vertauscht nie',
+      'Anna schlägt Berta.',
+      '[PERSON] wird von [PERSON] geschlagen.',
+      null
+    ],
+    [
+      'mehrere, Sätze unverändert',
+      'Anna schlägt Berta. Danach Ruhe.',
+      '[PERSON] schlägt [PERSON]. Danach Streit.',
+      'Anna schlägt Berta. Danach Streit.'
+    ],
+    [
+      'mehrere, Sätze umgestellt',
+      'Anna schlägt nachher. Berta weinte vorher.',
+      '[PERSON] weinte vorher. [PERSON] schlägt nachher.',
+      null
+    ],
+    [
+      'mehrere, zwei gleiche Sätze',
+      'Anna weinte. Berta weinte.',
+      '[PERSON] weinte. [PERSON] weinte. Neu.',
+      null
+    ],
+    ['Abkürzung trennt keinen Satz', 'Anna und Dr. Berta.', '[PERSON] von Dr. [PERSON].', null],
     ['mehrere, andere Anzahl', 'Anna, Berta', 'nur [PERSON]', null],
     ['stand nicht im alten Feld', 'leer', '[PERSON]', null],
     ['mit Nummer ohne Wortlaut bleibt', 'leer', '[PERSON 3]', '[PERSON 3]'],
