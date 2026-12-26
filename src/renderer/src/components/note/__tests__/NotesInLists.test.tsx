@@ -32,6 +32,24 @@ describe('Notizen in Listen (#265)', () => {
     expect(window.api.dossiers.assign).not.toHaveBeenCalled()
   })
 
+  it('zeigt Symbol, Wörter und Pseudonymisierungen auf der Karte der Liste', async () => {
+    window.api = createMockApi({
+      notes: {
+        list: vi
+          .fn()
+          .mockResolvedValue([
+            makeNoteListItem({ wordCount: 12, anonymizationCount: 1 }),
+            makeNoteListItem({ id: 'n2', heading: 'Ohne', wordCount: 3 })
+          ])
+      }
+    })
+    renderWithProviders(<SessionDashboard />)
+    expect(await screen.findByText('12 Wörter · 1 Pseudonymisierung')).toBeInTheDocument()
+    expect(screen.getByText('3 Wörter')).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'Notiz' })[0]).toHaveClass('lucide-notebook-pen')
+    expect(screen.getAllByRole('button', { name: 'Notiz löschen' })).toHaveLength(2)
+  })
+
   it('lässt Sitzungen stehen, wenn die Notizen nicht laden', async () => {
     window.api = createMockApi({
       sessions: { list: vi.fn().mockResolvedValue([makeSession({ title: 'Erstgespräch' })]) },
@@ -59,6 +77,7 @@ describe('Notizen in Listen (#265)', () => {
     })
     renderWithProviders(<DossierTimeline dossierId="d1" />)
     await screen.findByText('Verlauf Januar')
+    expect(screen.queryByText(/Wörter/, { selector: 'article[aria-label^="Notiz"] *' })).toBeNull()
     expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual([
       'Sitzung: Sitzung A',
       'Notiz: Verlauf Januar',

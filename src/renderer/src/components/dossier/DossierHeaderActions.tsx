@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { FileDown, FileUp, Mic, MoreHorizontal, Search, StickyNote, Trash2 } from 'lucide-react'
+import { FileDown, FileText, Mic, MoreHorizontal, NotebookPen, Search, Trash2 } from 'lucide-react'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { useNavigation } from '../../navigation/navigation'
 import { useToast } from '../../hooks/useToast'
@@ -129,7 +129,7 @@ export function DossierHeaderActions({
         title="Neue Notiz"
         className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @min-[38rem]:px-3"
       >
-        <StickyNote className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+        <NotebookPen className="h-4 w-4" strokeWidth={1.75} aria-hidden />
         <span className="hidden @min-[38rem]:inline">Neue Notiz</span>
       </button>
       <button
@@ -140,7 +140,7 @@ export function DossierHeaderActions({
         title="PDF importieren"
         className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-2.5 @min-[34rem]:px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
       >
-        <FileUp className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+        <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden />
         <span className="hidden @min-[34rem]:inline">PDF importieren</span>
       </button>
       {!isRecording && (

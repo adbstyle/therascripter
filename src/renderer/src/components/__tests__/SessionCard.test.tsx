@@ -55,6 +55,18 @@ describe('SessionCard — review state', () => {
     vi.mocked(useTaskProgress).mockReturnValue(emptyHookResult)
   })
 
+  it.each([
+    ['audio', 'Sprachaufnahme', 'lucide-mic'],
+    ['pdf', 'PDF-Dokument', 'lucide-file-text']
+  ] as const)('shows the %s icon in front of the title', (type, name, iconClass) => {
+    render(<SessionCard session={makeSession({ type })} onDelete={vi.fn()} />)
+    const icon = screen.getByRole('img', { name })
+    expect(icon).toHaveClass(iconClass, 'h-4', 'w-4')
+    expect(
+      icon.compareDocumentPosition(screen.getByText('Test')) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   it('renders word count when wordCount > 0', () => {
     render(<SessionCard session={makeSession({ wordCount: 4287 })} onDelete={vi.fn()} />)
     // de-CH locale formats 4287 with a thin-space or apostrophe-like grouping.

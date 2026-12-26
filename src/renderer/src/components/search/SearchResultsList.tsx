@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { UIEvent } from 'react'
-import { BookUser, FileText, History, Loader2, Mic, StickyNote } from 'lucide-react'
+import { BookUser, FileText, History, Loader2, Mic, NotebookPen } from 'lucide-react'
 import type { SearchSnippet } from '../../../../shared/types/Search'
 import type { SpeakerNames } from '../../../../shared/types/Speakers'
 import { formatSwissDate } from '../../../../shared/utils/calendar-date'
@@ -367,7 +367,7 @@ function OptionContent({
       return (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5 text-sm">
           {doc.type === 'note' ? (
-            <StickyNote
+            <NotebookPen
               className="h-4 w-4 shrink-0 text-text-tertiary"
               strokeWidth={1.75}
               aria-label="Notiz"

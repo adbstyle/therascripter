@@ -4,8 +4,8 @@
 
 Every session has a `type` field that is either `audio` or `pdf`. The type is set at creation and never changes.
 
-- **Audio sessions** are created when the user starts a recording. Displayed with a microphone icon on the session card.
-- **PDF sessions** are created when the user imports a PDF file (drag-and-drop onto the dashboard or via the header import button). Displayed with a document icon on the session card.
+- **Audio sessions** are created when the user starts a recording. Displayed with a microphone icon in front of the title on the session card.
+- **PDF sessions** are created when the user imports a PDF file (drag-and-drop onto the dashboard or via the header import button). Displayed with a document icon in front of the title on the session card.
 
 ## Status Flow
 
@@ -85,8 +85,9 @@ For example: `Sitzung 08.03.2026 14:30`. This is generated in `recording-handler
 
 Each session card (`SessionCard.tsx`) displays:
 
-- **Type icon** -- microphone for audio, document for PDF
+- **Type icon** -- in front of the title: microphone for audio, document for PDF. Notes (see [notes.md](notes.md)) use a notebook-with-pen icon; the dossier timeline, the sidebar and the search results use the same three
 - **Title** -- truncated with ellipsis if too long
+- **Layout** -- creation time at the top right (on hover or keyboard focus the delete button takes its place); summary (one line), status row and dossier row are indented under the title
 - **Status label** -- colored text indicating current state (see table above)
 - **Error message** -- shown below the status for sessions in `error` state (up to 3 lines)
 - **Progress indicator** -- visible during processing states, consisting of:

@@ -4,7 +4,9 @@ import { NoteRepository, storedContent, type NoteRow } from '../db/repositories/
 import { checkpointAfterDelete } from '../db/maintenance'
 import { notifyDossiersChanged, notifyNotesChanged, notifyRecentChanged } from './ChangeEvents'
 import { noteHeadingAndExcerpt } from '../../shared/utils/noteText'
-import { deriveNoteContent } from '../../shared/utils/noteDocument'
+import { deriveNoteContent, textToNoteDoc } from '../../shared/utils/noteDocument'
+import { countWords } from '../../shared/utils/countWords'
+import { countPlaceholderChips } from '../../shared/utils/countPlaceholderChips'
 import { MAX_NOTE_CHARS } from '../../shared/validation/note-schemas'
 import type { DossierAssignmentResult, DossierRef } from '../../shared/types/Dossier'
 import type { Note, NoteListItem, SaveNoteInput, SaveNoteResult } from '../../shared/types/Note'
@@ -146,12 +148,16 @@ export class NoteService {
 
 function toListItem(row: NoteRow, dossiers: DossierRef[]): NoteListItem {
   const pseudo = noteHeadingAndExcerpt(row.pseudoText ?? row.text)
+  // Ohne Platzhalter gibt es kein gespeichertes Dokument
+  const document = storedContent(row).document ?? textToNoteDoc(row.text)
   return {
     id: row.id,
     type: 'note',
     ...noteHeadingAndExcerpt(row.text),
     headingPseudo: pseudo.heading,
     excerptPseudo: pseudo.excerpt,
+    wordCount: countWords(document),
+    anonymizationCount: countPlaceholderChips(document),
     unchecked: row.unchecked === 1,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

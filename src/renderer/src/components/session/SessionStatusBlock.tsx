@@ -21,8 +21,31 @@ interface SessionStatusBlockProps {
   session: Session
   onRetry?: (sessionId: string) => void
   retryDisabled?: boolean
-  /** Rechts in der Statuszeile, z. B. das Symbol der Art. */
-  trailing?: ReactNode
+}
+
+/**
+ * «N Wörter · N Pseudonymisierungen» — für Sitzungen und Notizen gleich. Die
+ * Pseudonymisierungen erscheinen erst ab 1 (0 ist kein Hinweis).
+ */
+export function WordCounts({
+  wordCount,
+  anonymizationCount
+}: {
+  wordCount: number
+  anonymizationCount: number
+}): React.JSX.Element {
+  return (
+    <span className="text-xs text-text-tertiary">
+      {wordCount.toLocaleString('de-CH')} Wörter
+      {anonymizationCount > 0 && (
+        <>
+          {' · '}
+          {anonymizationCount.toLocaleString('de-CH')}{' '}
+          {anonymizationCount === 1 ? 'Pseudonymisierung' : 'Pseudonymisierungen'}
+        </>
+      )}
+    </span>
+  )
 }
 
 /**
@@ -38,8 +61,7 @@ interface SessionStatusBlockProps {
 export function SessionStatusBlock({
   session,
   onRetry,
-  retryDisabled,
-  trailing
+  retryDisabled
 }: SessionStatusBlockProps): React.JSX.Element {
   // Subscribe to progress events for both queued (to receive queue:positions)
   // and processing (to receive task:started / task:progress).
@@ -72,21 +94,12 @@ export function SessionStatusBlock({
         </>
       )
     } else {
-      // Append pseudonymization count inline after the word count when > 0.
-      // Hidden when 0 (no audit signal). Singular form for 1, plural for 2+.
-      const anonCount = session.anonymizationCount ?? 0
       statusContent =
         session.wordCount != null ? (
-          <span className="text-xs text-text-tertiary">
-            {session.wordCount.toLocaleString('de-CH')} Wörter
-            {anonCount > 0 && (
-              <>
-                {' · '}
-                {anonCount.toLocaleString('de-CH')}{' '}
-                {anonCount === 1 ? 'Pseudonymisierung' : 'Pseudonymisierungen'}
-              </>
-            )}
-          </span>
+          <WordCounts
+            wordCount={session.wordCount}
+            anonymizationCount={session.anonymizationCount ?? 0}
+          />
         ) : null
     }
   } else if (isQueued) {
@@ -122,9 +135,8 @@ export function SessionStatusBlock({
 
   return (
     <>
-      <div className="pointer-events-none relative z-[1] mt-1.5 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">{statusContent}</div>
-        {trailing}
+      <div className="pointer-events-none relative z-[1] mt-1.5 flex min-w-0 items-center gap-2">
+        {statusContent}
       </div>
 
       {isEmptySpeech && (

@@ -23,6 +23,8 @@ export function makeNoteListItem(overrides: Partial<NoteListItem> = {}): NoteLis
     excerpt: 'Zweite Zeile',
     headingPseudo: 'Verlauf Januar',
     excerptPseudo: 'Zweite Zeile',
+    wordCount: 4,
+    anonymizationCount: 0,
     unchecked: true,
     createdAt: '2026-11-05T09:00:00.000Z',
     updatedAt: '2026-11-05T09:00:00.000Z',

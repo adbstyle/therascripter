@@ -1,4 +1,4 @@
-import { BookUser, FileUp, Files, Mic, Plus, Search, StickyNote } from 'lucide-react'
+import { BookUser, FileText, Files, Mic, NotebookPen, Plus, Search } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useNavigation } from '../../navigation/navigation'
 import { useRecordingState } from '../../contexts/recording'
@@ -48,9 +48,13 @@ export default function Sidebar(): React.JSX.Element {
         active={sessionsActive}
         onClick={() => navigate({ kind: 'sessions' })}
       >
-        <SidebarIconButton icon={StickyNote} label="Neue Notiz" onClick={() => void createNote()} />
         <SidebarIconButton
-          icon={FileUp}
+          icon={NotebookPen}
+          label="Neue Notiz"
+          onClick={() => void createNote()}
+        />
+        <SidebarIconButton
+          icon={FileText}
           label="PDF importieren"
           disabled={isImporting}
           onClick={() => void importPdfs()}

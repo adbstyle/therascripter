@@ -33,6 +33,10 @@ export interface NoteListItem {
   /** Wie `heading`/`excerpt`, mit Platzhaltern statt ihrem Klartext. */
   headingPseudo: string
   excerptPseudo: string
+  /** Wie bei Sitzungen gezählt: ein Platzhalter ist ein Wort. */
+  wordCount: number
+  /** Platzhalter in der Notiz. */
+  anonymizationCount: number
   unchecked: boolean
   createdAt: string
   updatedAt: string

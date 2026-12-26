@@ -49,6 +49,8 @@ describe('NoteService (#265)', () => {
         type: 'note',
         heading: 'Verlauf',
         excerpt: 'Erste Sitzung',
+        wordCount: 3,
+        anonymizationCount: 0,
         sortDay: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         dossiers: [expect.objectContaining({ id: 'd1' })]
       })

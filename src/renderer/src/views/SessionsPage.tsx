@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { FileUp, Mic, StickyNote } from 'lucide-react'
+import { FileText, Mic, NotebookPen } from 'lucide-react'
 import SessionDashboard from '../components/SessionDashboard'
 import { ConsentBanner } from '../components/ConsentBanner'
 import { PageContainer, PageHeader } from '../components/shell/PageHeader'
@@ -42,7 +42,7 @@ export default function SessionsPage(): React.JSX.Element {
               onClick={() => void createNote()}
               className="flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <StickyNote className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              <NotebookPen className="h-4 w-4" strokeWidth={1.75} aria-hidden />
               Neue Notiz
             </button>
             <button
@@ -51,7 +51,7 @@ export default function SessionsPage(): React.JSX.Element {
               disabled={isImporting}
               className="flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
             >
-              <FileUp className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden />
               PDF importieren
             </button>
             {!isRecording && (

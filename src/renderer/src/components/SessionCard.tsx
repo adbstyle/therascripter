@@ -62,6 +62,12 @@ export const SessionCard = memo(function SessionCard({
       )}
 
       <div className="pointer-events-none relative z-[1] flex items-start gap-3">
+        <TypeIcon
+          className="mt-0.5 h-4 w-4 shrink-0 text-text-tertiary"
+          strokeWidth={1.75}
+          role="img"
+          aria-label={typeLabel}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-text-primary">{displayTitle}</p>
           {hasSummary && (
@@ -71,7 +77,7 @@ export const SessionCard = memo(function SessionCard({
           )}
         </div>
 
-        <div className="relative shrink-0">
+        <div className="relative shrink-0 has-[button:focus-visible]:[&>time]:opacity-0">
           <time
             className="block whitespace-nowrap text-xs text-text-tertiary transition-opacity group-hover:opacity-0"
             dateTime={session.createdAt}
@@ -96,24 +102,15 @@ export const SessionCard = memo(function SessionCard({
         </div>
       </div>
 
-      <SessionStatusBlock
-        session={session}
-        onRetry={onRetry}
-        retryDisabled={retryDisabled}
-        trailing={
-          <TypeIcon
-            className="h-3.5 w-3.5 shrink-0 text-text-tertiary"
-            strokeWidth={1.75}
-            role="img"
-            aria-label={typeLabel}
-          />
-        }
-      />
+      {/* pl-7 = Symbol (w-4) + Abstand (gap-3): alles steht unter dem Titel */}
+      <div className="pl-7">
+        <SessionStatusBlock session={session} onRetry={onRetry} retryDisabled={retryDisabled} />
+      </div>
 
       {(session.dossiers !== undefined || session.type === 'pdf') && (
         // Ohne z-index: sonst bildete die Zeile einen Stapelkontext und die
         // offene Auswahl läge unter den folgenden Karten und Gruppenköpfen
-        <div className="pointer-events-none relative mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="pointer-events-none relative mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pl-7">
           {session.dossiers !== undefined ? (
             <DossierBadges
               sessionId={session.id}

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { BookUser, FileText, Mic, StickyNote } from 'lucide-react'
+import { BookUser, FileText, Mic, NotebookPen } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useNavigation } from '../../navigation/navigation'
@@ -49,7 +49,7 @@ function toItem(
     const { note } = entry
     return {
       key: `note:${note.id}`,
-      icon: StickyNote,
+      icon: NotebookPen,
       kindLabel: 'Notiz',
       // Ungeprüft kann die erste Zeile Klarnamen enthalten: dann nur das Datum
       label:

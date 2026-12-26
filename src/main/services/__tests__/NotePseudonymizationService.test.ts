@@ -110,7 +110,9 @@ describe('NotePseudonymizationService (#265)', () => {
     expect(notes.listItem('n')).toMatchObject({
       heading: '😀 Anna',
       headingPseudo: '😀 [PERSON 1]',
-      excerptPseudo: 'Hier [PERSON 2]'
+      excerptPseudo: 'Hier [PERSON 2]',
+      wordCount: expect.any(Number),
+      anonymizationCount: 2
     })
     expect(inputs[0]).toMatchObject({ mode: 0o600, segments: ['   Anna', '', 'Hier Beat'] })
     expect(inputs[0].path).toMatch(/transcripts\/[0-9a-f-]{36}\.json$/)
