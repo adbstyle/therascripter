@@ -180,3 +180,23 @@ describe('Treffer', () => {
     expect(result).not.toContain('Name7x')
   })
 })
+
+describe('Muster je Endung (#262)', () => {
+  it('Begriffe aller Endungen am selben Ort; der längste gilt', () => {
+    const redact = redactor({ blocklist: blocked('Müller', 'Müller 12', 'Mü', '12 Müller') })
+    expect(redact('Müller 12, Müllers, Mü und 12 Müller')).toBe(
+      '[PERSON], [PERSON]s, [PERSON] und [PERSON]'
+    )
+    expect(redact('Müller 123, Müs, 112 Müllerin')).toBe('[PERSON] 123, [PERSON]s, 112 Müllerin')
+  })
+
+  it('1000 Begriffe lassen sich schnell übersetzen', () => {
+    const terms = Array.from({ length: 1000 }, (_, i) => `Begriff${i}wort`)
+    const started = performance.now()
+    for (let i = 0; i < 20; i++) {
+      const redact = redactor({ blocklist: blocked(...terms) })
+      expect(redact(`Ein Begriff${i}wort.`)).toBe('Ein [PERSON].')
+    }
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
+})

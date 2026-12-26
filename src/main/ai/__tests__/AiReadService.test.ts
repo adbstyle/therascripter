@@ -7,7 +7,13 @@ import { join } from 'path'
 
 vi.mock('electron', () => ({ app: {}, BrowserWindow: { getAllWindows: () => [] } }))
 
-import { AiReadService, type AiReadableEntry } from '../AiReadService'
+import {
+  AiReadService,
+  type AiReadableEntry,
+  type AiSearchResult,
+  type AiSearchScan
+} from '../AiReadService'
+import { createMatcher } from '../aiSearch'
 import { AiConnectionService } from '../AiConnectionService'
 import { DossierService } from '../../services/DossierService'
 import { DossierPeopleService } from '../../services/DossierPeopleService'
@@ -301,5 +307,192 @@ describe('AiReadService', () => {
     expect(first.items.map((item) => item.id)).toEqual(ids.slice(0, 15))
     expect(service.entries(connectionId, dossiers.own.publicId, 2)!.items[0].id).toBe(ids[15])
     expect(service.entries(connectionId, dossiers.own.publicId, 3)!.items).toEqual([])
+  })
+
+  describe('Suche (#262)', () => {
+    const scan = async (
+      query: string,
+      options: { publicId?: string; from?: string; budgetMs?: number } = {}
+    ): Promise<AiSearchScan> => {
+      const found = await service.scan(
+        connectionId,
+        {
+          match: createMatcher(query)!,
+          publicId: options.publicId ?? null,
+          from: options.from ?? null
+        },
+        options.budgetMs
+      )
+      if (typeof found === 'string') throw new Error(found)
+      return found
+    }
+    const search = async (
+      query: string,
+      options: Parameters<typeof scan>[1] = {}
+    ): Promise<AiSearchResult> => service.searchResult(connectionId, await scan(query, options))!
+    const hitIds = (result: AiSearchResult): string[] => result.hits.map((hit) => hit.view.id)
+    const created = (id: string, day: number): void => {
+      db.prepare('UPDATE sessions SET created_at = ? WHERE id = ?').run(
+        `2026-01-${String(day).padStart(2, '0')}T10:00:00.000Z`,
+        id
+      )
+    }
+    const releaseBoth = (): void => {
+      new AiConnectionService(db).accept('claude-desktop', 'Praxis', [
+        { dossierId: dossiers.own.id, right: 'read' },
+        { dossierId: dossiers.second.id, right: 'read' }
+      ])
+    }
+
+    it('AK 1, AK 2: alle lesbaren Dossiers, jeder Eintrag einmal, oder eines', async () => {
+      releaseBoth()
+      const title = addEntry({ title: 'Albtraum' })
+      const summary = addEntry({ summary: 'Ein Albtraum.', to: [dossiers.second.id] })
+      const both = addEntry({
+        content: [paragraph(text('ALBTRAUM'))],
+        to: [dossiers.own.id, dossiers.second.id, dossiers.foreign.id]
+      })
+      created(title, 3)
+      created(summary, 2)
+      created(both, 1)
+      addEntry({ title: 'Albtraum', to: [dossiers.foreign.id] })
+      addEntry({ title: 'Albtraum', status: 'processing' })
+      sessions.markDeleting(addEntry({ title: 'Albtraum' }))
+
+      const all = await search('Albtraum')
+      expect(hitIds(all)).toEqual([title, summary, both])
+      expect(all).toMatchObject({ total: 3, searched: 3, pending: 0, next: null })
+      expect(all.hits[2].view.dossiers.map((d) => d.publicId).sort()).toEqual(
+        [dossiers.own.publicId, dossiers.second.publicId].sort()
+      )
+      const second = await search('Albtraum', { publicId: dossiers.second.publicId })
+      expect(hitIds(second)).toEqual([summary, both])
+      expect(second.total).toBe(2)
+
+      for (const publicId of [dossiers.foreign.publicId, 'ZZZZ-ZZZZ']) {
+        expect(
+          await service.scan(connectionId, {
+            match: createMatcher('Albtraum')!,
+            publicId,
+            from: null
+          })
+        ).toBe('dossier-not-found')
+      }
+    })
+
+    it('PC 1: nur der geschwärzte Text trifft', async () => {
+      new BlocklistRepository(db).create('Brändli', 'PERSON')
+      const id = addEntry({
+        summary: 'Kartenname und Momentname',
+        content: [paragraph(ANNA, text(' Huber bei Brändli'))],
+        entityMap: JSON.stringify({
+          e2: { original: 'Kartenname', placeholder: '[ORT 1]', type: 'ORT' }
+        })
+      })
+      db.prepare('UPDATE sessions SET summary_entity_snapshot = ? WHERE id = ?').run(
+        JSON.stringify({ '[PERSON 2]': 'Momentname Huber' }),
+        id
+      )
+      addEntry({ type: 'pdf', title: 'Dateiname' })
+      db.prepare(
+        `INSERT INTO search_chunks (session_id, gen, field, ord, units, text)
+         VALUES (?, 1, 'body', 0, '[]', 'Nurimindex')`
+      ).run(id)
+
+      for (const query of [
+        'Anna',
+        'Kartenname',
+        'Momentname',
+        'Huber',
+        'Brändli',
+        'Dateiname',
+        'Nurimindex'
+      ]) {
+        const result = await search(query)
+        expect(result).toMatchObject({ hits: [], searched: 2 })
+      }
+      expect(hitIds(await search('[PERSON 1]'))).toEqual([id])
+    })
+
+    it('PC 1: ein kaputter Eintrag zählt, trifft aber nie', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      addEntry({ title: 'Albtraum', file: 'Albtraum {' })
+      expect(await search('Albtraum')).toMatchObject({ hits: [], searched: 0, unreadable: 1 })
+    })
+
+    it('PC 1: was sich zwischen Suche und Antwort ändert, gilt', async () => {
+      releaseBoth()
+      const assign = new SessionDossierRepository(db)
+      const both = [dossiers.own.id, dossiers.second.id]
+      const removed = addEntry({ title: 'Albtraum' })
+      const unassigned = addEntry({ title: 'Albtraum', to: both })
+      const blocked = addEntry({ title: 'Geheimwort' + ' Albtraum' })
+      const changed = addEntry({ title: 'Albtraum' })
+      const kept = addEntry({ title: 'Albtraum' })
+      const found = await scan('Albtraum', { publicId: dossiers.own.publicId })
+      expect(found.hits).toHaveLength(5)
+
+      sessions.markDeleting(removed)
+      assign.unassign(unassigned, dossiers.own.id)
+      new BlocklistRepository(db).create('Albtraum', 'SONSTIGES')
+      new BlocklistRepository(db).create('Geheimwort', 'SONSTIGES')
+      const none = service.searchResult(connectionId, found)!
+      expect(none).toMatchObject({ hits: [], total: 3, searched: 3 })
+      db.prepare('DELETE FROM blocklist').run()
+      sessions.update(changed, { title: 'Ruhig' })
+      expect(hitIds(service.searchResult(connectionId, found)!).sort()).toEqual(
+        [blocked, kept].sort()
+      )
+
+      new AiConnectionService(db).accept('claude-desktop', 'Praxis', [])
+      expect(service.searchResult(connectionId, found)).toBeNull()
+    })
+
+    it('AK 1: Stück um Stück, neueste zuerst, jeder genau einmal', async () => {
+      const ids = [1, 2, 3].map((day) => {
+        const id = addEntry({ title: 'Albtraum' })
+        created(id, day)
+        return id
+      })
+      const seen: string[] = []
+      let from: string | undefined
+      for (let i = 0; i < 3; i++) {
+        const result = await search('Albtraum', { from, budgetMs: 0 })
+        expect(result).toMatchObject({ searched: 1, pending: 2 - i })
+        seen.push(...hitIds(result))
+        from = result.next ?? undefined
+      }
+      expect(from).toBeUndefined()
+      expect(seen).toEqual([...ids].reverse())
+      expect(
+        await service.scan(connectionId, {
+          match: createMatcher('Albtraum')!,
+          publicId: null,
+          from: 'weg'
+        })
+      ).toBe('cursor-gone')
+    })
+
+    it('höchstens zehn Treffer-Einträge je Aufruf', async () => {
+      for (let i = 0; i < 11; i++) addEntry({ title: 'Albtraum' })
+      const first = await search('Albtraum')
+      expect(first).toMatchObject({ searched: 10, pending: 1 })
+      expect(first.hits).toHaveLength(10)
+      const rest = await search('Albtraum', { from: first.next! })
+      expect(rest.hits).toHaveLength(1)
+      expect(rest.next).toBeNull()
+    })
+
+    it('gibt zwischen Einträgen frei; eine geschlossene Datenbank bricht ab', async () => {
+      for (let i = 0; i < 3; i++) addEntry()
+      let ran = false
+      setImmediate(() => (ran = true))
+      await scan('Hallo')
+      expect(ran).toBe(true)
+
+      const running = scan('Hallo')
+      db.close()
+      await expect(running).rejects.toThrow()
+    })
   })
 })

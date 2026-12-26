@@ -56,6 +56,22 @@
         "additionalProperties": false
       },
       "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "eintraege_durchsuchen",
+      "title": "Einträge durchsuchen",
+      "description": "Sucht einen Wortlaut in Titel, Zusammenfassung und Transkript aller Einträge, die diese Verbindung lesen darf, oder nur in einem Patientendossier (dossier_id). Neueste Einträge zuerst. Findet nur die genaue Wortfolge, auch als Teil eines Worts, nichts Sinnverwandtes: kurze Begriffe verwenden und andere Formulierungen einzeln suchen. Gross- und Kleinschreibung sowie ä und ae spielen keine Rolle. Namen sind durch Platzhalter ersetzt und lassen sich nicht suchen. Nennt zu jedem Treffer Eintrags-ID, Seite und Ausschnitt; für Zusammenhang und Sprecher die Seite mit eintrag_lesen lesen. Bleiben Einträge übrig, mit denselben Angaben und fortsetzung weitersuchen. Derselbe Platzhalter kann in verschiedenen Einträgen verschiedene Personen bezeichnen.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "suchtext": { "type": "string", "minLength": 2, "maxLength": 200 },
+          "dossier_id": { "type": "string" },
+          "fortsetzung": { "type": "string" }
+        },
+        "required": ["suchtext"],
+        "additionalProperties": false
+      },
+      "annotations": { "readOnlyHint": true, "openWorldHint": false }
     }
   ]
 }

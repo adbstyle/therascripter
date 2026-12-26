@@ -1,6 +1,7 @@
 import { formatSwissDate } from '../../shared/utils/calendar-date'
 import { entryDateLabel } from '../../shared/utils/sessionMarkdown'
-import type { AiEntryPage, AiListItem, AiReadableEntry } from './AiReadService'
+import type { AiEntryPage, AiListItem, AiReadableEntry, AiSearchResult } from './AiReadService'
+import type { AiPlaces } from './aiSearch'
 
 /** Antworttexte der lesenden Werkzeuge (#261). Rein; alles ist bereits geschwärzt. */
 
@@ -51,8 +52,13 @@ export function formatMasterData(
   ].join('\n\n')
 }
 
+/** «Sitzung vom …» für Liste und Treffer. */
+function entryLabel(view: Pick<AiListItem, 'type' | 'day' | 'dayIsImport'>): string {
+  return `${entryDateLabel(view.type, view.day)}${view.dayIsImport ? IMPORT_DAY : ''}`
+}
+
 function listEntry(view: AiListItem): string {
-  const label = `${entryDateLabel(view.type, view.day)}${view.dayIsImport ? IMPORT_DAY : ''}`
+  const label = entryLabel(view)
   const id = `Eintrags-ID: ${view.id}`
   if (!view.readable) return [label, id, UNREADABLE].join('\n')
   const summary = view.summary === null ? [] : [`Zusammenfassung: ${view.summary}`]
@@ -84,13 +90,40 @@ function speakerLines(dossiers: AiReadableEntry['dossiers']): string[] {
   ]
 }
 
+const SUMMARY_HEADING = 'Zusammenfassung:\n'
+const TRANSCRIPT_HEADING = 'Transkript:\n'
+
+/** Zusammenfassung und Transkript, wie `eintrag_lesen` sie blättert. */
+export function entryBody(view: Pick<AiReadableEntry, 'summary' | 'transcript'>): {
+  pages: string[]
+  /** Beginn des Texts nach der Überschrift, gezählt über alle Seiten. */
+  summaryStart: number
+  transcriptStart: number
+} {
+  const summary = view.summary === null ? '' : `${SUMMARY_HEADING}${view.summary}\n\n`
+  return {
+    pages: paginate(
+      `${summary}${TRANSCRIPT_HEADING}${view.transcript || 'Kein Text vorhanden.'}`,
+      ENTRY_PAGE_CHARS
+    ),
+    summaryStart: SUMMARY_HEADING.length,
+    transcriptStart: summary.length + TRANSCRIPT_HEADING.length
+  }
+}
+
+/** Seite (ab 1), auf der die Stelle beginnt. */
+export function pageAt(pages: string[], offset: number): number {
+  let end = 0
+  for (const [index, page] of pages.entries()) {
+    end += page.length
+    if (offset < end) return index + 1
+  }
+  return pages.length
+}
+
 /** Die Seitengrenze gilt für Zusammenfassung und Transkript, der Kopf steht auf jeder Seite. */
 export function formatEntry(view: AiReadableEntry, page: number): string | { lastPage: number } {
-  const summary = view.summary === null ? '' : `Zusammenfassung:\n${view.summary}\n\n`
-  const pages = paginate(
-    `${summary}Transkript:\n${view.transcript || 'Kein Text vorhanden.'}`,
-    ENTRY_PAGE_CHARS
-  )
+  const { pages } = entryBody(view)
   if (page > pages.length) return { lastPage: pages.length }
   const head = [
     `Eintrag ${view.id}`,
@@ -102,4 +135,70 @@ export function formatEntry(view: AiReadableEntry, page: number): string | { las
     ...pageLine('eintrag_lesen', page, pages.length)
   ].join('\n')
   return `${head}\n\n${pages[page - 1]}`
+}
+
+const entryCount = (count: number): string => (count === 1 ? '1 Eintrag' : `${count} Einträge`)
+
+/** «2», «2 und 3», «2, 3 und 5». */
+function pageList(pages: number[]): string {
+  const head = pages.slice(0, -1).join(', ')
+  return head ? `${head} und ${pages.at(-1)}` : String(pages[0])
+}
+
+function placeLines({ inTitle, excerpts, more }: AiPlaces): string[] {
+  const lines = inTitle ? ['- Treffer im Titel'] : []
+  for (const { field, page, text } of excerpts) {
+    const label = field === 'summary' ? 'Zusammenfassung' : 'Transkript'
+    lines.push(`- ${label}, Seite ${page}: ${text}`)
+  }
+  if (more.count > 0) {
+    const places = more.count === 1 ? '1 weitere Stelle' : `${more.count} weitere Stellen`
+    const pages = more.pages.length === 1 ? 'auf Seite' : 'auf den Seiten'
+    lines.push(`- ${places} ${pages} ${pageList(more.pages)}`)
+  }
+  return lines
+}
+
+function searchHit({ view, places }: AiSearchResult['hits'][number]): string {
+  return [
+    entryLabel(view),
+    `Titel: ${view.title}`,
+    `Eintrags-ID: ${view.id}`,
+    `Patientendossiers: ${view.dossiers.map((dossier) => dossier.publicId).join(', ')}`,
+    ...placeLines(places)
+  ].join('\n')
+}
+
+/** Der Suchtext wird nie wiederholt; der Hinweis zu Namen hängt nie von der Anfrage ab. */
+export function formatSearch(result: AiSearchResult): string {
+  const { hits, searched, pending, unreadable, next } = result
+  const found = hits.length > 0
+  const open = next
+    ? [
+        `Noch nicht durchsucht: ${entryCount(pending)}. Weiter mit eintraege_durchsuchen, denselben Angaben und fortsetzung ${next}.`
+      ]
+    : []
+  const refused =
+    unreadable === 0
+      ? []
+      : unreadable === 1
+        ? ['1 Eintrag kann Therascript nicht lesen; er ist nicht durchsucht.']
+        : [`${unreadable} Einträge kann Therascript nicht lesen; sie sind nicht durchsucht.`]
+  const scope = `In diesem Aufruf durchsucht: ${entryCount(searched)}.`
+  if (!found) {
+    return [
+      `${next ? 'Bisher kein Treffer.' : 'Kein Treffer.'} ${scope}`,
+      ...open,
+      ...refused,
+      'Die Suche findet nur den genauen Wortlaut. Namen sind durch Platzhalter ersetzt und lassen sich nicht suchen.'
+    ].join('\n')
+  }
+  const head = [
+    `Treffer in ${hits.length === 1 ? '1 Eintrag' : `${hits.length} Einträgen`}, neueste zuerst. ${scope}`,
+    ...open,
+    ...refused,
+    'Die Seite gilt für eintrag_lesen.',
+    AI_PLACEHOLDER_NOTE
+  ].join('\n')
+  return [head, ...hits.map(searchHit)].join('\n\n')
 }

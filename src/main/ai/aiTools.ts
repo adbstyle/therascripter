@@ -1,8 +1,10 @@
 import { z, type ZodType } from 'zod'
+import { SEARCH_MAX_QUERY_LENGTH } from '../../shared/search-config'
 import type { AiClientKey } from '../../shared/ai/clients'
 import type { AiConnection } from '../../shared/types/AiConnection'
 import type { AiConnectionService } from './AiConnectionService'
-import { formatEntry, formatEntryList, formatMasterData } from './aiReadFormat'
+import { formatEntry, formatEntryList, formatMasterData, formatSearch } from './aiReadFormat'
+import { createMatcher } from './aiSearch'
 import type { AiReadService } from './AiReadService'
 import type { AiDecision, AiRequestService } from './AiRequestService'
 
@@ -27,7 +29,7 @@ export interface AiToolContext {
   setupComplete: () => boolean
   connections: Pick<AiConnectionService, 'findByClient' | 'dossierAccess'>
   requests: Pick<AiRequestService, 'open' | 'hasOpen' | 'declinedRecently'>
-  reader: Pick<AiReadService, 'masterData' | 'entries' | 'entry'>
+  reader: Pick<AiReadService, 'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult'>
 }
 
 export const AI_TOOL_TEXTS = {
@@ -51,6 +53,12 @@ export const AI_TOOL_TEXTS = {
     'Unter dieser Eintrags-ID gibt es keinen fertigen Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.',
   entryUnreadable: 'Therascript kann diesen Eintrag nicht lesen und gibt ihn deshalb nicht heraus.',
   noEntries: 'Dieses Patientendossier hat noch keinen Eintrag mit fertigem Transkript.',
+  invalidSearch:
+    'Die Angaben passen nicht zu diesem Werkzeug. suchtext braucht 2 bis 200 Zeichen mit mindestens einem Buchstaben oder einer Ziffer; dossier_id und fortsetzung sind freiwillig.',
+  searchCursorGone:
+    'Diese Suche lässt sich so nicht fortsetzen: Der Eintrag unter fortsetzung gehört nicht (mehr) dazu. Bitte ohne fortsetzung neu suchen.',
+  nothingToSearch:
+    'Diese Verbindung kann derzeit keinen Eintrag mit fertigem Transkript lesen. dossiers_auflisten nennt die lesbaren Patientendossiers.',
   noSuchPage: (lastPage: number) => `Diese Seite gibt es nicht. Letzte Seite: ${lastPage}.`
 } as const
 
@@ -128,6 +136,36 @@ async function reading(
   return 'answer' in found ? found.answer : read(found.connection.id)
 }
 
+/**
+ * Die Suche gibt zwischen Einträgen frei; danach wird die Verbindung neu geprüft,
+ * und bis zur Antwort kommt kein `await` mehr (#262).
+ */
+async function searchEntries(
+  context: AiToolContext,
+  args: { suchtext: string; dossier_id?: string; fortsetzung?: string }
+): Promise<AiToolResult> {
+  const found = await connected(context)
+  if ('answer' in found) return found.answer
+  const { id } = found.connection
+  const scan = await context.reader.scan(id, {
+    // Das Schema hat den Suchtext bereits geprüft
+    match: createMatcher(args.suchtext)!,
+    publicId: args.dossier_id ?? null,
+    from: args.fortsetzung ?? null
+  })
+  if (scan === 'dossier-not-found') return failed(AI_TOOL_TEXTS.dossierNotFound)
+  if (scan === 'cursor-gone') return failed(AI_TOOL_TEXTS.searchCursorGone)
+  if (context.connections.findByClient(context.client)?.id !== id) {
+    return failed(AI_TOOL_TEXTS.withdrawn)
+  }
+  const result = context.reader.searchResult(id, scan)
+  if (!result) return failed(AI_TOOL_TEXTS.dossierNotFound)
+  if (result.total === 0) {
+    return done(args.dossier_id ? AI_TOOL_TEXTS.noEntries : AI_TOOL_TEXTS.nothingToSearch)
+  }
+  return done(formatSearch(result))
+}
+
 export interface AiToolHandler {
   args: ZodType<object>
   /** Antwort, wenn die Angaben nicht passen. */
@@ -147,6 +185,10 @@ const NO_ARGS = z.object({}).strict()
 const dossierId = z.string().trim().toUpperCase().min(1).max(64)
 const entryId = z.string().trim().toLowerCase().min(1).max(64)
 const page = z.number().int().min(1).default(1)
+const searchText = z
+  .string()
+  .max(SEARCH_MAX_QUERY_LENGTH)
+  .refine((value) => createMatcher(value) !== null)
 
 export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
   verbindung_anfragen: tool(NO_ARGS, requestConnection, AI_TOOL_TEXTS.unexpectedArguments),
@@ -178,6 +220,17 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
       const text = formatEntry(view, args.seite)
       return typeof text === 'string' ? done(text) : failed(AI_TOOL_TEXTS.noSuchPage(text.lastPage))
     })
+  ),
+  eintraege_durchsuchen: tool(
+    z
+      .object({
+        suchtext: searchText,
+        dossier_id: dossierId.optional(),
+        fortsetzung: entryId.optional()
+      })
+      .strict(),
+    searchEntries,
+    AI_TOOL_TEXTS.invalidSearch
   )
 }
 

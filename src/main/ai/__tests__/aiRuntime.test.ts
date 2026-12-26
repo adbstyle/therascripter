@@ -287,8 +287,14 @@ describe('AiRuntime', () => {
       await call('eintrag_lesen', { eintrag_id: id }),
       await call('eintrag_lesen', { eintrag_id: pdf }),
       await call('eintrag_lesen', { eintrag_id: broken }),
-      await call('eintrag_lesen', { eintrag_id: id, seite: 9 })
+      await call('eintrag_lesen', { eintrag_id: id, seite: 9 }),
+      await call('eintraege_durchsuchen', { suchtext: 'MARKchip' }),
+      await call('eintraege_durchsuchen', { suchtext: 'MARKsnapshot' }),
+      await call('eintraege_durchsuchen', { suchtext: 'MARKdateiname' }),
+      await call('eintraege_durchsuchen', { suchtext: 'Person' })
     ]
+    for (const none of answers.slice(6, 9)) expect(none.text).toContain('Kein Treffer.')
+    expect(answers[9].text).toContain('Treffer in 1 Eintrag,')
     expect(answers[2].isError).toBe(false)
     expect(answers[2].text).toContain('[PERSON 1]')
     const everything = JSON.stringify([answers, ...logs.map((spy) => spy.mock.calls)])

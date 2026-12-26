@@ -11,13 +11,19 @@ import { tiptapToText } from '../../shared/utils/tiptapToText'
 import { createRedactor } from './aiRedaction'
 import { describeError } from './describeError'
 import { ENTRIES_PER_PAGE } from './aiReadFormat'
+import { findPlaces, type AiMatcher, type AiPlaces } from './aiSearch'
 
 /**
  * Was eine KI-Anwendung lesen darf, fertig geschwärzt (#261). Alles hier ist
  * synchron: zwischen der Rechteprüfung und dem fertigen Text liegt nie ein
  * `await`, Entzug, Löschen und Lösen gewinnen deshalb immer. Gespeichert wird
- * nichts, später erfasste Begriffe der Sperrliste gelten sofort.
+ * nichts, später erfasste Begriffe der Sperrliste gelten sofort. Ausnahme ist
+ * `scan` (#262): es gibt zwischen Einträgen frei und liefert nur IDs. Was
+ * hinausgeht, baut `searchResult` danach synchron neu.
  */
+
+export const SEARCH_BUDGET_MS = 10_000
+export const HITS_PER_ANSWER = 10
 
 interface EntryHead {
   id: string
@@ -49,6 +55,26 @@ export interface AiEntryPage {
   total: number
   pages: number
   items: AiListItem[]
+}
+
+/** Zwischenstand einer Suche: nur IDs, nie Text. */
+export interface AiSearchScan {
+  match: AiMatcher
+  publicId: string | null
+  hits: string[]
+  searched: string[]
+  unreadable: string[]
+  pending: string[]
+}
+
+export interface AiSearchResult {
+  /** Lesbare Einträge insgesamt (im Dossier, wenn begrenzt). */
+  total: number
+  hits: { view: AiReadableEntry; places: AiPlaces }[]
+  searched: number
+  unreadable: number
+  pending: number
+  next: string | null
 }
 
 /** NULL → leer; kaputt oder kein Objekt → wirft (der Eintrag wird verweigert). */
@@ -126,6 +152,89 @@ export class AiReadService {
   entry(connectionId: string, entryId: string): AiEntryView | null {
     const row = this.repository.entry(connectionId, entryId)
     return row ? this.view(connectionId, row, this.blocklist.findAll()) : null
+  }
+
+  /**
+   * Sucht Eintrag um Eintrag, neueste zuerst, ab `from`. Endet nach
+   * HITS_PER_ANSWER Treffer-Einträgen, nach `budgetMs` oder am Schluss.
+   */
+  async scan(
+    connectionId: string,
+    query: { match: AiMatcher; publicId: string | null; from: string | null },
+    budgetMs = SEARCH_BUDGET_MS
+  ): Promise<AiSearchScan | 'dossier-not-found' | 'cursor-gone'> {
+    const { match, publicId, from } = query
+    const ids = this.repository.entryIds(connectionId, publicId)?.reverse()
+    if (!ids) return 'dossier-not-found'
+    let index = from === null ? 0 : ids.indexOf(from)
+    if (index < 0) return 'cursor-gone'
+    const scan: AiSearchScan = {
+      match,
+      publicId,
+      hits: [],
+      searched: [],
+      unreadable: [],
+      pending: []
+    }
+    const blocklist = this.blocklist.findAll()
+    const started = performance.now()
+    while (index < ids.length) {
+      const id = ids[index++]
+      const row = this.repository.entry(connectionId, id)
+      if (row) {
+        const view = this.view(connectionId, row, blocklist)
+        if (!view.readable) scan.unreadable.push(id)
+        else {
+          scan.searched.push(id)
+          if (findPlaces(view, match)) scan.hits.push(id)
+        }
+      }
+      // Erst nach dem Eintrag prüfen: so kommt jeder Aufruf weiter
+      if (
+        index >= ids.length ||
+        scan.hits.length >= HITS_PER_ANSWER ||
+        performance.now() - started >= budgetMs
+      ) {
+        break
+      }
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    }
+    scan.pending = ids.slice(index)
+    return scan
+  }
+
+  /** Synchron, direkt vor der Antwort. null: Dossier nicht mehr lesbar. */
+  searchResult(connectionId: string, scan: AiSearchScan): AiSearchResult | null {
+    const ids = this.repository.entryIds(connectionId, scan.publicId)
+    if (!ids) return null
+    const readable = new Set(ids)
+    const still = (list: string[]): string[] => list.filter((id) => readable.has(id))
+    const searched = new Set(still(scan.searched))
+    const unreadable = new Set(still(scan.unreadable))
+    const pending = still(scan.pending)
+    const blocklist = this.blocklist.findAll()
+    const hits: AiSearchResult['hits'] = []
+    for (const id of still(scan.hits)) {
+      const row = this.repository.entry(connectionId, id)
+      if (!row) continue
+      const view = this.view(connectionId, row, blocklist)
+      if (!view.readable) {
+        searched.delete(id)
+        unreadable.add(id)
+        continue
+      }
+      const places = findPlaces(view, scan.match)
+      if (places) hits.push({ view, places })
+    }
+    return {
+      total: ids.length,
+      hits,
+      searched: searched.size,
+      unreadable: unreadable.size,
+      pending: pending.length,
+      // Verschwundene sind gekürzt: die Fortsetzung gehört sicher noch dazu
+      next: pending[0] ?? null
+    }
   }
 
   /** Nur Titel und Zusammenfassung: die Liste braucht weder Transkript noch Sprecher. */

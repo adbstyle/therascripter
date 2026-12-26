@@ -310,6 +310,67 @@ describe('AI-Werkzeuge', () => {
     expect((await answer).text).toBe(AI_TOOL_TEXTS.dossierNotFound)
   })
 
+  it('Suche: ungültige Angaben öffnen nie eine Anfrage', async () => {
+    for (const args of [
+      {},
+      { suchtext: '' },
+      { suchtext: 'a' },
+      { suchtext: '--' },
+      { suchtext: 1 },
+      { suchtext: 'x'.repeat(201) },
+      { suchtext: 'Angst', dossier_id: '' },
+      { suchtext: 'Angst', fortsetzung: '' },
+      { suchtext: 'Angst', mehr: 1 }
+    ]) {
+      expect(await call('eintraege_durchsuchen', args)).toEqual({
+        text: AI_TOOL_TEXTS.invalidSearch,
+        isError: true
+      })
+    }
+    expect(newRequests).not.toHaveBeenCalled()
+  })
+
+  it('Suche: verbotene Dossiers wortgleich; ohne Einträge; verschwundene Fortsetzung', async () => {
+    connections.accept('claude-desktop', 'Praxis', [])
+    for (const dossier_id of [dossier.publicId, 'ZZZZ-ZZZZ']) {
+      expect(await call('eintraege_durchsuchen', { suchtext: 'Angst', dossier_id })).toEqual({
+        text: AI_TOOL_TEXTS.dossierNotFound,
+        isError: true
+      })
+    }
+    expect(await call('eintraege_durchsuchen', { suchtext: 'Angst' })).toEqual({
+      text: AI_TOOL_TEXTS.nothingToSearch,
+      isError: false
+    })
+    accept0()
+    expect(
+      await call('eintraege_durchsuchen', { suchtext: 'Angst', dossier_id: dossier.publicId })
+    ).toEqual({ text: AI_TOOL_TEXTS.noEntries, isError: false })
+    expect(await call('eintraege_durchsuchen', { suchtext: 'Angst', fortsetzung: 'weg' })).toEqual({
+      text: AI_TOOL_TEXTS.searchCursorGone,
+      isError: true
+    })
+  })
+
+  it.each([
+    ['gelöscht', (): void => {}],
+    ['neu angenommen', (): void => accept0()]
+  ])('Suche: Verbindung währenddessen %s', async (_name, again) => {
+    accept0()
+    const scan = reader.scan.bind(reader)
+    vi.spyOn(reader, 'scan').mockImplementation(async (...args) => {
+      const found = await scan(...args)
+      connections.remove('claude-desktop')
+      again()
+      return found
+    })
+    expect(await call('eintraege_durchsuchen', { suchtext: 'Angst' })).toEqual({
+      text: AI_TOOL_TEXTS.withdrawn,
+      isError: true
+    })
+    expect(newRequests).not.toHaveBeenCalled()
+  })
+
   function accept0(): void {
     connections.accept('claude-desktop', 'Praxis', [{ dossierId: dossier.id, right: 'read' }])
   }

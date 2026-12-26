@@ -6,9 +6,10 @@ import {
   formatEntry,
   formatEntryList,
   formatMasterData,
+  formatSearch,
   paginate
 } from '../aiReadFormat'
-import type { AiReadableEntry } from '../AiReadService'
+import type { AiReadableEntry, AiSearchResult } from '../AiReadService'
 
 const entry = (patch: Partial<AiReadableEntry> = {}): AiReadableEntry => ({
   id: 'e1',
@@ -86,6 +87,93 @@ describe('Texte', () => {
     expect(text).toContain(AI_PLACEHOLDER_NOTE)
     expect(text).toContain(
       'Dokument vom 03.05.2026 (Tag des Imports, kein Dokumentdatum erfasst)\nEintrags-ID: e2\nTherascript kann diesen Eintrag nicht lesen.'
+    )
+  })
+})
+
+const result = (patch: Partial<AiSearchResult> = {}): AiSearchResult => ({
+  total: 1,
+  hits: [],
+  searched: 340,
+  unreadable: 0,
+  pending: 0,
+  next: null,
+  ...patch
+})
+
+describe('formatSearch (AK 3)', () => {
+  const hit = {
+    view: entry({
+      dossiers: [
+        { publicId: 'AAAA-1111', speakers: [] },
+        { publicId: 'BBBB-2222', speakers: [] }
+      ]
+    }),
+    places: {
+      inTitle: true,
+      excerpts: [
+        { field: 'summary' as const, page: 1, text: '… kurz …' },
+        { field: 'transcript' as const, page: 2, text: '… lang …' }
+      ],
+      more: { count: 4, pages: [2, 3] }
+    }
+  }
+
+  it('mit Treffern', () => {
+    const text = formatSearch(
+      result({ hits: [hit, hit], unreadable: 3, pending: 1660, next: 'e9' })
+    )
+    expect(text).toBe(
+      [
+        'Treffer in 2 Einträgen, neueste zuerst. In diesem Aufruf durchsucht: 340 Einträge.',
+        'Noch nicht durchsucht: 1660 Einträge. Weiter mit eintraege_durchsuchen, denselben Angaben und fortsetzung e9.',
+        '3 Einträge kann Therascript nicht lesen; sie sind nicht durchsucht.',
+        'Die Seite gilt für eintrag_lesen.',
+        AI_PLACEHOLDER_NOTE
+      ].join('\n') +
+        `\n\n${[
+          'Sitzung vom 14.02.2026',
+          'Titel: Titel',
+          'Eintrags-ID: e1',
+          'Patientendossiers: AAAA-1111, BBBB-2222',
+          '- Treffer im Titel',
+          '- Zusammenfassung, Seite 1: … kurz …',
+          '- Transkript, Seite 2: … lang …',
+          '- 4 weitere Stellen auf den Seiten 2 und 3'
+        ].join('\n')}`.repeat(2)
+    )
+  })
+
+  it('ohne Treffer und in der Einzahl', () => {
+    expect(formatSearch(result())).toBe(
+      'Kein Treffer. In diesem Aufruf durchsucht: 340 Einträge.\nDie Suche findet nur den genauen Wortlaut. Namen sind durch Platzhalter ersetzt und lassen sich nicht suchen.'
+    )
+    const open = formatSearch(result({ searched: 1, unreadable: 1, pending: 1, next: 'e9' }))
+    expect(open).toContain('Bisher kein Treffer. In diesem Aufruf durchsucht: 1 Eintrag.')
+    expect(open).toContain('Noch nicht durchsucht: 1 Eintrag.')
+    expect(open).toContain('1 Eintrag kann Therascript nicht lesen; er ist nicht durchsucht.')
+    const one = { ...hit, places: { ...hit.places, more: { count: 1, pages: [2] } } }
+    const single = formatSearch(result({ hits: [one] }))
+    expect(single).toContain('Treffer in 1 Eintrag,')
+    expect(single).toContain('- 1 weitere Stelle auf Seite 2')
+    expect(single).not.toContain('Noch nicht')
+  })
+
+  it('zehn volle Treffer bleiben unter einer Leseseite', () => {
+    const text = 'x'.repeat(520)
+    const full = {
+      ...hit,
+      places: {
+        ...hit.places,
+        excerpts: Array.from({ length: 4 }, () => ({
+          field: 'transcript' as const,
+          page: 1,
+          text
+        }))
+      }
+    }
+    expect(formatSearch(result({ hits: Array(10).fill(full) })).length).toBeLessThan(
+      ENTRY_PAGE_CHARS
     )
   })
 })

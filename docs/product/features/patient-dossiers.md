@@ -111,9 +111,9 @@ Assignments follow their session, dossier, person and dossier assignment via `ON
 
 Tests: `022-dossier-people.test.ts`, `speakerRepositories.test.ts`, `DossierPeopleService.test.ts`, `SessionSpeakerService.test.ts` and both `*.secureDelete.test.ts`, `speaker-handlers.test.ts` (main), `speakerRoles.test.ts`, `speakerNames.test.ts` (shared), `DossierPeople.test.tsx`, `ReviewEditor.speakers.test.tsx`, `speakerClipboard.test.ts`, `speakerExcerpts.test.ts` (renderer).
 
-## Reading by AI applications (#261)
+## Reading and searching by AI applications (#261, #262)
 
-A connected AI application reads a released dossier: diagnoses and medication as recorded, and every entry with a finished transcript, pseudonymized, with the speakers seen from each dossier the connection may read. Name, birth date and note never go out. Details: [security.md](../architecture/security.md) «AI connections».
+A connected AI application reads a released dossier: diagnoses and medication as recorded, and every entry with a finished transcript, pseudonymized, with the speakers seen from each dossier the connection may read. Name, birth date and note never go out. It can also search that text for an exact wording, in all released dossiers or in one, and names entry, page and excerpt for each hit. Details: [security.md](../architecture/security.md) «AI connections».
 
 ## IPC
 

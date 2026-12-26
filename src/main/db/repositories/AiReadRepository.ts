@@ -49,22 +49,32 @@ export class AiReadRepository {
     return row ?? null
   }
 
-  /** null: Dossier unbekannt oder nicht lesbar. Älteste zuerst. */
-  entryIds(connectionId: string, publicId: string): string[] | null {
-    const dossier = this.db
-      .prepare(`SELECT d.id FROM ${READABLE} WHERE a.connection_id = ? AND d.public_id = ?`)
-      .get(connectionId, publicId) as { id: string } | undefined
-    if (!dossier) return null
+  /**
+   * Älteste zuerst. Mit `publicId` die Einträge dieses Dossiers, null: unbekannt
+   * oder nicht lesbar. Ohne (null) die aller lesbaren Dossiers, jeder einmal.
+   */
+  entryIds(connectionId: string, publicId: string | null): string[] | null {
+    let dossierId: string | null = null
+    if (publicId !== null) {
+      const dossier = this.db
+        .prepare(`SELECT d.id FROM ${READABLE} WHERE a.connection_id = ? AND d.public_id = ?`)
+        .get(connectionId, publicId) as { id: string } | undefined
+      if (!dossier) return null
+      dossierId = dossier.id
+    }
     const rows = this.db
       .prepare(
         `SELECT s.id, ${SEARCH_SORT_DAY} AS sort_day
-         FROM ai_connection_dossiers a
+         FROM ${READABLE}
          JOIN session_dossiers sd ON sd.dossier_id = a.dossier_id
          JOIN sessions s ON s.id = sd.session_id
-         WHERE a.connection_id = ? AND a.dossier_id = ? AND ${SEARCH_VISIBLE_SESSION}
+         WHERE a.connection_id = @connectionId
+           AND (@dossierId IS NULL OR a.dossier_id = @dossierId)
+           AND ${SEARCH_VISIBLE_SESSION}
+         GROUP BY s.id
          ORDER BY sort_day ASC, (s.type = 'pdf') DESC, s.created_at ASC, s.id ASC`
       )
-      .all(connectionId, dossier.id) as { id: string }[]
+      .all({ connectionId, dossierId }) as { id: string }[]
     return rows.map((row) => row.id)
   }
 

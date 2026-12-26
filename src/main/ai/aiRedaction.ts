@@ -95,7 +95,7 @@ const NOT_A_NAME = new Set(
 const INVISIBLE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g
 const LIGATURES = /[\uFB00-\uFB06]/g
 
-function clean(text: string): string {
+export function cleanText(text: string): string {
   return text
     .replace(INVISIBLE, '')
     .replace(LIGATURES, (ligature) => ligature.normalize('NFKC'))
@@ -105,7 +105,7 @@ function clean(text: string): string {
 /** Apostroph-Varianten zählen beim Vergleich als einer; die Länge bleibt gleich. */
 const APOSTROPHES = /[\u2018\u2019\u02BC\u2032\u00B4\u0060\uFF07]/g
 
-function foldApostrophes(text: string): string {
+export function foldApostrophes(text: string): string {
   return text.replace(APOSTROPHES, "'")
 }
 
@@ -132,7 +132,7 @@ const SEPARATORS = '[\\s_\\-\\u2010-\\u2015]+'
 const SEPARATOR_RUN = new RegExp(SEPARATORS, 'g')
 
 function keyOf(term: string): string {
-  return normalizeSearchText(foldApostrophes(clean(term)))
+  return normalizeSearchText(foldApostrophes(cleanText(term)))
     .replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')
     .replace(SEPARATOR_RUN, ' ')
 }
@@ -171,7 +171,7 @@ function collectTerms(source: RedactionSource): Map<string, Term> {
     if (typeof original !== 'string') return
     const key = keyOf(original)
     if (!key) return
-    if (type === 'PERSON' && rank <= ORIGINAL) personNames.push(clean(original))
+    if (type === 'PERSON' && rank <= ORIGINAL) personNames.push(cleanText(original))
     const known = terms.get(key)
     if (!known || rank < known.rank) {
       terms.set(key, { rank, type, token })
@@ -224,26 +224,31 @@ function collectTerms(source: RedactionSource): Map<string, Term> {
   return terms
 }
 
-/** Ein Schlüssel als Alternative samt Ende: Wortgrenze, Genitiv, keine weitere Ziffer. */
-function alternative(key: string): string {
-  const body = key.split(' ').map(escapeRegExp).join(SEPARATORS)
-  if (/\p{N}$/u.test(key)) return `${body}(?!\\p{N})`
-  if (key.length < 3) return `${body}(?![\\p{L}\\p{M}])`
-  return `${body}(?=(?:e?s)?(?![\\p{L}\\p{M}]))`
+/** Was nach einem Schlüssel stehen darf: keine weitere Ziffer, Wortgrenze, Genitiv. */
+function ending(key: string): string {
+  if (/\p{N}$/u.test(key)) return '(?!\\p{N})'
+  if (key.length < 3) return '(?![\\p{L}\\p{M}])'
+  return '(?=(?:e?s)?(?![\\p{L}\\p{M}]))'
 }
 
-/** Der Treffer steht im Lookahead, damit auch überlappende Funde sichtbar werden. */
+/**
+ * Der Treffer steht im Lookahead, damit auch überlappende Funde sichtbar werden.
+ * Anfang und Endung stehen einmal pro Muster: Unicode-Klassen an jedem Begriff
+ * machten das Übersetzen bei 1'000 Begriffen rund 40-mal langsamer (#262).
+ */
 function patterns(keys: string[]): RegExp[] {
-  const sorted = [...keys].sort((a, b) => b.length - a.length)
-  const groups = [
-    { before: '(?<![\\p{L}\\p{M}])', keys: sorted.filter((key) => !/^\p{N}/u.test(key)) },
-    { before: '(?<!\\p{N})', keys: sorted.filter((key) => /^\p{N}/u.test(key)) }
-  ]
-  return groups
-    .filter((group) => group.keys.length > 0)
-    .map(
-      (group) => new RegExp(`${group.before}(?=(${group.keys.map(alternative).join('|')}))`, 'gu')
-    )
+  const groups = new Map<string, { before: string; after: string; bodies: string[] }>()
+  for (const key of [...keys].sort((a, b) => b.length - a.length)) {
+    const before = /^\p{N}/u.test(key) ? '(?<!\\p{N})' : '(?<![\\p{L}\\p{M}])'
+    const after = ending(key)
+    const group = groups.get(before + after) ?? { before, after, bodies: [] }
+    group.bodies.push(key.split(' ').map(escapeRegExp).join(SEPARATORS))
+    groups.set(before + after, group)
+  }
+  return [...groups.values()].map(
+    ({ before, after, bodies }) =>
+      new RegExp(`${before}(?=((?:${bodies.join('|')})${after}))`, 'gu')
+  )
 }
 
 interface Hit {
@@ -307,7 +312,7 @@ export function createRedactor(source: RedactionSource): (text: string) => strin
   }
 
   return (text) =>
-    clean(text)
+    cleanText(text)
       .replace(SCOPE_NOTE, '')
       .replace(PASTED_SPEAKER, '[Sprecher]:')
       .split(PROTECTED)
