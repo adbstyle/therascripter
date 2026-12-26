@@ -361,6 +361,8 @@ describe('Platzhalter mit vielen Wortlauten', () => {
     )
     const started = performance.now()
     expect(redact(text)).toBe(text)
-    expect(performance.now() - started).toBeLessThan(5000)
-  })
+    // Lokal gut 1 s, auf dem CI-Runner bis 9 s. Wüchse die Zeit wieder mit dem Produkt
+    // der Wortlaute, wären es Minuten.
+    expect(performance.now() - started).toBeLessThan(30_000)
+  }, 60_000)
 })
