@@ -74,6 +74,19 @@ describe('useAiRequestNavigation', () => {
     expect(route()).toHaveTextContent('settings:ki')
   })
 
+  it('führt wieder hin, wenn die KI-Anwendung erneut fragt (PC 5)', async () => {
+    renderWithProviders(<Probe />)
+    await changed(makeAiOverview({ requests: [makeAiRequest()] }))
+    await userEvent.click(screen.getByRole('button', { name: 'Weg' }))
+
+    await changed(
+      makeAiOverview({
+        requests: [makeAiRequest({ requestedAt: '2026-11-20T10:05:00.000Z' })]
+      })
+    )
+    expect(route()).toHaveTextContent('settings:ki')
+  })
+
   it('wartet, bis ein offener Dialog geschlossen ist', async () => {
     renderWithProviders(<Probe />)
     await userEvent.click(screen.getByRole('button', { name: 'Dialog öffnen' }))

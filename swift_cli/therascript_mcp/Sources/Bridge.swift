@@ -62,15 +62,21 @@ final class Bridge {
                 case .answer(let text, let isError):
                     response = toolResult(id, text: text, isError: isError)
                 case .stale:
-                    // Vor der nächsten Anfrage ersetzt sich das Programm selbst
-                    response = toolResult(
-                        id,
-                        text: "Therascript wurde aktualisiert. Bitte noch einmal fragen.",
-                        isError: true
-                    )
+                    response = toolResult(id, text: self.staleText(), isError: true)
                 }
                 self.output.send(response, endsCall: true)
             }
         }
+    }
+
+    private func staleText() -> String {
+        // Vor der nächsten Anfrage ersetzt sich das Programm selbst
+        if selfReplace.isOutdated {
+            return "Therascript wurde aktualisiert. Bitte noch einmal fragen."
+        }
+        // Nochmals fragen hülfe nicht: die geöffnete App ist eine andere Kopie
+        return "Diese KI-Anwendung ist mit einer anderen Kopie von Therascript eingerichtet als "
+            + "der geöffneten. Die Person muss Therascript unter Einstellungen → KI-Verbindungen "
+            + "erneut einrichten und danach diese KI-Anwendung neu starten."
     }
 }

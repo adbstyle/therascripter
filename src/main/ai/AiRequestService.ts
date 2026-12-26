@@ -4,7 +4,7 @@ import type { AiClientKey } from '../../shared/ai/clients'
 /**
  * Offene Verbindungsanfragen (#260). Nur im Speicher: mit dem Beenden der App
  * verfallen sie. Höchstens eine pro KI-Anwendung; weitere Aufrufe hängen sich
- * an dieselbe.
+ * an dieselbe, und jeder meldet sich bei der Person wieder (#260 PC 5).
  */
 
 /** `withdrawn`: die Anfrage wurde ohne Entscheid verworfen (Entfernen, Beenden). */
@@ -29,14 +29,18 @@ export class AiRequestService {
   private declinedAt = new Map<AiClientKey, number>()
 
   constructor(
-    private onNewRequest: () => void = () => {},
+    private onAsked: () => void = () => {},
     private now: () => number = Date.now
   ) {}
 
   /** Die offene Anfrage dieser KI-Anwendung, sonst eine neue. */
   open(client: AiClientKey): OpenAiRequest {
     const open = this.pending.get(client)
-    if (open) return open
+    if (open) {
+      open.requestedAt = new Date(this.now()).toISOString()
+      this.onAsked()
+      return open
+    }
     let settle!: (decision: AiDecision) => void
     const decision = new Promise<AiDecision>((resolve) => {
       settle = resolve
@@ -49,7 +53,7 @@ export class AiRequestService {
       settle
     }
     this.pending.set(client, entry)
-    this.onNewRequest()
+    this.onAsked()
     return entry
   }
 

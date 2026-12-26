@@ -4,6 +4,7 @@ import { generateDossierPublicId } from '../../../shared/utils/dossier-id'
 import type { Dossier, DossierListItem, DossierRef } from '../../../shared/types/Dossier'
 import type { SessionStatus, SessionType } from '../../../shared/types'
 import { MAX_DOSSIER_NOTE_LENGTH } from '../../../shared/validation/dossier-schemas'
+import { SearchRecentRepository } from './SearchRecentRepository'
 
 interface DossierRow {
   id: string
@@ -169,9 +170,18 @@ export class DossierRepository {
    * 023 bzw. von einer älteren App-Version angelegt), eine dort erfasste eigene
    * ID wandert in die Notiz (#260 PC 4). Fehlt nichts, wird nichts geschrieben.
    * Passt die ID nicht mehr in die Notiz, bleibt sie in ihrer Spalte.
+   * Letzte Suchanfragen mit einer übernommenen ID gehen wie in Migration 023.
    */
   repairPublicIds(): void {
     this.db.transaction(() => {
+      const moved = this.db
+        .prepare(
+          `SELECT external_id FROM dossiers
+           WHERE external_id IS NOT NULL AND length(${NOTE_WITH_PREVIOUS_ID}) <= ?`
+        )
+        .pluck()
+        .all(MAX_DOSSIER_NOTE_LENGTH) as string[]
+      new SearchRecentRepository(this.db).forgetContaining([], moved)
       this.db
         .prepare(
           `UPDATE dossiers SET note = ${NOTE_WITH_PREVIOUS_ID},

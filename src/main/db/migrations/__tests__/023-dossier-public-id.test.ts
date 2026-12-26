@@ -117,6 +117,20 @@ describe('Migration 023 — Dossier-ID', () => {
     expect(publicIds()).toEqual(['', '', '', '', ''])
   })
 
+  // Beim Löschen kennt die App die frühere ID nicht mehr (#209 PC 4)
+  it('vergisst letzte Suchanfragen mit einer eigenen ID', () => {
+    const insert = db.prepare(
+      'INSERT INTO search_recent_queries (query, query_norm, used_at) VALUES (?, ?, ?)'
+    )
+    insert.run('Akte PD-4711', 'akte pd-4711', '1')
+    insert.run('KV-2', 'kv-2', '2')
+    insert.run('Schlaf', 'schlaf', '3')
+
+    migrateUpTo(db, 23)
+
+    expect(all('SELECT query FROM search_recent_queries')).toEqual([{ query: 'Schlaf' }])
+  })
+
   it('lässt alle übrigen Spalten unverändert', () => {
     const rest = (): Row[] =>
       all('SELECT * FROM dossiers ORDER BY id').map(
@@ -175,6 +189,10 @@ describe('Migration 023 — Dossier-ID', () => {
 
     it('übernimmt eine ID, die eine ältere App-Version nachträglich erfasst hat', () => {
       const publicId = dossier('d5').public_id
+      db.exec(`
+        INSERT INTO search_recent_queries (query, query_norm, used_at)
+          VALUES ('neu-5', 'neu-5', '1'), ('Schlaf', 'schlaf', '2')
+      `)
       db.exec(
         `UPDATE dossiers SET external_id = 'NEU-5', external_id_norm = 'neu-5' WHERE id = 'd5'`
       )
@@ -186,6 +204,7 @@ describe('Migration 023 — Dossier-ID', () => {
         note: 'Bisherige Dossier-ID: NEU-5',
         external_id: null
       })
+      expect(all('SELECT query FROM search_recent_queries')).toEqual([{ query: 'Schlaf' }])
     })
 
     it('behält eine ID in ihrer Spalte, die nicht mehr in die Notiz passt', () => {

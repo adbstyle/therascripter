@@ -82,4 +82,12 @@ describe('AboutPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
     expect(screen.getByText('Suchindex und letzte Suchanfragen')).toBeInTheDocument()
   })
+
+  it('nennt vor dem vollständigen Entfernen auch die KI-Verbindungen (#260 PC 7)', () => {
+    render(<AboutPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'TheraScript vollständig entfernen' }))
+    expect(
+      screen.getByText('KI-Verbindungen und die Einrichtung in KI-Anwendungen')
+    ).toBeInTheDocument()
+  })
 })

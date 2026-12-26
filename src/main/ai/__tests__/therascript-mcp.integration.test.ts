@@ -240,11 +240,25 @@ describe.skipIf(!existsSync(BUILT))(
       bridge.send(call(1))
       const socket = await connection()
       await request(socket)
+      installProgram()
       answer(socket, { stale: true })
       expect((await bridge.next()).result).toEqual({
         content: [
           { type: 'text', text: 'Therascript wurde aktualisiert. Bitte noch einmal fragen.' }
         ],
+        isError: true
+      })
+    })
+
+    it('nennt ohne neues Programm die andere Kopie statt «noch einmal fragen»', async () => {
+      const connection = await appServer()
+      const bridge = startBridge()
+      bridge.send(call(1))
+      const socket = await connection()
+      await request(socket)
+      answer(socket, { stale: true })
+      expect((await bridge.next()).result).toMatchObject({
+        content: [{ type: 'text', text: expect.stringContaining('einer anderen Kopie') }],
         isError: true
       })
     })

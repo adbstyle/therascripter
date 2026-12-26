@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AiSettings from '../AiSettings'
+import { pruneAiRequestDrafts } from '../../../stores/aiRequestDrafts'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import {
   createMockApi,
@@ -60,6 +61,7 @@ const ready = async (): Promise<void> => {
 }
 
 beforeEach(() => {
+  pruneAiRequestDrafts([])
   window.api = createMockApi({
     ai: { overview: vi.fn(async () => overview) },
     dossiers: { list: vi.fn().mockResolvedValue(dossiers) }
@@ -233,6 +235,44 @@ describe('Anfrage einer KI-Anwendung', () => {
     expect(write('keller')).toBeChecked()
   })
 
+  it('behält die Eingaben, wenn die Seite verlassen und wieder geöffnet wird', async () => {
+    overview = makeAiOverview({ requests: [makeAiRequest()] })
+    const first = renderWithProviders(<AiSettings />)
+    await ready()
+    await userEvent.clear(nameField())
+    await userEvent.type(nameField(), 'Praxis')
+    await userEvent.click(write('keller'))
+    first.unmount()
+
+    renderWithProviders(<AiSettings />)
+    await ready()
+    expect(nameField()).toHaveValue('Praxis')
+    expect(write('keller')).toBeChecked()
+    expect(read('berger')).not.toBeChecked()
+  })
+
+  it('macht auf eine weitere Anfrage aufmerksam, ohne den Fokus zu verschieben', async () => {
+    show()
+    await ready()
+    await userEvent.click(nameField())
+    await changed(
+      makeAiOverview({
+        requests: [
+          makeAiRequest(),
+          makeAiRequest({ id: 'r2', client: 'claude-code', suggestedName: 'Claude Code' })
+        ]
+      })
+    )
+
+    expect(screen.getByText(/Claude Code fragt ebenfalls an/)).toBeInTheDocument()
+    expect(screen.getByText('2 Anfragen offen:')).toBeInTheDocument()
+    expect(screen.getAllByRole('textbox')[0]).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Zur Anfrage von Claude Code' }))
+    expect(
+      screen.getByRole('heading', { name: 'Claude Code möchte sich mit Therascript verbinden' })
+    ).toHaveFocus()
+  })
+
   it('lehnt ab und führt den Fokus weiter (AK 6)', async () => {
     window.api.ai.decline = vi.fn(async () => changedDuringCall(makeAiOverview()))
     show()
@@ -288,6 +328,11 @@ describe('Anfrage einer KI-Anwendung', () => {
       'Die Patientendossiers konnten nicht geladen werden.'
     )
     expect(accept()).toBeDisabled()
+
+    window.api.dossiers.list = vi.fn().mockResolvedValue(dossiers)
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    await ready()
+    expect(accept()).toBeEnabled()
   })
 
   it('lässt ohne Patientendossiers eine Verbindung ohne Rechte zu', async () => {

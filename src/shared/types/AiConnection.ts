@@ -27,6 +27,7 @@ export interface AiConnection {
 export interface AiConnectionRequest {
   id: string
   client: AiClientKey
+  /** Zuletzt angefragt: eine wiederholte Anfrage erneuert den Zeitpunkt. */
   requestedAt: string
   /** Bestehende Verbindung derselben KI-Anwendung; Annehmen führt sie weiter (#260 PC 2). */
   existing: AiConnection | null

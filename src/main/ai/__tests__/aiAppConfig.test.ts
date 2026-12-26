@@ -11,6 +11,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync
 } from 'fs'
 import { tmpdir } from 'os'
@@ -257,6 +258,94 @@ describe('aiAppConfig', () => {
       expect(result).toEqual({ ok: false, reason: 'write-failed' })
       expect(read(desktop)).toBe('{}')
       expect(readdirSync(dirname(desktop))).toEqual(['claude_desktop_config.json'])
+    })
+  })
+
+  // Claude Code schreibt seine Datei nur unter `<Datei>.lock`
+  describe('Sperre von Claude Code', () => {
+    beforeEach(() => {
+      writeFileSync(code, '{"a":1}')
+    })
+
+    it('hält sie beim Schreiben und gibt sie wieder frei', () => {
+      let held = false
+      const beforeCommit = (): void => {
+        held = existsSync(`${code}.lock`)
+      }
+      expect(setUpAiApp('claude-code', home, COMMAND, { beforeCommit })).toEqual({ ok: true })
+      expect(held).toBe(true)
+      expect(existsSync(`${code}.lock`)).toBe(false)
+    })
+
+    it('schreibt nicht, solange eine andere sie hält', () => {
+      mkdirSync(`${code}.lock`)
+      expect(setUpAiApp('claude-code', home, COMMAND)).toEqual({
+        ok: false,
+        reason: 'write-failed'
+      })
+      expect(read(code)).toBe('{"a":1}')
+      // die fremde Sperre bleibt
+      expect(existsSync(`${code}.lock`)).toBe(true)
+    })
+
+    it('räumt eine verwaiste Sperre weg', () => {
+      mkdirSync(`${code}.lock`)
+      const old = new Date(Date.now() - 60_000)
+      utimesSync(`${code}.lock`, old, old)
+      expect(setUpAiApp('claude-code', home, COMMAND)).toEqual({ ok: true })
+      expect(existsSync(`${code}.lock`)).toBe(false)
+    })
+  })
+
+  describe('ältere Datei ~/.claude/.config.json', () => {
+    let legacy: string
+
+    beforeEach(() => {
+      legacy = join(home, '.claude', '.config.json')
+      mkdirSync(dirname(legacy))
+      writeFileSync(code, '{"a":1}')
+    })
+
+    it('ist massgebend, wenn sie nicht leer ist', () => {
+      writeFileSync(legacy, '{"b":2}')
+      expect(setUpAiApp('claude-code', home, COMMAND)).toEqual({ ok: true })
+      expect(json(legacy)).toHaveProperty('mcpServers.therascript')
+      expect(read(code)).toBe('{"a":1}')
+      expect(readAiAppState('claude-code', home, COMMAND)).toBe('set-up')
+    })
+
+    it('zählt leer nicht', () => {
+      writeFileSync(legacy, '')
+      expect(setUpAiApp('claude-code', home, COMMAND)).toEqual({ ok: true })
+      expect(json(code)).toHaveProperty('mcpServers.therascript')
+      expect(removeFromAiApp('claude-code', home)).toEqual({ ok: true })
+      expect(read(legacy)).toBe('')
+    })
+
+    it('wird beim Entfernen zusammen mit ~/.claude.json bereinigt', () => {
+      setUpAiApp('claude-code', home, COMMAND)
+      writeFileSync(legacy, '{"mcpServers":{"therascript":{}}}')
+      expect(removeFromAiApp('claude-code', home)).toEqual({ ok: true })
+      expect(json(legacy)).toEqual({ mcpServers: {} })
+      expect(json(code)).toEqual({ a: 1, mcpServers: {} })
+    })
+  })
+
+  describe('liegengebliebene Zwischendateien', () => {
+    const uuid = '0b9d2c1e-4a5f-4c6d-8e7a-1f2b3c4d5e6f'
+
+    it.each([
+      ['Einrichten', () => setUpAiApp('claude-desktop', home, COMMAND)],
+      ['Deinstallation', () => removeFromAllAiApps(home)]
+    ])('verschwinden: %s', (_name, action) => {
+      writeFileSync(desktop, '{}')
+      writeFileSync(`${desktop}.therascript-${uuid}`, '{"geheim":1}')
+      writeFileSync(`${desktop}.therascript-notiz`, 'fremd')
+      action()
+      expect(readdirSync(dirname(desktop)).sort()).toEqual([
+        'claude_desktop_config.json',
+        'claude_desktop_config.json.therascript-notiz'
+      ])
     })
   })
 

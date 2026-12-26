@@ -5,6 +5,12 @@ import { AI_CLIENT_KEYS, AI_CLIENTS, type AiClientKey } from '../../shared/ai/cl
  * Urteil über die Gegenseite des Sockets (#260 PC 1). Grundlage ist der Bericht
  * von `therascript-mcp --identify` über die Apple-Signaturen; was die
  * Gegenseite selbst meldet, zählt nie. Im Zweifel abgewiesen.
+ *
+ * Grenze: Das hält andere KI-Anwendungen und versehentliche Zugriffe ab, kein
+ * böswilliges Programm desselben Benutzers. Geprüft wird, was beim Prüfen
+ * hinter den PIDs der Eltern läuft, nicht, wer das Hilfsprogramm gestartet hat
+ * (ein Elternprozess kann sich per execv ersetzen). Ein solches Programm kann
+ * die Daten ohnehin direkt lesen (#260 AK 11).
  */
 
 /** Höchstzahl Eltern in der Kette, wie das Prüfprogramm sie liefert. */

@@ -144,6 +144,29 @@ describe('KI-Anwendung einrichten und entfernen', () => {
     ).toBeInTheDocument()
   })
 
+  // Der Eintrag kann in der KI-Anwendung selbst entfernt worden sein
+  it('lässt eine Verbindung ohne Eintrag entfernen (PC 8)', async () => {
+    window.api.ai.remove = vi.fn(async (_client, confirmed) =>
+      confirmed ? { ok: true as const } : { ok: false as const, reason: 'has-connection' as const }
+    )
+    show('not-set-up', { connections: [makeAiConnection({ name: 'Praxis' })] })
+    await apps()
+    expect(
+      screen.getByText('Nicht eingerichtet. Die Verbindung «Praxis» besteht noch.')
+    ).toBeInTheDocument()
+    expect(button('Einrichten: Claude Desktop')).toBeEnabled()
+
+    await userEvent.click(button('Entfernen: Claude Desktop'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Entfernen und löschen' }))
+    expect(window.api.ai.remove).toHaveBeenLastCalledWith('claude-desktop', true)
+  })
+
+  it('nennt die unlesbare Einstellungsdatei', async () => {
+    show('unreadable')
+    await apps()
+    expect(screen.getByText(/claude_desktop_config\.json/)).toBeInTheDocument()
+  })
+
   it('meldet beim Entfernen mit offener Anfrage keine verschwundene Anfrage', async () => {
     window.api.ai.remove = vi.fn(async () => {
       overview = makeAiOverview()

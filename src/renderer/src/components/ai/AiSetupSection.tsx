@@ -101,7 +101,8 @@ export function AiSetupSection({
     if (state === 'unreadable') return null
     // Ohne die KI-Anwendung gibt es nur noch eine übrig gebliebene Verbindung aufzuräumen
     if (state === 'absent' && connectionName(client) === null) return null
-    const canRemove = state !== 'not-set-up'
+    // Eine Verbindung muss sich auch löschen lassen, wenn der Eintrag anderswo verschwand
+    const canRemove = state !== 'not-set-up' || connectionName(client) !== null
     const canSetUp = state === 'not-set-up' || state === 'other-copy'
     const button = (
       action: string,
@@ -165,7 +166,11 @@ export function AiSetupSection({
               >
                 <div className="min-w-0">
                   <p className="font-medium text-text-primary">{AI_CLIENTS[app.client].label}</p>
-                  <p className="text-xs text-text-tertiary">
+                  <p
+                    className={`break-words text-xs ${
+                      app.state === 'unreadable' ? 'text-error-text' : 'text-text-tertiary'
+                    }`}
+                  >
                     {T.status(
                       app.client,
                       app.state,

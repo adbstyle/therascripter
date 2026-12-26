@@ -11,6 +11,7 @@ enum AppReply {
 struct AppConnection {
     static let maxLineBytes = 8 * 1024 * 1024
     private static let launchTimeout: TimeInterval = 30
+    private static let reopenInterval: TimeInterval = 5
     /// Deutlich über der Zeit, die die App auf den Entscheid der Person wartet
     private static let replyTimeoutMs = 120_000
 
@@ -70,6 +71,22 @@ struct AppConnection {
     }
 
     private func launchAndConnect(_ bundle: String) -> Int32? {
+        let deadline = DispatchTime.now() + Self.launchTimeout
+        var nextOpen = DispatchTime.now()
+        while DispatchTime.now() < deadline {
+            // Wiederholt: eine App, die sich gerade beendet, startet der erste
+            // Aufruf nicht neu, und sein Fehler ist nicht endgültig
+            if DispatchTime.now() >= nextOpen {
+                openApp(bundle)
+                nextOpen = DispatchTime.now() + Self.reopenInterval
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+            if let fd = openSocket() { return fd }
+        }
+        return nil
+    }
+
+    private func openApp(_ bundle: String) {
         let opener = Process()
         opener.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         // -g: nach vorn holt sich die App selbst, wenn sie etwas zu fragen hat
@@ -78,16 +95,8 @@ struct AppConnection {
         opener.standardInput = FileHandle.nullDevice
         opener.standardOutput = FileHandle.nullDevice
         opener.standardError = FileHandle.nullDevice
-        do { try opener.run() } catch { return nil }
+        do { try opener.run() } catch { return }
         opener.waitUntilExit()
-        guard opener.terminationStatus == 0 else { return nil }
-
-        let deadline = DispatchTime.now() + Self.launchTimeout
-        while DispatchTime.now() < deadline {
-            Thread.sleep(forTimeInterval: 0.25)
-            if let fd = openSocket() { return fd }
-        }
-        return nil
     }
 
     private func readReply(_ fd: Int32) -> Data? {

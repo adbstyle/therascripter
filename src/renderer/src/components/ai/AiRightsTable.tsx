@@ -145,7 +145,8 @@ const RightsRow = memo(function RightsRow({
   return (
     <tr className="border-t border-border">
       <th scope="row" className="py-2 pr-2 text-left font-normal">
-        <span className="block truncate text-text-primary">{name}</span>
+        {/* Nie abschneiden: an gekürzten Namen wären zwei Personen nicht zu unterscheiden */}
+        <span className="block break-words text-text-primary">{name}</span>
         {birthDate && (
           <span className="block text-xs text-text-tertiary">{formatSwissDate(birthDate)}</span>
         )}

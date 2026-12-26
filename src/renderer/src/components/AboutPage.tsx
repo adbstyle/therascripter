@@ -230,6 +230,7 @@ export default function AboutPage(): React.JSX.Element {
             'ML-Modelle (mehrere GB)',
             'Alle Transkriptionen und Audiodateien',
             'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notizen, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
+            'KI-Verbindungen und die Einrichtung in KI-Anwendungen',
             'Suchindex und letzte Suchanfragen',
             'Sperrliste',
             'Einstellungen'

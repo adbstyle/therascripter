@@ -8,7 +8,9 @@
 --                       dossier: it stays after deletion, so no ID is reused.
 --
 -- The ID the user assigned before moves into the note, below the unchanged
--- text. external_id/external_id_norm stay as empty columns: the table CHECK
+-- text. Recent search queries containing it go: deleting a dossier forgets the
+-- queries with its names and ID (#209 PC 4), and after this it no longer knows
+-- the old one. external_id/external_id_norm stay as empty columns: the table CHECK
 -- names them, and an older app version on this database still reads them.
 -- The note limit grows without a table rebuild — DROP TABLE dossiers would
 -- cascade to all assignments (see the rule in migrations/index.ts).
@@ -27,5 +29,9 @@ UPDATE dossiers SET note = CASE
     WHEN note_old = '' THEN 'Bisherige Dossier-ID: ' || external_id
     ELSE note_old || char(10) || char(10) || 'Bisherige Dossier-ID: ' || external_id
 END;
+DELETE FROM search_recent_queries WHERE EXISTS (
+    SELECT 1 FROM dossiers
+    WHERE external_id_norm <> '' AND instr(search_recent_queries.query_norm, external_id_norm) > 0
+);
 UPDATE dossiers SET external_id = NULL, external_id_norm = NULL WHERE external_id IS NOT NULL;
 ALTER TABLE dossiers DROP COLUMN note_old;

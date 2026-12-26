@@ -50,7 +50,7 @@ export class AiRuntime {
   constructor(private deps: AiRuntimeDeps) {
     this.connections = new AiConnectionService(deps.db)
     this.requests = new AiRequestService(() => {
-      // Nur eine neue Anfrage holt das Fenster nach vorn, nie ein blosser Zugriff
+      // Nur Anfragen holen das Fenster nach vorn, nie ein Zugriff mit Verbindung
       deps.showWindow()
       deps.notifyChanged()
     })

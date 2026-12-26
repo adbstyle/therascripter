@@ -31,12 +31,16 @@ struct SelfReplace {
         atStart = FileIdentity(path: path)
     }
 
+    /// Unter dem eigenen Pfad liegt ein anderes, ausführbares Programm. Fehlt
+    /// die Datei gerade (Update läuft), geht es mit dem alten Stand weiter.
+    var isOutdated: Bool {
+        guard let atStart, let now = FileIdentity(path: path) else { return false }
+        return now != atStart && access(path, X_OK) == 0
+    }
+
     /// Kehrt nur zurück, wenn nichts zu tun ist oder der Wechsel scheitert.
-    /// Fehlt die Datei gerade (Update läuft), geht es mit dem alten Stand weiter.
     func replaceIfChanged() {
-        guard let atStart, let now = FileIdentity(path: path), now != atStart,
-              access(path, X_OK) == 0
-        else { return }
+        guard isOutdated else { return }
 
         // Signalmaske und offene Dateien gehen an das neue Programm über
         var mask = sigset_t()

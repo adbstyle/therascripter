@@ -5,15 +5,18 @@ import {
   fchmodSync,
   fsyncSync,
   lstatSync,
+  mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   statSync,
   unlinkSync,
   writeFileSync
 } from 'fs'
-import { join } from 'path'
+import { basename, dirname, join } from 'path'
 import { AI_CLIENT_KEYS, MCP_SERVER_NAME, type AiClientKey } from '../../shared/ai/clients'
 import type { AiAppState } from '../../shared/types/AiConnection'
 
@@ -40,9 +43,20 @@ export interface AiConfigOptions {
 const WRITE_ATTEMPTS = 3
 const NEW_FILE_MODE = 0o600
 const BOM = '\uFEFF'
+/** Ab diesem Alter nimmt Claude Code seine Sperre als verwaist. */
+const LOCK_STALE_MS = 10_000
+const LOCK_WAIT_MS = 2_000
+const LOCK_RETRY_MS = 50
+const TEMPORARY_MARK = '.therascript-'
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
 interface AppSpec {
+  /** Die Datei, die die KI-Anwendung liest. */
   file: (home: string) => string
+  /** Alle Dateien, in denen ein Eintrag von uns stehen kann. */
+  files: (home: string) => string[]
+  /** true: die KI-Anwendung schreibt nur unter der Sperre `<Datei>.lock`. */
+  locked: boolean
   present: (home: string) => boolean
   entry: (command: string) => JsonObject
 }
@@ -55,15 +69,35 @@ function isDirectory(path: string): boolean {
   }
 }
 
+function hasContent(path: string): boolean {
+  try {
+    return statSync(path).size > 0
+  } catch {
+    return false
+  }
+}
+
+const desktopFile = (home: string): string =>
+  join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')
+const codeFile = (home: string): string => join(home, '.claude.json')
+/** Ältere Installationen: ist diese Datei nicht leer, liest Claude Code nur sie. */
+const legacyCodeFile = (home: string): string => join(home, '.claude', '.config.json')
+
 const APPS: Record<AiClientKey, AppSpec> = {
   'claude-desktop': {
-    file: (home) =>
-      join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'),
+    file: desktopFile,
+    files: (home) => [desktopFile(home)],
+    locked: false,
     present: (home) => isDirectory(join(home, 'Library', 'Application Support', 'Claude')),
     entry: (command) => ({ command, args: [] })
   },
   'claude-code': {
-    file: (home) => join(home, '.claude.json'),
+    file: (home) => (hasContent(legacyCodeFile(home)) ? legacyCodeFile(home) : codeFile(home)),
+    files: (home) =>
+      [legacyCodeFile(home), codeFile(home)].filter(
+        (file) => file === codeFile(home) || hasContent(file)
+      ),
+    locked: true,
     present: (home) => existsSync(join(home, '.claude.json')) || existsSync(join(home, '.claude')),
     entry: (command) => ({ type: 'stdio', command, args: [] })
   }
@@ -213,7 +247,7 @@ function replaceFile(
   content: string,
   options: AiConfigOptions
 ): boolean {
-  const temporary = `${snapshot.target}.therascript-${randomUUID()}`
+  const temporary = `${snapshot.target}${TEMPORARY_MARK}${randomUUID()}`
   let renamed = false
   try {
     // Erst nur für den Besitzer: die Datei kann Zugangsdaten enthalten
@@ -241,16 +275,76 @@ function replaceFile(
   }
 }
 
+function sleep(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+/**
+ * Führt `run` unter der Sperre aus, die auch Claude Code nimmt: ein Ordner
+ * `<Datei>.lock`, neben dem Link selbst, nicht neben seinem Ziel. null, wenn
+ * sie nicht frei wird.
+ */
+function withLock<T>(file: string, run: () => T): T | null {
+  const lock = `${file}.lock`
+  const deadline = Date.now() + LOCK_WAIT_MS
+  for (;;) {
+    try {
+      mkdirSync(lock)
+      break
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    }
+    let age: number
+    try {
+      age = Date.now() - statSync(lock).mtimeMs
+    } catch {
+      continue // eben freigegeben
+    }
+    if (age > LOCK_STALE_MS) rmdirSync(lock)
+    else if (Date.now() >= deadline) return null
+    else sleep(LOCK_RETRY_MS)
+  }
+  try {
+    return run()
+  } finally {
+    try {
+      rmdirSync(lock)
+    } catch {
+      // als verwaist entfernt
+    }
+  }
+}
+
+/**
+ * Ein Absturz vor dem Umbenennen lässt eine volle Kopie der fremden Datei
+ * liegen, samt Zugangsdaten. Sie verschwindet beim nächsten Zugriff.
+ */
+function removeLeftovers(file: string): void {
+  try {
+    const { target } = resolveTarget(file)
+    const prefix = `${basename(target)}${TEMPORARY_MARK}`
+    for (const name of readdirSync(dirname(target))) {
+      if (name.startsWith(prefix) && UUID.test(name.slice(prefix.length))) {
+        unlinkSync(join(dirname(target), name))
+      }
+    }
+  } catch {
+    // Ordner fehlt oder ist nicht lesbar: beim nächsten Mal
+  }
+}
+
 /**
  * Liest, ändert und schreibt; `change` gibt null zurück, wenn nichts zu tun ist.
  * Kam eine Änderung der KI-Anwendung dazwischen, beginnt es von vorn.
  */
 function updateConfig(
   file: string,
+  locked: boolean,
   change: (root: JsonObject, servers: JsonObject) => JsonObject | null,
   options: AiConfigOptions
 ): AiRemoveOutcome {
-  try {
+  const update = (): AiRemoveOutcome => {
+    removeLeftovers(file)
     for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
       const snapshot = readSnapshot(file)
       if (!snapshot) return { ok: false, reason: 'unreadable' }
@@ -263,13 +357,17 @@ function updateConfig(
         return { ok: true }
       }
     }
+    return { ok: false, reason: 'write-failed' }
+  }
+  try {
+    return (locked ? withLock(file, update) : update()) ?? { ok: false, reason: 'write-failed' }
   } catch (error) {
     console.error(
       '[AI] Einstellungsdatei nicht geschrieben:',
       (error as NodeJS.ErrnoException).code ?? 'unbekannt'
     )
+    return { ok: false, reason: 'write-failed' }
   }
-  return { ok: false, reason: 'write-failed' }
 }
 
 export function readAiAppState(client: AiClientKey, home: string, command: string): AiAppState {
@@ -294,6 +392,7 @@ export function setUpAiApp(
   if (!app.present(home)) return { ok: false, reason: 'app-absent' }
   return updateConfig(
     app.file(home),
+    app.locked,
     (root, servers) => ({
       ...root,
       mcpServers: { ...servers, [MCP_SERVER_NAME]: app.entry(command) }
@@ -308,15 +407,23 @@ export function removeFromAiApp(
   home: string,
   options: AiConfigOptions = {}
 ): AiRemoveOutcome {
-  return updateConfig(
-    APPS[client].file(home),
-    (root, servers) => {
-      if (!Object.hasOwn(servers, MCP_SERVER_NAME)) return null
-      const { [MCP_SERVER_NAME]: _removed, ...rest } = servers
-      return { ...root, mcpServers: rest }
-    },
-    options
-  )
+  const app = APPS[client]
+  for (const file of app.files(home)) {
+    // Ohne Ordner kann es weder Eintrag noch Sperre geben
+    if (!isDirectory(dirname(file))) continue
+    const result = updateConfig(
+      file,
+      app.locked,
+      (root, servers) => {
+        if (!Object.hasOwn(servers, MCP_SERVER_NAME)) return null
+        const { [MCP_SERVER_NAME]: _removed, ...rest } = servers
+        return { ...root, mcpServers: rest }
+      },
+      options
+    )
+    if (!result.ok) return result
+  }
+  return { ok: true }
 }
 
 /** Deinstallation (#260 PC 7): die KI-Anwendungen, aus denen es nicht gelang. */

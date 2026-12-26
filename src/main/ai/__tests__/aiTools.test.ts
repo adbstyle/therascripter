@@ -129,9 +129,14 @@ describe('AI-Werkzeuge', () => {
 
   it('mehrere Aufrufe hängen sich an dieselbe Anfrage', async () => {
     const first = call('verbindung_anfragen')
+    const { id, requestedAt } = requests.list()[0]
+    await vi.advanceTimersByTimeAsync(1000)
     const second = call('dossiers_auflisten')
     expect(requests.list()).toHaveLength(1)
-    expect(newRequests).toHaveBeenCalledTimes(1)
+    expect(requests.list()[0].id).toBe(id)
+    // Jedes Anfragen meldet sich wieder (PC 5), mit neuem Zeitpunkt
+    expect(newRequests).toHaveBeenCalledTimes(2)
+    expect(requests.list()[0].requestedAt > requestedAt).toBe(true)
     accept()
     expect((await first).isError).toBe(false)
     expect((await second).text).toContain(dossier.publicId)

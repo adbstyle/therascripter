@@ -32,6 +32,10 @@ export const AI_SUMMARY_TEXTS = {
 
 export const AI_REQUEST_TEXTS = {
   title: (client: AiClientKey): string => `${label(client)} möchte sich mit Therascript verbinden`,
+  openCount: (count: number): string => `${count} Anfragen offen:`,
+  goTo: (client: AiClientKey): string => `Zur Anfrage von ${label(client)}`,
+  askedToo: (client: AiClientKey): string =>
+    `${label(client)} fragt ebenfalls an. Alle offenen Anfragen stehen oben auf dieser Seite.`,
   noConnection: (client: AiClientKey): string =>
     `Für ${label(client)} besteht noch keine Verbindung.`,
   hasConnection: (client: AiClientKey, name: string): string =>
@@ -94,6 +98,14 @@ export const AI_CONNECTION_TEXTS = {
     `Patientendossiers: ${readable} lesbar, ${writable} schreibbar`
 }
 
+/** Wo die Person die Einstellungsdatei findet. */
+const CONFIG_FILES: Record<AiClientKey, string> = {
+  'claude-desktop':
+    '«Library/Application Support/Claude/claude_desktop_config.json» in Ihrem Benutzerordner',
+  'claude-code':
+    '«.claude.json» in Ihrem Benutzerordner (bei älteren Installationen «.claude/.config.json»)'
+}
+
 export const AI_SETUP_TEXTS = {
   heading: 'So verbinden Sie eine KI-Anwendung',
   setUpTitle: 'Therascript in der KI-Anwendung einrichten',
@@ -121,12 +133,13 @@ export const AI_SETUP_TEXTS = {
     connectionName: string | null,
     requestOpen: boolean
   ): string => {
-    if (state === 'absent') return 'Auf diesem Mac nicht gefunden.'
+    const remaining = connectionName ? ` Die Verbindung «${connectionName}» besteht noch.` : ''
+    if (state === 'absent') return `Auf diesem Mac nicht gefunden.${remaining}`
     if (state === 'unreadable') {
-      return `Die Einstellungsdatei von ${label(client)} lässt sich nicht lesen. Therascript ändert sie nicht. Korrigieren Sie die Datei und öffnen Sie diese Seite erneut.`
+      return `Die Einstellungsdatei von ${label(client)} lässt sich nicht lesen. Therascript ändert sie nicht. Korrigieren Sie die Datei ${CONFIG_FILES[client]} und öffnen Sie diese Seite erneut.`
     }
     if (state === 'other-copy') return 'Eingerichtet für eine andere Kopie von Therascript.'
-    if (state === 'not-set-up') return 'Nicht eingerichtet.'
+    if (state === 'not-set-up') return `Nicht eingerichtet.${remaining}`
     if (requestOpen) return 'Eingerichtet, Anfrage offen.'
     return connectionName
       ? `Eingerichtet, verbunden als «${connectionName}».`

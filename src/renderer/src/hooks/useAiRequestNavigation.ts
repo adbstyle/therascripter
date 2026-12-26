@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { isModalDialogOpen, useNavigation } from '../navigation/navigation'
+import { pruneAiRequestDrafts } from '../stores/aiRequestDrafts'
 import { useAiOverview } from './useAiOverview'
 
 /**
- * Eine neue Anfrage einer KI-Anwendung führt zu Einstellungen → KI-Verbindungen
- * (#260 AK 2, PC 5) — auch eine, die beim Start schon offen ist. Jede Anfrage
- * führt nur einmal hin; wer danach weggeht, bleibt weg. Ein offener Dialog wird
- * nicht übersprungen, sondern abgewartet.
+ * Eine Anfrage einer KI-Anwendung führt zu Einstellungen → KI-Verbindungen
+ * (#260 AK 2, PC 5) — auch eine, die beim Start schon offen ist. Jedes Anfragen
+ * führt einmal hin; wer danach weggeht, bleibt weg, bis die KI-Anwendung wieder
+ * fragt. Ein offener Dialog wird nicht übersprungen, sondern abgewartet.
  */
 export function useAiRequestNavigation(): void {
   const { route, navigate } = useNavigation()
@@ -14,14 +15,18 @@ export function useAiRequestNavigation(): void {
   const seen = useRef(new Set<string>())
   const onPage = useRef(false)
   onPage.current = route.kind === 'settings' && route.subpage === 'ki'
-  const openIds = data?.requests.map((r) => r.id).join(',') ?? ''
+  const asked = data?.requests.map((r) => `${r.id}@${r.requestedAt}`).join(',') ?? ''
 
   useEffect(() => {
-    const fresh = openIds.split(',').filter((id) => id !== '' && !seen.current.has(id))
+    if (data) pruneAiRequestDrafts(data.requests.map((r) => r.id))
+  }, [data])
+
+  useEffect(() => {
+    const fresh = asked.split(',').filter((key) => key !== '' && !seen.current.has(key))
     if (fresh.length === 0) return
 
     const show = (): void => {
-      for (const id of fresh) seen.current.add(id)
+      for (const key of fresh) seen.current.add(key)
       // Schon dort: `navigate` würde nur den Fokus aus dem Namensfeld nehmen
       if (!onPage.current) navigate({ kind: 'settings', subpage: 'ki' })
     }
@@ -36,5 +41,5 @@ export function useAiRequestNavigation(): void {
     })
     observer.observe(document.body, { childList: true, subtree: true })
     return () => observer.disconnect()
-  }, [openIds, navigate])
+  }, [asked, navigate])
 }
