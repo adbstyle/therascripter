@@ -113,7 +113,14 @@ export class NoteRepository {
     )
   }
 
+  /** Das Dossier bleibt gemerkt: Name und Geburtsdatum schwärzen weiter. */
   unassign(noteId: string, dossierId: string): boolean {
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO note_former_dossiers (note_id, dossier_id)
+         SELECT note_id, dossier_id FROM note_dossiers WHERE note_id = ? AND dossier_id = ?`
+      )
+      .run(noteId, dossierId)
     return (
       this.db
         .prepare('DELETE FROM note_dossiers WHERE note_id = ? AND dossier_id = ?')

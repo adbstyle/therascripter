@@ -91,6 +91,20 @@ describe('noteDrafts (#265 AK 3)', () => {
     expect(editor.getState().conflict).toBe(false)
   })
 
+  it('lässt die sichtbare Fassung auch gewinnen, wenn erst der Flush den Konflikt meldet', async () => {
+    save.mockResolvedValueOnce({
+      ok: false,
+      reason: 'conflict',
+      note: makeNote({ text: 'KI', rev: 5 })
+    })
+    const editor = acquireNoteEditor(makeNote())
+    editor.change('meins')
+    await flushPendingEdits()
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save).toHaveBeenLastCalledWith({ id: 'n1', text: 'meins', baseRev: 5, force: true })
+    expect(editor.getState().conflict).toBe(false)
+  })
+
   it('sendet einen zu langen Text nicht und meldet es', async () => {
     const editor = acquireNoteEditor(makeNote())
     editor.change('x'.repeat(20_001))

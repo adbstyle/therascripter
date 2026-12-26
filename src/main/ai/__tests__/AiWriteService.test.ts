@@ -719,12 +719,31 @@ describe('AiWriteService', () => {
     it('setzt den verdeckten Klartext wieder ein und nennt den neuen Stand', () => {
       const id = note(HIDDEN)
       expect(read(id).text).toBe('[PERSON] kam heute.\nSie ging früh.')
-      const result = change(id, '[PERSON] kam heute.\nSie ging spät, [PERSON] war müde.')
+      const result = change(id, '[PERSON] kam heute.\nSie ging spät und war müde.')
       expect(result).toMatchObject({ ok: true, changed: true })
-      expect(stored(id)).toBe('Anna kam heute.\nSie ging spät, Anna war müde.')
+      expect(stored(id)).toBe('Anna kam heute.\nSie ging spät und war müde.')
       expect(result.ok && result.stand).toBe(read(id).stand)
       expect(record).toHaveBeenCalledWith({ notes: [id] })
       expect(undo).not.toHaveBeenCalled()
+    })
+
+    it('füllt einen zusätzlichen Platzhalter ohne Nummer nicht mit einer geratenen Person', () => {
+      const id = note(HIDDEN)
+      expect(change(id, '[PERSON] kam heute.\n[PERSON] schlug sie.\nSie ging früh.')).toEqual({
+        ok: false,
+        reason: 'placeholder'
+      })
+      expect(stored(id)).toBe(HIDDEN)
+    })
+
+    it('nimmt eine durch Platzhalter längere Fassung bis zur gelesenen Länge an', () => {
+      const text = `${'Anna '.repeat(40)}${'x'.repeat(19_700)}`
+      const id = note(text)
+      const shown = read(id).text
+      expect(shown.length).toBeGreaterThan(20_000)
+      expect(change(id, `${shown.slice(0, -1)}y`)).toMatchObject({ ok: true, changed: true })
+      expect(stored(id)).toBe(`${text.slice(0, -1)}y`)
+      expect(change(id, `${read(id).text}z`)).toEqual({ ok: false, reason: 'too-long' })
     })
 
     it('unverändert zurückgeschickt: nicht schreiben, nicht protokollieren', () => {

@@ -319,6 +319,11 @@ export async function flushAllNoteDrafts(): Promise<void> {
   for (const editor of [...editors.values()]) {
     if (editor.getState().conflict) editor.keepMine()
     await editor.flush()
+    // Der Konflikt kann erst durch dieses Speichern bekannt werden
+    if (editor.getState().conflict) {
+      editor.keepMine()
+      await editor.flush()
+    }
   }
 }
 

@@ -2,8 +2,11 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { ChangeEventHandler, ReactEventHandler } from 'react'
 import type { NoteMark } from '../../utils/noteFocus'
 
-/** Gleiche Schriftmasse für Feld und Ebene, sonst verrutscht die Markierung. */
-const METRICS = 'rounded-lg border p-4 text-sm leading-relaxed'
+/**
+ * Gleiche Schriftmasse und gleicher Platz für den Scrollbalken in Feld und
+ * Ebene, sonst bricht die Ebene anders um und die Markierung verrutscht.
+ */
+const METRICS = 'rounded-lg border p-4 text-sm leading-relaxed [scrollbar-gutter:stable]'
 
 interface NoteTextareaProps {
   value: string

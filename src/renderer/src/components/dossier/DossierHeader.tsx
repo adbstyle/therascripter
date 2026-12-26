@@ -29,12 +29,13 @@ export function DossierHeader({
     .filter(Boolean)
     .join(' · ')
 
-  // Container-Query: breit Name links, Aktionen rechts; schmal (z. B.
-  // 800-px-Fenster) die Aktionen in EINER Zeile unter dem Namen statt eines
-  // zweizeiligen Blocks rechts (Sichtprüfung)
+  // Name links, Aktionen rechts, solange beides ungebrochen nebeneinander
+  // passt; sonst die Aktionen in EINER Zeile unter dem Namen. Kein fester
+  // Umbruchpunkt: die nötige Breite hängt von Knöpfen und Schrift ab.
+  // Container-Query: die Knöpfe kürzen sich in schmalem Kopf auf das Symbol
   return (
     <div className="@container">
-      <header className="flex flex-col gap-3 @min-[56rem]:flex-row @min-[56rem]:items-center @min-[56rem]:justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="break-words text-[22px] font-semibold leading-7 text-text-primary">
             {dossierDisplayName(dossier)}

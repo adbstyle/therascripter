@@ -44,7 +44,7 @@ Source: `src/shared/ai/tools.json`.
 |------------------------|-------------|-------|
 | Summary, transcript, custom speaker roles, notes | Diagnoses, medication; date, kind and ID of entries; dossier and note ID | Titles, name, birth date, note of the master data, audio, original PDF, notes without a dossier |
 
-Custom speaker roles are redacted with what was recognised in their entry and with the Sperrliste. [Notes](notes.md) are plain text the user or an AI application wrote; they are redacted with the Sperrliste, name and birth date of their dossiers, self-defined roles of their people and what is replaced in the entries of their dossiers or in the entries they were made from. There is no new recognition run, so anything else goes out as written, including names from a deleted session the user typed into a note.
+Custom speaker roles are redacted with what was recognised in their entry and with the Sperrliste. [Notes](notes.md) are plain text the user or an AI application wrote; they are redacted with the Sperrliste, name and birth date of their dossiers (also of dossiers they were removed from), self-defined roles of their people and what is replaced in the entries of their dossiers or in the entries they were made from. There is no new recognition run, so anything else goes out as written, including names from a deleted session the user typed into a note.
 
 ## In the app
 

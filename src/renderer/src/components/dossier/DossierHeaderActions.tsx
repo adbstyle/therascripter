@@ -136,10 +136,12 @@ export function DossierHeaderActions({
         type="button"
         onClick={() => void importPdfs(undefined, { dossierId, dossierName })}
         disabled={isImporting}
-        className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
+        aria-label="PDF importieren"
+        title="PDF importieren"
+        className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-2.5 @min-[34rem]:px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
       >
         <FileUp className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-        PDF importieren
+        <span className="hidden @min-[34rem]:inline">PDF importieren</span>
       </button>
       {!isRecording && (
         <button
@@ -168,7 +170,7 @@ export function DossierHeaderActions({
           <div
             role="menu"
             aria-label="Weitere Aktionen"
-            className="absolute right-0 top-full z-20 mt-1 min-w-[220px] rounded-lg border border-border bg-surface-0 p-1 shadow-lg"
+            className="absolute right-0 top-full z-30 mt-1 min-w-[220px] rounded-lg border border-border bg-surface-0 p-1 shadow-lg"
           >
             <button
               ref={itemRef}

@@ -126,6 +126,12 @@ export default function NotePage({
   }
 
   const { editor, state } = draft
+
+  // Der Hinweis verschwindet mit dem Knopf: der Fokus geht zurück ins Textfeld
+  function resolveConflict(choose: () => void): void {
+    choose()
+    textRef.current?.focus()
+  }
   const { dossiers, createdAt } = note.data
 
   async function copy(): Promise<void> {
@@ -194,10 +200,18 @@ export default function NotePage({
             Diese Notiz wurde inzwischen von einer KI-Anwendung geändert.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={editor.keepMine} className={BUTTON}>
+            <button
+              type="button"
+              onClick={() => resolveConflict(editor.keepMine)}
+              className={BUTTON}
+            >
               Meine Fassung behalten
             </button>
-            <button type="button" onClick={editor.takeTheirs} className={BUTTON}>
+            <button
+              type="button"
+              onClick={() => resolveConflict(editor.takeTheirs)}
+              className={BUTTON}
+            >
               Geänderte Fassung übernehmen
             </button>
           </div>

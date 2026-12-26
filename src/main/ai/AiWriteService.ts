@@ -270,7 +270,9 @@ export class AiWriteService {
       previous: stored,
       snapshot: null,
       elsewhere: null,
-      max: MAX_NOTE_CHARS,
+      // Die geschwärzte Fassung kann länger sein als die gespeicherte: was
+      // gelesen wurde, darf zurückkommen
+      max: Math.max(MAX_NOTE_CHARS, shown.length),
       redact,
       entityMap: null
     })

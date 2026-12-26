@@ -8,6 +8,8 @@
 --                 text changes (optimistic lock between user and AI). No length
 --                 CHECK: restored clear text may exceed the limit of the app.
 -- note_dossiers — assignment to patient dossiers.
+-- note_former_dossiers — dossiers a note was removed from; their names and birth
+--                 date still redact it, as long as the dossier exists.
 -- note_sources  — entries a note belongs to for redaction. origin = 1: the note
 --                 was made from this entry; origin = 0: kept only so that the
 --                 entry still redacts after an assignment was removed.
@@ -38,6 +40,13 @@ CREATE TABLE note_dossiers (
     PRIMARY KEY (note_id, dossier_id)
 ) WITHOUT ROWID;
 CREATE INDEX idx_note_dossiers_dossier ON note_dossiers(dossier_id);
+
+CREATE TABLE note_former_dossiers (
+    note_id    TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    dossier_id TEXT NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+    PRIMARY KEY (note_id, dossier_id)
+) WITHOUT ROWID;
+CREATE INDEX idx_note_former_dossiers_dossier ON note_former_dossiers(dossier_id);
 
 CREATE TABLE note_sources (
     note_id    TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,

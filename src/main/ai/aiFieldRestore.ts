@@ -144,8 +144,11 @@ export function replacesOnly(old: Traced): boolean {
 
 /**
  * true: Jeder Platzhalter, hinter dem verdeckter Text steht, kommt in `next`
- * mindestens so oft vor wie in der gelesenen Fassung. `restoreField` liesse
- * ihn weglassen und damit Text löschen, den die KI-Anwendung nie gesehen hat.
+ * so oft vor wie in der gelesenen Fassung, ein nummerierter mindestens so oft.
+ * `restoreField` liesse ihn weglassen und damit Text löschen, den die
+ * KI-Anwendung nie gesehen hat. Ein zusätzlicher ohne Nummer bekäme den
+ * Wortlaut der anderen, obwohl er aus einem anderen Eintrag jemand anderen
+ * meinen kann (#265).
  */
 export function keepsHidden(old: Traced, next: string): boolean {
   const hidden = new Set(
@@ -153,9 +156,11 @@ export function keepsHidden(old: Traced, next: string): boolean {
       .filter((entry) => entry.wording !== entry.token)
       .map((entry) => entry.token)
   )
-  return [...hidden].every(
-    (token) => positionsOf(next, token).length >= positionsOf(old.text, token).length
-  )
+  return [...hidden].every((token) => {
+    const before = positionsOf(old.text, token).length
+    const after = positionsOf(next, token).length
+    return NUMBERED.test(token) ? after >= before : after === before
+  })
 }
 
 /** Wie viele Zeichen rund um zwei gleiche Platzhalter übereinstimmen; Anfang und Ende zählen. */

@@ -9,7 +9,7 @@ import { readEntrySource, type EntrySourceRow } from './entrySource'
  * Schwärzung einer Notiz (#265 AK 12): alles, was in einem Eintrag ihrer
  * Patientendossiers oder einer gemerkten Quelle ersetzt ist, dazu die
  * Sperrliste, Name und Geburtsdatum aus den Stammdaten und selbst benannte
- * Personen dieser Dossiers. Die Einträge zählen unabhängig von den Rechten der
+ * Personen dieser Dossiers und jener, von denen sie gelöst wurde. Die Einträge zählen unabhängig von den Rechten der
  * Verbindung und werden in keiner Antwort genannt. Immer ohne Nummer, weil
  * derselbe Platzhalter in zwei Einträgen verschiedene Personen meint.
  *
@@ -31,20 +31,47 @@ const MONTHS = [
   'Dezember'
 ]
 
-/** Die üblichen Schreibweisen eines Kalendertags `YYYY-MM-DD`. */
+const SHORT_MONTHS = [
+  ['Jan'],
+  ['Feb'],
+  ['Mär', 'Mrz'],
+  ['Apr'],
+  [],
+  ['Jun'],
+  ['Jul'],
+  ['Aug'],
+  ['Sep', 'Sept'],
+  ['Okt'],
+  ['Nov'],
+  ['Dez']
+]
+
+/**
+ * Die üblichen Schreibweisen eines Kalendertags `YYYY-MM-DD`. Die Formen mit
+ * Leerzeichen treffen auch Bindestriche (`05-02-1980`), siehe `keyOf`.
+ */
 export function dateSpellings(iso: string): string[] {
   const [year, month, day] = iso.split('-')
   const m = String(Number(month))
   const d = String(Number(day))
-  const name = MONTHS[Number(month) - 1]
+  const index = Number(month) - 1
+  const names = [
+    MONTHS[index],
+    ...(SHORT_MONTHS[index] ?? []).flatMap((short) => [short, `${short}.`])
+  ]
   const spellings = [iso]
   for (const dd of new Set([d, day])) {
     for (const mm of new Set([m, month])) {
       for (const yy of [year, year.slice(2)]) {
-        spellings.push(`${dd}.${mm}.${yy}`, `${dd}. ${mm}. ${yy}`, `${dd}/${mm}/${yy}`)
+        spellings.push(`${dd} ${mm} ${yy}`, `${dd}/${mm}/${yy}`)
+        for (const first of ['.', '. ']) {
+          for (const second of ['.', '. ']) spellings.push(`${dd}${first}${mm}${second}${yy}`)
+        }
       }
     }
-    if (name) spellings.push(`${dd}. ${name} ${year}`, `${dd} ${name} ${year}`)
+    for (const name of names) {
+      spellings.push(`${dd}. ${name} ${year}`, `${dd}.${name} ${year}`, `${dd} ${name} ${year}`)
+    }
   }
   return spellings
 }
@@ -78,24 +105,24 @@ export function createNoteRedactor(
     .all({ noteId }) as EntrySourceRow[]
   const sources = rows.map(readEntrySource)
 
+  // Gelöste Dossiers schwärzen weiter, solange es sie gibt
+  const own = `SELECT dossier_id FROM note_dossiers WHERE note_id = @noteId
+    UNION SELECT dossier_id FROM note_former_dossiers WHERE note_id = @noteId`
   const dossiers = db
     .prepare(
-      `SELECT d.id, d.first_name AS firstName, d.last_name AS lastName, d.birth_date AS birthDate
-       FROM note_dossiers nd JOIN dossiers d ON d.id = nd.dossier_id WHERE nd.note_id = ?`
+      `SELECT id, first_name AS firstName, last_name AS lastName, birth_date AS birthDate
+       FROM dossiers WHERE id IN (${own})`
     )
-    .all(noteId) as {
+    .all({ noteId }) as {
     id: string
     firstName: string
     lastName: string
     birthDate: string | null
   }[]
   const roles = db
-    .prepare(
-      `SELECT DISTINCT p.role FROM note_dossiers nd
-       JOIN dossier_people p ON p.dossier_id = nd.dossier_id WHERE nd.note_id = ?`
-    )
+    .prepare(`SELECT DISTINCT role FROM dossier_people WHERE dossier_id IN (${own})`)
     .pluck()
-    .all(noteId) as string[]
+    .all({ noteId }) as string[]
 
   const names = [
     ...dossiers.flatMap(({ firstName, lastName }) => [

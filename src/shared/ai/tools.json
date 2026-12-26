@@ -161,13 +161,13 @@
     {
       "name": "notiz_aendern",
       "title": "Notiz ändern",
-      "description": "Ersetzt den ganzen Text einer Notiz dauerhaft; der bisherige Text lässt sich nicht wiederherstellen. Nur verwenden, wenn die Person die Änderung verlangt. Vorher die Notiz mit notizen_lesen lesen und notiz_id und stand von dort übernehmen; hat sie sich seither geändert, wird abgelehnt. Die Verbindung muss alle Patientendossiers der Notiz ändern dürfen. text ist der ganze neue Text (höchstens 20000 Zeichen, reiner Text); was gleich bleiben soll, unverändert mitsenden. Alle Platzhalter wie [PERSON] beibehalten und nie Namen einsetzen. Ein Platzhalter kann verschiedene Personen bezeichnen: Sätze mit solchen Platzhaltern unverändert und in ihrer Reihenfolge lassen.",
+      "description": "Ersetzt den ganzen Text einer Notiz dauerhaft; der bisherige Text lässt sich nicht wiederherstellen. Nur verwenden, wenn die Person die Änderung verlangt. Vorher die Notiz mit notizen_lesen lesen und notiz_id und stand von dort übernehmen; hat sie sich seither geändert, wird abgelehnt. Die Verbindung muss alle Patientendossiers der Notiz ändern dürfen. text ist der ganze neue Text (reiner Text, höchstens 20000 Zeichen; ist die gelesene Fassung schon länger, nicht länger als diese); was gleich bleiben soll, unverändert mitsenden. Alle Platzhalter wie [PERSON] beibehalten, keine ohne Nummer ergänzen oder verdoppeln und nie Namen einsetzen. Ein Platzhalter kann verschiedene Personen bezeichnen: Sätze mit solchen Platzhaltern unverändert und in ihrer Reihenfolge lassen.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "notiz_id": { "type": "string" },
           "stand": { "type": "string" },
-          "text": { "type": "string", "minLength": 1, "maxLength": 20000 }
+          "text": { "type": "string", "minLength": 1 }
         },
         "required": ["notiz_id", "stand", "text"],
         "additionalProperties": false

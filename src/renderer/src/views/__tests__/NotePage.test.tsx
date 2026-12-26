@@ -42,6 +42,23 @@ describe('NotePage (#265)', () => {
     expect(await screen.findByText('Gespeichert')).toBeInTheDocument()
   })
 
+  it.each(['Meine Fassung behalten', 'Geänderte Fassung übernehmen'])(
+    'gibt nach «%s» den Fokus ans Textfeld zurück',
+    async (choice) => {
+      const { user } = renderNote(makeNote())
+      vi.mocked(window.api.notes.save).mockResolvedValueOnce({
+        ok: false,
+        reason: 'conflict',
+        note: makeNote({ text: 'KI', rev: 5 })
+      })
+      const text = await screen.findByLabelText('Text der Notiz')
+      await user.type(text, '.')
+      await user.tab()
+      await user.click(await screen.findByRole('button', { name: choice }))
+      expect(text).toHaveFocus()
+    }
+  )
+
   it('kopiert den Text (AK 7)', async () => {
     const { user } = renderNote(makeNote())
     await user.click(await screen.findByRole('button', { name: 'Text kopieren' }))
