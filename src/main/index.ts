@@ -83,6 +83,7 @@ import {
 import { registerSpeakerHandlers } from './ipc/speaker-handlers'
 import { registerSearchHandlers } from './ipc/search-handlers'
 import { registerRecentHandlers } from './ipc/recent-handlers'
+import { registerWhatsNewHandlers } from './ipc/whats-new-handlers'
 import {
   getSearchAvailability,
   initSearchModelProvisioner,
@@ -422,6 +423,7 @@ app.whenReady().then(() => {
     }
   })
   registerRecentHandlers()
+  registerWhatsNewHandlers()
   registerSummaryHandlers({
     sessionService,
     summaries: {

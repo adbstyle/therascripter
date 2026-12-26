@@ -1,0 +1,136 @@
+/**
+ * Neuerungs-Texte pro Version (Issue #151), in der App mitgeliefert und damit
+ * ohne Internet lesbar. Für jede neue Version VOR dem Release hier einen Eintrag
+ * ergänzen, sonst bricht `scripts/release.sh` ab (Issue #152).
+ *
+ * Regeln: 1–3 Einträge, Sie-Form, Schweizer Rechtschreibung, Begriffe der
+ * Oberfläche, keine Zusicherung zu Datenschutz- oder Erkennungsqualität, keine
+ * Patientendaten.
+ */
+
+export const HIGHLIGHT_KINDS = ['feature', 'improvement', 'fix'] as const
+export type HighlightKind = (typeof HIGHLIGHT_KINDS)[number]
+
+export const HIGHLIGHT_KIND_LABELS: Record<HighlightKind, string> = {
+  feature: 'Neu',
+  improvement: 'Verbessert',
+  fix: 'Behoben'
+}
+
+export interface Highlight {
+  kind: HighlightKind
+  title: string
+  text: string
+}
+
+export interface ReleaseHighlights {
+  version: string
+  entries: Highlight[]
+}
+
+export const MAX_HIGHLIGHTS_PER_RELEASE = 3
+/** Verlauf: die installierte Version und die vier davor. */
+export const HIGHLIGHT_HISTORY_LENGTH = 5
+
+export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
+  {
+    version: '0.13.0',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Neuerungen auf einen Blick',
+        text: 'Nach einem Update zeigt TheraScript, was sich geändert hat. Frühere Versionen finden Sie unter Einstellungen → Neuerungen.'
+      },
+      {
+        kind: 'fix',
+        title: 'Keine Passwort-Abfrage mehr nach Updates',
+        text: 'Nach einem Update fragt macOS nicht mehr nach Ihrem Passwort für den Schlüsselbund.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Keine Titel in kopierten Dateien',
+        text: 'Als Datei kopierte Sitzungen und Dossiers enthalten die Titel der Sitzungen nicht mehr.'
+      }
+    ]
+  },
+  {
+    version: '0.12.2',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Sprecher zuordnen',
+        text: 'Ordnen Sie die Sprecher einmal pro Sitzung zu. Dieselbe Person heisst dann im ganzen Patientendossier gleich, zum Beispiel «Klient:in 1».'
+      },
+      {
+        kind: 'improvement',
+        title: 'Grösseres Fenster beim Start',
+        text: 'TheraScript öffnet so gross, wie es Ihr Bildschirm zulässt.'
+      }
+    ]
+  },
+  {
+    version: '0.12.1',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Patientendossier als Datei kopieren',
+        text: 'Auf der Seite eines Dossiers kopieren Sie das ganze Dossier als Datei. Bitte prüfen Sie den Inhalt, bevor Sie ihn weitergeben.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Neue Sprechertrennung',
+        text: 'Ein neues Standardverfahren trennt die Sprechenden auf Deutsch genauer. Das bisherige bleibt unter Einstellungen → Modelle wählbar.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Kopierte Dateien',
+        text: 'Dateinamen enthalten keine Sitzungstitel mehr. Beim Löschen einer Sitzung oder eines Dossiers wird auch die zum Kopieren angelegte Datei gelöscht.'
+      }
+    ]
+  },
+  {
+    version: '0.12.0',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Neue Spracherkennung',
+        text: 'Cohere Transcribe 2 schreibt Hochdeutsch und Schweizerdeutsch als hochdeutschen Text, lokal auf Ihrem Mac.'
+      },
+      {
+        kind: 'feature',
+        title: 'Sitzung als Datei kopieren',
+        text: 'Ein Knopf im Editor kopiert die Sitzung als Datei, in der gerade gewählten Ansicht.'
+      }
+    ]
+  },
+  {
+    version: '0.11.0',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Patientendossiers und Suche',
+        text: 'Ordnen Sie Sitzungen und PDF-Dokumente Patientendossiers zu und durchsuchen Sie alles mit ⌘K.'
+      },
+      {
+        kind: 'feature',
+        title: 'Klartext-Ansicht',
+        text: 'Im Editor wechseln Sie zwischen «Pseudonymisiert» und «Klartext».'
+      },
+      {
+        kind: 'improvement',
+        title: 'Sitzungen bleiben erhalten',
+        text: 'Sitzungen werden nicht mehr nach 30 Tagen gelöscht. Sie bleiben, bis Sie sie selbst löschen.'
+      }
+    ]
+  },
+  {
+    version: '0.10.1',
+    entries: [
+      {
+        kind: 'improvement',
+        title: 'Schweizerdeutsch-Modell entfernt',
+        text: 'Das zusätzliche Swiss-German-Modell darf aus Lizenzgründen nicht mehr mitgeliefert werden. Schweizerdeutsch wird weiterhin transkribiert.'
+      }
+    ]
+  }
+]
