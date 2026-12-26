@@ -124,6 +124,7 @@ Dev-Läufe mit dem ausgelieferten Python-Interpreter: `THERASCRIPT_USE_STANDALON
 **Key constraints:**
 - 8 GB minimum RAM budget (~3.5 GB process peak incl. GPU memory during flair NER on 8-GB Macs — see NER-RAM gotcha)
 - Production CSP: `connect-src 'none'` — the renderer has no network access. The app as a whole does: the main process fetches the R2 manifest (start, every 4 h, manual check), downloads models (first launch, Settings → Modelle) and downloads updates of app and models (automatically or on click, #167). Public texts must say exactly that (Issue #162: website FAQ, `impressum.html#app-datenschutz`, README, AboutPage, FirstLaunchScreen) — never «offline» or «keine Verbindung».
+- Never claim publicly that content cannot leave the Mac. What a connected AI application gets and can change, what protects stored data and who is responsible stands in full on five surfaces: `src/shared/ai/disclosure.ts` (AboutPage, FirstLaunchScreen), README, `website/index.html#faq-ki`, `website/impressum.html#ki-verbindungen`; `src/shared/__tests__/privacy-statements.test.ts` checks them.
 - Context isolation + sandbox always enabled
 - All ML models must be swappable (plugin architecture, NFR-9/10)
 - Electron Fuses hardened at build time (RunAsNode disabled, OnlyLoadAppFromAsar; `EnableCookieEncryption` deliberately off, see Code signing)
