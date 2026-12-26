@@ -44,6 +44,8 @@ export interface AiToolContext {
 }
 
 const REJECTED = 'Abgelehnt, nichts gespeichert:'
+const ASK_FOR_RIGHTS =
+  'Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.'
 const ENTRY_NOT_FOUND =
   'Unter dieser Eintrags-ID gibt es keinen fertigen Eintrag, den diese Verbindung lesen darf. eintraege_auflisten nennt die lesbaren.'
 const ENTRY_UNREADABLE =
@@ -61,8 +63,7 @@ export const AI_TOOL_TEXTS = {
     'Die Anfrage wurde in Therascript abgelehnt. Nur wenn die Person sich doch verbinden will, verbindung_anfragen verwenden.',
   withdrawn:
     'Die Anfrage besteht nicht mehr. Nur wenn die Person sich verbinden will, verbindung_anfragen verwenden.',
-  noDossiers:
-    'Diese Verbindung darf derzeit kein Patientendossier lesen. Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.',
+  noDossiers: `Diese Verbindung darf derzeit kein Patientendossier lesen. ${ASK_FOR_RIGHTS}`,
   unknownTool: 'Dieses Werkzeug kennt Therascript nicht.',
   unexpectedArguments: 'Dieses Werkzeug nimmt keine Angaben entgegen.',
   invalidArguments:
@@ -83,7 +84,7 @@ export const AI_TOOL_TEXTS = {
   invalidChange: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. eintrag_id und mindestens eines von titel, zusammenfassung oder korrekturen angeben; korrekturen ist eine Liste mit alt und neu.`,
   changeNotFound: `Abgelehnt, nichts gespeichert. ${ENTRY_NOT_FOUND}`,
   changeUnreadable: `Abgelehnt, nichts gespeichert. ${ENTRY_UNREADABLE}`,
-  readOnly: `${REJECTED} Diese Verbindung darf diesen Eintrag lesen, aber nicht ändern. Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.`,
+  readOnly: `${REJECTED} Diese Verbindung darf diesen Eintrag lesen, aber nicht ändern. ${ASK_FOR_RIGHTS}`,
   summarizing: `${REJECTED} Therascript erstellt Titel und Zusammenfassung dieses Eintrags noch. Später nochmals versuchen; Korrekturen am Transkript allein sind schon möglich.`,
   textNotFound: (n: number) =>
     `${REJECTED} Der Wortlaut in alt von Korrektur ${n} steht so nicht im Transkript. Den Eintrag mit eintrag_lesen neu lesen und den Wortlaut genau übernehmen.`,
@@ -111,8 +112,8 @@ export const AI_TOOL_TEXTS = {
     `Nichts geändert: Der Eintrag ist dem Patientendossier ${id} nicht zugeordnet.`,
   assignEntryNotFound: `Abgelehnt, nichts geändert. ${ENTRY_NOT_FOUND}`,
   assignDossierNotFound: `Abgelehnt, nichts geändert. ${DOSSIER_NOT_FOUND}`,
-  dossierReadOnly: `${NOT_CHANGED} Diese Verbindung darf dieses Patientendossier lesen, aber nicht ändern. Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.`,
-  assignReadOnly: `${NOT_CHANGED} Diese Verbindung darf kein Patientendossier ändern, in dem der Eintrag bisher liegt. Will die Person das ändern, verbindung_anfragen verwenden; sie legt die Rechte dann in Therascript fest.`,
+  dossierReadOnly: `${NOT_CHANGED} Diese Verbindung darf dieses Patientendossier lesen, aber nicht ändern. ${ASK_FOR_RIGHTS}`,
+  assignReadOnly: `${NOT_CHANGED} Diese Verbindung darf kein Patientendossier ändern, in dem der Eintrag bisher liegt. ${ASK_FOR_RIGHTS}`,
   lastWritable: `${NOT_CHANGED} Der Eintrag muss danach noch in einem anderen Patientendossier liegen, das diese Verbindung ändern darf. Soll er umziehen, ihn zuerst mit eintrag_zuordnen dem neuen zuordnen.`,
   assignFailed: `${NOT_CHANGED} Therascript konnte die Zuordnung nicht speichern. Bitte später nochmals versuchen.`,
   invalidAssignment: `${NOT_CHANGED} Die Angaben passen nicht zu diesem Werkzeug. eintrag_id und dossier_id angeben.`
