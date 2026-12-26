@@ -52,6 +52,11 @@ export function formatMasterData(
   ].join('\n\n')
 }
 
+const entryCount = (count: number): string => (count === 1 ? '1 Eintrag' : `${count} Einträge`)
+
+const dossierLine = (dossiers: AiReadableEntry['dossiers']): string =>
+  `Patientendossiers: ${dossiers.map((dossier) => dossier.publicId).join(', ')}`
+
 /** «Sitzung vom …» für Liste und Treffer. */
 function entryLabel(view: Pick<AiListItem, 'type' | 'day' | 'dayIsImport'>): string {
   return `${entryDateLabel(view.type, view.day)}${view.dayIsImport ? IMPORT_DAY : ''}`
@@ -66,9 +71,8 @@ function listEntry(view: AiListItem): string {
 }
 
 export function formatEntryList(publicId: string, page: number, result: AiEntryPage): string {
-  const count = result.total === 1 ? '1 Eintrag' : `${result.total} Einträge`
   const head = [
-    `Patientendossier ${publicId}: ${count} mit fertigem Transkript, älteste zuerst.`,
+    `Patientendossier ${publicId}: ${entryCount(result.total)} mit fertigem Transkript, älteste zuerst.`,
     AI_PLACEHOLDER_NOTE,
     ...pageLine('eintraege_auflisten', page, result.pages)
   ].join('\n')
@@ -77,7 +81,7 @@ export function formatEntryList(publicId: string, page: number, result: AiEntryP
 
 function speakerLines(dossiers: AiReadableEntry['dossiers']): string[] {
   if (!dossiers.some((dossier) => dossier.speakers.length > 0)) {
-    return [`Patientendossiers: ${dossiers.map((dossier) => dossier.publicId).join(', ')}`]
+    return [dossierLine(dossiers)]
   }
   return [
     'Patientendossiers und Sprecher:',
@@ -137,8 +141,6 @@ export function formatEntry(view: AiReadableEntry, page: number): string | { las
   return `${head}\n\n${pages[page - 1]}`
 }
 
-const entryCount = (count: number): string => (count === 1 ? '1 Eintrag' : `${count} Einträge`)
-
 /** «2», «2 und 3», «2, 3 und 5». */
 function pageList(pages: number[]): string {
   const head = pages.slice(0, -1).join(', ')
@@ -164,7 +166,7 @@ function searchHit({ view, places }: AiSearchResult['hits'][number]): string {
     entryLabel(view),
     `Titel: ${view.title}`,
     `Eintrags-ID: ${view.id}`,
-    `Patientendossiers: ${view.dossiers.map((dossier) => dossier.publicId).join(', ')}`,
+    dossierLine(view.dossiers),
     ...placeLines(places)
   ].join('\n')
 }
