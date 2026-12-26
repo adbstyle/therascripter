@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { BookUser, FileText, Mic } from 'lucide-react'
+import { BookUser, FileText, Mic, StickyNote } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useNavigation } from '../../navigation/navigation'
@@ -7,6 +7,7 @@ import { useViewMode } from '../../viewMode/useViewMode'
 import { sessionTitleIn } from '../../viewMode/sessionText'
 import { dossierLabel } from '../../utils/dossierFormat'
 import { useAmbiguousDossierNames } from '../../stores/dossierNames'
+import { formatSwissDate } from '../../../../shared/utils/calendar-date'
 import type { Route } from '../../navigation/routes'
 import type { RecentEntry } from '../../../../shared/types/Recent'
 import type { ViewMode } from '../../../../shared/types/ViewMode'
@@ -23,11 +24,8 @@ interface Item {
   open: () => void
 }
 
-/** Notizen zeigt die Liste erst, wenn es ihre Seite gibt. */
-type ShownEntry = Exclude<RecentEntry, { kind: 'note' }>
-
 function toItem(
-  entry: ShownEntry,
+  entry: RecentEntry,
   mode: ViewMode,
   route: Route,
   navigate: ReturnType<typeof useNavigation>['navigate'],
@@ -45,6 +43,19 @@ function toItem(
       recording: false,
       current: route.kind === 'dossier' && route.dossierId === dossier.id,
       open: () => navigate({ kind: 'dossier', dossierId: dossier.id })
+    }
+  }
+  if (entry.kind === 'note') {
+    const { note } = entry
+    return {
+      key: `note:${note.id}`,
+      icon: StickyNote,
+      kindLabel: 'Notiz',
+      // Die erste Zeile kann Klarnamen enthalten: pseudonymisiert nur das Datum
+      label: mode === 'plain' ? note.heading : `Notiz vom ${formatSwissDate(note.sortDay)}`,
+      recording: false,
+      current: route.kind === 'note' && route.noteId === note.id,
+      open: () => navigate({ kind: 'note', noteId: note.id })
     }
   }
   const { session } = entry
@@ -68,7 +79,7 @@ function toItem(
 
 /**
  * «Zuletzt geöffnet» in der Seitenleiste (#213): höchstens acht Dossiers,
- * Sitzungen und PDF-Dokumente gemischt, das zuletzt geöffnete zuerst, eine
+ * Sitzungen, PDF-Dokumente und Notizen gemischt, das zuletzt geöffnete zuerst, eine
  * laufende Aufnahme vor allen anderen (Reihenfolge aus dem Main-Prozess).
  * Lädt bei jeder Änderung nach, die Titel, Namen, Zustand oder Liste
  * betrifft; gelöschte Einträge verschwinden so sofort (PC 2).
@@ -85,14 +96,13 @@ export default function RecentList(): React.JSX.Element {
     [
       (cb) => window.api.recent.onChanged(() => cb()),
       (cb) => window.api.sessions.onChanged(() => cb()),
-      (cb) => window.api.dossiers.onChanged(() => cb())
+      (cb) => window.api.dossiers.onChanged(() => cb()),
+      (cb) => window.api.notes.onChanged(() => cb())
     ],
     []
   )
   const ambiguous = useAmbiguousDossierNames()
-  const items = recent.data
-    .filter((entry): entry is ShownEntry => entry.kind !== 'note')
-    .map((entry) => toItem(entry, mode, route, navigate, ambiguous))
+  const items = recent.data.map((entry) => toItem(entry, mode, route, navigate, ambiguous))
 
   return (
     <section aria-labelledby={headingId} className="mt-3 flex flex-col gap-0.5">
@@ -105,7 +115,7 @@ export default function RecentList(): React.JSX.Element {
       {items.length === 0 ? (
         !recent.loading && (
           <p className="px-2.5 py-1 text-xs leading-[17px] text-text-secondary">
-            Geöffnete Dossiers und Transkriptionen erscheinen hier.
+            Geöffnete Dossiers, Transkriptionen und Notizen erscheinen hier.
           </p>
         )
       ) : (

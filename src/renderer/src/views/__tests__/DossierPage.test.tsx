@@ -47,7 +47,7 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
     expect(screen.getByText('K7QF-2M9X')).toHaveClass('select-all')
     expect(
       await within(screen.getByRole('region', { name: 'Verlauf' })).findByText(
-        'Noch keine Sitzungen oder PDF-Dokumente'
+        'Noch keine Sitzungen, PDF-Dokumente oder Notizen'
       )
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/^Vorname/)).toHaveValue('Lukas')

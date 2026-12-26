@@ -41,6 +41,7 @@ export type Route =
    * benennt; fehlt es, wählt der Editor die Sicht selbst.
    */
   | { kind: 'session'; sessionId: string; dossierId?: string; focus?: SessionFocus }
+  | { kind: 'note'; noteId: string }
   | { kind: 'settings'; subpage: SubPage | null }
 
 export type RouteKind = Route['kind']
@@ -64,6 +65,8 @@ export function routeKey(route: Route): string {
       return `dossierSearch:${route.dossierId}`
     case 'session':
       return `session:${route.sessionId}`
+    case 'note':
+      return `note:${route.noteId}`
     case 'settings':
       return `settings:${route.subpage ?? ''}`
   }

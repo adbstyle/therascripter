@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { FileUp, Mic } from 'lucide-react'
+import { FileUp, Mic, StickyNote } from 'lucide-react'
 import SessionDashboard from '../components/SessionDashboard'
 import { ConsentBanner } from '../components/ConsentBanner'
 import { PageContainer, PageHeader } from '../components/shell/PageHeader'
@@ -12,12 +12,17 @@ export default function SessionsPage(): React.JSX.Element {
   const { navigate } = useNavigation()
   const { isRecording, duration, level, stopRecording, consentDismissed, dismissConsent } =
     useRecordingState()
-  const { startRecording, importPdfs, isImporting } = useWorkspaceActions()
+  const { startRecording, importPdfs, createNote, isImporting } = useWorkspaceActions()
 
   // Die Herkunftskarte merkt sich der Verlaufseintrag dieser Seite: nach dem
   // Schliessen der Sitzung wird sie wieder sichtbar und hervorgehoben.
   const openSession = useCallback(
     (sessionId: string) => navigate({ kind: 'session', sessionId }, { anchorId: sessionId }),
+    [navigate]
+  )
+
+  const openNote = useCallback(
+    (noteId: string) => navigate({ kind: 'note', noteId }, { anchorId: noteId }),
     [navigate]
   )
 
@@ -32,6 +37,14 @@ export default function SessionsPage(): React.JSX.Element {
         title="Transkriptionen"
         actions={
           <>
+            <button
+              type="button"
+              onClick={() => void createNote()}
+              className="flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <StickyNote className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              Neue Notiz
+            </button>
             <button
               type="button"
               onClick={() => void importPdfs()}
@@ -55,7 +68,11 @@ export default function SessionsPage(): React.JSX.Element {
         }
       />
       {isRecording && !consentDismissed && <ConsentBanner onDismiss={dismissConsent} />}
-      <SessionDashboard onOpenReview={openSession} liveRecording={liveRecording} />
+      <SessionDashboard
+        onOpenReview={openSession}
+        onOpenNote={openNote}
+        liveRecording={liveRecording}
+      />
     </PageContainer>
   )
 }

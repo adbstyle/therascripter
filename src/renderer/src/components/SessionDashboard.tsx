@@ -8,6 +8,9 @@ import { groupSessionsByTime, GROUP_ORDER } from '../utils/groupSessionsByTime'
 import { SessionCard } from './SessionCard'
 import { RecordingSessionCard, type LiveRecording } from './RecordingSessionCard'
 import { DeleteSessionDialog } from './DeleteSessionDialog'
+import { NoteCard } from './note/NoteCard'
+import { useLiveQuery } from '../hooks/useLiveQuery'
+import type { NoteListItem } from '../../../shared/types/Note'
 import { useViewMode } from '../viewMode/useViewMode'
 import { sessionTitleIn } from '../viewMode/sessionText'
 import { useScrollRestoration } from '../navigation/useScrollRestoration'
@@ -15,21 +18,37 @@ import { useWorkspaceActions } from '../contexts/workspaceActions'
 
 interface SessionDashboardProps {
   onOpenReview?: (sessionId: string) => void
+  onOpenNote?: (noteId: string) => void
   /** Laufende Aufnahme — die Karte mit Status 'recording' wird zur Live-Steuerung */
   liveRecording?: LiveRecording | null
 }
 
+const ignoreNote = (): void => {}
+
 /**
- * Sitzungsliste nach Zeitgruppen. Scrollt nicht selbst: der einzige
+ * Sitzungsliste nach Zeitgruppen, die Notizen
+ * nach ihrem Anlagedatum dazwischen (#265 AK 2). Scrollt nicht selbst: der einzige
  * Scroll-Container ist `PageScroll` der Shell, der die Position pro
  * Verlaufseintrag kennt. Nach dem Schliessen einer Sitzung stellt
  * useScrollRestoration die Stelle wieder her und hebt die Karte hervor.
  */
 export default function SessionDashboard({
   onOpenReview,
+  onOpenNote = ignoreNote,
   liveRecording
 }: SessionDashboardProps): React.JSX.Element {
-  const { sessions, loading, error, refresh, deleteSession } = useSessions()
+  const { sessions, loading: sessionsLoading, error, refresh, deleteSession } = useSessions()
+  const notes = useLiveQuery<NoteListItem[]>(
+    () => window.api.notes.list(),
+    [
+      (cb) => window.api.notes.onChanged(() => cb()),
+      (cb) => window.api.dossiers.onChanged(() => cb())
+    ],
+    []
+  )
+  // Erst mit beiden Listen: sonst blitzt der Leertext auf, und die
+  // Scroll-Position träfe eine halbe Liste
+  const loading = sessionsLoading || notes.loading
   const { importPdfs, isImporting } = useWorkspaceActions()
   // Rendert um Mitternacht neu: Zeitgruppen und memoisierte Karten ("Gestern")
   const today = useStartOfToday()
@@ -83,7 +102,10 @@ export default function SessionDashboard({
 
   // Gleiches "Heute" wie die Karten, sonst widersprechen sich Gruppe und
   // Zeitstempel bis zur nächsten Tagesprüfung (≤ 60 s nach Mitternacht)
-  const grouped = groupSessionsByTime(sessions, new Date(today))
+  const items: (SessionListItem | NoteListItem)[] = [...sessions, ...notes.data].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  )
+  const grouped = groupSessionsByTime(items, new Date(today))
 
   const handleDelete = async (): Promise<void> => {
     if (!deleteTarget) return
@@ -130,7 +152,7 @@ export default function SessionDashboard({
     )
   }
 
-  if (sessions.length === 0) {
+  if (items.length === 0 && !notes.error) {
     return (
       <div
         className={`flex flex-1 items-center justify-center transition-colors ${isDragOver ? 'bg-primary-light' : ''}`}
@@ -148,9 +170,12 @@ export default function SessionDashboard({
             </>
           ) : (
             <>
-              <p className="mb-1 text-lg font-medium text-text-secondary">Keine Transkriptionen</p>
+              <p className="mb-1 text-lg font-medium text-text-secondary">
+                Noch keine Transkriptionen oder Notizen
+              </p>
               <p className="text-sm text-text-tertiary">
-                Starten Sie eine Aufnahme oder importieren Sie ein PDF-Dokument.
+                Starten Sie eine Aufnahme, importieren Sie ein PDF-Dokument oder legen Sie eine
+                Notiz an.
               </p>
             </>
           )}
@@ -173,6 +198,12 @@ export default function SessionDashboard({
           </div>
         )}
 
+        {notes.error != null && (
+          <p role="alert" className="mb-2 text-sm text-text-secondary">
+            Die Notizen konnten nicht geladen werden.
+          </p>
+        )}
+
         {GROUP_ORDER.map((group) => {
           const groupSessions = grouped.get(group)
           if (!groupSessions || groupSessions.length === 0) return null
@@ -187,7 +218,15 @@ export default function SessionDashboard({
               </h3>
               <div className="flex flex-col gap-2">
                 {groupSessions.map((session) =>
-                  session.status === 'recording' && liveRecording ? (
+                  session.type === 'note' ? (
+                    <NoteCard
+                      key={session.id}
+                      note={session}
+                      variant="list"
+                      onOpen={onOpenNote}
+                      today={today}
+                    />
+                  ) : session.status === 'recording' && liveRecording ? (
                     <RecordingSessionCard
                       key={session.id}
                       session={session}

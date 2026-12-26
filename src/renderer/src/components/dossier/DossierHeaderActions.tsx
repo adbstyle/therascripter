@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { FileDown, FileUp, Mic, MoreHorizontal, Search, Trash2 } from 'lucide-react'
+import { FileDown, FileUp, Mic, MoreHorizontal, Search, StickyNote, Trash2 } from 'lucide-react'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { useNavigation } from '../../navigation/navigation'
 import { useToast } from '../../hooks/useToast'
@@ -43,7 +43,7 @@ export function DossierHeaderActions({
   const toast = useToast()
   const viewMode = useViewMode()
   const { isRecording } = useRecordingState()
-  const { startRecording, importPdfs, isImporting } = useWorkspaceActions()
+  const { startRecording, importPdfs, createNote, isImporting } = useWorkspaceActions()
 
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   useClickOutside(menuRef, closeMenu)
@@ -121,6 +121,16 @@ export function DossierHeaderActions({
         className={copyButtonClass(viewMode)}
       >
         <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={() => void createNote({ dossierId })}
+        aria-label="Neue Notiz"
+        title="Neue Notiz"
+        className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @min-[38rem]:px-3"
+      >
+        <StickyNote className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+        <span className="hidden @min-[38rem]:inline">Neue Notiz</span>
       </button>
       <button
         type="button"

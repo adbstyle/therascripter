@@ -50,7 +50,7 @@ describe('App', () => {
 
   it('zeigt den Leerzustand ohne Transkriptionen', async () => {
     renderApp()
-    expect(await screen.findByText('Keine Transkriptionen')).toBeInTheDocument()
+    expect(await screen.findByText('Noch keine Transkriptionen oder Notizen')).toBeInTheDocument()
   })
 
   it('zeigt die Ersteinrichtung ohne Seitenleiste und ohne Navigation', async () => {

@@ -103,7 +103,7 @@ describe('RecentList (#213)', () => {
   it('zeigt einen Hinweis, solange nichts geöffnet wurde', async () => {
     renderList([])
     expect(
-      await screen.findByText('Geöffnete Dossiers und Transkriptionen erscheinen hier.')
+      await screen.findByText('Geöffnete Dossiers, Transkriptionen und Notizen erscheinen hier.')
     ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Zuletzt geöffnet' })).toBeInTheDocument()
   })
@@ -187,7 +187,7 @@ describe('RecentList (#213)', () => {
     vi.mocked(window.api.recent.list).mockResolvedValue([])
     act(() => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: ['s1'] }))
     expect(
-      await screen.findByText('Geöffnete Dossiers und Transkriptionen erscheinen hier.')
+      await screen.findByText('Geöffnete Dossiers, Transkriptionen und Notizen erscheinen hier.')
     ).toBeInTheDocument()
 
     vi.mocked(window.api.recent.list).mockResolvedValue([laufend])

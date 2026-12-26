@@ -8,6 +8,8 @@ import { AssignDossiersPopover } from './AssignDossiersPopover'
 import type { DossierRef } from '../../../../shared/types/Dossier'
 
 interface DossierBadgesProps {
+  /** Was zugeordnet wird; bei `note` sind `sessionId`/`sessionLabel` die der Notiz (#265). */
+  kind?: 'session' | 'note'
   sessionId: string
   /** Titel in der gewählten Ansicht (Überschrift und Meldungen der Auswahl). */
   sessionLabel: string
@@ -45,6 +47,7 @@ function described(dossier: DossierRef): string {
  * Verarbeitung (AK 3). Die Namen bleiben in beiden Ansichten sichtbar (OOS 9).
  */
 export function DossierBadges({
+  kind = 'session',
   sessionId,
   sessionLabel,
   dossiers,
@@ -74,7 +77,9 @@ export function DossierBadges({
       const wrapper = wrapperRef.current
       const fallback =
         wrapper?.querySelector<HTMLButtonElement>(':scope > button') ??
-        wrapper?.closest('[data-session-id]')?.querySelector<HTMLButtonElement>('button')
+        wrapper
+          ?.closest('[data-session-id], [data-anchor-id]')
+          ?.querySelector<HTMLButtonElement>('button')
       fallback?.focus()
     }
   }, [])
@@ -153,6 +158,7 @@ export function DossierBadges({
       )}
       {open && (
         <AssignDossiersPopover
+          kind={kind}
           sessionId={sessionId}
           sessionLabel={sessionLabel}
           assigned={dossiers}

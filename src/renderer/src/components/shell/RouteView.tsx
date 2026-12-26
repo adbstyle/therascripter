@@ -7,6 +7,7 @@ import Settings from '../../views/Settings'
 import DossiersPage from '../../views/DossiersPage'
 import DossierPage from '../../views/DossierPage'
 import DossierSearchPage from '../../views/DossierSearchPage'
+import NotePage from '../../views/NotePage'
 
 /** Rendert die Seite der aktuellen Route (Epic #192). */
 export default function RouteView(): React.JSX.Element {
@@ -46,6 +47,15 @@ export default function RouteView(): React.JSX.Element {
           onDossierChange={switchSessionDossier}
           focus={route.focus}
           onFocusConsumed={focusConsumed}
+          onBack={closeSession}
+          onOpenDossier={openDossier}
+        />
+      )
+    case 'note':
+      return (
+        <NotePage
+          key={route.noteId}
+          noteId={route.noteId}
           onBack={closeSession}
           onOpenDossier={openDossier}
         />

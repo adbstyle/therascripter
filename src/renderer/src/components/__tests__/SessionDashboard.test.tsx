@@ -118,7 +118,7 @@ describe('SessionDashboard', () => {
     render(<SessionDashboard />)
 
     await waitFor(() => {
-      expect(screen.getByText('Keine Transkriptionen')).toBeInTheDocument()
+      expect(screen.getByText('Noch keine Transkriptionen oder Notizen')).toBeInTheDocument()
     })
   })
 
@@ -197,7 +197,7 @@ describe('SessionDashboard', () => {
   it('lädt nach sessions:changed neu, ohne Refresh-Trigger von aussen', async () => {
     mockSessions.list.mockResolvedValue([])
     render(<SessionDashboard />)
-    await screen.findByText('Keine Transkriptionen')
+    await screen.findByText('Noch keine Transkriptionen oder Notizen')
 
     mockSessions.list.mockResolvedValue([makeSession({ id: '1', title: 'Neue Sitzung' })])
     act(() => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: [] }))
@@ -222,7 +222,7 @@ describe('SessionDashboard', () => {
     })
     await act(async () => resolveFirst([]))
 
-    await screen.findByText('Keine Transkriptionen')
+    await screen.findByText('Noch keine Transkriptionen oder Notizen')
     expect(mockSessions.list.mock.calls.length).toBe(callsAfterMount + 1)
   })
 
@@ -230,7 +230,7 @@ describe('SessionDashboard', () => {
     mockSessions.list.mockResolvedValue([])
     window.api.import.getPathForFile = vi.fn((file: File) => `/tmp/${file.name}`)
     render(<SessionDashboard />)
-    const empty = await screen.findByText('Keine Transkriptionen')
+    const empty = await screen.findByText('Noch keine Transkriptionen oder Notizen')
 
     const files = [
       new File(['%PDF'], 'bericht.pdf', { type: 'application/pdf' }),
