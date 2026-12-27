@@ -7,6 +7,9 @@ export const LITERATURE_TITLE = 'Fachliteratur'
 /** pdfjs holds the whole file in memory and parses it on the main thread. */
 export const MAX_LITERATURE_FILE_BYTES = 500_000_000
 
+/** PDFs above this size are refused if pdfjs would have to rebuild their cross-reference table. */
+export const PDF_XREF_CHECK_BYTES = 50_000_000
+
 /** Files per `literature:import` call. */
 export const MAX_LITERATURE_IMPORT_FILES = 100
 
