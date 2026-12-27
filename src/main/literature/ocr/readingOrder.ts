@@ -6,7 +6,6 @@
  */
 
 import { breaksWord } from '../readers/joinLines'
-import { estimateSkew, tiltedSize, type UprightBox } from './deskew'
 
 export interface OcrLine {
   text: string
@@ -48,8 +47,6 @@ interface PixelLine {
 
 /** Lines wider than this share of the page give the angle of the page. */
 const ANGLE_MIN_WIDTH = 0.1
-/** Below this angle of the top edges the boxes count as upright. */
-const UPRIGHT_ANGLE = 0.005
 /** A word gap of this many line heights may be a gap between columns. */
 const SPLIT_GAP = 1.2
 /** Width / height from which a page may be a double page. */
@@ -72,6 +69,12 @@ const GUTTER_TOLERANCE = 0.25
 const GUTTER_MIN_SIDE = 2
 const GUTTER_MIN_OVERLAP = 0.3
 const CROSSING_PENALTY = 2
+/** A line narrower than this share of the text width may be a table cell. */
+const CELL_WIDTH = 0.25
+const TABLE_MIN_CELLS = 3
+const TABLE_MIN_ROWS = 2
+/** A cell this many line heights from every column edge is not on that column. */
+const EDGE_TOLERANCE = 2
 /** A side of this median text length holds list or page numbers, no column. */
 const LABEL_LENGTH = 5
 /** Above this number of lines only rows are built. */
@@ -180,60 +183,6 @@ function splitAtGaps(
   })
 }
 
-/**
- * Straightens lines whose boxes are upright on a skewed page: each box becomes
- * the line inside it, turned back, and the word positions move with it.
- */
-function deskew(
-  lines: PixelLine[],
-  words: [number, number][][],
-  width: number,
-  pageHeight: number
-): { lines: PixelLine[]; words: [number, number][][] } {
-  const boxes = lines.map(({ corners }): UprightBox => {
-    const xs = corners.map(([x]) => x)
-    const ys = corners.map(([, y]) => y)
-    const [left, right] = [Math.min(...xs), Math.max(...xs)]
-    const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
-    return {
-      x: (left + right - width) / 2,
-      y: (top + bottom - pageHeight) / 2,
-      width: right - left,
-      height: bottom - top
-    }
-  })
-  const angle = estimateSkew(boxes, width)
-  if (angle === 0) return { lines, words }
-
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
-  const turned = boxes.map((box) => ({
-    x: width / 2 + box.x * cos + box.y * sin,
-    y: pageHeight / 2 - box.x * sin + box.y * cos,
-    ...tiltedSize(box, angle)
-  }))
-  return {
-    lines: turned.map((box, i): PixelLine => {
-      const [left, right] = [box.x - box.width / 2, box.x + box.width / 2]
-      const [top, bottom] = [box.y - box.height / 2, box.y + box.height / 2]
-      return {
-        text: lines[i].text,
-        corners: [
-          [left, top],
-          [right, top],
-          [right, bottom],
-          [left, bottom]
-        ]
-      }
-    }),
-    words: words.map((line, i) => {
-      const move = (x: number): number =>
-        (turned[i].x + (x * width - width / 2 - boxes[i].x) / cos) / width
-      return line.map(([from, to]): [number, number] => [move(from), move(to)])
-    })
-  }
-}
-
 /** Straightened boxes of all lines, joined lines split. */
 function placeLines(page: OcrPage): Box[] {
   const { width, height: pageHeight } = page
@@ -245,15 +194,10 @@ function placeLines(page: OcrPage): Box[] {
         Math.atan2(corners[1][1] - corners[0][1], corners[1][0] - corners[0][0])
       )
   )
-  const allWords = page.lines.map((line) => line.words)
-  const straight =
-    Math.abs(angle) < UPRIGHT_ANGLE && page.lines.length <= MAX_LAYOUT_LINES
-      ? deskew(pixelLines, allWords, width, pageHeight)
-      : { lines: pixelLines, words: allWords }
   const minGap =
     SPLIT_GAP *
     median(
-      straight.lines.map(({ corners }) =>
+      pixelLines.map(({ corners }) =>
         Math.hypot(corners[0][0] - corners[3][0], corners[0][1] - corners[3][1])
       )
     )
@@ -265,8 +209,8 @@ function placeLines(page: OcrPage): Box[] {
     pageHeight / 2 + (x - width / 2) * sin + (y - pageHeight / 2) * cos
   ]
 
-  return straight.lines
-    .flatMap((line, i) => splitAtGaps(line, straight.words[i], width, minGap))
+  return pixelLines
+    .flatMap((line, i) => splitAtGaps(line, page.lines[i].words, width, minGap))
     .map(({ text, corners }) => {
       const [topLeft, topRight, bottomRight, bottomLeft] = corners.map(turn)
       return {
@@ -329,12 +273,18 @@ interface Gutter {
   score: number
 }
 
-/** Whether `a` is the better place for a column cut than `b`. */
+/**
+ * Whether `a` is the better place for a column cut than `b`. A line that is alone
+ * in its row costs no score, so without counting the crossing lines the widest
+ * gap would be found by declaring the longest lines of a column to cross it.
+ */
 function isBetter(a: Gutter, b: Gutter): boolean {
   const clean = a.crossing.length === 0
   if (clean !== (b.crossing.length === 0)) return clean
   if (clean) return a.gap > b.gap
-  return a.score > b.score || (a.score === b.score && a.gap > b.gap)
+  if (a.score !== b.score) return a.score > b.score
+  if (a.crossing.length !== b.crossing.length) return a.crossing.length < b.crossing.length
+  return a.gap > b.gap
 }
 
 function findGutter(lines: Box[]): Gutter | null {
@@ -385,23 +335,89 @@ function findGutter(lines: Box[]): Gutter | null {
 
 const textLength = (lines: Box[]): number => median(lines.map((l) => l.text.length))
 
+/**
+ * Tables: runs of rows of narrow lines side by side, at least two of them with
+ * three or more. A row of three or more may hold one wide cell, such as a long
+ * label. No cell need cross the column gap, so the column cut alone would hand
+ * the columns of a table to the columns of the text.
+ *
+ * Short lines of several columns look the same. A table is told apart from them
+ * by the text around it: the lines outside all such rows show where columns
+ * start, and cells of a table start elsewhere too. Without such text nothing is
+ * a table.
+ */
+function findTables(lines: Box[]): Box[][][] {
+  const narrow = CELL_WIDTH * (maxOf(lines, (l) => l.x1) - minOf(lines, (l) => l.x0))
+  const isWide = (line: Box): boolean => line.x1 - line.x0 >= narrow
+  const runs: Box[][][] = []
+  const text: Box[] = []
+  let run: Box[][] = []
+  const endRun = (): void => {
+    // Single lines at either end are the text around the table.
+    const first = run.findIndex((row) => row.length > 1)
+    const last = run.reduce((found, row, i) => (row.length > 1 ? i : found), -1)
+    if (first >= 0) runs.push(run.slice(first, last + 1))
+    run = []
+  }
+  for (const row of rows(lines)) {
+    const wide = row.filter(isWide).length
+    if (wide === 0 || (wide === 1 && row.length >= TABLE_MIN_CELLS)) {
+      run.push(row)
+    } else {
+      text.push(...row)
+      endRun()
+    }
+  }
+  endRun()
+
+  const tolerance = EDGE_TOLERANCE * medianHeight(lines)
+  const startsNear = (line: Box, x0: number): boolean => Math.abs(line.x0 - x0) <= tolerance
+  const isEdge = (x0: number): boolean =>
+    text.filter((line) => startsNear(line, x0)).length >= COLUMN_MIN_LINES
+  if (!text.some((line) => isEdge(line.x0))) return []
+  return runs.filter(
+    (table) =>
+      table.filter((row) => row.length >= TABLE_MIN_CELLS && row.some((line) => !isEdge(line.x0)))
+        .length >= TABLE_MIN_ROWS
+  )
+}
+
+/**
+ * The cells of the tables that reach across the column gap. A table within one
+ * column stays with its column. Without columns every table counts.
+ */
+function spanningCells(lines: Box[]): Set<Box> {
+  const tables = findTables(lines)
+  const cells = new Set(tables.flat(2))
+  if (cells.size === 0) return cells
+  const gutter = findGutter(lines.filter((line) => !cells.has(line)))
+  if (!gutter) return cells
+  const x = (maxOf(gutter.left, (l) => l.x1) + minOf(gutter.right, (l) => l.x0)) / 2
+  const spans = (row: Box[]): boolean => row.some((l) => l.x0 < x) && row.some((l) => l.x1 > x)
+  return new Set(tables.filter((table) => table.filter(spans).length >= TABLE_MIN_ROWS).flat(2))
+}
+
 /** Reading order of a block of text: columns first, rows where there are none. */
 function columns(lines: Box[], depth: number): Box[] {
   const flat = (): Box[] => rows(lines).flat()
   if (lines.length < COLUMN_MIN_LINES || depth > COLUMN_MAX_DEPTH) return flat()
-  const gutter = findGutter(lines)
+  const table = spanningCells(lines)
+  const gutter = findGutter(lines.filter((line) => !table.has(line)))
   if (!gutter) return flat()
 
   if (gutter.crossing.length === 0) {
     if (textLength(gutter.left) <= LABEL_LENGTH || textLength(gutter.right) <= LABEL_LENGTH) {
       return flat()
     }
-    return [...columns(gutter.left, depth + 1), ...columns(gutter.right, depth + 1)]
+    if (table.size === 0) {
+      return [...columns(gutter.left, depth + 1), ...columns(gutter.right, depth + 1)]
+    }
+  } else if (gutter.score <= 0) {
+    return flat()
   }
-  if (gutter.score <= 0) return flat()
 
-  // Rows with a crossing line cut the area into bands from top to bottom.
-  const crossing = new Set(gutter.crossing)
+  // Rows with a crossing line or a table cell cut the area into bands from top to bottom.
+  const crossing = new Set([...gutter.crossing, ...table])
   const apart = EDGE_DISTANCE * medianHeight(lines)
   const result: Box[] = []
   let band: Box[] = []
