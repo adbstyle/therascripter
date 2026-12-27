@@ -1,10 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { PageScroll } from '../../components/shell/PageScroll'
-import { pruneScrollPositions, useScrollRestoration } from '../useScrollRestoration'
+import {
+  STICKY_HEADING_PX,
+  pruneScrollPositions,
+  useScrollRestoration
+} from '../useScrollRestoration'
 
-function Page({ ready }: { ready: boolean }): React.JSX.Element {
-  useScrollRestoration(ready)
+function Page({ ready, stickyTop }: { ready: boolean; stickyTop?: number }): React.JSX.Element {
+  useScrollRestoration(ready, { stickyTop })
   return (
     <div>
       <div data-session-id="s1">Karte 1</div>
@@ -76,6 +80,42 @@ describe('useScrollRestoration', () => {
       const hidden = renderPage({ anchorId: 's2' })
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'instant' })
       expect(hidden.getByText('Karte 2').classList.contains('session-highlight')).toBe(true)
+    } finally {
+      Element.prototype.getBoundingClientRect = original
+    }
+  })
+
+  it('ohne klebende Überschrift gilt eine Karte nahe am oberen Rand als sichtbar', () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const original = Element.prototype.getBoundingClientRect
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const isCard = (this as HTMLElement).dataset?.sessionId === 's2'
+      return { top: isCard ? 10 : 0, bottom: isCard ? 70 : 500 } as DOMRect
+    }
+    try {
+      renderPage({ anchorId: 's2' })
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    } finally {
+      Element.prototype.getBoundingClientRect = original
+    }
+  })
+
+  it('holt eine Karte unter der klebenden Überschrift ins Bild', () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const original = Element.prototype.getBoundingClientRect
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const isCard = (this as HTMLElement).dataset?.sessionId === 's2'
+      return { top: isCard ? 10 : 0, bottom: isCard ? 70 : 500 } as DOMRect
+    }
+    try {
+      render(
+        <PageScroll entryId={1} anchorId="s2" positions={new Map()}>
+          <Page ready stickyTop={STICKY_HEADING_PX} />
+        </PageScroll>
+      )
+      expect(scrollIntoView).toHaveBeenCalled()
     } finally {
       Element.prototype.getBoundingClientRect = original
     }

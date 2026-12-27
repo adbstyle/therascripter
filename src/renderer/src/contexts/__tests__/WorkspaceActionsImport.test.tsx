@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useNavigation } from '../../navigation/navigation'
 import { useWorkspaceActions } from '../workspaceActions'
@@ -10,7 +10,7 @@ import type { Route } from '../../navigation/routes'
 const sessions = ['p1', 'p2'].map((id) => makeSession({ id, type: 'pdf', status: 'queued' }))
 
 function Probe({ dossierId }: { dossierId?: string }): React.JSX.Element {
-  const { route, anchorId } = useNavigation()
+  const { route, anchorId, navigate } = useNavigation()
   const { importPdfs } = useWorkspaceActions()
   return (
     <>
@@ -22,6 +22,7 @@ function Probe({ dossierId }: { dossierId?: string }): React.JSX.Element {
       >
         importieren
       </button>
+      <button onClick={() => navigate({ kind: 'dossiers' })}>weiter</button>
     </>
   )
 }
@@ -76,5 +77,20 @@ describe('importPdfs — Sprung zur neuen Karte', () => {
     } finally {
       dialog.remove()
     }
+  })
+
+  it('bewegt nichts, wenn der User während des Imports weitergegangen ist', async () => {
+    let finish: () => void = () => undefined
+    window.api.import.pdf = vi.fn(
+      () =>
+        new Promise<Awaited<ReturnType<typeof window.api.import.pdf>>>((resolve) => {
+          finish = () => resolve({ sessions, unassigned: [], failed: [] })
+        })
+    )
+    renderWithProviders(<Probe />, { route: settings })
+    await userEvent.click(screen.getByText('importieren'))
+    await userEvent.click(screen.getByText('weiter'))
+    await act(async () => finish())
+    expect(current()).toBe('dossiers')
   })
 })
