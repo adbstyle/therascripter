@@ -5,6 +5,9 @@
  * head and foot, then cut into columns.
  */
 
+import { breaksWord } from '../readers/joinLines'
+import { estimateSkew, tiltedSize, type UprightBox } from './deskew'
+
 export interface OcrLine {
   text: string
   /** Top left, top right, bottom right, bottom left as x,y in 0–1, origin bottom left. */
@@ -45,6 +48,8 @@ interface PixelLine {
 
 /** Lines wider than this share of the page give the angle of the page. */
 const ANGLE_MIN_WIDTH = 0.1
+/** Below this angle of the top edges the boxes count as upright. */
+const UPRIGHT_ANGLE = 0.005
 /** A word gap of this many line heights may be a gap between columns. */
 const SPLIT_GAP = 1.2
 /** Width / height from which a page may be a double page. */
@@ -54,7 +59,7 @@ const FOLD_RANGE = 0.08
 const FOLD_STEPS = 80
 const FOLD_MAX_CROSSING = 0.05
 const FOLD_MIN_LINES = 3
-/** Distance, in line heights, that sets a running head or foot apart. */
+/** Distance, in line heights, that sets a running head, foot or table apart. */
 const EDGE_DISTANCE = 0.8
 const EDGE_MIN_ROWS = 4
 const COLUMN_MIN_LINES = 4
@@ -175,6 +180,60 @@ function splitAtGaps(
   })
 }
 
+/**
+ * Straightens lines whose boxes are upright on a skewed page: each box becomes
+ * the line inside it, turned back, and the word positions move with it.
+ */
+function deskew(
+  lines: PixelLine[],
+  words: [number, number][][],
+  width: number,
+  pageHeight: number
+): { lines: PixelLine[]; words: [number, number][][] } {
+  const boxes = lines.map(({ corners }): UprightBox => {
+    const xs = corners.map(([x]) => x)
+    const ys = corners.map(([, y]) => y)
+    const [left, right] = [Math.min(...xs), Math.max(...xs)]
+    const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
+    return {
+      x: (left + right - width) / 2,
+      y: (top + bottom - pageHeight) / 2,
+      width: right - left,
+      height: bottom - top
+    }
+  })
+  const angle = estimateSkew(boxes, width)
+  if (angle === 0) return { lines, words }
+
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  const turned = boxes.map((box) => ({
+    x: width / 2 + box.x * cos + box.y * sin,
+    y: pageHeight / 2 - box.x * sin + box.y * cos,
+    ...tiltedSize(box, angle)
+  }))
+  return {
+    lines: turned.map((box, i): PixelLine => {
+      const [left, right] = [box.x - box.width / 2, box.x + box.width / 2]
+      const [top, bottom] = [box.y - box.height / 2, box.y + box.height / 2]
+      return {
+        text: lines[i].text,
+        corners: [
+          [left, top],
+          [right, top],
+          [right, bottom],
+          [left, bottom]
+        ]
+      }
+    }),
+    words: words.map((line, i) => {
+      const move = (x: number): number =>
+        (turned[i].x + (x * width - width / 2 - boxes[i].x) / cos) / width
+      return line.map(([from, to]): [number, number] => [move(from), move(to)])
+    })
+  }
+}
+
 /** Straightened boxes of all lines, joined lines split. */
 function placeLines(page: OcrPage): Box[] {
   const { width, height: pageHeight } = page
@@ -186,10 +245,15 @@ function placeLines(page: OcrPage): Box[] {
         Math.atan2(corners[1][1] - corners[0][1], corners[1][0] - corners[0][0])
       )
   )
+  const allWords = page.lines.map((line) => line.words)
+  const straight =
+    Math.abs(angle) < UPRIGHT_ANGLE && page.lines.length <= MAX_LAYOUT_LINES
+      ? deskew(pixelLines, allWords, width, pageHeight)
+      : { lines: pixelLines, words: allWords }
   const minGap =
     SPLIT_GAP *
     median(
-      pixelLines.map(({ corners }) =>
+      straight.lines.map(({ corners }) =>
         Math.hypot(corners[0][0] - corners[3][0], corners[0][1] - corners[3][1])
       )
     )
@@ -201,8 +265,8 @@ function placeLines(page: OcrPage): Box[] {
     pageHeight / 2 + (x - width / 2) * sin + (y - pageHeight / 2) * cos
   ]
 
-  return pixelLines
-    .flatMap((line, i) => splitAtGaps(line, page.lines[i].words, width, minGap))
+  return straight.lines
+    .flatMap((line, i) => splitAtGaps(line, straight.words[i], width, minGap))
     .map(({ text, corners }) => {
       const [topLeft, topRight, bottomRight, bottomLeft] = corners.map(turn)
       return {
@@ -338,22 +402,40 @@ function columns(lines: Box[], depth: number): Box[] {
 
   // Rows with a crossing line cut the area into bands from top to bottom.
   const crossing = new Set(gutter.crossing)
+  const apart = EDGE_DISTANCE * medianHeight(lines)
   const result: Box[] = []
   let band: Box[] = []
+  let block: Box[] = []
+  // A table or figure across the columns that splits a word waits until the
+  // text below it has been read. Unlike running text, it stands apart from the
+  // text above it.
   const endBand = (): void => {
-    if (band.length > 0) result.push(...columns(band, depth + 1))
+    if (band.length === 0) return
+    const text = columns(band, depth + 1)
+    const before = result[result.length - 1]
+    const interrupts =
+      before &&
+      block.length > 0 &&
+      breaksWord(before.text, text[0].text) &&
+      minOf(block, (l) => l.y0) - maxOf(result, (l) => l.y1) > apart
+    if (interrupts) {
+      result.push(...text, ...block)
+    } else {
+      result.push(...block, ...text)
+    }
+    block = []
     band = []
   }
   for (const row of rows(lines)) {
     if (row.some((line) => crossing.has(line))) {
       endBand()
-      result.push(...row)
+      block.push(...row)
     } else {
       band.push(...row)
     }
   }
   endBand()
-  return result
+  return [...result, ...block]
 }
 
 /** Every input line appears; split lines appear as their pieces. */
