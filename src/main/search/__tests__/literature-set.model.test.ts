@@ -22,6 +22,7 @@ import {
   LITERATURE_TARGETS,
   literatureVerdict,
   loadArticleLanguages,
+  loadQrelVariants,
   loadQueryLanguages,
   queriesOfLanguage,
   sectionsOfLanguage,
@@ -152,10 +153,23 @@ if (!REQUESTED || MISSING.length > 0) {
       }
       const both = evaluateRun(first.run, qrels, SEARCH_SEMANTIC_THRESHOLD).semantic
       const verdict = literatureVerdict(reports.de.semantic, reports.en.semantic)
+      const variants = loadQrelVariants(DIR, qrels).map(({ name, qrels: other }) => {
+        const [de, en] = LITERATURE_LANGUAGES.map(
+          (l) =>
+            evaluateRun(
+              queriesOfLanguage(first.run, languages, l),
+              other,
+              SEARCH_SEMANTIC_THRESHOLD
+            ).semantic
+        )
+        return { name, de: de.ndcg10, en: en.ndcg10, viable: literatureVerdict(de, en).viable }
+      })
       out.push(
         '',
         `Zur Information, beide Sprachen: nDCG@10 ${f2(both.ndcg10)} (95 %-CI ${ci(both.ci95)}), n = ${both.n}`,
-        `Urteil: ${JSON.stringify(verdict)}`
+        `Urteil: ${JSON.stringify(verdict)}`,
+        'Empfindlichkeit gegen andere Relevanzurteile:',
+        ...variants.map((v) => `  ${v.name}: de ${f2(v.de)}, en ${f2(v.en)}, tragfähig ${v.viable}`)
       )
       const file = process.env.THERASCRIPT_LITERATURE_QUALITY_OUT
       if (file) {
@@ -168,6 +182,7 @@ if (!REQUESTED || MISSING.length > 0) {
             {
               model: options.model.modelId,
               verdict,
+              variants,
               languages: summary,
               queries: perQuery(first.run, qrels, languages)
             },

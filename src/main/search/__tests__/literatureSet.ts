@@ -105,3 +105,34 @@ export function sectionsOfLanguage(
     }))
   }
 }
+
+type Qrels = Map<string, Map<string, number>>
+
+/**
+ * Andere Fassungen der Relevanzurteile (README «Prüfung der Urteile»): Hängt das
+ * Ergebnis an einzelnen strittigen Noten, weichen sie voneinander ab.
+ */
+export function loadQrelVariants(dir: string, qrels: Qrels): Array<{ name: string; qrels: Qrels }> {
+  const from = (rows: Array<{ q: string; unit: string; grade: number }>, base?: Qrels): Qrels => {
+    const out: Qrels = new Map([...(base ?? [])].map(([q, rels]) => [q, new Map(rels)]))
+    for (const { q, unit, grade } of rows) {
+      const rels = out.get(q) ?? new Map<string, number>()
+      if (grade > 0) rels.set(unit, grade)
+      else rels.delete(unit)
+      if (rels.size > 0) out.set(q, rels)
+      else out.delete(q)
+    }
+    return out
+  }
+  const part = (name: string): Parameters<typeof from>[0] =>
+    readJsonl(join(dir, 'qrels-parts', `${name}.jsonl`))
+  const onlyExact = [...qrels].flatMap(([q, rels]) =>
+    [...rels].filter(([, grade]) => grade === 2).map(([unit, grade]) => ({ q, unit, grade }))
+  )
+  return [
+    { name: 'nur erster Durchgang', qrels: from(part('durchgang-1')) },
+    { name: 'nur zweiter Durchgang', qrels: from(part('durchgang-2')) },
+    { name: 'mit den Noten der Gegenprobe', qrels: from(part('gegenprobe'), qrels) },
+    { name: 'nur Stellen, die genau passen', qrels: from(onlyExact) }
+  ]
+}
