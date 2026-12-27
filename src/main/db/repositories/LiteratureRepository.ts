@@ -316,6 +316,19 @@ export class LiteratureRepository {
       .get(id, gen) as { done: number; total: number }
   }
 
+  /** Whether all that is left of this build needs text recognition. */
+  waitsForRecognition(id: string, gen: number): boolean {
+    return (
+      this.db
+        .prepare(
+          `SELECT COUNT(*) > 0 AND COUNT(*) FILTER (WHERE method = 'text') = 0
+           FROM literature_parts WHERE work_id = ? AND gen = ? AND state = 'pending'`
+        )
+        .pluck()
+        .get(id, gen) === 1
+    )
+  }
+
   /**
    * Makes a finished build the text of the work, in one transaction. A build
    * without any text never replaces a text that has some: it is dropped with

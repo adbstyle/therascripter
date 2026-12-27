@@ -14,6 +14,16 @@ export class LiteratureFileError extends Error {
   }
 }
 
+export type LiteratureStepCode = 'ocr-timeout' | 'ocr-failed' | 'ocr-output'
+
+/** A single step failed. It carries a code only, never text or a path. */
+export class LiteratureStepError extends Error {
+  constructor(readonly code: LiteratureStepCode) {
+    super(code)
+    this.name = 'LiteratureStepError'
+  }
+}
+
 /** Raw content of one part; the processor cleans the text. */
 export type PartContent =
   /** Complete. */
