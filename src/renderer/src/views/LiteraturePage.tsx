@@ -4,6 +4,7 @@ import { BookOpen, Plus, Search } from 'lucide-react'
 import { PageContainer, PageHeader } from '../components/shell/PageHeader'
 import { ImportFailures } from '../components/literature/ImportFailures'
 import { WorkCard } from '../components/literature/WorkCard'
+import { RemoveWorkDialog } from '../components/literature/RemoveWorkDialog'
 import { useNavigation } from '../navigation/navigation'
 import { useScrollRestoration } from '../navigation/useScrollRestoration'
 import { useWorkspaceActions } from '../contexts/workspaceActions'
@@ -40,6 +41,9 @@ export default function LiteraturePage(): React.JSX.Element {
   )
   const today = useStartOfToday()
   const [isDragOver, setIsDragOver] = useState(false)
+  const [removeId, setRemoveId] = useState<string | null>(null)
+  // Ist das Werk inzwischen weg, schliesst der Dialog mit ihm
+  const removing = works.find((work) => work.id === removeId)
 
   useScrollRestoration(!loading)
 
@@ -132,12 +136,13 @@ export default function LiteraturePage(): React.JSX.Element {
           <ul aria-label="Werke" className="flex flex-col gap-2">
             {works.map((work) => (
               <li key={work.id}>
-                <WorkCard work={work} today={today} onOpen={openWork} />
+                <WorkCard work={work} today={today} onOpen={openWork} onRemove={setRemoveId} />
               </li>
             ))}
           </ul>
         )}
       </PageContainer>
+      {removing && <RemoveWorkDialog work={removing} onClose={() => setRemoveId(null)} />}
     </div>
   )
 }

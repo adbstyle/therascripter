@@ -1,11 +1,380 @@
-import { PageContainer, PageHeader } from '../components/shell/PageHeader'
-import { LITERATURE_TITLE } from '../../../shared/literature-config'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { BookOpen, ClipboardCopy, ExternalLink, Search } from 'lucide-react'
+import { PageContainer } from '../components/shell/PageHeader'
+import { EditableSessionTitle } from '../components/review/EditableSessionTitle'
+import {
+  DeleteButton,
+  HeaderIconButton,
+  ItemHeader,
+  PanelToggle
+} from '../components/review/ItemHeader'
+import { PanelTabs } from '../components/review/PanelTabs'
+import { SidePanelFrame } from '../components/review/SidePanelFrame'
+import { ReaderText } from '../components/literature/ReaderText'
+import { RemoveWorkDialog } from '../components/literature/RemoveWorkDialog'
+import { WorkMetaFields } from '../components/literature/WorkMetaFields'
+import { WorkStatus } from '../components/literature/WorkStatus'
+import { useLiteratureText } from '../hooks/useLiteratureText'
+import { useLiveQuery } from '../hooks/useLiveQuery'
+import { useSidePanel } from '../hooks/useSidePanel'
+import { useToast } from '../hooks/useToast'
+import { isModalDialogOpen, useNavigation } from '../navigation/navigation'
+import { useOwnScrollRestoration } from '../navigation/useScrollRestoration'
+import { blockIndexAt, blocksPlainText, buildReaderBlocks } from '../utils/literatureBlocks'
+import { bylineOf, unitNameDative } from '../utils/literatureFormat'
+import { MAX_LITERATURE_META_CHARS } from '../../../shared/literature-config'
+import { PIPELINE_UI_STRINGS } from '../../../shared/constants/pipelineWording'
+import type { LiteratureListItem } from '../../../shared/types/Literature'
 
-/** Leseseite eines Werks (#278). Platzhalter, bis der Text angezeigt wird. */
-export default function LiteratureWorkPage(): React.JSX.Element {
+const BUTTON =
+  'flex h-9 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+const LINK =
+  'text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+const COLUMN = 'mx-auto w-full max-w-[70ch] px-6'
+
+const OPEN_ERRORS = {
+  'file-missing':
+    'Die Originaldatei fehlt. Entfernen Sie das Werk und legen Sie die Datei erneut ab.',
+  'no-app': 'Auf Ihrem Mac ist kein Programm für diese Datei eingerichtet.'
+} as const
+
+/** Leseseite eines Werks (#278 AK 2–4, 7). */
+export default function LiteratureWorkPage({ workId }: { workId: string }): React.JSX.Element {
+  const { navigate } = useNavigation()
+  const work = useLiveQuery<LiteratureListItem | null>(
+    () => window.api.literature.get(workId),
+    [(cb) => window.api.literature.onChanged(() => cb())],
+    null
+  )
+
+  if (work.data) return <Reader work={work.data} />
+
   return (
     <PageContainer>
-      <PageHeader title={LITERATURE_TITLE} />
+      {work.loading ? (
+        <p className="text-sm text-text-tertiary">Wird geladen …</p>
+      ) : (
+        <div className="flex flex-col items-start gap-3">
+          <p role="alert" className="text-sm text-text-secondary">
+            {work.error
+              ? 'Dieses Werk konnte nicht geladen werden.'
+              : 'Dieses Werk gibt es nicht mehr.'}
+          </p>
+          <button type="button" onClick={() => navigate({ kind: 'literature' })} className={LINK}>
+            Zur Fachliteratur
+          </button>
+        </div>
+      )}
     </PageContainer>
+  )
+}
+
+function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
+  const { entryId, back, navigate } = useNavigation()
+  const toast = useToast()
+  const [removing, setRemoving] = useState(false)
+  const [focusAuthor, setFocusAuthor] = useState(false)
+  const authorRef = useRef<HTMLInputElement>(null)
+  const scroller = useRef<HTMLDivElement | null>(null)
+  const restoration = useOwnScrollRestoration()
+  const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
+    useSidePanel()
+
+  // Erste sichtbare Stelle vor einem neuen Text, damit der Leser dort bleibt
+  const place = useRef<{ part: number; offset: number } | null>(null)
+  const blocksRef = useRef<ReturnType<typeof buildReaderBlocks>>([])
+  const { text, failed } = useLiteratureText(work.id, work.textGen, () => {
+    const element = scroller.current
+    if (!element) return
+    const top = element.getBoundingClientRect().top
+    const first = Array.from(element.querySelectorAll<HTMLElement>('p[data-block]')).find(
+      (node) => node.getBoundingClientRect().bottom > top
+    )
+    const block = first && blocksRef.current[Number(first.dataset.block)]
+    if (block?.kind === 'paragraph') {
+      const [segment] = block.segments
+      place.current = { part: segment.part, offset: segment.start }
+    }
+  })
+  const blocks = useMemo(
+    () => (text ? buildReaderBlocks(text.parts, work.format) : []),
+    [text, work.format]
+  )
+  useLayoutEffect(() => {
+    blocksRef.current = blocks
+    const kept = place.current
+    place.current = null
+    const element = scroller.current
+    if (!kept || !element) return
+    const index = blockIndexAt(blocks, kept.part, kept.offset)
+    const node = element.querySelector<HTMLElement>(`[data-block="${index}"]`)
+    if (node) {
+      element.scrollTop += node.getBoundingClientRect().top - element.getBoundingClientRect().top
+    }
+  }, [blocks])
+
+  useEffect(() => {
+    if (!focusAuthor || !panelShown) return
+    authorRef.current?.focus()
+    setFocusAuthor(false)
+  }, [focusAuthor, panelShown])
+
+  // Nur der Wechsel zu fertig oder gescheitert wird angesagt, nie der Fortschritt
+  const [announcement, setAnnouncement] = useState('')
+  const lastState = useRef(work.processing.state)
+  useEffect(() => {
+    const state = work.processing.state
+    if (state === lastState.current) return
+    lastState.current = state
+    if (state === 'ready') setAnnouncement('Die Verarbeitung ist beendet.')
+    if (state === 'failed') setAnnouncement('Die Verarbeitung ist gescheitert.')
+  }, [work.processing.state])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (removing || isModalDialogOpen()) return
+      if (overlay && panelShown) {
+        closeOverlay()
+        return
+      }
+      back({ fromEntryId: entryId, fallback: { kind: 'literature' } })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [removing, overlay, panelShown, closeOverlay, back, entryId])
+
+  const hasText = blocks.some((block) => block.kind === 'paragraph')
+  const missing = work.textlessCount + work.failedCount
+  const ready = work.processing.state === 'ready'
+
+  async function openOriginal(): Promise<void> {
+    try {
+      const result = await window.api.literature.openOriginal(work.id)
+      // `not-found`: die Seite wird ohnehin verlassen
+      if (!result.ok && result.reason !== 'not-found') toast.error(OPEN_ERRORS[result.reason])
+    } catch (error) {
+      console.error('[Fachliteratur] Original konnte nicht geöffnet werden:', error)
+      toast.error('Die Originaldatei konnte nicht geöffnet werden.')
+    }
+  }
+
+  async function copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(blocksPlainText(blocks))
+    } catch {
+      toast.error('Kopieren fehlgeschlagen')
+      return
+    }
+    if (missing === 0) {
+      toast.success('Text kopiert.')
+      return
+    }
+    const unit = unitNameDative(work.format, missing).replace('Abschnitten', 'Abschnitte')
+    const verb = missing === 1 ? 'fehlt' : 'fehlen'
+    toast.success(
+      `Text kopiert. ${missing.toLocaleString('de-CH')} ${unit} ohne Text ${verb} darin.`
+    )
+  }
+
+  async function retry(): Promise<void> {
+    try {
+      await window.api.literature.retry(work.id)
+    } catch (error) {
+      console.error('[Fachliteratur] Erneuter Versuch fehlgeschlagen:', error)
+      toast.error('Die Verarbeitung konnte nicht neu gestartet werden.')
+    }
+  }
+
+  async function saveTitle(title: string): Promise<void> {
+    try {
+      if (title.length > MAX_LITERATURE_META_CHARS) throw new Error('title too long')
+      await window.api.literature.update(work.id, { title })
+    } catch (error) {
+      toast.error('Der Titel konnte nicht gespeichert werden.')
+      throw error
+    }
+  }
+
+  function editByline(): void {
+    if (!panelShown) togglePanel()
+    setFocusAuthor(true)
+  }
+
+  const originalButton = (
+    <button type="button" onClick={() => void openOriginal()} className={BUTTON}>
+      <ExternalLink className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+      Original öffnen
+    </button>
+  )
+
+  function body(): React.JSX.Element {
+    if (work.textGen === 0 || (work.readability === 'none' && ready)) {
+      return (
+        <div className={`${COLUMN} flex flex-col items-start gap-3 py-6`}>
+          {work.readability === 'none' && ready ? (
+            <p className="text-sm text-text-primary">Dieses Werk enthält keinen lesbaren Text.</p>
+          ) : (
+            <>
+              <WorkStatus item={work} className="w-full" />
+              {!ready && work.processing.state !== 'failed' && (
+                <p className="text-sm text-text-secondary">
+                  Sie können die Originaldatei schon jetzt öffnen.
+                </p>
+              )}
+            </>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {originalButton}
+            {ready && work.failedCount > 0 && (
+              <button type="button" onClick={() => void retry()} className={BUTTON}>
+                {PIPELINE_UI_STRINGS.retryButton}
+              </button>
+            )}
+          </div>
+        </div>
+      )
+    }
+    if (!text) {
+      return (
+        <p
+          className={`${COLUMN} py-6 text-sm text-text-tertiary`}
+          role={failed ? 'alert' : undefined}
+        >
+          {failed ? 'Der Text konnte nicht geladen werden.' : 'Wird geladen …'}
+        </p>
+      )
+    }
+    return (
+      <div
+        ref={(element) => {
+          scroller.current = element
+          restoration.ref(element)
+        }}
+        onScroll={restoration.onScroll}
+        role="region"
+        aria-label="Text des Werks"
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      >
+        <div className={`${COLUMN} py-6`}>
+          {!ready ? (
+            <div className="mb-4">
+              <WorkStatus item={work} className="w-full" />
+            </div>
+          ) : (
+            work.readability === 'partial' && (
+              <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border-strong bg-surface-1 px-3 py-2">
+                <p className="text-sm text-text-secondary">
+                  {missing.toLocaleString('de-CH')} von {work.partCount.toLocaleString('de-CH')}{' '}
+                  {unitNameDative(work.format, work.partCount)} {missing === 1 ? 'ist' : 'sind'}{' '}
+                  ohne Text. Sie finden sie in der Originaldatei.
+                </p>
+                <button type="button" onClick={() => void openOriginal()} className={LINK}>
+                  Original öffnen
+                </button>
+                {work.failedCount > 0 && (
+                  <button type="button" onClick={() => void retry()} className={LINK}>
+                    {PIPELINE_UI_STRINGS.retryButton}
+                  </button>
+                )}
+              </div>
+            )
+          )}
+          <ReaderText blocks={blocks} format={work.format} />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={rowRef} className="relative flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ItemHeader
+            titleProps={{ className: 'min-w-[14rem]' }}
+            title={
+              <>
+                <BookOpen
+                  className="h-5 w-5 shrink-0 text-text-tertiary"
+                  strokeWidth={1.75}
+                  role="img"
+                  aria-label="Werk"
+                />
+                <EditableSessionTitle
+                  title={work.title}
+                  emptyTitle={work.title}
+                  fallback="Ohne Titel"
+                  onCommit={saveTitle}
+                  className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
+                />
+              </>
+            }
+            actions={
+              <>
+                {hasText && (
+                  <>
+                    <HeaderIconButton
+                      label="Im Werk suchen"
+                      icon={Search}
+                      onClick={() => navigate({ kind: 'literatureSearch', workId: work.id })}
+                    />
+                    <HeaderIconButton
+                      label="Ganzen Text kopieren"
+                      icon={ClipboardCopy}
+                      onClick={() => void copy()}
+                    />
+                  </>
+                )}
+                <HeaderIconButton
+                  label="Original öffnen"
+                  icon={ExternalLink}
+                  onClick={() => void openOriginal()}
+                />
+                <DeleteButton
+                  label="Werk entfernen"
+                  title="Werk entfernen"
+                  onClick={() => setRemoving(true)}
+                />
+                <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={toggleRef} />
+              </>
+            }
+            meta={
+              <button
+                type="button"
+                onClick={editByline}
+                className="text-xs text-text-secondary hover:text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                {bylineOf(work) || 'Autor und Jahr ergänzen'}
+              </button>
+            }
+          />
+          {body()}
+          <p role="status" className="sr-only">
+            {announcement}
+          </p>
+        </div>
+
+        <SidePanelFrame
+          isOpen={panelShown}
+          overlay={overlay}
+          onClose={closeOverlay}
+          panelRef={panelRef}
+        >
+          <PanelTabs
+            idPrefix="work-side"
+            tabs={[
+              {
+                id: 'details',
+                label: 'Angaben',
+                content: <WorkMetaFields item={work} authorRef={authorRef} />
+              }
+            ]}
+          />
+        </SidePanelFrame>
+      </div>
+
+      {removing && <RemoveWorkDialog work={work} onClose={() => setRemoving(false)} />}
+    </div>
   )
 }

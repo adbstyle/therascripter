@@ -20,7 +20,14 @@ const TONES: Record<Status['tone'], { icon: LucideIcon; color: string }> = {
  * mit Balken, nach einem Fehlschlag mit «Erneut versuchen». Liest den
  * Fortschritt selbst, damit ein Push nur diese Zeile neu rendert.
  */
-export function WorkStatus({ item }: { item: LiteratureListItem }): React.JSX.Element {
+export function WorkStatus({
+  item,
+  className = ENTRY_INDENT
+}: {
+  item: LiteratureListItem
+  /** Ausserhalb einer Karte ohne deren Einzug. */
+  className?: string
+}): React.JSX.Element {
   const toast = useToast()
   const status = workStatus(item, useWorkProgress(item.id))
   const { icon: Icon, color } = TONES[status.tone]
@@ -36,7 +43,7 @@ export function WorkStatus({ item }: { item: LiteratureListItem }): React.JSX.El
   }
 
   return (
-    <div className={`pointer-events-none relative z-[1] mt-1.5 ${ENTRY_INDENT}`}>
+    <div className={`pointer-events-none relative z-[1] mt-1.5 ${className}`}>
       <p className={`flex min-w-0 items-start gap-1.5 text-xs ${color}`}>
         <Icon className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
         <span className="min-w-0">{status.text}</span>

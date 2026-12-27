@@ -69,7 +69,7 @@ export default function RouteView(): React.JSX.Element {
     case 'literature':
       return <LiteraturePage />
     case 'literatureWork':
-      return <LiteratureWorkPage key={route.workId} />
+      return <LiteratureWorkPage key={route.workId} workId={route.workId} />
     case 'literatureSearch':
       return <LiteratureSearchPage key={route.workId ?? 'library'} />
     default: {

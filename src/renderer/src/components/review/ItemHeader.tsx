@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import { ClipboardCopy, FileDown, PanelRight, Trash2 } from 'lucide-react'
+import { ClipboardCopy, FileDown, PanelRight, Trash2, type LucideIcon } from 'lucide-react'
 import { copyButtonClass } from '../../utils/copyButton'
 import type { ViewMode } from '../../../../shared/types/ViewMode'
 
@@ -86,11 +86,36 @@ export function CopyButtons(props: CopyButtonsProps): React.JSX.Element {
   )
 }
 
-export function DeleteButton({
+/** Neutraler Knopf des Kopfbereichs, nur als Symbol mit Name und Tooltip. */
+export function HeaderIconButton({
   label,
+  icon: Icon,
   onClick
 }: {
   label: string
+  icon: LucideIcon
+  onClick: () => void
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+    >
+      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+    </button>
+  )
+}
+
+export function DeleteButton({
+  label,
+  title = 'Löschen',
+  onClick
+}: {
+  label: string
+  title?: string
   onClick: () => void
 }): React.JSX.Element {
   return (
@@ -99,7 +124,7 @@ export function DeleteButton({
       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:border-error-border hover:bg-error-bg hover:text-error-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       onClick={onClick}
       aria-label={label}
-      title="Löschen"
+      title={title}
     >
       <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
     </button>

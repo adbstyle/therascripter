@@ -224,4 +224,19 @@ describe('LiteraturePage', () => {
 
     await waitFor(() => expect(route()).toEqual({ kind: 'literature' }))
   })
+
+  it('entfernt ein Werk von seiner Karte, erst nach Bestätigung', async () => {
+    const user = userEvent.setup()
+    setup({}, [makeWork({ id: 'w1', title: 'Alt' })])
+
+    await user.click(await screen.findByRole('button', { name: '«Alt» entfernen' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Werk entfernen?' })).getByRole('button', {
+        name: 'Entfernen'
+      })
+    )
+
+    expect(window.api.literature.delete).toHaveBeenCalledWith('w1')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
 })

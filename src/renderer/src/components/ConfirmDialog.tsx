@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { DialogShell } from './DialogShell'
 
 export interface ConfirmDialogSection {
-  heading: string
+  /** Ohne: die Liste folgt direkt auf die Meldung. */
+  heading?: string
   items: string[]
 }
 
@@ -15,6 +16,10 @@ interface ConfirmDialogProps {
   sections?: ConfirmDialogSection[]
   confirmLabel: string
   destructive?: boolean
+  /** Ersetzt den Satz «… nicht rückgängig …», wenn die Meldung das schon sagt. */
+  closing?: string
+  /** Die Aktion läuft: beide Knöpfe und Esc sind gesperrt. */
+  busy?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -26,6 +31,8 @@ export function ConfirmDialog({
   sections,
   confirmLabel,
   destructive,
+  closing = 'Diese Aktion kann nicht rückgängig gemacht werden.',
+  busy = false,
   onConfirm,
   onCancel
 }: ConfirmDialogProps): React.JSX.Element {
@@ -40,15 +47,17 @@ export function ConfirmDialog({
   }, [])
 
   return (
-    <DialogShell ariaLabel={title} onDismiss={onCancel}>
+    <DialogShell ariaLabel={title} onDismiss={busy ? () => {} : onCancel}>
       <h3 className="mb-2 text-base font-semibold text-text-primary [overflow-wrap:anywhere]">
         {title}
       </h3>
       <p className="mb-4 text-sm text-text-secondary [overflow-wrap:anywhere]">{message}</p>
 
       {allSections.map((section) => (
-        <div key={section.heading} className="mb-4">
-          <p className="mb-1 text-xs font-semibold text-text-secondary">{section.heading}</p>
+        <div key={section.heading ?? ''} className="mb-4">
+          {section.heading && (
+            <p className="mb-1 text-xs font-semibold text-text-secondary">{section.heading}</p>
+          )}
           <ul className="list-inside list-disc text-xs text-text-secondary">
             {section.items.map((item) => (
               <li key={item}>{item}</li>
@@ -57,15 +66,14 @@ export function ConfirmDialog({
         </div>
       ))}
 
-      <p className="mb-4 text-xs text-text-secondary">
-        Diese Aktion kann nicht rückgängig gemacht werden.
-      </p>
+      <p className="mb-4 text-xs text-text-secondary">{closing}</p>
 
       <div className="flex justify-end gap-2">
         <button
           ref={cancelRef}
           className="rounded-lg px-4 py-2 text-sm text-text-secondary hover:bg-surface-2"
-          onClick={onCancel}
+          onClick={busy ? undefined : onCancel}
+          aria-disabled={busy || undefined}
         >
           Abbrechen
         </button>
@@ -74,8 +82,9 @@ export function ConfirmDialog({
             destructive
               ? 'bg-recording-solid hover:bg-recording-solid-hover'
               : 'bg-primary-solid hover:bg-primary-solid-hover'
-          }`}
-          onClick={onConfirm}
+          } aria-disabled:opacity-60`}
+          onClick={busy ? undefined : onConfirm}
+          aria-disabled={busy || undefined}
         >
           {confirmLabel}
         </button>
