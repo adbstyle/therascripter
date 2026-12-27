@@ -20,6 +20,7 @@ export interface SidePanelTabsProps {
   provenance: ProcessedModelsSnapshot | null
   reviewAt: string | null
   audioStats: AudioStats | null
+  provenanceEmptyHint?: string
 }
 
 const ID_PREFIX = 'review-side'
@@ -34,7 +35,8 @@ export function SidePanelTabs({
   speakers,
   provenance,
   reviewAt,
-  audioStats
+  audioStats,
+  provenanceEmptyHint
 }: SidePanelTabsProps): React.JSX.Element {
   const [chosenTab, setActiveTab] = useState<TabId>('anonymization')
   const activeTab = chosenTab === 'speakers' && !speakers ? 'anonymization' : chosenTab
@@ -96,7 +98,12 @@ export function SidePanelTabs({
         hidden={activeTab !== 'provenance'}
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        <ProvenancePanel data={provenance} reviewAt={reviewAt} audioStats={audioStats} />
+        <ProvenancePanel
+          data={provenance}
+          reviewAt={reviewAt}
+          audioStats={audioStats}
+          emptyHint={provenanceEmptyHint}
+        />
       </div>
     </>
   )

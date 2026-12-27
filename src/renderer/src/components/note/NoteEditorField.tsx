@@ -217,6 +217,7 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
               provenance={processedWithModels}
               reviewAt={processedAt}
               audioStats={null}
+              provenanceEmptyHint="Zu dieser Notiz ist keine Pseudonymisierung protokolliert."
             />,
             panelHost
           )}
