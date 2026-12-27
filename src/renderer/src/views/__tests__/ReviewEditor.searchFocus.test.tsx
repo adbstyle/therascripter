@@ -192,6 +192,12 @@ describe('Fundstelle im Editor (#209 AK 11)', () => {
     expect(screen.getByText('Fundstelle ab Absatz 1 von 2 hervorgehoben.')).toBeTruthy()
   })
 
+  it('die Fundstelle bleibt eine Sprechblase', async () => {
+    await openEditor(SCHLAFE)
+    await waitFor(() => expect(document.querySelector('p.search-hit-paragraph')).not.toBeNull())
+    expect(document.querySelector('p.search-hit-paragraph')?.classList).toContain('speaker-bubble')
+  })
+
   it('speichert durch das Hervorheben nichts', async () => {
     const { unmount } = await openEditor(SCHLAFE)
     await waitFor(() => expect(document.querySelector('.search-hit-term')).not.toBeNull())

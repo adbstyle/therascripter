@@ -692,6 +692,34 @@ describe('ReviewEditor — Zuordnen lässt das Dokument unberührt (#257)', () =
   })
 })
 
+describe('ReviewEditor — Sprechblasen', () => {
+  const sides = () =>
+    [...transcriptElement().querySelectorAll(':scope > p.speaker-bubble')].map((p) =>
+      p.classList.contains('speaker-bubble-self') ? 'right' : 'left'
+    )
+
+  it('stellt den User nach dem Laden rechts', async () => {
+    await openEditor({ speakers: { d1: { A: SELF, B: assigned(CLIENT) } } })
+    expect(sides()).toEqual(['right', 'left', 'right'])
+  })
+
+  it('wechselt die Seite beim Zuordnen und Tauschen, ohne zu speichern', async () => {
+    const { user } = await openEditor()
+    expect(sides()).toEqual(['left', 'left', 'left'])
+
+    await openTab(user)
+    await choose(user, 'B', /^Therapeut:in 1/)
+    await waitFor(() => expect(sides()).toEqual(['left', 'right', 'left']))
+
+    await choose(user, 'A', 'Klient:in 1')
+    await user.click(screen.getByRole('button', { name: /Tauschen/ }))
+    await waitFor(() => expect(sides()).toEqual(['right', 'left', 'right']))
+
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(window.api.review.save).not.toHaveBeenCalled()
+  })
+})
+
 describe('RouteView — Sicht der Route (#257)', () => {
   it('öffnet die Sitzung aus Sicht des Dossiers und merkt sich das Umschalten', async () => {
     await openEditor({ dossiers: [ANNA, BEN] }).then(({ unmount }) => unmount())

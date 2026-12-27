@@ -159,15 +159,13 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
     }
   }
 
-  const textStyle = { fontSize: '14px', lineHeight: '24px' }
-
   // Issue #203 — Klartext: read-only, tokens resolved where their meaning is
   // unchanged since the summary was written (AK 4, 5, 8). Plain DOM text, so
   // copying it yields exactly what is shown (AK 9).
   if (plain) {
     return (
       <section>
-        <p key="read-only" className="font-semibold text-text-primary" style={textStyle}>
+        <p key="read-only" className="text-base font-semibold leading-relaxed text-text-primary">
           {resolvePlaceholders(text, entityMap, snapshot)}
         </p>
         <hr className="mt-4 w-12 border-0 border-t border-border-strong" aria-hidden />
@@ -180,8 +178,7 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
       <p
         key="editable"
         ref={editableRef}
-        className="rounded-sm font-semibold text-text-primary outline-none focus:ring-1 focus:ring-primary"
-        style={textStyle}
+        className="rounded-sm text-base font-semibold leading-relaxed text-text-primary outline-none focus:ring-1 focus:ring-primary"
         contentEditable
         suppressContentEditableWarning
         onBlur={onBlur}

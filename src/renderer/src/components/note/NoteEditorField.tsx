@@ -19,6 +19,7 @@ import { ChipActionsContext } from '../../contexts/ChipActionsContext'
 import { applyExternalDocument } from '../../utils/applyExternalDocument'
 import { createChipHistoryGuard } from '../../utils/chipHistoryGuard'
 import { useViewMode } from '../../viewMode/useViewMode'
+import { READING_COLUMN } from '../../constants/readingColumn'
 import { getViewMode } from '../../viewMode/viewModeStore'
 import { noteDocChips } from '../../../../shared/utils/noteDocument'
 import { SelectionToolbar } from '../editor/SelectionToolbar'
@@ -184,26 +185,33 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
     return (
       <ChipActionsContext.Provider value={placeholders.chipActions}>
         {markMissing && (
-          <p role="status" className="px-6 pt-4 text-xs text-text-secondary">
-            Die gefundene Stelle gibt es in dieser Notiz nicht mehr.
-          </p>
+          <div className={`${READING_COLUMN} pt-4`}>
+            <p role="status" className="text-xs text-text-secondary">
+              Die gefundene Stelle gibt es in dieser Notiz nicht mehr.
+            </p>
+          </div>
         )}
-        <div ref={containerRef} className="relative w-full">
-          {state.text === '' && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute left-6 top-4 text-sm leading-relaxed text-text-tertiary"
-            >
-              Schreiben Sie hier Ihre Notiz …
-            </span>
-          )}
-          <EditorContent editor={editor} />
+        {/* Volle Breite: die Werkzeugleiste folgt dem Loslassen auch neben der Spalte */}
+        <div ref={containerRef} className="w-full">
+          <div className="relative mx-auto w-full max-w-[70ch]">
+            {state.text === '' && (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute left-6 top-4 text-base leading-relaxed text-text-tertiary"
+              >
+                Schreiben Sie hier Ihre Notiz …
+              </span>
+            )}
+            <EditorContent editor={editor} />
+          </div>
         </div>
 
         {locked && (
-          <p className="px-6 pb-4 text-xs text-text-secondary">
-            Klartext – Bearbeiten in der pseudonymisierten Ansicht
-          </p>
+          <div className={`${READING_COLUMN} pb-4`}>
+            <p className="text-xs text-text-secondary">
+              Klartext – Bearbeiten in der pseudonymisierten Ansicht
+            </p>
+          </div>
         )}
 
         {panelHost &&

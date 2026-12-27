@@ -13,6 +13,8 @@ import {
   resolveSearchFocus,
   setSearchHighlight
 } from '../extensions/searchHighlight'
+import { SpeakerBubbles, setSpeakerBubbles } from '../extensions/speakerBubbles'
+import { READING_COLUMN } from '../constants/readingColumn'
 import type { SessionFocus } from '../navigation/routes'
 import { useAutoSave } from '../hooks/useAutoSave'
 import { registerPendingEditsFlusher } from '../services/pendingEdits'
@@ -83,7 +85,8 @@ const EDITOR_EXTENSIONS = [
   PlaceholderChip,
   SpeakerLabel,
   Timestamp,
-  SearchHighlight
+  SearchHighlight,
+  SpeakerBubbles
 ]
 
 /** #209 AK 11 — Hinweis, wenn eine Fundstelle nach einer Bearbeitung fehlt. */
@@ -223,7 +226,7 @@ function ReviewEditor({
   const editorProps = useMemo(
     (): EditorProps => ({
       attributes: {
-        class: 'focus:outline-none min-h-[200px] px-6 py-4'
+        class: `transcript-editor ${READING_COLUMN} min-h-[200px] py-4 focus:outline-none`
       },
       handleKeyDown,
       clipboardTextSerializer: serializeClipboardText
@@ -328,6 +331,19 @@ function ReviewEditor({
     if (!editor || editor.isDestroyed || loading) return
     editor.view.dispatch(setSpeakerNames(editor.state, speakers.names, scopeNote))
   }, [editor, loading, speakers.names, scopeNote])
+
+  // Sprechblasen des Users rechts. Wie oben erst nach dem Laden: der neue
+  // Editorzustand kennt noch keine Zuordnung. Layout-Effekt, damit die Blasen
+  // nicht erst links erscheinen.
+  const selfKeys = JSON.stringify(
+    Object.entries(speakers.view?.speakers ?? {})
+      .filter(([, { personId }]) => personId === null)
+      .map(([key]) => key)
+  )
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed || loading) return
+    editor.view.dispatch(setSpeakerBubbles(editor.state, JSON.parse(selfKeys) as string[]))
+  }, [editor, loading, selfKeys])
 
   // Auto-save callback
   // Speichert nur bei echter Änderung und höchstens einmal je Stand: Autosave-
@@ -930,7 +946,7 @@ function ReviewEditor({
             {/* Optional LLM-generated summary scrolls with the transcript */}
             <div ref={summaryWrapRef}>
               <div
-                className={`px-6 pt-4 [&:empty]:p-0 ${fieldHit === 'summary' ? 'search-hit-field' : ''}`}
+                className={`${READING_COLUMN} pt-4 [&:empty]:p-0 ${fieldHit === 'summary' ? 'search-hit-field' : ''}`}
                 data-search-hit={fieldHit === 'summary' ? 'true' : undefined}
               >
                 <SummaryPanel sessionId={sessionId} entityMap={entityMap} />
