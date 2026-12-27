@@ -23,12 +23,14 @@ vi.mock('../ChangeEvents', () => ({
   notifySessionsChanged: vi.fn(),
   notifyDossiersChanged: vi.fn(),
   notifyNotesChanged: vi.fn(),
+  notifyLiteratureChanged: vi.fn(),
   notifyRecentChanged: () => {
     recentEvents.count++
   }
 }))
 
 import { RecentService } from '../RecentService'
+import { LiteratureRepository } from '../../db/repositories/LiteratureRepository'
 import { DossierService } from '../DossierService'
 import { SessionService } from '../SessionService'
 import { RECENT_LIMIT } from '../../db/repositories/RecentRepository'
@@ -42,7 +44,9 @@ function keys(entries: RecentEntry[]): string[] {
       ? `d:${e.dossier.lastName}`
       : e.kind === 'note'
         ? `n:${e.note.heading}`
-        : `s:${e.session.title}`
+        : e.kind === 'literature'
+          ? `l:${e.work.title}`
+          : `s:${e.session.title}`
   )
 }
 
@@ -102,6 +106,24 @@ describe('RecentService (#213)', () => {
     touch('dossier', hofer)
     expect(keys(recent.list())).toEqual(['d:Hofer', 's:Austrittsbericht', 's:Erstgespräch'])
     expect(recentEvents.count).toBe(4)
+  })
+
+  it('führt ein geöffnetes Werk der Fachliteratur, Entferntes nicht', () => {
+    const literature = new LiteratureRepository(db)
+    literature.create({
+      id: 'w1',
+      format: 'pdf',
+      fileName: 'a.pdf',
+      title: 'Werk',
+      author: '',
+      year: null
+    })
+    recent.touch({ kind: 'literature', id: 'w1' })
+    recent.touch({ kind: 'literature', id: 'gibt-es-nicht' })
+    expect(keys(recent.list())).toEqual(['l:Werk'])
+
+    literature.markDeleting('w1')
+    expect(recent.list()).toEqual([])
   })
 
   it('hält die Reihenfolge auch bei zwei Aufrufen in derselben Millisekunde', () => {
@@ -193,6 +215,26 @@ describe('RecentService (#213)', () => {
       db.prepare('UPDATE sessions SET deleting_at = ? WHERE id = ?').run('x', s.id)
       expect(recent.list()).toEqual([])
     })
+  })
+
+  it('lists an opened work with its current title and drops it once it is removed (#278)', () => {
+    const literature = new LiteratureRepository(db)
+    literature.create({
+      id: 'work-1',
+      format: 'pdf',
+      fileName: 'a.pdf',
+      title: 'Exposure',
+      author: 'Muster',
+      year: 2020
+    })
+    recent.touch({ kind: 'literature', id: 'work-1' })
+    expect(keys(recent.list())).toEqual(['l:Exposure'])
+    literature.updateMeta('work-1', { title: 'Exposition' })
+    expect(keys(recent.list())).toEqual(['l:Exposition'])
+    literature.markDeleting('work-1')
+    expect(recent.list()).toEqual([])
+    recent.touch({ kind: 'literature', id: 'work-1' })
+    expect(recent.list()).toEqual([])
   })
 })
 

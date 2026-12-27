@@ -31,6 +31,9 @@ Source: `src/shared/ai/tools.json`.
 | `eintraege_auflisten` | read | Date, summary and ID of each entry |
 | `eintrag_lesen` | read | Summary, speakers and transcript of one entry |
 | `eintraege_durchsuchen` | read | Hits for an exact wording |
+| `literatur_auflisten` | read | Works linked to one dossier: work ID, title, author, year, state and how each is linked |
+| `literatur_lesen` | read on a dossier the work is linked to | Text of one work in the original wording, in parts («Teil») of about 40,000 characters |
+| `literatur_durchsuchen` | read on a dossier the work is linked to | Sections of linked works, exact wording first, then by meaning |
 | `notizen_lesen` | read on all dossiers of the note | Notes of one dossier with note ID and `stand`; a note the user wrote or changed only after pseudonymization |
 | `eintrag_aendern` | write | Changes title, summary or transcript |
 | `eintrag_zuordnen` | write on the new and one current dossier | Assigns the entry to a further dossier |
@@ -44,6 +47,8 @@ Source: `src/shared/ai/tools.json`.
 |------------------------|-------------|-------|
 | Summary, transcript, custom speaker roles, notes | Diagnoses, medication; date, kind and ID of entries; dossier and note ID | Titles, name, birth date, note of the master data, audio, original PDF, notes without a dossier |
 
+[Fachliteratur](literature.md) is a case of its own (#284): works linked to a readable dossier or one of its entries go out as stored, with title, author and year, without pseudonymization and without the Sperrliste, also under rights granted before. File name, format, the original file and works that are not linked never go out. There is no switch per work or connection; removing the link ends the access, what was read stays with the provider.
+
 Custom speaker roles are redacted with what was recognised in their entry, with the Sperrliste and with name and birth date of the entry's dossiers. [Notes](notes.md) are plain text the user or an AI application wrote; they are redacted with the Sperrliste, name and birth date of their dossiers (also of dossiers they were removed from), self-defined roles of their people and what is replaced in the entries of their dossiers or in the entries they were made from. There is no new recognition run, so anything else goes out as written, including names from a deleted session the user typed into a note.
 
 ## In the app
@@ -54,7 +59,7 @@ Custom speaker roles are redacted with what was recognised in their entry, with 
 
 ## Code map
 
-`swift_cli/therascript_mcp/` (built by `scripts/setup-mcp.sh`) → `~/.therascript/run/mcp.sock` → `AiGateway` → `callerCheck.ts` / `judge.ts` → `aiTools.ts` → `AiReadService` / `AiWriteService`. Wiring: `aiRuntime.ts`. UI and texts: `components/ai/`, `aiTexts.ts`.
+`swift_cli/therascript_mcp/` (built by `scripts/setup-mcp.sh`) → `~/.therascript/run/mcp.sock` → `AiGateway` → `callerCheck.ts` / `judge.ts` → `aiTools.ts` → `AiReadService` / `AiWriteService` / `AiLiteratureService` (literature search: `search/LiteratureSearch.ts`, reading text: `shared/utils/literatureReading.ts`). Wiring: `aiRuntime.ts`. UI and texts: `components/ai/`, `aiTexts.ts`.
 
 ## Public statements
 

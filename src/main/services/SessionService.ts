@@ -12,7 +12,11 @@ import type { SummaryRecord } from '../../shared/types/IpcApi'
 // at call-time — getTaskQueue() is only invoked inside deleteSession() at runtime,
 // not during module initialisation. Bundlers and ts-node handle this correctly.
 import { getTaskQueue } from './TaskQueueService'
-import { notifyDossiersChanged, notifySessionsChanged } from './ChangeEvents'
+import {
+  notifyDossiersChanged,
+  notifySessionsChanged,
+  notifyLiteratureChanged
+} from './ChangeEvents'
 import { isValidIsoDateNotAfter, localTodayIso } from '../../shared/utils/calendar-date'
 import type { SetDocumentDateResult } from '../../shared/types/Dossier'
 import { getSearchIndexService } from '../search/SearchIndexService'
@@ -162,6 +166,8 @@ export class SessionService {
     // erst beim nächsten Start fertig wird. Der Dossier-Löschpfad
     // (markForDeletion/finishDeletion) meldet seine IDs selbst (DossierService).
     notifySessionsChanged([id])
+    // Its links to works are gone with it (#279)
+    notifyLiteratureChanged()
     return true
   }
 

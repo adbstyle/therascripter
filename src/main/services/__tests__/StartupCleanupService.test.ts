@@ -10,6 +10,7 @@ vi.mock('electron', () => ({
 
 import {
   ensureSpotlightExclusion,
+  sweepOrphanedLiterature,
   sweepOrphanedSessionFiles,
   sweepStaleArtifacts,
   SESSION_FILE_DIRS
@@ -185,5 +186,74 @@ describe('ensureSpotlightExclusion', () => {
     ensureSpotlightExclusion()
 
     expect(statSync(marker).size).toBe('existing'.length)
+  })
+})
+
+describe('sweepOrphanedLiterature', () => {
+  const KNOWN = '11111111-1111-4111-8111-111111111111'
+  const ORPHAN = '22222222-2222-4222-8222-222222222222'
+  let dataDir: string
+  let literature: string
+
+  const work = (...parts: string[]): string => {
+    const dir = join(literature, ...parts)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'Buch.pdf'), 'x', { mode: 0o400 })
+    return dir
+  }
+
+  beforeEach(() => {
+    dataDir = mkdtempSync(join(tmpdir(), 'literature-sweep-test-'))
+    literature = join(dataDir, 'literature')
+    mkdirSync(literature)
+  })
+
+  afterEach(() => {
+    rmSync(dataDir, { recursive: true, force: true })
+  })
+
+  it('removes staging leftovers and directories without a row', () => {
+    const known = work(KNOWN)
+    const orphan = work(ORPHAN)
+    const staged = work('.import', ORPHAN)
+    const foreign = work('Notizen')
+    writeFileSync(join(literature, ORPHAN.replace('2222', '3333')), 'a file, not a directory')
+
+    expect(sweepOrphanedLiterature(dataDir, () => [KNOWN])).toBe(2)
+
+    expect(existsSync(known)).toBe(true)
+    expect(existsSync(foreign)).toBe(true)
+    expect(existsSync(orphan)).toBe(false)
+    expect(existsSync(staged)).toBe(false)
+    expect(existsSync(join(literature, ORPHAN.replace('2222', '3333')))).toBe(true)
+  })
+
+  it.each([
+    ['the table is empty', () => []],
+    [
+      'the ids cannot be read',
+      () => {
+        throw new Error('no such table')
+      }
+    ]
+  ])('keeps the works if %s', (_case, ids: () => string[]) => {
+    const orphan = work(ORPHAN)
+    const staged = work('.import', KNOWN)
+
+    expect(sweepOrphanedLiterature(dataDir, ids)).toBe(1)
+
+    expect(existsSync(orphan)).toBe(true)
+    expect(existsSync(staged)).toBe(false)
+  })
+
+  it('does nothing without the directory', () => {
+    rmSync(literature, { recursive: true })
+    expect(sweepOrphanedLiterature(dataDir, () => [KNOWN])).toBe(0)
+  })
+
+  it('is not touched by the session sweep', () => {
+    const orphan = work(ORPHAN)
+    sweepOrphanedSessionFiles(dataDir, new Set())
+    expect(existsSync(join(orphan, 'Buch.pdf'))).toBe(true)
   })
 })

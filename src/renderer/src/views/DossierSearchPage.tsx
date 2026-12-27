@@ -1,28 +1,28 @@
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
-import type { KeyboardEvent } from 'react'
-import { RotateCw, Search } from 'lucide-react'
+import { useCallback, useId, useMemo } from 'react'
+import { LiteratureCoverageNotice } from '../components/search/LiteratureCoverageNotice'
+import { LiteratureResults } from '../components/search/LiteratureResults'
+import { ScopedSearchPage } from '../components/search/ScopedSearchPage'
 import { useNavigation } from '../navigation/navigation'
-import { useScrollRestoration } from '../navigation/useScrollRestoration'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { isSemanticUnavailable, useSearch } from '../hooks/useSearch'
 import { useSpeakerNames } from '../hooks/useSpeakerNames'
-import { semanticNotice } from '../utils/searchNotice'
 import { dossierLabel, pluralize } from '../utils/dossierFormat'
 import { useAmbiguousDossierNames } from '../stores/dossierNames'
 import { SearchResultsList } from '../components/search/SearchResultsList'
-import { SemanticNoticeBox } from '../components/search/SemanticNoticeBox'
 import { ResultsHead } from '../components/search/ResultsHead'
 import { isReordered } from '../stores/searchSession'
 import { useViewMode } from '../viewMode/useViewMode'
+import { literatureStatusLine } from '../utils/literatureSearchStatus'
 import {
   documentRoute,
-  moveActive,
-  optionId,
+  literatureOptions,
+  literatureRoute,
   resultOptions,
   resultSessionIds,
   type SearchOption
 } from '../components/search/searchOptions'
 import type { Dossier } from '../../../shared/types/Dossier'
+import type { DossierLiteratureItem } from '../../../shared/types/Literature'
 
 interface DossierSearchPageProps {
   dossierId: string
@@ -38,6 +38,10 @@ interface DossierSearchPageProps {
  * Keine Dossier-Treffer; Anfragen kommen nicht unter «Letzte Suchen» (OOS 3).
  * Anfrage und Treffer bleiben pro Dossier bis zur nächsten Suche, zum
  * Löschen des Dossiers oder zum Neustart (AK 4).
+ *
+ * Unter den Treffern stehen die Textstellen der verknüpften Fachliteratur
+ * (#283). Gezeigt werden nur Werke, die jetzt verknüpft sind — auch in
+ * gemerkten Treffern.
  */
 export default function DossierSearchPage({
   dossierId
@@ -52,29 +56,41 @@ export default function DossierSearchPage({
     [(cb) => window.api.dossiers.onChanged(() => cb())],
     null
   )
-  const inputRef = useRef<HTMLInputElement>(null)
   const plain = useViewMode() === 'plain'
   const listId = `dossier-search-${useId().replace(/:/g, '')}`
-  useScrollRestoration(true)
-
-  useEffect(() => {
-    // Ohne gemerkte Anfrage gleich ins Feld; beim Zurückkehren bleibt die Stelle
-    if (state.submitted === null) inputRef.current?.focus()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const options = useMemo(
+  const linked = useLiveQuery<DossierLiteratureItem[]>(
+    () => window.api.literature.listForDossier(dossierId),
+    [
+      (cb) => window.api.literature.onChanged(() => cb()),
+      (cb) => window.api.sessions.onChanged(() => cb()),
+      (cb) => window.api.dossiers.onChanged(() => cb())
+    ],
+    []
+  )
+  const literature = state.result?.literature ?? null
+  const showLiterature =
+    literature !== null && literature.coverage.total > 0 && linked.data.length > 0
+  const works = useMemo(() => {
+    const ids = new Set(linked.data.map((work) => work.id))
+    return literature?.works.filter((work) => ids.has(work.id)) ?? []
+  }, [literature, linked.data])
+  const entryOptions = useMemo(
     () => resultOptions(state.result, { includeDossiers: false }),
     [state.result]
   )
+  const options = useMemo(
+    () => [...entryOptions, ...(showLiterature ? literatureOptions(works, { heads: true }) : [])],
+    [entryOptions, showLiterature, works]
+  )
   const sessionIds = useMemo(() => resultSessionIds(state.result), [state.result])
   const speakerNames = useSpeakerNames(sessionIds, dossierId)
-  const activeIndex =
-    state.activeKey === null ? -1 : options.findIndex((o) => o.key === state.activeKey)
-
   const openOption = useCallback(
     (option: SearchOption) => {
       search.update({ activeKey: option.key, interacted: true })
+      if (option.kind === 'work' || option.kind === 'passage') {
+        navigate(literatureRoute(option), { anchorId: option.key })
+        return
+      }
       if (option.kind !== 'document' && option.kind !== 'hit') return
       const hit = option.kind === 'hit' ? option.hit : undefined
       navigate(documentRoute(option.doc, hit, dossierId), { anchorId: option.key })
@@ -82,63 +98,46 @@ export default function DossierSearchPage({
     [navigate, search, dossierId]
   )
 
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      search.update({
-        activeKey: moveActive(options, state.activeKey, event.key === 'ArrowDown' ? 1 : -1),
-        interacted: true
-      })
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      const active = activeIndex >= 0 ? options[activeIndex] : null
-      if (active) openOption(active)
-      else search.searchNow()
-    } else if (event.key === 'Escape' && state.activeKey !== null) {
-      event.preventDefault()
-      search.update({ activeKey: null })
-    }
-  }
-
   const name = dossier.data ? dossierLabel(dossier.data, ambiguous) : null
   const result = state.result
   const docCount = result?.results.length ?? 0
   const searched = state.submitted !== null && result !== null
   const semanticPending = state.semantic === 'pending'
   const noHits = searched && docCount === 0 && !semanticPending
-  const notice = semanticNotice(search.availability, state.semantic)
-
-  const announcement = !searched
+  const entryAnnouncement = !searched
     ? ''
     : noHits
       ? `Keine Treffer für «${state.submitted}»`
       : `${pluralize(docCount, 'Eintrag', 'Einträge')}${semanticPending ? ', Treffer nach Bedeutung werden gesucht' : ''}`
+  const literatureLine =
+    searched && showLiterature && works.length > 0
+      ? literatureStatusLine({ ...literature, works }, { semanticPending, singleWork: false })
+      : ''
+  const announcement = literatureLine
+    ? `${entryAnnouncement}. Fachliteratur: ${literatureLine}`
+    : entryAnnouncement
+  const literatureListId = `${listId}-literature`
+  const reordered = isReordered(state)
+  const markInteracted = (): void => {
+    if (!state.interacted && searched) search.update({ interacted: true })
+  }
 
   return (
-    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4 px-6 pb-6 pt-5">
-      <div className="flex flex-col gap-2">
-        <label className="flex items-center gap-2.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
-          <Search className="h-5 w-5 shrink-0 text-text-tertiary" strokeWidth={1.75} aria-hidden />
-          <span className="sr-only">
-            {name ? `Suchanfrage im Patientendossier ${name}` : 'Suchanfrage im Patientendossier'}
-          </span>
-          <input
-            ref={inputRef}
-            type="search"
-            role="combobox"
-            aria-expanded={options.length > 0}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={activeIndex >= 0 ? optionId(listId, activeIndex) : undefined}
-            value={state.query}
-            maxLength={200}
-            onChange={(e) => search.setQuery(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Wonach suchen Sie? Ein Thema, ein Begriff oder ein Name"
-            className="min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-tertiary"
-          />
-        </label>
-        {/* Bereich bei jeder Suche erkennbar (AK 2) */}
+    <ScopedSearchPage
+      search={search}
+      options={options}
+      listId={listId}
+      scope="dossier"
+      controls={showLiterature ? `${listId} ${literatureListId}` : listId}
+      // The literature section appears once the links are known
+      ready={literature === null || !linked.loading}
+      onOpen={openOption}
+      inputLabel={
+        name ? `Suchanfrage im Patientendossier ${name}` : 'Suchanfrage im Patientendossier'
+      }
+      placeholder="Wonach suchen Sie? Ein Thema, ein Begriff oder ein Name"
+      // Bereich bei jeder Suche erkennbar (AK 2)
+      scopeLine={
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
           <span>Suche im Patientendossier</span>
           <button
@@ -157,46 +156,16 @@ export default function DossierSearchPage({
               : 'Ausschnitte im Klartext'}
           </span>
         </p>
-      </div>
-
-      {notice && (
-        <SemanticNoticeBox
-          notice={notice}
-          onRetryModel={() => void search.retryModel()}
-          onRetrySemantic={search.retrySemantic}
-          canRetrySemantic={state.submitted !== null}
-        />
-      )}
-
-      <div role="status" aria-live="polite" className="sr-only">
-        {announcement}
-      </div>
-
-      {!searched && !state.failed && (
+      }
+      announcement={announcement}
+      idle={
         <p className="text-sm leading-relaxed text-text-secondary">
           Die Suche findet Stellen nach ihrer Bedeutung, nach genauen Begriffen und nach den
           Klarnamen erwähnter Personen — nur in den Sitzungen, PDF-Dokumenten und Notizen dieses
-          Patientendossiers.
+          Patientendossiers{linked.data.length > 0 && ' und in der verknüpften Fachliteratur'}.
         </p>
-      )}
-
-      {state.failed && state.submitted !== null && (
-        <div role="alert" className="rounded-lg border border-border px-4 py-5">
-          <p className="text-sm font-semibold text-text-primary">Die Suche ist fehlgeschlagen.</p>
-          <p className="mt-1 text-sm text-text-secondary">
-            Die Anfrage «{state.submitted}» liess sich gerade nicht ausführen.
-          </p>
-          <button
-            type="button"
-            onClick={() => search.searchNow(state.submitted ?? state.query)}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-0 px-2.5 py-1 text-xs text-text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <RotateCw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-            Erneut versuchen
-          </button>
-        </div>
-      )}
-
+      }
+    >
       {noHits && (
         <div className="rounded-lg border border-border px-4 py-5">
           <p className="text-sm font-semibold text-text-primary">
@@ -214,7 +183,7 @@ export default function DossierSearchPage({
       <SearchResultsList
         listId={listId}
         label={name ? `Treffer im Patientendossier ${name}` : 'Treffer im Patientendossier'}
-        options={options}
+        options={entryOptions}
         speakerNames={speakerNames}
         activeKey={state.activeKey}
         onSelect={openOption}
@@ -222,20 +191,61 @@ export default function DossierSearchPage({
         semanticPending={semanticPending && searched}
         truncated={!!result?.truncated}
         selectable={plain}
-        onUserScroll={() => {
-          if (!state.interacted && searched) search.update({ interacted: true })
-        }}
+        onUserScroll={markInteracted}
         scrollable={false}
         before={
-          searched && docCount > 0 ? (
+          searched && (docCount > 0 || reordered) ? (
             <ResultsHead
-              plain={plain}
-              reordered={isReordered(state)}
+              plain={plain || docCount === 0}
+              reordered={reordered}
               onSortByRelevance={search.sortByRelevance}
             />
           ) : null
         }
       />
-    </div>
+
+      {searched && showLiterature && (
+        <section
+          aria-labelledby={`${literatureListId}-heading`}
+          className="mt-2 flex flex-col gap-2"
+          onWheel={markInteracted}
+          onTouchMove={markInteracted}
+        >
+          <h2
+            id={`${literatureListId}-heading`}
+            className="text-sm font-semibold text-text-primary"
+          >
+            Fachliteratur
+          </h2>
+          <LiteratureCoverageNotice
+            coverage={literature.coverage}
+            singleWork={false}
+            onRetry={() => search.searchNow(state.submitted ?? state.query)}
+          />
+          {works.length === 0 && !semanticPending && (
+            <p className="text-sm text-text-secondary">
+              {literature.coverage.pending > 0 ? 'Bisher keine' : 'Keine'} Textstelle in der
+              verknüpften Fachliteratur.
+            </p>
+          )}
+          <LiteratureResults
+            id={literatureListId}
+            optionListId={listId}
+            indexOffset={entryOptions.length}
+            labelledBy={`${literatureListId}-heading`}
+            works={works}
+            heads
+            activeKey={state.activeKey}
+            onSelect={openOption}
+          />
+          {literature.truncated && (
+            <p className="text-xs text-text-secondary">
+              Es gibt weitere Treffer. Angezeigt werden die passendsten — verfeinern Sie die
+              Anfrage, um die übrigen zu finden.
+            </p>
+          )}
+        </section>
+      )}
+    </ScopedSearchPage>
   )
 }

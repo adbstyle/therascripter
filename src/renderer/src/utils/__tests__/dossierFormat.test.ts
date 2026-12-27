@@ -59,6 +59,7 @@ function preview(over: Partial<DossierDeletePreview> = {}): DossierDeletePreview
     shared: { sessions: 0, pdfs: 0, notes: 0, otherDossiers: [] },
     search: { exclusiveSearchable: 0, recentQueries: 0 },
     people: { others: 0, assignedSessions: 0 },
+    literatureCount: 0,
     blockedByRecording: false,
     fingerprint: 'f',
     ...over

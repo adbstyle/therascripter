@@ -11,7 +11,7 @@ interface ReviewSidePanelProps extends SidePanelTabsProps {
   overlay?: boolean
   onClose?: () => void
   /** Fokusziel beim Öffnen der Überlagerung. */
-  panelRef?: Ref<HTMLDivElement>
+  panelRef?: Ref<HTMLElement>
 }
 
 export function ReviewSidePanel({

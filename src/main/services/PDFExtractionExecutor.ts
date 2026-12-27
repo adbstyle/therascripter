@@ -11,10 +11,7 @@ import { buildPDFTranscript } from '../utils/pdf-transcript-builder'
 import { writeFileAtomic } from '../utils/file-ops'
 import { abortable } from '../utils/abortable'
 import { openPdfDocument, releasePdfDocument } from '../utils/pdfjs-loader'
-import { joinTextItems } from '../utils/pdf-text-join'
-
-/** Minimum characters on a page to consider it a text page (not scanned) */
-const TEXT_PAGE_THRESHOLD = 50
+import { joinTextItems, TEXT_PAGE_THRESHOLD } from '../utils/pdf-text-join'
 
 export class PDFExtractionExecutor implements TaskExecutor {
   async execute(

@@ -81,6 +81,20 @@ export interface SemanticQueryOptions {
   isSuperseded?: () => boolean
 }
 
+/** Stand nach einem gescheiterten Versuch der Suche nach Bedeutung. */
+export function semanticFailureStatus(
+  error: unknown,
+  userReason: () => SearchProcessState['reason']
+): SemanticSearchStatus {
+  if (error instanceof VectorStoreCancelledError) return 'superseded'
+  if (error instanceof SearchWorkerUnavailableError) {
+    const reason = error.reason === 'stopped' ? userReason() : error.reason
+    return reason === null ? 'error' : semanticStatusOf(reason)
+  }
+  console.error('[Search] Suche nach Bedeutung fehlgeschlagen:', error)
+  return 'error'
+}
+
 /** Grund aus dem Prozesszustand → Stand in der Antwort. */
 export function semanticStatusOf(
   reason: SearchProcessState['reason'] | SearchWorkerFailure
@@ -162,7 +176,8 @@ export class SearchService {
       dossiers: input.scope.kind === 'all' ? this.findDossiers(input.query) : [],
       results: this.buildResults(documents, terms),
       truncated,
-      semantic: this.semanticStatus()
+      semantic: this.semanticStatus(),
+      literature: null
     }
   }
 
@@ -257,7 +272,8 @@ export class SearchService {
         dossiers: input.scope.kind === 'all' ? this.findDossiers(input.query) : [],
         results: this.buildResults(documents, terms),
         truncated: truncated || exact.capped,
-        semantic
+        semantic,
+        literature: null
       }
     }
     // Nur Verarbeitung und fehlendes Modell schliessen einen Versuch aus; nach
@@ -271,13 +287,7 @@ export class SearchService {
     try {
       scored = await this.rankChunks(input.query, { isCancelled: isSuperseded })
     } catch (error) {
-      if (error instanceof VectorStoreCancelledError) return exactOnly('superseded')
-      if (error instanceof SearchWorkerUnavailableError) {
-        const reason = error.reason === 'stopped' ? this.userReason() : error.reason
-        return exactOnly(reason === null ? 'error' : semanticStatusOf(reason))
-      }
-      console.error('[Search] Suche nach Bedeutung fehlgeschlagen:', error)
-      return exactOnly('error')
+      return exactOnly(semanticFailureStatus(error, () => this.userReason()))
     }
     if (isSuperseded()) return exactOnly('superseded')
 
@@ -310,8 +320,23 @@ export class SearchService {
       dossiers: input.scope.kind === 'all' ? this.findDossiers(input.query) : [],
       results: this.buildResults(documents, terms),
       truncated: truncated || exact.capped,
-      semantic: 'complete'
+      semantic: 'complete',
+      literature: null
     }
+  }
+
+  /**
+   * Von Treffern, die über ein `await` gehalten wurden, die jetzt noch
+   * sichtbaren und im Umfang liegenden (#209 PC 1, #211 AK 1).
+   */
+  stillShown(results: SearchDocumentResult[], scope: SearchScope): SearchDocumentResult[] {
+    const ids = results.map((result) => result.id)
+    const visible = new Set([
+      ...this.visibleSortDays(ids).keys(),
+      ...noteSortDays(this.db, ids).keys()
+    ])
+    const allowed = scope.kind === 'dossier' ? this.documentsOfDossier(scope.dossierId) : null
+    return results.filter((r) => visible.has(r.id) && (!allowed || allowed.has(r.id)))
   }
 
   /** Tag im Verlauf der sichtbaren unter den Sitzungen. */

@@ -116,6 +116,7 @@ describe('Verbindungen verwalten (#240)', () => {
     const first = within(group).getAllByRole('checkbox')[0]
     const hints = [
       /der Patientendossiers, die diese Verbindung lesen darf, gehen unverändert/,
+      /auch die Fachliteratur lesen, die mit ihm oder einem seiner Einträge verknüpft ist/,
       /noch bevor Sie sie durchgesehen haben/,
       /Dabei kann Text unwiderruflich verloren gehen/,
       /kennzeichnet geänderte Einträge nicht/,

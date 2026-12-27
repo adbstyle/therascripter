@@ -45,5 +45,10 @@ jobs:
       - name: Build MCP helper
         run: scripts/setup-mcp.sh
 
+      # Baut das Swift-Programm (sonst nirgends in der CI übersetzt); sein
+      # Integrationstest überspringt sich ohne das Programm.
+      - name: Build Vision OCR helper
+        run: scripts/setup-vision-ocr.sh
+
       - name: Tests
         run: npm test

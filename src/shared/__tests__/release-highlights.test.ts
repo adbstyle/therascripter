@@ -12,6 +12,13 @@ describe('release highlights', () => {
     }
   })
 
+  it('names earlier rights and the missing pseudonymisation for linked literature (#284)', () => {
+    const entries = RELEASE_HIGHLIGHTS.find(({ version }) => version === '0.16.0')?.entries ?? []
+    const ai = entries.find(({ title }) => title.includes('KI-Anwendungen'))
+    expect(ai?.text).toContain('Leserechte, die Sie früher erteilt haben')
+    expect(ai?.text).toContain('ohne Pseudonymisierung')
+  })
+
   it('blocks a version without entries, with too many, or without kind/title/text', () => {
     expect(releaseHighlightProblems([], '1.0.0')).toHaveLength(1)
     expect(releaseHighlightProblems([release('1.0.0', [])], '1.0.0')).toHaveLength(1)

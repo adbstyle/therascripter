@@ -99,6 +99,8 @@ export interface ScoredChunk {
 export interface ScoreOptions {
   /** Nur Abschnitte mit Kosinus ≥ threshold; null = alle (Abnahmetest). */
   threshold: number | null
+  /** Only these documents; the others are skipped before computing. */
+  documentIds?: ReadonlySet<string>
   /** Abbrechen zwischen zwei Scheiben (eine neuere Anfrage hat diese abgelöst). */
   isCancelled?: () => boolean
   /** Höchstens so lange am Stück rechnen. */
@@ -135,6 +137,11 @@ export class VectorStore {
     protected readonly db: Database.Database | null,
     readonly dim = 768
   ) {}
+
+  /** Steigt bei jeder Freigabe: wer über ein `await` hält, erkennt sie daran. */
+  get generation(): number {
+    return this.epoch
+  }
 
   get isLoaded(): boolean {
     return this.loaded
@@ -308,7 +315,10 @@ export class VectorStore {
     const dim = this.dim
     const threshold = options.threshold
     const sliceMs = options.sliceMs ?? SEARCH_COSINE_SLICE_MS
-    const blocks = [...this.sessions.values()]
+    const { documentIds } = options
+    const blocks = [...this.sessions.values()].filter(
+      (block) => !documentIds || documentIds.has(block.sessionId)
+    )
     const hits: Array<{ block: SessionBlock; i: number; cosine: number }> = []
     let sliceStart = performance.now()
     for (const block of blocks) {

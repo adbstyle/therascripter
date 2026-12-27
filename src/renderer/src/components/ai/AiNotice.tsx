@@ -35,6 +35,7 @@ export function AiNotices({
       <div className="min-w-0 flex-1 space-y-3">
         <h4 className="text-sm font-semibold">{heading}</h4>
         <AiNotice heading={T.dataHeading} text={data} />
+        <AiNotice heading={T.literatureHeading} text={T.literature(client)} />
         <AiNotice heading={T.writeHeading} text={T.write(client)} />
         <AiNotice heading={T.scopeHeading} text={T.scope(client)} />
         {children}

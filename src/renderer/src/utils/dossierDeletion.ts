@@ -121,6 +121,7 @@ export function summarizeDeletion(
     kept.push(sharedClause(preview.shared, ambiguous))
   }
   if (exclusiveCount > 0 || sharedCount > 0) kept.push('Einträge in der Sperrliste')
+  if (preview.literatureCount > 0) kept.push('Verknüpfte Fachliteratur')
 
   return {
     title: `Patientendossier ${name} löschen?`,

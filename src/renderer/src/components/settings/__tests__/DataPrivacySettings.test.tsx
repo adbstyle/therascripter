@@ -8,13 +8,14 @@ beforeEach(() => {
   window.api = createMockApi()
 })
 
-const aboutInfo = (fileVaultActive: boolean | null): void => {
+const aboutInfo = (fileVaultActive: boolean | null, storageLiteratureBytes = 0): void => {
   window.api.system.aboutInfo = vi.fn().mockResolvedValue({
     version: '0.13.0',
     dataDir: '/Users/praxis/.therascript',
     fileVaultActive,
     storageModelsBytes: 6_400_000_000,
-    storageSessionsBytes: 812_000_000
+    storageSessionsBytes: 812_000_000,
+    storageLiteratureBytes
   })
 }
 
@@ -34,6 +35,22 @@ describe('DataPrivacySettings', () => {
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Öffnen' }))
     expect(window.api.system.openInFinder).toHaveBeenCalledWith('/Users/praxis/.therascript')
+  })
+
+  it('nennt den Speicher der Fachliteratur, sobald sie welchen belegt (#278)', async () => {
+    aboutInfo(true, 1_200_000_000)
+    render(<DataPrivacySettings />)
+    expect(
+      await screen.findByText(
+        'App + Modelle: 6.4 GB · Daten Ihrer Einträge: 812 MB · Fachliteratur: 1.2 GB'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('nennt vor dem vollständigen Entfernen auch die Fachliteratur (#278 PC 6)', () => {
+    render(<DataPrivacySettings />)
+    openUninstall()
+    expect(screen.getByText('Fachliteratur (Originaldateien und Text)')).toBeInTheDocument()
   })
 
   it.each([

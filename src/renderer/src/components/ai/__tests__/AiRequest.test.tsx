@@ -83,6 +83,14 @@ describe('Anfrage einer KI-Anwendung', () => {
     for (const checkbox of screen.getAllByRole('checkbox')) expect(checkbox).not.toBeChecked()
   })
 
+  it('nennt vor «Annehmen», dass verknüpfte Fachliteratur unverändert mitgeht (#284)', async () => {
+    show()
+    await ready()
+    const notice = screen.getByText(/auch die Fachliteratur lesen, die mit ihm oder einem/)
+    expect(notice).toHaveTextContent('ohne Pseudonymisierung und ohne Sperrliste')
+    expect(notice.compareDocumentPosition(accept())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('nennt die bestehende Verbindung und übernimmt Name und Rechte (AK 2, PC 2)', async () => {
     const existing = makeAiConnection({
       name: 'Praxis',

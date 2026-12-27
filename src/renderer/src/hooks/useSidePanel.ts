@@ -1,53 +1,71 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
- * Breite der Zeile aus Textspalte und Übersicht, unter der die Übersicht (300 px)
- * der Textspalte weniger als ~420 px liesse: sie legt sich dann als
- * Überlagerung über den Text. Gemessen am Platz, nicht an der Fensterbreite —
- * die Seitenleiste ist ein- und ausklappbar.
+ * Breite der Zeile aus Inhalt und rechter Seitenleiste, unter der die Leiste
+ * (340 px) dem Inhalt weniger als ~420 px liesse: sie legt sich dann als
+ * Überlagerung darüber. Gemessen am Platz, nicht an der Fensterbreite —
+ * die Seitenleiste links ist ein- und ausklappbar.
  */
-const PANEL_OVERLAY_BELOW_PX = 720
+const PANEL_OVERLAY_BELOW_PX = 760
 /** Hysterese: erst ab dieser Breite wird die Überlagerung wieder zur Spalte daneben (kein Flattern beim Ziehen). */
-const PANEL_OVERLAY_ABOVE_PX = 760
+const PANEL_OVERLAY_ABOVE_PX = 800
 
 /**
- * Sichtbarkeit der «Übersicht» rechts neben einem geöffneten Text (Sitzung,
- * Dokument, Notiz). Die Vorgabe `reviewPanelOpen` gilt für alle drei Arten.
+ * Sichtbarkeit der rechten Seitenleiste («Übersicht») einer Detailansicht (#290).
+ * Daneben gilt die gemerkte Wahl `sidePanelOpen`, dieselbe für alle
+ * Detailansichten und ohne eigene Wahl «eingeblendet». Als Überlagerung beginnt
+ * sie immer geschlossen, und Umschalten dort ändert die Wahl nicht.
  */
 export function useSidePanel() {
-  // Sichtbarer Zustand der Übersicht. Er bleibt beim Wechsel zwischen «daneben»
-  // und «Überlagerung» erhalten; gespeichert wird nur, wenn der Nutzer daneben
-  // selbst umschaltet.
-  const [panelShown, setPanelShown] = useState(false)
+  // Gemerkte Wahl; null, bis sie geladen ist
+  const [stored, setStored] = useState<boolean | null>(null)
+  const [overlayOpen, setOverlayOpen] = useState(false)
   const [overlay, setOverlay] = useState(false)
+  // Für diese Ansicht gezeigt, ohne die gemerkte Wahl zu ändern
+  const [revealed, setRevealed] = useState(false)
+  const revealBeforeMeasureRef = useRef(false)
   // Callback-Ref: die Zeile steht erst nach dem Laden im DOM
   const [row, rowRef] = useState<HTMLDivElement | null>(null)
   const overlayRef = useRef(false)
-  const measuredRef = useRef(false)
   const focusAfterPanelRef = useRef<'panel' | 'toggle' | null>(null)
   const toggleRef = useRef<HTMLButtonElement | null>(null)
-  const panelRef = useRef<HTMLDivElement | null>(null)
+  const panelRef = useRef<HTMLElement | null>(null)
+  const panelShown = overlay ? overlayOpen : revealed || stored === true
 
   useEffect(() => {
-    window.api.settings.get('reviewPanelOpen').then((val) => {
-      // In schmaler Spalte beginnt die Überlagerung geschlossen
-      if (typeof val === 'boolean' && !overlayRef.current) setPanelShown(val)
-    })
+    let cancelled = false
+    const apply = (value: unknown): void => {
+      // Eine inzwischen getroffene Wahl gewinnt
+      if (!cancelled) setStored((current) => current ?? value !== false)
+    }
+    window.api.settings.get('sidePanelOpen').then(apply, () => apply(true))
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const togglePanel = useCallback(() => {
     const next = !panelShown
-    setPanelShown(next)
     if (overlay) {
+      setOverlayOpen(next)
       focusAfterPanelRef.current = next ? 'panel' : 'toggle'
     } else {
-      window.api.settings.set('reviewPanelOpen', next)
+      setStored(next)
+      setRevealed(false)
+      void window.api.settings.set('sidePanelOpen', next)
     }
   }, [overlay, panelShown])
+  const revealPanel = useCallback(() => {
+    revealBeforeMeasureRef.current = true
+    setRevealed(true)
+    setOverlayOpen(true)
+  }, [])
   const closeOverlay = useCallback(() => {
     focusAfterPanelRef.current = 'toggle'
-    setPanelShown(false)
+    setOverlayOpen(false)
   }, [])
+  /** Überlagerung ohne Fokuswechsel schliessen (sie verdeckte eine Fundstelle). */
+  const hideOverlay = useCallback(() => setOverlayOpen(false), [])
 
   useEffect(() => {
     if (!row || typeof ResizeObserver === 'undefined') return
@@ -60,12 +78,11 @@ export function useSidePanel() {
           : width >= PANEL_OVERLAY_ABOVE_PX
             ? false
             : overlayRef.current
-      const first = !measuredRef.current
-      measuredRef.current = true
+      // Wird die Spalte zu schmal, erscheint die Leiste erst wieder auf Wunsch
+      if (next && !overlayRef.current) setOverlayOpen(revealBeforeMeasureRef.current)
+      revealBeforeMeasureRef.current = false
       overlayRef.current = next
       setOverlay(next)
-      // Erste Messung schmal: die gespeicherte Vorgabe «offen» würde sonst den Text verdecken
-      if (first && next) setPanelShown(false)
     })
     observer.observe(row)
     return () => observer.disconnect()
@@ -81,11 +98,12 @@ export function useSidePanel() {
 
   return {
     panelShown,
-    setPanelShown,
     overlay,
     overlayRef,
     togglePanel,
+    revealPanel,
     closeOverlay,
+    hideOverlay,
     rowRef,
     toggleRef,
     panelRef

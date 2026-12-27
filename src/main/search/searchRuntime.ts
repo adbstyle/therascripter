@@ -6,12 +6,26 @@ import { VectorStore } from './VectorStore'
 import { resolveSearchModel } from './searchModel'
 import { NoteVectorStore } from './NoteVectorStore'
 import { onNoteIndexed } from './noteIndex'
+import { LiteratureIndex } from './LiteratureIndex'
+import { LiteratureVectorStore } from './LiteratureVectorStore'
+import { LiteratureIndexRepository } from '../db/repositories/LiteratureIndexRepository'
+import { LiteratureLinkRepository } from '../db/repositories/LiteratureLinkRepository'
 import { resolvePythonSidecar } from '../ml/resolve-python'
 import { getToolHealthService } from '../services/ToolHealthService'
-import { onNotesDeleted, onSessionsDeleted } from '../services/ChangeEvents'
+import {
+  notifyLiteratureChanged,
+  onLiteratureDeleted,
+  onLiteratureTextChanged,
+  onNotesDeleted,
+  onSessionsDeleted
+} from '../services/ChangeEvents'
 import type { VectorPhaseDeps } from './SearchIndexService'
 import type { SemanticSearchDeps } from './SearchService'
-import type { SearchProcessState, SemanticAvailability } from '../../shared/types/Search'
+import type {
+  SearchProcessState,
+  SearchScope,
+  SemanticAvailability
+} from '../../shared/types/Search'
 
 /**
  * Laufzeit der Suche nach Bedeutung (Epic #192, PR S4): EIN Suchprozess und
@@ -40,6 +54,11 @@ export interface SearchRuntime {
   worker: SearchWorker
   store: VectorStore
   noteStore: VectorStore
+  literatureStore: LiteratureVectorStore
+  /** Whether a dossier has linked Fachliteratur (decides the loading on open). */
+  hasLinkedLiterature: (dossierId: string) => boolean
+  /** Für SearchIndexService. */
+  literatureIndex: LiteratureIndex
   /** Für SearchService. */
   semanticDeps: SemanticSearchDeps
   /** Für SearchIndexService. */
@@ -73,6 +92,16 @@ export function createSearchRuntime(
   })
   const store = new VectorStore(db)
   const noteStore = new NoteVectorStore(db)
+  const literatureStore = new LiteratureVectorStore(db)
+  const literatureIndex = new LiteratureIndex({
+    db,
+    repo: new LiteratureIndexRepository(db),
+    resolveModel,
+    embedDocuments: (texts) => worker.embedDocuments(texts),
+    lastUserSearchAt: () => worker.lastUserSearchAt(),
+    onVectorsChanged: (workId) => literatureStore.refreshSession(workId),
+    onChanged: () => notifyLiteratureChanged()
+  })
   const unsubscribers: Array<() => void> = []
   if (options.onStateChange) unsubscribers.push(worker.onStateChange(options.onStateChange))
   // Arbeitsspeicher frei mit dem Suchprozess (#209 AK 17) — ausser beim
@@ -82,8 +111,17 @@ export function createSearchRuntime(
       if (reason === 'memory') return
       store.release()
       noteStore.release()
+      literatureStore.release()
     })
   )
+  unsubscribers.push(
+    onLiteratureDeleted((ids) => {
+      literatureIndex.noteWorksDeleted(ids)
+      for (const id of ids) literatureStore.removeSession(id)
+    })
+  )
+  // The vectors of the replaced text are no longer valid
+  unsubscribers.push(onLiteratureTextChanged((id) => literatureStore.removeSession(id)))
   // Gelöschte bzw. zum Löschen markierte Sitzungen sofort aus dem Speicher
   unsubscribers.push(
     onSessionsDeleted((ids) => {
@@ -100,6 +138,10 @@ export function createSearchRuntime(
     worker,
     store,
     noteStore,
+    literatureStore,
+    hasLinkedLiterature: (dossierId) =>
+      new LiteratureLinkRepository(db).countInDossier(dossierId) > 0,
+    literatureIndex,
     semanticDeps: {
       embedQuery: (text) => worker.embedQuery(text),
       getState: () => worker.getState(),
@@ -124,15 +166,21 @@ export function createSearchRuntime(
 
 /**
  * Hook vor jedem Task der Warteschlange: Suchprozess beenden und Vektorphase
- * abbrechen; der Task beginnt erst, wenn beides erledigt ist (#209 AK 17).
+ * abbrechen und den laufenden Schritt der Fachliteratur abwarten; der Task
+ * beginnt erst, wenn alles erledigt ist (#209 AK 17, #278).
  * Obergrenze: LineProcess gilt spätestens nach SIGKILL + Frist als beendet.
  */
 export function createBeforeTaskHook(
   rt: Pick<SearchRuntime, 'worker'>,
-  index: { abortVectorPhase: () => Promise<void> }
+  index: { abortVectorPhase: () => Promise<void> },
+  literature: { waitForStep: () => Promise<void> }
 ): () => Promise<void> {
   return async () => {
-    await Promise.all([rt.worker.stop('processing'), index.abortVectorPhase()])
+    await Promise.all([
+      rt.worker.stop('processing'),
+      index.abortVectorPhase(),
+      literature.waitForStep()
+    ])
   }
 }
 
@@ -172,6 +220,22 @@ export function semanticAvailabilityOf(state: SearchProcessState): SemanticAvail
   }
 }
 
+function needsLiterature(rt: SearchRuntime, scope: SearchScope): boolean {
+  switch (scope.kind) {
+    case 'all':
+      return false
+    case 'library':
+    case 'work':
+      return true
+    case 'dossier':
+      return rt.hasLinkedLiterature(scope.dossierId)
+    default: {
+      const unknown: never = scope
+      throw new Error(`Unknown search scope: ${String(unknown)}`)
+    }
+  }
+}
+
 /**
  * Vorladen beim Öffnen der Suche (#209 AK 16, über `search:open`): das Modell
  * und parallel die Vektoren — beides nur, wenn die Suche nach Bedeutung
@@ -179,14 +243,19 @@ export function semanticAvailabilityOf(state: SearchProcessState): SemanticAvail
  * entschieden ist; wirft nie. Der Start setzt die Phase `starting` noch
  * synchron, ein direkt danach gelesener Stand meldet also `loading`.
  */
-export async function warmupSearch(rt: SearchRuntime): Promise<SearchProcessState> {
+export async function warmupSearch(
+  rt: SearchRuntime,
+  scope: SearchScope = { kind: 'all' }
+): Promise<SearchProcessState> {
   const model = rt.semanticDeps.resolveModel()
   const reason = rt.worker.getUserReason()
   // Auch nach einem Fehler (nach der Pause) einen Neustart versuchen
   if (reason !== 'processing' && reason !== 'model-missing' && model) {
     const loading = Promise.all([
       rt.store.load(model.modelId),
-      rt.noteStore.load(model.modelId)
+      rt.noteStore.load(model.modelId),
+      // The search over all entries costs no memory for the literature
+      needsLiterature(rt, scope) ? rt.literatureStore.load(model.modelId) : undefined
     ]).catch((error) => {
       console.error('[Search] Vektoren nicht geladen:', error)
     })

@@ -173,6 +173,7 @@ export class SearchWorker {
   private closed = false
   private indexing = false
   private lastUserActivity: number | null = null
+  private lastSearch = Number.NEGATIVE_INFINITY
   private model: SearchModelInfo | null = null
   private lastFootprint: number | null = null
   private peakFootprint = 0
@@ -322,6 +323,15 @@ export class SearchWorker {
     }
     console.log('[SearchWorker] keine Suche in den letzten 5 Minuten — Suchprozess wird beendet')
     void this.stop('idle')
+  }
+
+  /** A user query; unlike `touchUser` it does not count the warm-up. */
+  touchUserSearch(): void {
+    this.lastSearch = this.now()
+  }
+
+  lastUserSearchAt(): number {
+    return this.lastSearch
   }
 
   /**
@@ -670,6 +680,7 @@ export class SearchWorker {
 
   /** Vektor einer Suchanfrage (normalisiert). Startet den Prozess bei Bedarf. */
   embedQuery(text: string): Promise<Float32Array> {
+    this.touchUserSearch()
     return this.withRestart('query', async (model) => {
       const response = await this.call(
         { op: 'embed_query', text },

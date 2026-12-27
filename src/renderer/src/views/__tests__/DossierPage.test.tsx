@@ -1,6 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { readFileSync } from 'fs'
-import { join } from 'path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DossierPage from '../DossierPage'
@@ -28,7 +26,7 @@ function renderPage(update = vi.fn().mockResolvedValue(okResult()), dossier = ma
 
 const status = (): HTMLElement =>
   screen
-    .getByRole('complementary', { name: 'Stammdaten' })
+    .getByRole('tabpanel', { name: /^Stammdaten/ })
     .querySelector<HTMLElement>('[data-save-status]')!
 
 beforeEach(() => {
@@ -60,51 +58,6 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
     expect(screen.getByLabelText('Notiz').tagName).toBe('TEXTAREA')
     // Unverändert: noch kein «Gespeichert» (Sichtprüfung)
     expect(status()).not.toBeVisible()
-  })
-
-  it('legt Verlauf und Stammdaten in ein Raster, das ab 48.5rem Inhaltsbreite zweispaltig ist', async () => {
-    renderPage()
-    const timeline = await screen.findByRole('region', { name: 'Verlauf' })
-    const masterData = await screen.findByRole('complementary', { name: 'Stammdaten' })
-    const grid = timeline.parentElement!
-    // Rechte Spalte: Stammdaten, darunter Personen
-    const column = masterData.parentElement!
-    expect(column.parentElement).toBe(grid)
-    expect([...column.children]).toEqual([
-      masterData,
-      screen.getByRole('region', { name: 'Personen' })
-    ])
-    const match =
-      /@min-\[([\d.]+)rem\]:grid-cols-\[minmax\((\d+)px,1fr\)_minmax\((\d+)px,(\d+)px\)\]/.exec(
-        grid.className
-      )
-    expect(match).not.toBeNull()
-    const [threshold, timelineMin, dataMin, dataMax] = match!.slice(1).map(Number)
-    const thresholdPx = threshold * 16
-    const gapPx = 32 // gap-8
-    // Die Spalten passen bei der Schwelle hinein (sonst liefe das Raster über)
-    expect(timelineMin + dataMin + gapPx).toBeLessThanOrEqual(thresholdPx)
-    // Verlauf mindestens ~440 px, Stammdaten ~300–380 px
-    expect(timelineMin).toBeGreaterThanOrEqual(440)
-    expect([dataMin, dataMax]).toEqual([300, 380])
-    // Inhaltsbreite = Fenster − Seitenleiste (Breite + 1 px Rand) − Seitenabstand.
-    // Beide Werte aus dem Quelltext, nicht abgeschrieben: Seitenleiste aus
-    // components/shell/Sidebar.tsx (w-[…px] border-r), Abstand aus dem
-    // Seitenrahmen hier in views/DossierPage.tsx (px-N, Tailwind: N × 4 px)
-    const read = (rel: string): string => readFileSync(join(__dirname, rel), 'utf8')
-    const sidebarSource = read('../../components/shell/Sidebar.tsx')
-    const sidebarWidth = Number(/\bw-\[(\d+)px\][^"]*\bborder-r\b/.exec(sidebarSource)![1])
-    const pagePadding = Number(
-      /max-w-\[1240px\][^"]*\bpx-(\d+)\b/.exec(read('../DossierPage.tsx'))![1]
-    )
-    const content = (windowWidth: number, sidebar: boolean): number =>
-      windowWidth - (sidebar ? sidebarWidth + 1 : 0) - 2 * pagePadding * 4
-    expect(content(1100, true)).toBeGreaterThanOrEqual(thresholdPx) // zweispaltig
-    expect(content(800, true)).toBeLessThan(thresholdPx) // einspaltig
-    expect(content(800, false)).toBeLessThan(thresholdPx) // einspaltig
-    expect(grid.parentElement!.className).toContain('@container')
-    // Kopf-Aktion behält ihren Namen, auch wenn schmal nur das Symbol steht
-    expect(screen.getByRole('button', { name: 'Im Dossier suchen' })).toBeInTheDocument()
   })
 
   it('speichert Änderungen laufend ohne Speichern-Knopf (AK 10)', async () => {
@@ -223,7 +176,7 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
   it('sagt nur den Wechsel auf «Nicht gespeichert» und zurück an, nicht jedes Speichern (Review #219)', async () => {
     const { user } = renderPage()
     const live = (): HTMLElement =>
-      within(screen.getByRole('complementary', { name: 'Stammdaten' })).getAllByRole('status')[0]
+      within(screen.getByRole('tabpanel', { name: /^Stammdaten/ })).getAllByRole('status')[0]
     const note = await screen.findByLabelText('Notiz')
     expect(live()).toHaveTextContent('')
     await user.type(note, 'x')

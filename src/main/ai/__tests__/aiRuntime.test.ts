@@ -16,6 +16,10 @@ import { AiRuntime, isInApplicationsFolder, type AiRuntimeDeps } from '../aiRunt
 import { AI_TOOL_TEXTS } from '../aiTools'
 import { aiConfigFile } from '../aiAppConfig'
 import type { Verdict } from '../judge'
+import { LiteratureSearch } from '../../search/LiteratureSearch'
+import { LiteratureLinkRepository } from '../../db/repositories/LiteratureLinkRepository'
+import { addWork } from '../../search/__tests__/literatureHelpers'
+import { indexLiterature } from '../../search/__tests__/literatureIndexing'
 import { NoteRepository } from '../../db/repositories/NoteRepository'
 import { DossierService } from '../../services/DossierService'
 import { SessionSpeakerService } from '../../services/SessionSpeakerService'
@@ -59,7 +63,8 @@ describe('AiRuntime', () => {
       showWindow,
       notifyChanged,
       flushEdits: async () => {},
-      notifyEntryChanged: () => {}
+      notifyEntryChanged: () => {},
+      literatureSearcher: () => new LiteratureSearch({ db })
     }
     runtime = new AiRuntime(deps)
     expect(await runtime.start()).toBe(true)
@@ -388,6 +393,38 @@ describe('AiRuntime', () => {
     const everything = JSON.stringify([answers, ...logs.map((spy) => spy.mock.calls)])
     expect(everything).not.toContain('MARK')
     expect(everything).not.toContain(foreign.dossier.publicId)
+  })
+
+  it('Fachliteratur über den Socket: nur Verknüpftes, nie Dateiname oder Verborgenes (#284)', async () => {
+    await connect()
+    const hidden = new DossierService(db).create({ firstName: 'Ben', lastName: 'Muster' })
+    if (!hidden.ok) throw new Error(hidden.reason)
+    addWork(db, 'offen', ['Die Ankerwort Übung im Wortlaut.'])
+    addWork(db, 'verborgen', ['MARKverborgen Ankerwort'])
+    addWork(db, 'lose', ['MARKlose Ankerwort'])
+    db.prepare("UPDATE literature_works SET file_name = 'MARKdatei.pdf'").run()
+    await indexLiterature(db)
+    const links = new LiteratureLinkRepository(db)
+    links.link('offen', { kind: 'dossier', id: dossier.id })
+    links.link('verborgen', { kind: 'dossier', id: hidden.dossier.id })
+
+    const answers = [
+      await call('literatur_auflisten', { dossier_id: dossier.publicId }),
+      await call('literatur_lesen', { werk_id: 'offen' }),
+      await call('literatur_durchsuchen', { suchtext: 'Ankerwort' })
+    ]
+    for (const answer of answers) {
+      expect(answer.isError, answer.text).toBe(false)
+      expect(answer.text).toContain('Titel offen')
+      expect(answer.text).not.toMatch(/MARK|verborgen|lose|Muster/)
+      expect(answer.text).not.toContain(hidden.dossier.publicId)
+    }
+    for (const werk_id of ['verborgen', 'lose', 'gibtesnicht']) {
+      expect(await call('literatur_lesen', { werk_id })).toMatchObject({
+        text: AI_TOOL_TEXTS.workNotFound,
+        isError: true
+      })
+    }
   })
 
   it('stop verwirft Anfragen und beantwortet nichts mehr', async () => {

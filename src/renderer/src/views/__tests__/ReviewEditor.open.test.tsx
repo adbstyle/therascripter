@@ -80,6 +80,10 @@ function makeApi() {
     },
     tasks: { onCompleted: vi.fn(() => () => {}) },
     blocklist: { add: vi.fn(), delete: vi.fn() },
+    literature: {
+      listForSession: vi.fn().mockResolvedValue([]),
+      onChanged: vi.fn(() => () => {})
+    },
     dossiers: {
       list: vi.fn().mockResolvedValue([]),
       listForSession: vi.fn().mockResolvedValue([]),
@@ -183,6 +187,15 @@ describe('Review-Editor: Übersicht bei schmaler Textspalte', () => {
   const toggle = (): HTMLElement =>
     screen.getByRole('button', { name: 'Übersicht ein-/ausblenden' })
 
+  it('die Leiste reicht neben Kopfbereich, Text und Fusszeile über die ganze Höhe (#290 AK 1)', async () => {
+    await openEditor()
+    const frame = screen.getByRole('complementary', { name: 'Übersicht' }).parentElement!
+    const content = frame.previousElementSibling as HTMLElement
+    expect(content).toContainElement(screen.getByRole('button', { name: 'Eintrag löschen' }))
+    expect(content).toContainElement(screen.getByTestId('editor-scroll'))
+    expect(content.querySelector('footer')).not.toBeNull()
+  })
+
   it('breit: kein Schliessen-Knopf, Übersicht daneben', async () => {
     await openEditor()
     await resize(900)
@@ -225,14 +238,19 @@ describe('Review-Editor: Übersicht bei schmaler Textspalte', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('offener Zustand bleibt beim Überschreiten der Schwelle erhalten, Hysterese 720/760', async () => {
+  it('Hysterese 760/800: erst ab der oberen Schwelle wieder daneben, mit der gemerkten Wahl', async () => {
     await openEditor()
-    await resize(552)
+    await resize(900)
     await act(async () => {
       fireEvent.click(toggle())
     })
-    expect(panel().classList.contains('hidden')).toBe(false)
-    await resize(740)
+    expect(api.settings.set).toHaveBeenLastCalledWith('sidePanelOpen', true)
+    api.settings.set.mockClear()
+    await resize(780)
+    expect(document.querySelector('[data-overlay]')).toBeNull()
+    await resize(759)
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    await resize(780)
     expect(document.querySelector('[data-overlay]')).not.toBeNull()
     await resize(800)
     expect(document.querySelector('[data-overlay]')).toBeNull()
@@ -240,7 +258,7 @@ describe('Review-Editor: Übersicht bei schmaler Textspalte', () => {
     expect(api.settings.set).not.toHaveBeenCalled()
   })
 
-  it('geschlossene Überlagerung bleibt beim Verbreitern zu, auch bei gespeichert «offen»', async () => {
+  it('schmal geschlossen, beim Verbreitern gilt wieder die gemerkte Wahl «offen»', async () => {
     api = makeApi()
     api.settings.get.mockResolvedValue(true)
     window.api = api as unknown as typeof window.api
@@ -254,7 +272,7 @@ describe('Review-Editor: Übersicht bei schmaler Textspalte', () => {
     await resize(552)
     expect(toggle()).toHaveAttribute('aria-pressed', 'false')
     await resize(900)
-    expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true')
     expect(api.settings.set).not.toHaveBeenCalled()
   })
 

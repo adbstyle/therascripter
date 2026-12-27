@@ -64,7 +64,13 @@ export default function DataPrivacySettings(): React.JSX.Element {
         label="Speicherverbrauch"
         description={
           info
-            ? `App + Modelle: ${formatBytes(info.storageModelsBytes)} · Daten Ihrer Einträge: ${formatBytes(info.storageSessionsBytes)}`
+            ? [
+                `App + Modelle: ${formatBytes(info.storageModelsBytes)}`,
+                `Daten Ihrer Einträge: ${formatBytes(info.storageSessionsBytes)}`,
+                ...(info.storageLiteratureBytes > 0
+                  ? [`Fachliteratur: ${formatBytes(info.storageLiteratureBytes)}`]
+                  : [])
+              ].join(' · ')
             : 'Wird berechnet…'
         }
       />
@@ -168,11 +174,19 @@ export default function DataPrivacySettings(): React.JSX.Element {
         </p>
         <p>
           Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art
-          des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen und
-          Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt
-          erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen
-          Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel
-          und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt.
+          des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen, Werke der
+          Fachliteratur und Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text.
+          Es bleibt erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen.
+          Löschen Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier oder entfernen Sie
+          ein Werk, zeigt das Protokoll Titel und Namen davon nicht mehr; der Zugriff selbst bleibt
+          mit der ID vermerkt.
+        </p>
+        <p>
+          Fachliteratur, die Sie ablegen, kopiert TheraScript auf Ihren Mac. Originaldatei und Text
+          bleiben lokal gespeichert, bis Sie das Werk entfernen oder TheraScript vollständig
+          entfernen. Der Text wird nicht pseudonymisiert. Die 24-Stunden-Frist für Original-PDFs
+          gilt für Fachliteratur nicht. Löschen Sie ein Patientendossier, eine Sitzung oder ein
+          PDF-Dokument, bleibt verknüpfte Fachliteratur erhalten.
         </p>
         <p>
           Inhalte mit Aufbewahrungspflicht gehören weiterhin in Ihre rechtlich führende
@@ -203,6 +217,7 @@ export default function DataPrivacySettings(): React.JSX.Element {
             'Alle Einträge und Audiodateien',
             'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)',
             'Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen',
+            'Fachliteratur (Originaldateien und Text)',
             'Suchindex und letzte Suchanfragen',
             'Sperrliste',
             'Einstellungen'

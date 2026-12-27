@@ -17,6 +17,10 @@ import {
 } from '../../../shared/ai/inventory'
 import { callAiTool, type AiToolContext } from '../aiTools'
 import { AiAccessRepository } from '../../db/repositories/AiAccessRepository'
+import { AiLiteratureService } from '../AiLiteratureService'
+import type { AiLiteratureSearcher } from '../../search/LiteratureSearch'
+import { LiteratureRepository } from '../../db/repositories/LiteratureRepository'
+import { LiteratureLinkRepository } from '../../db/repositories/LiteratureLinkRepository'
 import { AiConnectionService } from '../AiConnectionService'
 import { AiReadService } from '../AiReadService'
 import { AiRequestService } from '../AiRequestService'
@@ -38,6 +42,9 @@ const STRUCTURAL = new Set([
   'sessions.status',
   'sessions.deleting_at',
   'notes.unchecked',
+  'literature_works.deleting_at',
+  'literature_parts.gen',
+  'literature_parts.ord',
   'ai_connection_dossiers.can_write',
   'ai_connections.client',
   'session_speakers.speaker_key',
@@ -241,7 +248,29 @@ describe('Buchführung der KI-Verbindung', () => {
       if (!note) throw new Error('Notiz fehlt')
       db.prepare("UPDATE notes SET text = 'Zznotiztext', unchecked = 0").run()
 
+      // Ein Werk am Dossier, eines an einem Eintrag
+      const works = new LiteratureRepository(db)
+      const links = new LiteratureLinkRepository(db)
+      const workIds = ['w-dossier', 'w-eintrag']
+      for (const id of workIds) {
+        works.create({
+          id,
+          format: 'pdf',
+          fileName: 'original.pdf',
+          title: 'Zzwerk',
+          author: 'Zzautor',
+          year: 2011
+        })
+        works.startBuild(id, 1, 1, 'text')
+        const part = works.claimNextPart(id, 1, ['text'])!
+        works.finishPart(part, { state: 'done', text: 'Zzliteratur' })
+        works.publish(id)
+      }
+      links.link('w-dossier', { kind: 'dossier', id: dossier.id })
+      links.link('w-eintrag', { kind: 'session', id: session.id })
+
       const markers = fillWithMarkers(db, {
+        work_id: 'w-dossier',
         session_id: session.id,
         dossier_id: dossier.id,
         note_id: note.id,
@@ -249,12 +278,27 @@ describe('Buchführung der KI-Verbindung', () => {
       })
 
       const reader = new AiReadService(db)
+      const searcher: AiLiteratureSearcher = {
+        exact: async () => [],
+        complete: async () => ({
+          hits: [
+            {
+              workId: 'w-dossier',
+              passages: [{ gen: 1, part: 0, start: 0, end: 11 }],
+              kind: 'exact'
+            }
+          ],
+          semantic: 'complete'
+        }),
+        incomplete: () => new Set()
+      }
       const context: AiToolContext = {
         client: 'claude-desktop',
         setupComplete: () => true,
         connections,
         requests: new AiRequestService(() => {}),
         reader,
+        literature: new AiLiteratureService(db, () => searcher),
         writer: new AiWriteService(db, reader, () => {}),
         accesses: new AiAccessRepository(db),
         flushEdits: async () => {}
@@ -265,7 +309,10 @@ describe('Buchführung der KI-Verbindung', () => {
         ['eintraege_auflisten', { dossier_id: dossier.publicId }],
         ['eintrag_lesen', { eintrag_id: session.id }],
         ['eintraege_durchsuchen', { suchtext: 'Zz' }],
-        ['notizen_lesen', { dossier_id: dossier.publicId }]
+        ['notizen_lesen', { dossier_id: dossier.publicId }],
+        ['literatur_auflisten', { dossier_id: dossier.publicId }],
+        ['literatur_lesen', { werk_id: 'w-dossier' }],
+        ['literatur_durchsuchen', { suchtext: 'Zz' }]
       ]
       // Jedes lesende Werkzeug ausser der Anfrage, die keine Inhalte nennt
       expect(calls.map(([name]) => name).sort()).toEqual(
@@ -292,7 +339,10 @@ describe('Buchführung der KI-Verbindung', () => {
         'Zzmedikament',
         'Zzrolle',
         'Therapeut:in 1',
-        'Zznotiztext'
+        'Zznotiztext',
+        'Zzwerk',
+        'Zzautor',
+        'Zzliteratur'
       ]) {
         expect(answers, sent).toContain(sent)
       }

@@ -13,6 +13,8 @@
 export function abortable<T>(promise: PromiseLike<T>, signal?: AbortSignal): Promise<T> {
   if (signal === undefined) return Promise.resolve(promise)
   if (signal.aborted) {
+    // The work was already started: its late failure must not go unhandled.
+    promise.then(undefined, () => {})
     return Promise.reject(new Error('Verarbeitung abgebrochen'))
   }
   return new Promise<T>((resolve, reject) => {

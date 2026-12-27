@@ -44,7 +44,9 @@ export function useSessions(): UseSessionsResult {
       const updated = await window.api.sessions.rename(sessionId, title)
       if (updated) {
         setData((prev) =>
-          prev.map((s) => (s.id === updated.id ? { ...updated, dossiers: s.dossiers } : s))
+          prev.map((s) =>
+            s.id === updated.id ? { ...updated, dossiers: s.dossiers, literature: s.literature } : s
+          )
         )
       }
       return updated

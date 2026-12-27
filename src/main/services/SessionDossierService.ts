@@ -1,5 +1,6 @@
 import { readFile } from 'fs/promises'
 import type Database from 'better-sqlite3'
+import { LiteratureLinkRepository } from '../db/repositories/LiteratureLinkRepository'
 import { NoteRepository } from '../db/repositories/NoteRepository'
 import { SessionDossierRepository } from '../db/repositories/SessionDossierRepository'
 import { SessionRepository } from '../db/repositories/SessionRepository'
@@ -8,6 +9,7 @@ import { notifyDossiersChanged, notifyExportOutdated, notifySessionsChanged } fr
 import { SessionSpeakerService } from './SessionSpeakerService'
 import type { ExportSources } from './MarkdownExport'
 import type { DossierMarkdownEntry } from '../../shared/utils/dossierMarkdown'
+import type { LiteratureRef } from '../../shared/types/Literature'
 import type { ViewMode } from '../../shared/types/ViewMode'
 import type {
   DossierAssignmentResult,
@@ -30,20 +32,21 @@ import type {
 export class SessionDossierService {
   private assignments: SessionDossierRepository
   private sessions: SessionRepository
+  private literature: LiteratureLinkRepository
 
   constructor(private db: Database.Database) {
     this.assignments = new SessionDossierRepository(db)
     this.sessions = new SessionRepository(db)
+    this.literature = new LiteratureLinkRepository(db)
   }
 
   /**
-   * Sitzungsliste mit Dossier-Plaketten (#205 AK 5): die Listen-Projektion
-   * plus EINE zweite Abfrage für alle Zuordnungen, zusammengeführt in JS.
+   * Sitzungsliste mit Dossier-Plaketten (#205 AK 5) und verknüpfter
+   * Fachliteratur (#279): die Listen-Projektion plus je EINE Abfrage für alle
+   * Zuordnungen und alle Werke, zusammengeführt in JS.
    */
   listSessions(): SessionListItem[] {
-    const sessions = this.sessions.findAll()
-    const dossiers = this.assignments.listForSessions(sessions.map((s) => s.id))
-    return sessions.map((session) => ({ ...session, dossiers: dossiers.get(session.id) ?? [] }))
+    return this.withRefs(this.sessions.findAll())
   }
 
   listForSession(sessionId: string): DossierRef[] {
@@ -53,9 +56,7 @@ export class SessionDossierService {
 
   /** Verlauf (#205 AK 6–9); leer, wenn es das Dossier nicht gibt. */
   timeline(dossierId: string): TimelineEntry[] {
-    const entries = this.assignments.timeline(dossierId)
-    const dossiers = this.assignments.listForSessions(entries.map((e) => e.id))
-    return entries.map((entry) => ({ ...entry, dossiers: dossiers.get(entry.id) ?? [] }))
+    return this.withRefs(this.assignments.timeline(dossierId))
   }
 
   /**
@@ -159,6 +160,19 @@ export class SessionDossierService {
       return { ok: false, reason: 'not-found' }
     }
     return { ok: true }
+  }
+
+  private withRefs<T extends { id: string }>(
+    entries: T[]
+  ): (T & { dossiers: DossierRef[]; literature: LiteratureRef[] })[] {
+    const ids = entries.map((entry) => entry.id)
+    const dossiers = this.assignments.listForSessions(ids)
+    const literature = this.literature.refsForSessions(ids)
+    return entries.map((entry) => ({
+      ...entry,
+      dossiers: dossiers.get(entry.id) ?? [],
+      literature: literature.get(entry.id) ?? []
+    }))
   }
 
   /** Plaketten der Sitzungsliste und Anzahl/Verlauf der Dossiers ändern sich beide. */

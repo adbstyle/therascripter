@@ -37,6 +37,8 @@ Migrations are numbered SQL files in `src/main/db/migrations/`. At startup, `ini
 | `028-note-pseudonymization.sql` | 28 | Pseudonymization of notes (#265): `notes.doc`, `entity_map`, `pseudo_text`, `unchecked`. Only `ADD COLUMN`; existing notes count as unchecked |
 | `029-note-title.sql` | 29 | Own title of notes (#265): `notes.title`, `title_entity_snapshot`. Only `ADD COLUMN` |
 | `030-note-processing.sql` | 30 | «Verarbeitung» of notes: `notes.processed_at`, `processed_with_models`. Only `ADD COLUMN` |
+| `031_literature.sql` | 31 | Fachliteratur (#278): `literature_works`, `literature_parts`, `literature_toc`, `literature_dossiers`, `literature_sessions`, view `literature_in_dossiers`; rebuilds `recent_items` with `work_id` (no table references it) |
+| `032_literature-search.sql` | 32 | Search in the Fachliteratur (#282): `literature_index`, `literature_index_text`, `literature_vectors` |
 
 **Table rebuilds and foreign keys.** `task_queue`, `session_dossiers`, `recent_items`, `search_index_state`, `search_chunks` and `session_therapists` reference `sessions` with `ON DELETE CASCADE`, `session_speakers` hangs on `session_dossiers`. `note_dossiers` references `dossiers` and `note_sources` references `sessions` the same way: a rebuild of either loses assignments or redaction sources of notes. `ai_accesses` hangs on `ai_connections`: a rebuild of that table deletes every access log. A rebuild of `sessions` (CREATE new → DROP old → RENAME) with foreign keys on deletes all tasks, all dossier and speaker assignments and all «recently opened» entries — `DROP TABLE` runs an implicit `DELETE FROM` whose cascade fires immediately. `PRAGMA defer_foreign_keys = ON` does **not** prevent this (it defers constraint *checks*, not `ON DELETE` *actions*; proven in `020-patient-dossiers.test.ts`). Only `PRAGMA foreign_keys = OFF` does, and it has no effect inside a transaction — the runner must be extended (FK off before the migration's transaction, `PRAGMA foreign_key_check`, FK on) before such a migration is written. See the rule comment in `src/main/db/migrations/index.ts`.
 
@@ -156,13 +158,37 @@ People of a dossier and which speaker of a session they are (#257). Rules: [pati
 
 Deleting an entry or a connection never deletes a note. `DossierService` deletes the notes assigned only to a deleted dossier in the same transaction; all other note deletion is the user's. Deletes and overwrites are followed by a WAL checkpoint.
 
+### Fachliteratur (migration 031)
+
+Feature description: [literature.md](../features/literature.md). Only `LiteratureRepository` holds SQL on these tables. Text of works is stored as published, without pseudonymisation.
+
+| Table | Content |
+|---|---|
+| `literature_works` | One row per work: `id`, `format` (`pdf`/`epub`), `file_name`, `title`, `author` (both up to 500 characters), `year`, `created_at`, `updated_at`; `text_gen` (published text, `0` = none yet) with `part_count`, `textless_count`, `failed_count`, `word_count`; `build_gen`/`build_mode`/`build_queued_at`/`build_attempts` (text being built, `NULL` = nothing to do), `build_error`, `deleting_at`. There is no status column, the state is derived |
+| `literature_parts` | One PDF page or EPUB section per generation: `method` (`text`/`ocr`), `state` (`pending`, `done`, `empty`, `blank`, `failed`), `attempts`, `text` |
+| `literature_toc` | Table of contents per generation |
+| `literature_dossiers`, `literature_sessions` | Links of a work to a dossier or an entry. Deleting either side removes the link only, never the work or the dossier or entry |
+| view `literature_in_dossiers` | The only definition of «belongs to the dossier»: linked directly or through an entry of the dossier; marked rows are left out |
+
+Search index (migration 032), apart from the index of sessions and notes and without FTS5:
+
+| Table | Content |
+|---|---|
+| `literature_index` | One row per work and published generation: `id` (AUTOINCREMENT, never reused), `gen`, `section_count`, `vec_model`, `vec_done`, `vec_attempts`, `vec_next_attempt_at`. Current while `gen = text_gen` and the work is not being deleted |
+| `literature_index_text` | `sections` (JSON, per section `[part, start, end]` per unit, UTF-16), `offsets` (byte start of each section) and `norm` (normalised text of all sections) |
+| `literature_vectors` | `ord`, `vec` (int8, 768 bytes; `NULL` after three failures) |
+
+All three leave by cascade with the work; `secure_delete` overwrites their pages.
+
+Every reader uses `gen = text_gen` and `deleting_at IS NULL`. The build writes `build_gen`, so the published text stays readable until the new one replaces it in one transaction.
+
 ### `ai_accesses` (migration 026)
 
 The access log of an AI connection (#266): `id`, `connection_id` (`ON DELETE CASCADE`), `at` (ISO UTC), `tool`, `changed`, `objects` (JSON with `entries`: session IDs, `dossiers`: dossier IDs as `public_id`, `notes`: note IDs; empty lists are left out). It holds no wording, title, name or tool argument. There is deliberately no foreign key on sessions, dossiers or `ai_notes`, so a deletion keeps the access; the display resolves names on every load and shows deleted objects without one. Rows go only with their connection, never by age or number.
 
 ### `recent_items`
 
-«Recently opened» (#213): `id` INTEGER PRIMARY KEY, exactly one of `dossier_id` / `session_id` / `note_id` (CHECK, migration 027), each `ON DELETE CASCADE` and unique where not `NULL`, `opened_at` ISO UTC, index on `(opened_at DESC, id DESC)`. Written only by `RecentRepository.touch` (upsert, `opened_at` strictly increasing, then everything beyond the eight newest is deleted); survives restarts (PC 1). Deletion (PC 2): deleting a dossier removes its row via the cascade inside the delete transaction; marking a session for deletion (`SessionRepository.markDeleting`, also from the dossier delete) deletes its row **at once** — not only with the final `DELETE FROM sessions`, which may wait for the staged index purge or the next start — and `scrubMarkedContent` repeats it; the delete paths' `secure_delete` + `wal_checkpoint(TRUNCATE)` remove the bytes. `RecentRepository.list` additionally filters `deleting_at IS NULL`. `RecentService.test.ts` scans `.db` and `-wal` for the IDs after deleting a dossier, its exclusive session and a single session.
+«Recently opened» (#213): `id` INTEGER PRIMARY KEY, exactly one of `dossier_id` / `session_id` / `note_id` / `work_id` (CHECK, migrations 027 and 031), each `ON DELETE CASCADE` and unique where not `NULL`, `opened_at` ISO UTC, index on `(opened_at DESC, id DESC)`. Written only by `RecentRepository.touch` (upsert, `opened_at` strictly increasing, then everything beyond the eight newest is deleted); survives restarts (PC 1). Deletion (PC 2): deleting a dossier removes its row via the cascade inside the delete transaction; marking a session for deletion (`SessionRepository.markDeleting`, also from the dossier delete) deletes its row **at once** — not only with the final `DELETE FROM sessions`, which may wait for the staged index purge or the next start — and `scrubMarkedContent` repeats it; the delete paths' `secure_delete` + `wal_checkpoint(TRUNCATE)` remove the bytes. `RecentRepository.list` additionally filters `deleting_at IS NULL`. `RecentService.test.ts` scans `.db` and `-wal` for the IDs after deleting a dossier, its exclusive session and a single session.
 
 ---
 
@@ -285,6 +311,9 @@ All application data lives under `~/.therascript/`. Every directory is created a
 │   └── <session-id>.json       # pdfjs/Vision OCR text extraction results
 ├── recovery/
 │   └── <session-id>.pcm        # In-progress recording buffer (raw PCM); deleted on completion
+├── literature/
+│   ├── <work-id>/<file name>   # Copy of a work under its own file name, read-only (0400)
+│   └── .import/<uuid>/         # Import in progress
 ├── models/
 │   ├── asr/                    # ASR models: Cohere Transcribe 2 (~1.52 GB, Q5_K GGUF, default);
 │   │                           #   Whisper Large V3 Turbo (~0.57 GB, Q5_0 GGML) as fallback in v0.12.x
@@ -335,6 +364,14 @@ If a file cannot be removed (anything but «does not exist»), the row stays mar
 - **Search index (#209 PC 1):** the clear-text sections, their FTS rows (incl. FTS5's own copy of the normalized text) and the index state go with the row via `ON DELETE CASCADE` and the trigger `search_chunks_ad`; `secure-delete` on `search_fts` makes FTS5 rewrite its index pages without the deleted trigrams, and the checkpoint above moves the zeroed pages into the file. Every search query filters `deleting_at IS NULL AND status = 'review'`, so a marked session is unfindable at once. **Staged while the app runs:** `completeDeletion` does not delete a row that still has index rows; it clears title, summary and entity map (`scrubMarkedContent`) and hands the session to the loop of `SearchIndexService`, which deletes its sections in slices of ~15 ms work plus commit (one transaction per slice) right away and then calls `finishDeletion` (row, checkpoint). The IPC call returns after a few ms and `sessions:changed` goes out at once; a 50-minute session is physically gone after ~1.5 s, a dossier with 10 sessions after ~14 s (2'000 sessions, M5 Pro). If the app ends in between, the row stays marked and `finishPendingDeletions()` deletes it in one piece at the next start (the loop does not run yet). If files could not be removed, the loop still removes the index rows (`schedulePurge(id, false)`) and checkpoints. Checked in `src/main/search/__tests__/search.secureDelete.test.ts` (marker in text, chip original and title; its normalized form and every trigram are searched in `.db` and `-wal` after `deleteSession` and `deleteDossier`; a counter-check without `secure-delete` finds them).
 - Out of scope: copies in Time Machine backups or APFS snapshots of the Mac.
 
+### Fachliteratur
+
+A work and its copy are kept until the user removes the work or Therascript. The 24-hour source-file cleanup does not apply: `literature/` is not one of the session folders, neither that cleanup nor the sweep of session files looks at it. The path of a copy is never stored, it follows from the work ID and the file name. Deleting a session, PDF document or dossier removes links to works, never a work.
+
+**Removing a work** (`LiteratureService.delete`): one transaction marks the row (`deleting_at`), blanks title, author, year and file name and removes links and the «recently opened» row; then the processing step on this work is aborted, the directory removed and the row deleted (parts and table of contents follow by cascade), followed by the checkpoint described above. If the directory cannot be removed, the marked row stays and the next start completes the removal (`finishPendingDeletions`).
+
+**Sweep at start** (`sweepOrphanedLiterature`): removes what an interrupted import left in `literature/.import/` and UUID-named directories without a row; other names are never touched. If the database names no work at all or cannot be read, the work directories stay, so that a new or lost database never takes the originals with it.
+
 ### Deleting a patient dossier
 
 `DossierService.deleteDossier(id, fingerprint)` (#204, #207) reuses the session deletion of #202:
@@ -352,4 +389,4 @@ Sessions shared with another dossier stay; they only lose this assignment. Proce
 
 ### Removing Therascript completely
 
-«TheraScript vollständig entfernen» (Settings → Daten & Datenschutz, and the native confirmation dialog in `system-handlers.ts`) deletes `~/.therascript/` — including the database with every patient dossier — and the settings folder. Moving only the app to the Bin keeps all data.
+«TheraScript vollständig entfernen» (Settings → Daten & Datenschutz, and the native confirmation dialog in `system-handlers.ts`) deletes `~/.therascript/` — including the database with every patient dossier and `literature/` with the copies of all works — and the settings folder. Import and processing of works are stopped first. Moving only the app to the Bin keeps all data.

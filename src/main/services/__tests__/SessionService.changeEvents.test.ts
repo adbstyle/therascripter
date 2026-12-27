@@ -11,7 +11,8 @@ vi.mock('electron', () => ({
 
 const notifySessionsChanged = vi.fn()
 vi.mock('../ChangeEvents', () => ({
-  notifySessionsChanged: (...args: unknown[]) => notifySessionsChanged(...args)
+  notifySessionsChanged: (...args: unknown[]) => notifySessionsChanged(...args),
+  notifyLiteratureChanged: () => {}
 }))
 
 /** Epic #192 — jede für Listen sichtbare Änderung meldet `sessions:changed`. */

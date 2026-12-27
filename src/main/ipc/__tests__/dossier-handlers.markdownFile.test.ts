@@ -20,6 +20,8 @@ import { onDossiersDeleted, onExportOutdated, onSessionsDeleted } from '../../se
 import { clearExportOfDeleted } from '../../services/MarkdownExport'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import { DossierService } from '../../services/DossierService'
+import { LiteratureRepository } from '../../db/repositories/LiteratureRepository'
+import { LiteratureLinkService } from '../../literature/LiteratureLinkService'
 import { DossierPeopleService } from '../../services/DossierPeopleService'
 import { SessionDossierService } from '../../services/SessionDossierService'
 import { SessionSpeakerService } from '../../services/SessionSpeakerService'
@@ -107,6 +109,27 @@ describe('dossier:exportMarkdownFile', () => {
   afterEach(() => {
     db.close()
     rmSync(home.path, { recursive: true, force: true })
+  })
+
+  it('is the same with and without linked literature (#279 OOS 5)', async () => {
+    const sessionId = entry('Erste', '2026-11-10T10:00:00.000Z')
+    const before = (await run('plain')).markdown
+
+    new LiteratureRepository(db).create({
+      id: 'w1',
+      format: 'pdf',
+      fileName: 'w1.pdf',
+      title: 'Verknüpftes Werk',
+      author: 'Muster',
+      year: 2019
+    })
+    const links = new LiteratureLinkService(db)
+    links.link('w1', { kind: 'dossier', id: dossierId })
+    links.link('w1', { kind: 'session', id: sessionId })
+
+    const after = (await run('plain')).markdown
+    expect(after).toBe(before)
+    expect(after).not.toContain('Verknüpftes Werk')
   })
 
   it('puts only the file on the clipboard, finished entries oldest first', async () => {

@@ -103,6 +103,8 @@ import { onSessionsDeleted } from './services/ChangeEvents'
 import { getActiveSessionId } from './ipc/recording-handlers'
 import { registerAiHandlers } from './ipc/ai-handlers'
 import { registerNoteHandlers } from './ipc/note-handlers'
+import { registerLiteratureHandlers } from './ipc/literature-handlers'
+import { getLiteratureRuntime, initLiteratureRuntime } from './literature/literatureRuntime'
 import { initNotePseudonymizationService } from './services/NotePseudonymizationService'
 import { startAiGateway, stopAiGateway } from './ai/aiRuntime'
 
@@ -355,7 +357,17 @@ app.whenReady().then(() => {
   // wird. Höchstens 10 s, danach läuft die Verarbeitung trotzdem an.
   // Epic #192: der Suchprozess wartet auf dieselbe Prüfung (kein Python-Start
   // mitten in die Quarantäne-Reparatur nach einem Update)
-  const toolCheckGate = startToolCheck(initToolHealth(), taskQueue)
+  // Behobene Blockade: wartende Texterkennung der Fachliteratur läuft weiter
+  const toolHealth = initToolHealth(() => getLiteratureRuntime()?.processor.wake())
+  const toolCheckGate = startToolCheck(toolHealth, taskQueue)
+
+  // Fachliteratur (#278): sweeps leftovers and completes interrupted removals
+  // before the IPC handlers exist; processing starts at the very end.
+  const literature = initLiteratureRuntime(getDatabase(), {
+    queue: taskQueue,
+    isVectorPhaseRunning: () => getSearchIndexService()?.isVectorPhaseRunning() ?? false,
+    ready: toolCheckGate
+  })
 
   // Register real ML executors (replacing stubs)
   taskQueue.registerExecutor('transcription', new TranscriptionExecutor())
@@ -432,6 +444,7 @@ app.whenReady().then(() => {
   registerAiHandlers()
   initNotePseudonymizationService(getDatabase(), { queue: taskQueue })
   registerNoteHandlers()
+  registerLiteratureHandlers(literature)
   let settleStartup: (decisions: Promise<unknown>) => void = () => {}
   registerWhatsNewHandlers(new Promise((resolve) => (settleStartup = resolve)))
   registerSummaryHandlers({
@@ -518,15 +531,29 @@ app.whenReady().then(() => {
     startGate: () => toolCheckGate
   })
   const searchIndex = initSearchIndexService(getDatabase(), {
+    literature: searchRuntime.literatureIndex,
     // Gestaffeltes Löschen: sind die Indexzeilen weg, schliesst die Sitzung ab
     finishDeletion: (id) => {
       new SessionService(getDatabase()).finishDeletion(id)
     },
-    vectors: searchRuntime.vectorPhaseDeps
+    vectors: {
+      ...searchRuntime.vectorPhaseDeps,
+      onActiveChange: (active) => {
+        searchRuntime.vectorPhaseDeps.onActiveChange?.(active)
+        // On 8 GB text recognition waits for the vector phase. Deferred, so
+        // that the run counts as ended.
+        if (!active) setImmediate(() => literature.processor.wake())
+      }
+    }
   })
-  taskQueue.setBeforeTaskHook(createBeforeTaskHook(searchRuntime, searchIndex))
+  taskQueue.setBeforeTaskHook(
+    createBeforeTaskHook(searchRuntime, searchIndex, literature.processor)
+  )
   // Verarbeitung beginnt/endet: sofort melden, nicht erst im nächsten Takt
-  taskQueue.setActivityListener(() => searchRuntime.worker.refreshState())
+  taskQueue.setActivityListener(() => {
+    searchRuntime.worker.refreshState()
+    literature.processor.wake()
+  })
   // Gelöscht: kein Klartext der Sitzung mehr an den Suchprozess (#209 PC 1)
   onSessionsDeleted((ids) => searchIndex.noteSessionsDeleted(ids))
   searchIndex.setRecordingPause(getActiveSessionId() !== null)
@@ -556,6 +583,9 @@ app.whenReady().then(() => {
   // Jede Minute: vorgemerkte Installation nachholen, nach 10 Minuten ohne
   // Eingabe selbständig installieren (#164 AK 7)
   setInterval(() => getAppUpdateService()?.tick(), 60 * 1000)
+
+  // Last: the text of new works is built one part at a time, behind everything
+  literature.processor.start()
 
   app.on('activate', () => {
     if (Date.now() < suppressActivateUntil) return
@@ -614,6 +644,7 @@ app.on('before-quit', (event) => {
         index?.stop()
       },
       stopSearchWorker: () => getSearchRuntime()?.worker.shutdown(3_000) ?? Promise.resolve(),
+      stopLiterature: () => getLiteratureRuntime()?.stop() ?? Promise.resolve(),
       // Hintergrund-Download des Suchmodells abbrechen — zählt nicht als
       // Arbeit, ein Update wartet nicht darauf (#210 AK 7)
       stopModelProvisioners,

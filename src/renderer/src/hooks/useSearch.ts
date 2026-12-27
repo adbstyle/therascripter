@@ -230,8 +230,11 @@ export function useSearch(scope: SearchScope, active = true): UseSearchResult {
   useEffect(() => {
     if (!active) return
     let alive = true
-    window.api.search
-      .open()
+    // Literature scopes: the main process loads their vectors ahead
+    const current = scopeRef.current
+    const opened =
+      current.kind === 'all' ? window.api.search.open() : window.api.search.open({ scope: current })
+    opened
       .then((a) => {
         if (alive) setAvailability(a)
       })
@@ -243,7 +246,7 @@ export function useSearch(scope: SearchScope, active = true): UseSearchResult {
       alive = false
       unsubscribe()
     }
-  }, [active])
+  }, [active, key])
 
   // Beim Öffnen: wurde zuletzt getippt, aber nicht mehr gesucht (Fenster
   // innerhalb der Entprellung geschlossen), jetzt nachholen — sonst passen

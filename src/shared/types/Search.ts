@@ -1,5 +1,6 @@
 import type { SessionType } from './Session'
 import type { DossierRef } from './Dossier'
+import type { LiteratureFocus, LiteratureReadability, LiteratureRef } from './Literature'
 
 /**
  * Suche (Epic #192 — #209, #211). Typen für Main und Renderer.
@@ -9,8 +10,15 @@ import type { DossierRef } from './Dossier'
  * und als Suchbegriff sinnlos (Epic OOS 9).
  */
 
-/** Suche über alle Inhalte oder nur in einem Patientendossier (#211). */
-export type SearchScope = { kind: 'all' } | { kind: 'dossier'; dossierId: string }
+/**
+ * Suche über alle Inhalte oder nur in einem Patientendossier (#211); in der
+ * Fachliteratur über die Bibliothek oder in einem Werk (#282).
+ */
+export type SearchScope =
+  | { kind: 'all' }
+  | { kind: 'dossier'; dossierId: string }
+  | { kind: 'library' }
+  | { kind: 'work'; workId: string }
 
 export interface SearchQueryInput {
   /** Vom Renderer vergeben; veraltete Antworten werden daran verworfen. */
@@ -160,6 +168,42 @@ export interface SearchQueryResult {
   /** true, wenn mehr Sitzungen getroffen wurden als SEARCH_MAX_DOCUMENT_RESULTS. */
   truncated: boolean
   semantic: SemanticSearchStatus
+  /**
+   * Works of the Fachliteratur (#282, #283): null for scope `all`, filled for
+   * `library`, `work` and `dossier` (the linked works).
+   */
+  literature: LiteratureSearchResults | null
+}
+
+export interface LiteratureHit {
+  field: 'title' | 'author' | 'body'
+  kind: SearchHitKind
+  snippet: SearchSnippet
+  /** Body hits only: where the reader opens the hit. */
+  focus?: LiteratureFocus
+}
+
+export interface LiteratureWorkResult extends LiteratureRef {
+  format: 'pdf' | 'epub'
+  readability: LiteratureReadability | null
+  /** Title and author first, then the passages, best first. */
+  hits: LiteratureHit[]
+}
+
+/** State of the works in scope at the time of the answer (#282 AC9, #283 AC5). */
+export interface LiteratureCoverage {
+  total: number
+  /** Not yet fully in the search. */
+  pending: number
+  unreadable: number
+  partial: number
+}
+
+export interface LiteratureSearchResults {
+  works: LiteratureWorkResult[]
+  /** A limit on the number of works cut something. */
+  truncated: boolean
+  coverage: LiteratureCoverage
 }
 
 /** Eine der fünf letzten Suchanfragen (#209 AK 27). */

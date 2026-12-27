@@ -46,7 +46,7 @@ export function paginate(text: string, max: number): string[] {
   return pages
 }
 
-function pageLine(tool: string, page: number, pages: number): string[] {
+export function pageLine(tool: string, page: number, pages: number): string[] {
   if (pages <= 1) return []
   const next = page < pages ? ` Weiter mit ${tool} und seite ${page + 1}.` : ''
   return [`Seite ${page} von ${pages}.${next}`]

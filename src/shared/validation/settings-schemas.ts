@@ -6,7 +6,7 @@ const settingsKeySchema = z.enum([
   'consentReminderShown',
   'modelsDownloaded',
   'theme',
-  'reviewPanelOpen',
+  'sidePanelOpen',
   'sidebarOpen'
 ])
 

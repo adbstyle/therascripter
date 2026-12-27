@@ -30,6 +30,7 @@ export function initDatabase(dbPath?: string): Database.Database {
     join(dataDir, 'diarization'),
     join(dataDir, 'pdf'),
     join(dataDir, 'extracted'),
+    join(dataDir, 'literature'),
     join(dataDir, 'recovery'),
     join(dataDir, 'models'),
     join(dataDir, 'models', 'asr'),

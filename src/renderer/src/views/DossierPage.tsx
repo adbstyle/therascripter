@@ -1,10 +1,17 @@
-import { useNavigation } from '../navigation/navigation'
+import { useEffect, useState } from 'react'
+import { isModalDialogOpen, useNavigation } from '../navigation/navigation'
+import { useSidePanel } from '../hooks/useSidePanel'
+import { PanelToggle } from '../components/review/ItemHeader'
+import { PanelTabs } from '../components/review/PanelTabs'
+import { SidePanelFrame } from '../components/review/SidePanelFrame'
+import { NestedPageScroll } from '../components/shell/PageScroll'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useDossierAutosave } from '../hooks/useDossierAutosave'
 import { DossierHeader } from '../components/dossier/DossierHeader'
 import { DossierHeaderActions } from '../components/dossier/DossierHeaderActions'
 import { DossierTimeline } from '../components/dossier/DossierTimeline'
 import { DossierPeople } from '../components/dossier/DossierPeople'
+import { DossierLiterature } from '../components/dossier/DossierLiterature'
 import { DossierMasterDataForm } from '../components/dossier/DossierMasterDataForm'
 import { ConsentBanner } from '../components/ConsentBanner'
 import { useRecordingState } from '../contexts/recording'
@@ -18,10 +25,10 @@ interface DossierPageProps {
 }
 
 /**
- * Seite eines Patientendossiers (#204): Kopf mit Name und Aktionen, links der
- * Verlauf (`DossierTimeline`, ab #205), rechts die Stammdaten mit Autosave
- * und darunter die Personen (#257). Zweispaltig, bricht bei schmalem Fenster
- * (~800 px) untereinander um.
+ * Seite eines Patientendossiers (#204): Kopf mit Name und Aktionen, darunter der
+ * Verlauf (`DossierTimeline`, ab #205). Stammdaten mit Autosave und Personen
+ * (#257) und verknüpfte Literatur (#279) stehen je in einem Tab der rechten
+ * Seitenleiste (#290).
  *
  * Der Kopf zeigt den gespeicherten Stand und lädt bei `dossiers:changed`
  * nach; das Formular hält seinen eigenen Entwurf und wird davon nie
@@ -50,6 +57,20 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
   const recordingDossierIds = useRecordingDossierIds()
   const showsLiveCard = isRecording && recordingDossierIds.includes(dossierId)
   const ambiguous = useAmbiguousDossierNames()
+  const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
+    useSidePanel()
+  const [tab, setTab] = useState<'data' | 'people' | 'literature'>('data')
+
+  // Die Überlagerung schliesst mit Esc; die Seite selbst verlässt Esc nicht
+  useEffect(() => {
+    if (!overlay || !panelShown) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented || isModalDialogOpen()) return
+      closeOverlay()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [overlay, panelShown, closeOverlay])
 
   if (dossier.loading && !dossier.data) {
     return (
@@ -80,29 +101,80 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
 
   // Name für Toasts und Hinweise — bei gleichnamigen Dossiers mit Zusatz
   const dossierName = dossierLabel(dossier.data, ambiguous)
+  // #290 PC 5 — ein Speicherfehler bleibt sichtbar, auch wenn sein Feld es nicht ist
+  const unsaved = autosave?.state.status === 'error'
+  const formVisible = panelShown && tab === 'data'
+
+  function showMasterData(): void {
+    setTab('data')
+    if (!panelShown) togglePanel()
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-6 pb-6 pt-5">
-      <DossierHeader
-        dossier={dossier.data}
-        entryCount={summary.data?.entryCount ?? (summary.loading ? null : 0)}
-        actions={<DossierHeaderActions dossierId={dossierId} dossierName={dossierName} />}
-      />
-      {showsLiveCard && !consentDismissed && <ConsentBanner onDismiss={dismissConsent} />}
-      {/* Zweispaltig (Stammdaten 300–380 px neben dem Verlauf, Prototyp),
-          sobald der Inhaltsbereich es zulässt: Verlauf mind. 440 px + Stammdaten
-          mind. 300 px + Abstand 32 px = 772 px, Schwelle 48.5rem (776 px). So
-          ist die Seite bei 1100 px Fensterbreite mit offener Seitenleiste
-          (Inhalt ~803 px) zweispaltig, bei 800 px Fensterbreite auch ohne
-          Seitenleiste (Inhalt ~752 px) einspaltig, Stammdaten unten */}
-      <div className="@container">
-        <div className="grid grid-cols-1 items-start gap-8 @min-[48.5rem]:grid-cols-[minmax(440px,1fr)_minmax(300px,380px)]">
+    <div ref={rowRef} className="relative flex min-h-0 flex-1">
+      <NestedPageScroll className="min-w-0 flex-1">
+        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5 px-6 pb-6 pt-5">
+          <DossierHeader
+            dossier={dossier.data}
+            entryCount={summary.data?.entryCount ?? (summary.loading ? null : 0)}
+            actions={
+              <>
+                <DossierHeaderActions dossierId={dossierId} dossierName={dossierName} />
+                <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={toggleRef} />
+              </>
+            }
+          />
+          {unsaved && !formVisible && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-lg border border-error-border bg-error-bg px-3 py-2 text-sm text-error-text-emphasis"
+            >
+              <p>Die Stammdaten sind nicht gespeichert.</p>
+              <button
+                type="button"
+                onClick={showMasterData}
+                className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                Stammdaten anzeigen
+              </button>
+            </div>
+          )}
+          {showsLiveCard && !consentDismissed && <ConsentBanner onDismiss={dismissConsent} />}
           <DossierTimeline dossierId={dossierId} dossierName={dossierName} />
-          <div className="grid min-w-0 gap-5">
-            {autosave && <DossierMasterDataForm autosave={autosave} />}
-            <DossierPeople dossierId={dossierId} />
-          </div>
         </div>
-      </div>
+      </NestedPageScroll>
+      <SidePanelFrame
+        isOpen={panelShown}
+        overlay={overlay}
+        onClose={closeOverlay}
+        panelRef={panelRef}
+      >
+        <PanelTabs
+          idPrefix="dossier-side"
+          activeId={tab}
+          onChange={setTab}
+          tabs={[
+            {
+              id: 'data',
+              label: 'Stammdaten',
+              alert: unsaved ? 'Nicht gespeichert' : undefined,
+              content: autosave && <DossierMasterDataForm autosave={autosave} />
+            },
+            { id: 'people', label: 'Personen', content: <DossierPeople dossierId={dossierId} /> },
+            {
+              id: 'literature',
+              label: 'Literatur',
+              content: (
+                <DossierLiterature
+                  key={dossierId}
+                  dossierId={dossierId}
+                  dossierName={dossierName}
+                />
+              )
+            }
+          ]}
+        />
+      </SidePanelFrame>
     </div>
   )
 }

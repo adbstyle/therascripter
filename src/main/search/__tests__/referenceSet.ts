@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { buildUnits } from '../chunker'
-import { filterAndLimit, rankDocuments, type ChunkCandidate } from '../ranking'
+import { filterAndLimit, rankDocuments, type ChunkCandidate, type ChunkOverlap } from '../ranking'
 import { SEARCH_MAX_DOCUMENT_RESULTS, SEARCH_SEMANTIC_FIELDS } from '../../../shared/search-config'
 import type { SearchField } from '../../../shared/types/Search'
 
@@ -307,6 +307,12 @@ export interface ReferenceQueryRun {
 }
 
 export interface ReferenceRun {
+  /**
+   * Fachliteratur: two sections are one hit only if they share a unit (a page
+   * is one paragraph there, so the paragraph rule of the sessions would merge
+   * too much).
+   */
+  overlapByUnit?: boolean
   sections: ReferenceSection[]
   sortDays: Record<string, string>
   queries: ReferenceQueryRun[]
@@ -339,18 +345,12 @@ export function semanticRanking(
     .map(({ s, cosine }) => ({ chunkId: s.chunkId, cosine }))
 }
 
-/**
- * Produktiv-Rangfolge wie `SearchService.semantic`: exakte Kandidaten plus
- * alle Abschnitte mit Kosinus ≥ T, `rankDocuments` (exakte zuerst, dann
- * Kosinus), gruppiert mit bis zu 3 Fundstellen, auf
- * SEARCH_MAX_DOCUMENT_RESULTS geschnitten. `threshold` null = vor der
- * Schwelle.
- */
-export function productionDocuments(
+/** Exact candidates plus every section with cosine ≥ `threshold`, as the app collects them. */
+function productionCandidates(
   run: ReferenceRun,
   query: ReferenceQueryRun,
   threshold: number | null
-): ReturnType<typeof rankDocuments> {
+): ChunkCandidate[] {
   const byId = new Map(run.sections.map((s) => [s.chunkId, s]))
   const base = (s: ReferenceSection): ChunkCandidate => ({
     chunkId: s.chunkId,
@@ -373,7 +373,35 @@ export function productionDocuments(
       candidates.push({ ...base(s), semantic: { cosine } })
     }
   })
-  const ranked = rankDocuments(candidates, (id) => run.sortDays[id] ?? '')
+  return candidates
+}
+
+/** Overlap of two sections by unit, where the run asks for it. */
+function overlapOf(run: ReferenceRun): ChunkOverlap | undefined {
+  if (!run.overlapByUnit) return undefined
+  const units = new Map(run.sections.map((s) => [s.chunkId, s.units]))
+  return (a, b) => units.get(a.chunkId)!.some((u) => units.get(b.chunkId)!.includes(u))
+}
+
+/**
+ * Produktiv-Rangfolge wie `SearchService.semantic`: exakte Kandidaten plus
+ * alle Abschnitte mit Kosinus ≥ T, `rankDocuments` (exakte zuerst, dann
+ * Kosinus), gruppiert mit bis zu 3 Fundstellen, auf
+ * SEARCH_MAX_DOCUMENT_RESULTS geschnitten. `threshold` null = vor der
+ * Schwelle.
+ */
+export function productionDocuments(
+  run: ReferenceRun,
+  query: ReferenceQueryRun,
+  threshold: number | null,
+  maxHits?: number
+): ReturnType<typeof rankDocuments> {
+  const ranked = rankDocuments(
+    productionCandidates(run, query, threshold),
+    (id) => run.sortDays[id] ?? '',
+    maxHits,
+    overlapOf(run)
+  )
   return filterAndLimit(ranked, null, SEARCH_MAX_DOCUMENT_RESULTS).documents
 }
 

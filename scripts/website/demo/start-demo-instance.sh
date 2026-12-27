@@ -65,7 +65,7 @@ if [ ! -f "$SB/userData/settings.json" ]; then
   "consentReminderShown": false,
   "backgroundReminderShown": true,
   "theme": "light",
-  "reviewPanelOpen": true
+  "sidePanelOpen": true
 }
 EOF
 fi

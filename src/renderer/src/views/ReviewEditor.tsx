@@ -26,6 +26,7 @@ import { SummaryPanel } from '../components/review/SummaryPanel'
 import { ReviewSidePanel } from '../components/review/ReviewSidePanel'
 import { SaveStatus } from '../components/review/SaveStatus'
 import { DossierBadges } from '../components/dossier/DossierBadges'
+import { EntryLiterature } from '../components/literature/EntryLiterature'
 import { DocumentDateButton } from '../components/session/DocumentDateButton'
 import { SpeakerPanel } from '../components/speakers/SpeakerPanel'
 import { SpeakerPicker } from '../components/speakers/SpeakerPicker'
@@ -145,6 +146,7 @@ function ReviewEditor({
   // Auswahl der Dossiers bzw. Datumsdialog offen: Esc gehört dann ihnen
   const [assignOpen, setAssignOpen] = useState(false)
   const [dateDialogOpen, setDateDialogOpen] = useState(false)
+  const [literatureOpen, setLiteratureOpen] = useState(false)
   // #257 — offene Auswahl zu einem Sprecher bzw. der Dossiers im Tab «Sprecher»
   const [speakerPick, setSpeakerPick] = useState<{ key: string; anchor: HTMLElement } | null>(null)
   const [speakerAssignOpen, setSpeakerAssignOpen] = useState(false)
@@ -163,11 +165,11 @@ function ReviewEditor({
   const showDeleteDialog = deleteTarget !== null
   const {
     panelShown,
-    setPanelShown,
     overlay,
     overlayRef,
     togglePanel,
     closeOverlay,
+    hideOverlay,
     rowRef: panelRowRef,
     toggleRef: panelToggleRef,
     panelRef: panelFocusRef
@@ -563,6 +565,7 @@ function ReviewEditor({
       // Ein Fenster darüber (Suche) hat Esc schon für sich genommen
       if (e.defaultPrevented) return
       if (showDeleteDialog || blocklistConfirm || assignOpen || dateDialogOpen) return
+      if (literatureOpen) return
       if (speakerPick || speakerAssignOpen) return
       // Die Überlagerung schliesst zuerst; erst ein zweites Esc geht zurück.
       if (overlay && panelShown) {
@@ -579,6 +582,7 @@ function ReviewEditor({
     blocklistConfirm,
     assignOpen,
     dateDialogOpen,
+    literatureOpen,
     speakerPick,
     speakerAssignOpen,
     overlay,
@@ -638,7 +642,7 @@ function ReviewEditor({
 
     setFieldHit(null)
     // Die Überlagerung der Übersicht würde die Stelle verdecken
-    if (overlayRef.current && panelShownRef.current) setPanelShown(false)
+    if (overlayRef.current && panelShownRef.current) hideOverlay()
     editor.view.dispatch(setSearchHighlight(editor.state, resolved.spec))
     const scroll = (): void => {
       if (editor.isDestroyed) return
@@ -823,117 +827,146 @@ function ReviewEditor({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ItemHeader
-        titleProps={{
-          className: `min-w-[14rem] ${fieldHit === 'title' ? 'search-hit-field' : ''}`,
-          'data-search-hit': fieldHit === 'title' ? 'true' : undefined
-        }}
-        title={
-          <>
-            {sessionType === 'audio' ? (
-              <Mic className="h-5 w-5 shrink-0 text-text-tertiary" strokeWidth={1.75} aria-hidden />
-            ) : (
-              <FileText
-                className="h-5 w-5 shrink-0 text-text-tertiary"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-            )}
-            {/* -9 px: Rand und Innenabstand des Felds, der Text beginnt bei 56 px */}
-            <EditableSessionTitle
-              title={sessionTitle}
-              readOnlyText={isPlain ? displayTitle : null}
-              fallback="Eintrag ohne Titel"
-              onCommit={async (next) => {
-                const record = await window.api.summary.updateTitle(sessionId, next)
-                setSessionTitle(next)
-                if (record) setTitleSnapshot(record.titleSnapshot)
-              }}
-              className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
-            />
-          </>
-        }
-        actions={
-          <>
-            <CopyButtons
-              viewMode={viewMode}
-              textLabel={copyLabel}
-              textTitle={`${copyLabel} — kopiert den Text ${copyDetail(viewMode)}`}
-              onCopyText={handleExportClipboard}
-              fileLabel={fileCopyLabel(viewMode)}
-              fileTitle={`${fileCopyLabel(viewMode)} — kopiert den Text als Markdown-Datei ${copyDetail(viewMode)}`}
-              onCopyFile={handleExportMarkdownFile}
-            />
-            <DeleteButton label="Eintrag löschen" onClick={handleDeleteRequest} />
-            <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={panelToggleRef} />
-          </>
-        }
-        meta={
-          // #205 — Datum (beim PDF änderbar, AK 18/20) und Patientendossiers (AK 5)
-          <>
-            {sessionType === 'pdf' && createdAt && (
-              <DocumentDateButton
-                session={{ id: sessionId, createdAt, documentDate }}
-                sessionLabel={sessionLabel}
-                onSaved={setDocumentDate}
-                onOpenChange={setDateDialogOpen}
-              />
-            )}
-            {sessionType === 'audio' && createdAt && (
-              <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-text-secondary">
-                <CalendarDays className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden />
-                <time dateTime={createdAt}>
-                  {FULL_TIMESTAMP_FORMAT.format(new Date(createdAt))}
-                </time>
-              </span>
-            )}
-            <DossierBadges
-              sessionId={sessionId}
-              sessionLabel={sessionLabel}
-              dossiers={dossiers.data}
-              variant="editor"
-              onOpenDossier={onOpenDossier}
-              onOpenChange={setAssignOpen}
-            />
-            {showSpeakerScope && scopeDossierId && (
-              <SpeakerScopeSwitch
-                dossiers={dossiers.data}
-                dossierId={scopeDossierId}
-                onChange={(id) => onDossierChange?.(id)}
-              />
-            )}
-          </>
-        }
-      />
-
-      {/* Editor + Panel row */}
+      {/* Inhalt und rechte Seitenleiste; die Leiste reicht über die ganze Höhe (#290) */}
       <div ref={panelRowRef} className="relative flex min-h-0 flex-1">
-        <div
-          ref={editorScrollRef}
-          tabIndex={-1}
-          data-testid="editor-scroll"
-          className="editor-scroll min-w-0 flex-1 overflow-y-auto focus:outline-none"
-          onScroll={(e) => {
-            const el = e.currentTarget
-            el.classList.add('is-scrolling')
-            clearTimeout(scrollTimerRef.current)
-            scrollTimerRef.current = setTimeout(() => el.classList.remove('is-scrolling'), 1500)
-          }}
-        >
-          {/* Optional LLM-generated summary scrolls with the transcript */}
-          <div ref={summaryWrapRef}>
-            <div
-              className={`px-6 pt-4 [&:empty]:p-0 ${fieldHit === 'summary' ? 'search-hit-field' : ''}`}
-              data-search-hit={fieldHit === 'summary' ? 'true' : undefined}
-            >
-              <SummaryPanel sessionId={sessionId} entityMap={entityMap} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ItemHeader
+            titleProps={{
+              className: `min-w-[14rem] ${fieldHit === 'title' ? 'search-hit-field' : ''}`,
+              'data-search-hit': fieldHit === 'title' ? 'true' : undefined
+            }}
+            title={
+              <>
+                {sessionType === 'audio' ? (
+                  <Mic
+                    className="h-5 w-5 shrink-0 text-text-tertiary"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                ) : (
+                  <FileText
+                    className="h-5 w-5 shrink-0 text-text-tertiary"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                )}
+                {/* -9 px: Rand und Innenabstand des Felds, der Text beginnt bei 56 px */}
+                <EditableSessionTitle
+                  title={sessionTitle}
+                  readOnlyText={isPlain ? displayTitle : null}
+                  fallback="Eintrag ohne Titel"
+                  onCommit={async (next) => {
+                    const record = await window.api.summary.updateTitle(sessionId, next)
+                    setSessionTitle(next)
+                    if (record) setTitleSnapshot(record.titleSnapshot)
+                  }}
+                  className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
+                />
+              </>
+            }
+            actions={
+              <>
+                <CopyButtons
+                  viewMode={viewMode}
+                  textLabel={copyLabel}
+                  textTitle={`${copyLabel} — kopiert den Text ${copyDetail(viewMode)}`}
+                  onCopyText={handleExportClipboard}
+                  fileLabel={fileCopyLabel(viewMode)}
+                  fileTitle={`${fileCopyLabel(viewMode)} — kopiert den Text als Markdown-Datei ${copyDetail(viewMode)}`}
+                  onCopyFile={handleExportMarkdownFile}
+                />
+                <DeleteButton label="Eintrag löschen" onClick={handleDeleteRequest} />
+                <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={panelToggleRef} />
+              </>
+            }
+            meta={
+              // #205 — Datum (beim PDF änderbar, AK 18/20) und Patientendossiers (AK 5)
+              <>
+                {sessionType === 'pdf' && createdAt && (
+                  <DocumentDateButton
+                    session={{ id: sessionId, createdAt, documentDate }}
+                    sessionLabel={sessionLabel}
+                    onSaved={setDocumentDate}
+                    onOpenChange={setDateDialogOpen}
+                  />
+                )}
+                {sessionType === 'audio' && createdAt && (
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-text-secondary">
+                    <CalendarDays className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden />
+                    <time dateTime={createdAt}>
+                      {FULL_TIMESTAMP_FORMAT.format(new Date(createdAt))}
+                    </time>
+                  </span>
+                )}
+                <DossierBadges
+                  sessionId={sessionId}
+                  sessionLabel={sessionLabel}
+                  dossiers={dossiers.data}
+                  variant="editor"
+                  onOpenDossier={onOpenDossier}
+                  onOpenChange={setAssignOpen}
+                />
+                {showSpeakerScope && scopeDossierId && (
+                  <SpeakerScopeSwitch
+                    dossiers={dossiers.data}
+                    dossierId={scopeDossierId}
+                    onChange={(id) => onDossierChange?.(id)}
+                  />
+                )}
+              </>
+            }
+          />
+
+          <div
+            ref={editorScrollRef}
+            tabIndex={-1}
+            data-testid="editor-scroll"
+            className="editor-scroll min-h-0 flex-1 overflow-y-auto focus:outline-none"
+            onScroll={(e) => {
+              const el = e.currentTarget
+              el.classList.add('is-scrolling')
+              clearTimeout(scrollTimerRef.current)
+              scrollTimerRef.current = setTimeout(() => el.classList.remove('is-scrolling'), 1500)
+            }}
+          >
+            {/* Optional LLM-generated summary scrolls with the transcript */}
+            <div ref={summaryWrapRef}>
+              <div
+                className={`px-6 pt-4 [&:empty]:p-0 ${fieldHit === 'summary' ? 'search-hit-field' : ''}`}
+                data-search-hit={fieldHit === 'summary' ? 'true' : undefined}
+              >
+                <SummaryPanel sessionId={sessionId} entityMap={entityMap} />
+              </div>
             </div>
+            <ChipActionsContext.Provider value={chipActions}>
+              <SpeakerContext.Provider value={speakerActions}>
+                <EditorContent editor={editor} />
+              </SpeakerContext.Provider>
+            </ChipActionsContext.Provider>
           </div>
-          <ChipActionsContext.Provider value={chipActions}>
-            <SpeakerContext.Provider value={speakerActions}>
-              <EditorContent editor={editor} />
-            </SpeakerContext.Provider>
-          </ChipActionsContext.Provider>
+
+          {/* Footer status bar */}
+          <footer className="flex items-center justify-between border-t border-border px-6 py-2">
+            <div className="flex items-center gap-4">
+              <SaveStatus saving={saving} lastSavedAt={lastSavedAt} />
+              {liveWordCount != null && (
+                <span className="text-xs text-text-tertiary">
+                  {liveWordCount.toLocaleString('de-CH')} Wörter
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-3 text-xs text-text-tertiary">
+              {isPlain ? (
+                <span>Klartext – Bearbeiten in der pseudonymisierten Ansicht</span>
+              ) : (
+                <>
+                  <span>⌘Z Widerrufen</span>
+                  <span aria-hidden>·</span>
+                  <span>⇧⌘Z Wiederholen</span>
+                </>
+              )}
+            </div>
+          </footer>
         </div>
         <ReviewSidePanel
           isOpen={panelShown}
@@ -960,6 +993,14 @@ function ReviewEditor({
                 onAssignOpenChange={setSpeakerAssignOpen}
               />
             ) : null
+          }
+          literature={
+            <EntryLiterature
+              key={sessionId}
+              sessionId={sessionId}
+              sessionLabel={sessionLabel}
+              onOpenChange={setLiteratureOpen}
+            />
           }
           provenance={provenance}
           reviewAt={reviewAt}
@@ -1031,29 +1072,6 @@ function ReviewEditor({
       <div role="status" aria-live="polite" className="sr-only">
         {hitAnnouncement}
       </div>
-
-      {/* Footer status bar */}
-      <footer className="flex items-center justify-between border-t border-border px-6 py-2">
-        <div className="flex items-center gap-4">
-          <SaveStatus saving={saving} lastSavedAt={lastSavedAt} />
-          {liveWordCount != null && (
-            <span className="text-xs text-text-tertiary">
-              {liveWordCount.toLocaleString('de-CH')} Wörter
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-3 text-xs text-text-tertiary">
-          {isPlain ? (
-            <span>Klartext – Bearbeiten in der pseudonymisierten Ansicht</span>
-          ) : (
-            <>
-              <span>⌘Z Widerrufen</span>
-              <span aria-hidden>·</span>
-              <span>⇧⌘Z Wiederholen</span>
-            </>
-          )}
-        </div>
-      </footer>
     </div>
   )
 }

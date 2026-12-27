@@ -12,12 +12,17 @@ import { AiConnectionService } from '../AiConnectionService'
 import { AiReadService } from '../AiReadService'
 import { AiRequestService } from '../AiRequestService'
 import { AiWriteService } from '../AiWriteService'
+import { AiLiteratureService } from '../AiLiteratureService'
+import { LiteratureSearch } from '../../search/LiteratureSearch'
 import { DossierService } from '../../services/DossierService'
 import { AiAccessRepository } from '../../db/repositories/AiAccessRepository'
 import { NoteRepository } from '../../db/repositories/NoteRepository'
 import { SessionRepository } from '../../db/repositories/SessionRepository'
 import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
+import { LiteratureLinkRepository } from '../../db/repositories/LiteratureLinkRepository'
+import { addWork } from '../../search/__tests__/literatureHelpers'
+import { indexLiterature } from '../../search/__tests__/literatureIndexing'
 import type { AiAccess, AiAccessObjects } from '../../../shared/types/AiAccess'
 
 const MARKER = 'Geheimwort'
@@ -107,6 +112,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     connections,
     requests,
     reader,
+    literature: new AiLiteratureService(db, () => new LiteratureSearch({ db })),
     writer: new AiWriteService(db, reader, () => {}),
     accesses,
     flushEdits: async () => {}
@@ -152,7 +158,26 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     return item?.readable ? item.stand : ''
   }
 
+  /** Ein verknüpftes Werk, für die Suche aufbereitet. */
+  async function addLinkedWork(text = `${MARKER} traurig im Werk.`): Promise<void> {
+    addWork(db, 'werk', [text])
+    new LiteratureLinkRepository(db).link('werk', { kind: 'dossier', id: first.id })
+    await indexLiterature(db)
+  }
+
   const CASES: Record<string, Case> = {
+    literatur_auflisten: () => ({
+      args: { dossier_id: first.publicId },
+      objects: () => ({ dossiers: [first.publicId], workInfos: ['werk'] })
+    }),
+    literatur_lesen: () => ({
+      args: { werk_id: 'werk' },
+      objects: () => ({ works: ['werk'] })
+    }),
+    literatur_durchsuchen: () => ({
+      args: { suchtext: 'traurig', dossier_id: first.publicId },
+      objects: () => ({ dossiers: [first.publicId], works: ['werk'] })
+    }),
     verbindung_anfragen: () => ({ args: {}, objects: () => ({}) }),
     dossiers_auflisten: () => ({
       args: {},
@@ -213,6 +238,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
   })
 
   it.each(Object.keys(CASES))('%s', async (tool) => {
+    await addLinkedWork()
     const entry = addEntry()
     new NoteRepository(db).insert('note-0', `${MARKER} Notiz`, [first.id], [entry.id], {
       unchecked: false
@@ -402,7 +428,28 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     expect(result).toEqual({ text: AI_TOOL_TEXTS.withdrawn, isError: true })
   })
 
+  it('Fachliteratur: «works» nur, wenn Text hinausging (#284 AK 7)', async () => {
+    await addLinkedWork()
+    const info = { workInfos: ['werk'] }
+    await run('literatur_lesen', { werk_id: 'werk', stand: '99' }, info)
+    await run('literatur_lesen', { werk_id: 'werk', teil: 9 }, info)
+    await run('literatur_lesen', { werk_id: MARKER }, {})
+    await run('literatur_durchsuchen', { suchtext: 'nirgends', werk_id: 'werk' }, info)
+    await run('literatur_durchsuchen', { suchtext: 'nirgends' }, {})
+    await run(
+      'literatur_durchsuchen',
+      { suchtext: 'traurig', werk_id: 'werk' },
+      { works: ['werk'] }
+    )
+    await run(
+      'literatur_auflisten',
+      { dossier_id: second.publicId },
+      { dossiers: [second.publicId] }
+    )
+  })
+
   it('hält keinen Wortlaut und keine Angaben der KI-Anwendung fest (PC 1)', async () => {
+    await addLinkedWork()
     const consoles = (['log', 'warn', 'error', 'info'] as const).map((method) =>
       vi.spyOn(console, method).mockImplementation(() => {})
     )
@@ -420,6 +467,9 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
       ['eintrag_lesen', { eintrag_id: MARKER }],
       ['eintrag_zuordnen', { eintrag_id: id, dossier_id: MARKER }],
       ['notiz_ablegen', { text, eintrag_ids: [MARKER] }],
+      ['literatur_lesen', { werk_id: 'werk' }],
+      ['literatur_lesen', { werk_id: MARKER, stand: MARKER }],
+      ['literatur_durchsuchen', { suchtext: MARKER }],
       [MARKER, {}]
     ]
     for (const [tool, args] of calls) await callAiTool(context(), tool, args)

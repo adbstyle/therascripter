@@ -34,6 +34,27 @@ export const HIGHLIGHT_HISTORY_LENGTH = 5
 
 export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
   {
+    version: '0.16.0',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Fachliteratur ablegen und durchsuchen',
+        text: 'Unter «Fachliteratur» legen Sie Fachartikel und Bücher ab, lesen und durchsuchen sie und verknüpfen sie mit Patientendossiers, Sitzungen und PDF-Dokumenten.'
+      },
+      {
+        kind: 'feature',
+        title: 'Verbundene KI-Anwendungen lesen verknüpfte Fachliteratur',
+        text: 'Eine KI-Anwendung, die ein Patientendossier lesen darf, liest neu auch die Fachliteratur, die mit ihm oder einem seiner Einträge verknüpft ist: unverändert im Originalwortlaut, ohne Pseudonymisierung und ohne Sperrliste. Das gilt auch für Leserechte, die Sie früher erteilt haben. Soll sie ein Werk nicht lesen, verknüpfen Sie es nicht mit diesem Patientendossier oder seinen Einträgen.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Reiter rechts und ruhigere Schrift',
+        text: 'Bei Sitzungen, PDF-Dokumenten, Notizen und Patientendossiers stehen die Angaben neu rechts in Reitern, die Sie ein- und ausblenden können. Die App verwendet zudem weniger Schriftgrössen.'
+      }
+    ]
+  },
+
+  {
     version: '0.15.0',
     entries: [
       {

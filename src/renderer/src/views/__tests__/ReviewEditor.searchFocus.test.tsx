@@ -84,6 +84,10 @@ function makeApi(initial: ViewMode) {
     },
     tasks: { onCompleted: vi.fn(() => () => {}) },
     blocklist: { add: vi.fn(), delete: vi.fn() },
+    literature: {
+      listForSession: vi.fn().mockResolvedValue([]),
+      onChanged: vi.fn(() => () => {})
+    },
     dossiers: {
       list: vi.fn().mockResolvedValue([]),
       listForSession: vi.fn().mockResolvedValue([]),

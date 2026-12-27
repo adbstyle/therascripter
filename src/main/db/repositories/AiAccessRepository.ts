@@ -59,8 +59,10 @@ export class AiAccessRepository {
       changed: row.changed === 1,
       objects: JSON.parse(row.objects) as AiAccessObjects
     }))
-    const ids = (key: keyof AiAccessObjects): string =>
-      JSON.stringify([...new Set(accesses.flatMap((access) => access.objects[key] ?? []))])
+    const ids = (...keys: (keyof AiAccessObjects)[]): string =>
+      JSON.stringify([
+        ...new Set(accesses.flatMap((access) => keys.flatMap((key) => access.objects[key] ?? [])))
+      ])
     return {
       accesses,
       hasOlder: rows.length > ACCESSES_PER_PAGE,
@@ -83,7 +85,13 @@ export class AiAccessRepository {
           `SELECT id, created_at AS createdAt FROM notes
            WHERE id IN (SELECT value FROM json_each(?))`
         )
-        .all(ids('notes')) as AiAccessPage['notes']
+        .all(ids('notes')) as AiAccessPage['notes'],
+      works: this.db
+        .prepare(
+          `SELECT id, title, author, year FROM literature_works
+           WHERE deleting_at IS NULL AND id IN (SELECT value FROM json_each(?))`
+        )
+        .all(ids('works', 'workInfos')) as AiAccessPage['works']
     }
   }
 }

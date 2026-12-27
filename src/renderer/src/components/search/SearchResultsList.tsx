@@ -19,6 +19,7 @@ import {
   optionId,
   searchRowRenders,
   UNTITLED_DOCUMENT,
+  type LiteratureOption,
   type SearchOption
 } from './searchOptions'
 import { EntryHeader, EntryTime } from '../entry/EntryCard'
@@ -216,8 +217,11 @@ export function SearchResultsList({
   )
 }
 
+/** Options this list renders itself; works and passages are in `LiteratureResults`. */
+type EntryOption = Exclude<SearchOption, LiteratureOption>
+
 interface Placed {
-  option: SearchOption
+  option: EntryOption
   index: number
 }
 
@@ -246,7 +250,7 @@ function buildLayout(options: SearchOption[]): {
         hits: [],
         keys: new Set([option.key])
       })
-    } else {
+    } else if (option.kind === 'hit') {
       const group = documents[documents.length - 1]
       if (group) {
         group.hits.push({ option, index })
@@ -361,7 +365,7 @@ const OptionRow = memo(function OptionRow({
   onSelect,
   viewMode
 }: {
-  option: SearchOption
+  option: EntryOption
   id: string
   titleId?: string
   names?: SpeakerNames
@@ -402,7 +406,7 @@ function OptionContent({
   today,
   viewMode
 }: {
-  option: SearchOption
+  option: EntryOption
   titleId?: string
   names?: SpeakerNames
   today?: number
@@ -480,7 +484,7 @@ function OptionContent({
 }
 
 /** Ausschnitt im Klartext; exakte Stellen markiert, Treffer nach Bedeutung gepunktet. */
-function SnippetText({
+export function SnippetText({
   snippet,
   semantic
 }: {

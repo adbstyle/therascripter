@@ -389,7 +389,7 @@ export async function checkSeededRun({ appPath, logFile, expectations, fixtures,
       const settings = JSON.parse(readFileSync(settingsPath(SEED_HOME), 'utf8'))
       record(
         'Einstellungen erhalten',
-        same(pick(settings, SEED_SETTINGS_KEYS), expectations.settings)
+        same(pick(settings, SEED_SETTINGS_KEYS), pick(expectations.settings, SEED_SETTINGS_KEYS))
       )
       const taskCount = query(SEED_HOME, 'SELECT count(*) AS n FROM task_queue')[0].n
       record(

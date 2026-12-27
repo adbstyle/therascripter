@@ -8,6 +8,7 @@ import { downloadFile } from './DownloadService'
 import { currentWork } from './WorkGuard'
 import { getSearchIndexService } from '../search/SearchIndexService'
 import { getSearchRuntime } from '../search/searchRuntime'
+import { getLiteratureRuntime } from '../literature/literatureRuntime'
 import { runSubprocess } from '../utils/subprocess'
 import { sendToRenderer } from '../utils/ipc-helpers'
 import { AppUpdateService, type AppUpdateDeps } from './AppUpdateService'
@@ -232,6 +233,8 @@ export function createAppUpdateDeps(onState: (state: AppUpdateState) => void): A
       // Aufbereitung für die Suche und Suchprozess (#210 AK 7)
       void getSearchIndexService()?.stopForUpdate()
       void getSearchRuntime()?.worker.stop('update')
+      // No import and no processing step during the swap
+      void getLiteratureRuntime()?.stop()
     },
     quitApp: () => app.quit(),
     relaunch: () => app.relaunch(),

@@ -216,12 +216,12 @@ Source: `src/main/ipc/search-handlers.ts`, service `src/main/search/SearchServic
 
 | Channel | Direction | Input Schema | Return Type | Description |
 |---|---|---|---|---|
-| `search:query` | invoke | `SearchQueryInputSchema` — `{ requestId: int ≥ 0, query: string(1..200, not blank, no control characters), scope: {kind:'all'} \| {kind:'dossier', dossierId} }` | `SearchQueryResult` | `{requestId, dossiers, results, truncated, semantic}`. `dossiers` (only for `scope.kind === 'all'`, ≤ 20): `DossierRef[]` matched by name parts or dossier ID. `results` (≤ 100): one `SearchDocumentResult` per session/PDF — `sessionId, type, title, titlePlain, sortDay, dossiers, hits` with ≤ 3 `SearchHit {field, kind, label {speaker?, timestamp?}, snippet {text, marks, truncatedStart, truncatedEnd}, focus}`; `focus` = `{kind:'title'}` · `{kind:'summary'}` · `{kind:'hit', paraFrom, paraTo, ranges?: {p,s,e}[], anchor}`. `semantic`: `'pending'` (call `search:semantic`) or why the search by meaning is unavailable: `'unavailable-processing'` · `'model-missing'` · `'tool-blocked'` · `'error'` |
+| `search:query` | invoke | `SearchQueryInputSchema` — `{ requestId: int ≥ 0, query: string(1..200, not blank, no control characters), scope: {kind:'all'} \| {kind:'dossier', dossierId} \| {kind:'library'} \| {kind:'work', workId} }` | `SearchQueryResult` | `{requestId, dossiers, results, truncated, semantic, literature}`. `literature` (#282, #283): `null` for scope `all`; else `{works, truncated, coverage {total, pending, unreadable, partial}}`, a work is `{id, title, author, year, format, readability, hits}` with `hits {field: 'title'\|'author'\|'body', kind, snippet, focus?}` (title and author only in `library`; ≤ 3 passages per work, ≤ 10 in `work`; ≤ 100 works, of these ≤ 20 found by meaning alone). `dossier` searches the linked works, `library` and `work` leave `results` empty. Scope `all` answers synchronously; a newer query of the same window and scope supersedes an older literature scan. `dossiers` (only for `scope.kind === 'all'`, ≤ 20): `DossierRef[]` matched by name parts or dossier ID. `results` (≤ 100): one `SearchDocumentResult` per session/PDF — `sessionId, type, title, titlePlain, sortDay, dossiers, hits` with ≤ 3 `SearchHit {field, kind, label {speaker?, timestamp?}, snippet {text, marks, truncatedStart, truncatedEnd}, focus}`; `focus` = `{kind:'title'}` · `{kind:'summary'}` · `{kind:'hit', paraFrom, paraTo, ranges?: {p,s,e}[], anchor}`. `semantic`: `'pending'` (call `search:semantic`) or why the search by meaning is unavailable: `'unavailable-processing'` · `'model-missing'` · `'tool-blocked'` · `'error'` |
 | `search:semantic` | invoke | `SearchQueryInputSchema` | `SearchQueryResult` | Search by meaning merged with the exact hits (exact first, inside by cosine, all sections ≥ threshold, dossier filter after the ranking). `semantic`: `'complete'`; `'superseded'` when a newer request of the same window and scope replaced it; a hit from the previous vector generation carries `fromEarlierVersion: true` (find it by `anchor`); otherwise the reason as above — `results` then holds the exact hits |
 | `search:recent:list` | invoke | _(none)_ | `RecentSearchQuery[]` | The five last searches, newest first: `{query, usedAt}` |
 | `search:recent:remember` | invoke | `SearchRecentRememberSchema` — `{ query }` | `void` | Put a query on top (deduplicated by its normalized form, at most five). Only from the search over everything (#211 OOS 3) |
 | `search:recent:clear` | invoke | _(none)_ | `void` | Delete all recent searches, then WAL checkpoint (#209 PC 3) |
-| `search:open` | invoke | _(none)_ | `SearchAvailability` | Starts preloading the search model and vectors when the search by meaning is possible (#209 AK 16) and answers at once. `{ model: SearchModelState, semantic }` — `semantic`: `ready` · `loading` · `unavailable-processing` · `model-missing` · `tool-blocked` · `error`, optional `semanticMessage` (German sentence for `error`/`tool-blocked`); `model`: `ready` · `downloading {progress}` · `retry-scheduled {reason, nextAttemptAt}` · `failed {reason}` · `unpublished`; reasons `network \| disk-space \| checksum \| extract \| unknown` (#210 AK 4/5) |
+| `search:open` | invoke | optional `SearchOpenSchema` — `{ scope? }` | `SearchAvailability` | For `library`, `work` and a dossier with linked works the literature vectors are preloaded too. Also starts preloading the search model and vectors when the search by meaning is possible (#209 AK 16) and answers at once. `{ model: SearchModelState, semantic }` — `semantic`: `ready` · `loading` · `unavailable-processing` · `model-missing` · `tool-blocked` · `error`, optional `semanticMessage` (German sentence for `error`/`tool-blocked`); `model`: `ready` · `downloading {progress}` · `retry-scheduled {reason, nextAttemptAt}` · `failed {reason}` · `unpublished`; reasons `network \| disk-space \| checksum \| extract \| unknown` (#210 AK 4/5) |
 | `search:retryModel` | invoke | _(none)_ | `SearchAvailability` | «Erneut versuchen»: download the search model now, resolves after the attempt |
 | `search:availabilityChanged` | send (main → renderer) | — | `SearchAvailability` | Every change of the model (including download progress, whole percent) or of the search process / processing |
 
@@ -231,8 +231,8 @@ Source: `src/main/ipc/search-handlers.ts`, service `src/main/search/SearchServic
 
 | Channel | Type | Payload | Returns | Description |
 |---|---|---|---|---|
-| `recent:list` | invoke | _(none)_ | `RecentEntry[]` | At most eight entries, newest first; the running recording (`getActiveSessionId`) always first, even if it fell out of the eight. `{kind:'dossier', dossier: DossierRef}` or `{kind:'session', session: Session (list projection incl. `titlePlain`), recording}`. Sessions with `deleting_at` are never listed |
-| `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session'\|'note', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
+| `recent:list` | invoke | _(none)_ | `RecentEntry[]` | At most eight entries, newest first; the running recording (`getActiveSessionId`) always first, even if it fell out of the eight. `{kind:'dossier', dossier: DossierRef}`, `{kind:'session', session: Session (list projection incl. `titlePlain`), recording}`, `{kind:'note', note}` or `{kind:'literature', work: LiteratureRef}`. Sessions with `deleting_at` are never listed |
+| `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session'\|'note'\|'literature', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
 | `recent:changed` | event | `RecentChangedSchema` — `{ deletedIds: [] }` | – | After a touch; `RecentList` also reloads on `sessions:changed`/`dossiers:changed` (titles, status, deletions) |
 
 ### Note Handlers (#265)
@@ -254,6 +254,28 @@ Source: `src/main/ipc/note-handlers.ts`, schemas in `shared/validation/note-sche
 | `note:discardIfEmpty` | invoke | `{ noteId }` | Deletes a note that was never written |
 | `note:countFromSession` | invoke | `{ sessionId }` | Notes made from this entry (delete dialog) |
 | `notes:changed` | event | `{ deletedIds }` | After every change of a note |
+
+### Literature Handlers (#278)
+
+Source: `src/main/ipc/literature-handlers.ts`, types in `shared/types/ipc/LiteratureApi.ts`, schemas in `shared/validation/literature-schemas.ts`, preload `window.api.literature`. No answer contains a path, except the file dialog, which returns what the user just chose.
+
+| Channel | Type | Payload | Description |
+|---|---|---|---|
+| `literature:list` | invoke | _(none)_ | All works, newest first (`LiteratureListItem[]`) |
+| `literature:get` | invoke | `{ workId }` | `LiteratureListItem \| null` |
+| `literature:text` | invoke | `{ workId }` | Published text and table of contents (`LiteratureText`, `gen` 0 = none yet) or `null` |
+| `literature:showImportDialog` | invoke | _(none)_ | Chosen file paths |
+| `literature:import` | invoke | `{ filePaths }` (1–100) | `{ imported, failed }`, one German reason per rejected file |
+| `literature:update` | invoke | `{ workId, patch: { title?, author?, year? } }` | Title, author, year; an empty title falls back to the file name |
+| `literature:openOriginal` | invoke | `{ workId }` | Opens the stored copy; `not-found`, `file-missing` or `no-app` |
+| `literature:delete` | invoke | `{ workId }` | Removes the work and its copy |
+| `literature:retry` | invoke | `{ workId }` | Builds again what failed |
+| `literature:restartOcr` | invoke | `{ workId }` | Recognises all pages of a PDF again; `not-found` or `not-pdf` |
+| `literature:link`, `literature:unlink` | invoke | `{ workId, target: { kind: 'dossier' \| 'session', id } }` | Idempotent, in every processing state; `not-found` for an unknown or deleting work or target. `session` covers sessions and PDF documents |
+| `literature:listForDossier` | invoke | `{ dossierId }` | Works of the dossier, linked directly or through its entries, each once (`DossierLiteratureItem[]` with `direct` and `via`) |
+| `literature:listForSession` | invoke | `{ sessionId }` | Works linked to a session or PDF document |
+| `literature:changed` | event | `{ deletedIds }` | After every change of a work |
+| `literature:progress` | event | `{ workId, phase, done, total }` | At most four per second |
 
 ### AI Access Log
 
@@ -306,7 +328,7 @@ Source: `src/main/ipc/settings-handlers.ts`
 | `settings:get` | invoke | `SettingsGetSchema` — `{ key: SettingsKey }` | `unknown` | Read a setting value from electron-store |
 | `settings:set` | invoke | `SettingsSetSchema` — `{ key: SettingsKey, value: unknown }` | `void` | Write a setting value. When `key` is `"theme"`, also syncs Electron's `nativeTheme.themeSource`. |
 
-`SettingsKey` is an enum: `activeModels | firstLaunchDone | consentReminderShown | modelsDownloaded | theme | reviewPanelOpen | sidebarOpen` (`sidebarOpen`: sidebar shown, default `true`, Epic #192).
+`SettingsKey` is an enum: `activeModels | firstLaunchDone | consentReminderShown | modelsDownloaded | theme | sidePanelOpen | sidebarOpen` (`sidePanelOpen`: right side panel of the detail views shown, default `true`, #290; `sidebarOpen`: sidebar shown, default `true`, Epic #192).
 
 #### View mode (Issue #203)
 
@@ -322,7 +344,7 @@ Source: `src/main/ipc/system-handlers.ts`
 
 | Channel | Direction | Input Schema | Return Type | Description |
 |---|---|---|---|---|
-| `system:aboutInfo` | invoke | _(none)_ | `AboutInfo` | Gather system information: app version, Electron version, macOS version, chip name, total RAM, FileVault status, storage usage (models + sessions), data directory path |
+| `system:aboutInfo` | invoke | _(none)_ | `AboutInfo` | Gather system information: app version, Electron version, macOS version, chip name, total RAM, FileVault status, storage usage (models, sessions, originals of the Fachliteratur), data directory path |
 | `system:openInFinder` | invoke | `OpenInFinderSchema` — `{ path: string }` | `void` | Open a file or directory in Finder |
 | `system:uninstall` | invoke | _(none)_ | `boolean` | Show confirmation dialog, then delete all app data (`~/.therascript/`), settings, and quit. Returns `false` if user cancels. |
 
@@ -385,6 +407,20 @@ Source: `src/main/ipc/system-handlers.ts`
 | `search:retryModel` | search |
 | `recent:list` | recent |
 | `recent:touch` | recent |
+| `literature:list` | literature |
+| `literature:get` | literature |
+| `literature:text` | literature |
+| `literature:showImportDialog` | literature |
+| `literature:import` | literature |
+| `literature:update` | literature |
+| `literature:openOriginal` | literature |
+| `literature:delete` | literature |
+| `literature:retry` | literature |
+| `literature:restartOcr` | literature |
+| `literature:link` | literature |
+| `literature:unlink` | literature |
+| `literature:listForDossier` | literature |
+| `literature:listForSession` | literature |
 
 ### All send channels (renderer -> main, fire-and-forget)
 
@@ -406,6 +442,8 @@ Source: `src/main/ipc/system-handlers.ts`
 | `appUpdate:state` | app-update |
 | `sessions:changed` | session (ChangeEvents) |
 | `recent:changed` | recent (ChangeEvents) |
+| `literature:changed` | literature (ChangeEvents) |
+| `literature:progress` | literature |
 | `nav:command` | app menu |
 | `nav:openSettings` | app menu / tray |
 | `search:availabilityChanged` | search (ModelProvisioner, SearchWorker) |

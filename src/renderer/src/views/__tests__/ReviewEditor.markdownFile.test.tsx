@@ -1,7 +1,10 @@
+import { Fragment } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import ReviewEditor from '../ReviewEditor'
 import { ToastProvider } from '../../contexts/ToastContext'
+import { NavigationProvider } from '../../navigation/NavigationContext'
+import { makeWork } from '../../test/literatureFixtures'
 import { _resetViewModeStoreForTests } from '../../viewMode/viewModeStore'
 import type { EntityMap, ReviewData, ViewMode } from '../../../../shared/types'
 import type { TipTapDocument } from '../../../../shared/types/TipTapDocument'
@@ -86,6 +89,10 @@ function makeApi(initial: ViewMode) {
     },
     tasks: { onCompleted: vi.fn(() => () => {}) },
     blocklist: { add: vi.fn(), delete: vi.fn() },
+    literature: {
+      listForSession: vi.fn().mockResolvedValue([]),
+      onChanged: vi.fn(() => () => {})
+    },
     dossiers: {
       list: vi.fn().mockResolvedValue([]),
       listForSession: vi.fn().mockResolvedValue([
@@ -132,13 +139,20 @@ function makeApi(initial: ViewMode) {
   }
 }
 
-async function openEditor(initial: ViewMode) {
+async function openEditor(
+  initial: ViewMode,
+  change?: (mock: ReturnType<typeof makeApi>) => void,
+  Wrapper: React.ComponentType<{ children: React.ReactNode }> = Fragment
+) {
   api = makeApi(initial)
+  change?.(api)
   window.api = api as unknown as typeof window.api
   _resetViewModeStoreForTests()
   const utils = render(
     <ToastProvider>
-      <ReviewEditor sessionId="s1" onBack={() => {}} />
+      <Wrapper>
+        <ReviewEditor sessionId="s1" onBack={() => {}} />
+      </Wrapper>
     </ToastProvider>
   )
   await screen.findByText(/erzählt\./)
@@ -179,6 +193,30 @@ describe('ReviewEditor — Sitzung als Markdown-Datei (#246)', () => {
     }
     expect(api.review.exportClipboard).not.toHaveBeenCalled()
     expect(await screen.findByText('Datei in Zwischenablage kopiert')).toBeInTheDocument()
+  })
+
+  it('ist mit und ohne verknüpfte Literatur dieselbe Datei (#279 OOS 5)', async () => {
+    const first = await openEditor('plain')
+    const without = await exported('Klartext als Datei kopieren')
+    first.unmount()
+
+    const listForSession = vi.fn().mockResolvedValue([makeWork({ title: 'Verknüpftes Werk' })])
+    // Die Zeile eines Werks braucht die Navigation der App
+    await openEditor(
+      'plain',
+      (mock) => {
+        mock.literature.listForSession = listForSession
+        Object.assign(mock, {
+          nav: { onCommand: vi.fn(() => () => {}) },
+          notes: { onChanged: vi.fn(() => () => {}) }
+        })
+      },
+      NavigationProvider
+    )
+    await waitFor(() => expect(listForSession).toHaveBeenCalled())
+    const withLink = await exported('Klartext als Datei kopieren')
+
+    expect(withLink.markdown).toBe(without.markdown)
   })
 
   it('Klartext: aufgelöster Text, alle Stammdaten, kein Titel', async () => {

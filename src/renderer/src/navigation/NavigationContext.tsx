@@ -19,7 +19,8 @@ interface NavigationProviderProps {
  * Verlauf der besuchten Seiten (Epic #192, #213 AK 5). Abonniert die
  * Menübefehle «Gehe zu» (`nav:command`) und entfernt gelöschte Sitzungen aus dem
  * Verlauf
- * (`sessions:changed`, `dossiers:changed`, `notes:changed`, #213 PC 3).
+ * (`sessions:changed`, `dossiers:changed`, `notes:changed`, `literature:changed`,
+ * #213 PC 3).
  */
 export function NavigationProvider({
   children,
@@ -107,6 +108,22 @@ export function NavigationProvider({
         dispatch({
           type: 'purge',
           predicate: (route) => route.kind === 'note' && deleted.has(route.noteId)
+        })
+      }),
+    []
+  )
+
+  useEffect(
+    () =>
+      window.api.literature.onChanged(({ deletedIds }) => {
+        if (deletedIds.length === 0) return
+        const deleted = new Set(deletedIds)
+        dispatch({
+          type: 'purge',
+          predicate: (route) =>
+            (route.kind === 'literatureWork' || route.kind === 'literatureSearch') &&
+            route.workId !== undefined &&
+            deleted.has(route.workId)
         })
       }),
     []

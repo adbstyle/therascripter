@@ -243,175 +243,181 @@ export default function NotePage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ItemHeader
-        titleProps={{
-          className: `min-w-[14rem] ${titleHit ? 'search-hit-field' : ''}`,
-          'data-search-hit': titleHit ? 'true' : undefined
-        }}
-        title={
-          <>
-            <NotebookPen
-              className="h-5 w-5 shrink-0 text-text-tertiary"
-              strokeWidth={1.75}
-              role="img"
-              aria-label="Notiz"
-            />
-            {/* -9 px: Rand und Innenabstand des Felds, wie bei Sitzungen */}
-            <EditableSessionTitle
-              key={noteId}
-              title={userTitle ?? derived}
-              readOnlyText={plain ? plainTitle : null}
-              fallback="Leere Notiz"
-              emptyTitle={derived}
-              onCommit={saveTitle}
-              className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
-            />
-          </>
-        }
-        actions={
-          <>
-            <button
-              ref={startRef}
-              type="button"
-              onClick={() => {
-                if (!busy) withFocus(pseudonymization.start)
-              }}
-              disabled={state.text.trim() === ''}
-              // Während des Laufs nicht `disabled`: der Fokus bliebe nicht
-              aria-disabled={busy || undefined}
-              aria-label={startLabel}
-              title={startLabel}
-              className={`${BUTTON} @max-[40rem]:w-9 @max-[40rem]:justify-center @max-[40rem]:px-0 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
-            >
-              <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              {/* Schmaler Kopf: erst ohne «Erneut», dann nur das Symbol, damit dem
-                  Titel so viel Breite bleibt wie bei Sitzungen */}
-              {hasChips && <span className="@max-[44rem]:hidden">{startLabel}</span>}
-              <span
-                className={`@max-[40rem]:hidden ${hasChips ? 'hidden @max-[44rem]:inline' : ''}`}
-              >
-                Pseudonymisieren
-              </span>
-            </button>
-            <CopyButtons
-              viewMode={viewMode}
-              textLabel={copyLabel}
-              textTitle={`${copyLabel} — kopiert den Text${detail}`}
-              onCopyText={() => void copy()}
-              fileLabel={fileLabel}
-              fileTitle={`${fileLabel} — kopiert die Notiz als Markdown-Datei${detail}`}
-              onCopyFile={() => void copyFile()}
-            />
-            <DeleteButton label="Notiz löschen" onClick={() => setDeleting(true)} />
-            <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={toggleRef} />
-          </>
-        }
-        meta={
-          <>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-text-secondary">
-              <CalendarDays className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden />
-              <time dateTime={createdAt}>{FULL_TIMESTAMP_FORMAT.format(new Date(createdAt))}</time>
-            </span>
-            <DossierBadges
-              kind="note"
-              sessionId={noteId}
-              sessionLabel={heading}
-              dossiers={dossiers}
-              variant="editor"
-              onOpenDossier={onOpenDossier}
-              onOpenChange={setSelectionOpen}
-            />
-          </>
-        }
-      >
-        {/* Zeile 3: alle Zustände an einer Stelle */}
-        <div className="flex items-start justify-between gap-4 pl-14 pr-6 text-xs text-text-secondary">
-          <div className="flex min-w-0 flex-wrap items-start gap-x-4">
-            {aiHint && (
-              <p className="pb-3">
-                Die KI-Anwendung sieht diese Notiz erst, wenn Sie sie pseudonymisiert haben.
-              </p>
-            )}
-            <NotePseudonymizationStatus
-              state={pseudonymization.state}
-              outdated={hasChips && unchecked && !busy}
-              // Das Ergebnis gilt nur, solange die Notiz noch so ist
-              current={
-                !unchecked && pseudonymization.state.count === noteDocChips(state.document).length
-              }
-              onCancel={() => withFocus(pseudonymization.cancel)}
-              onRetry={() => withFocus(pseudonymization.start)}
-            />
-          </div>
-          <p role="status" className="shrink-0 pb-3 text-text-tertiary empty:pb-0">
-            {status}
-          </p>
-        </div>
-      </ItemHeader>
-
+      {/* Inhalt und rechte Seitenleiste; die Leiste reicht über die ganze Höhe (#290) */}
       <div ref={rowRef} className="relative flex min-h-0 flex-1">
-        <div {...textScroll} data-testid="note-scroll" className="min-w-0 flex-1 overflow-y-auto">
-          {state.conflict && (
-            <div
-              role="alert"
-              className="mx-6 mt-4 flex flex-col items-start gap-2 rounded-lg border border-border-strong bg-surface-1 px-4 py-3"
-            >
-              <p className="text-sm text-text-primary">
-                Diese Notiz wurde inzwischen von einer KI-Anwendung geändert.
-              </p>
-              <div className="flex flex-wrap gap-2">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ItemHeader
+            titleProps={{
+              className: `min-w-[14rem] ${titleHit ? 'search-hit-field' : ''}`,
+              'data-search-hit': titleHit ? 'true' : undefined
+            }}
+            title={
+              <>
+                <NotebookPen
+                  className="h-5 w-5 shrink-0 text-text-tertiary"
+                  strokeWidth={1.75}
+                  role="img"
+                  aria-label="Notiz"
+                />
+                {/* -9 px: Rand und Innenabstand des Felds, wie bei Sitzungen */}
+                <EditableSessionTitle
+                  key={noteId}
+                  title={userTitle ?? derived}
+                  readOnlyText={plain ? plainTitle : null}
+                  fallback="Leere Notiz"
+                  emptyTitle={derived}
+                  onCommit={saveTitle}
+                  className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
+                />
+              </>
+            }
+            actions={
+              <>
                 <button
+                  ref={startRef}
                   type="button"
-                  onClick={() => resolveConflict(editor.keepMine)}
-                  className={BUTTON}
+                  onClick={() => {
+                    if (!busy) withFocus(pseudonymization.start)
+                  }}
+                  disabled={state.text.trim() === ''}
+                  // Während des Laufs nicht `disabled`: der Fokus bliebe nicht
+                  aria-disabled={busy || undefined}
+                  aria-label={startLabel}
+                  title={startLabel}
+                  className={`${BUTTON} @max-[40rem]:w-9 @max-[40rem]:justify-center @max-[40rem]:px-0 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
                 >
-                  Meine Fassung behalten
+                  <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+                  {/* Schmaler Kopf: erst ohne «Erneut», dann nur das Symbol, damit dem
+                      Titel so viel Breite bleibt wie bei Sitzungen */}
+                  {hasChips && <span className="@max-[44rem]:hidden">{startLabel}</span>}
+                  <span
+                    className={`@max-[40rem]:hidden ${hasChips ? 'hidden @max-[44rem]:inline' : ''}`}
+                  >
+                    Pseudonymisieren
+                  </span>
                 </button>
+                <CopyButtons
+                  viewMode={viewMode}
+                  textLabel={copyLabel}
+                  textTitle={`${copyLabel} — kopiert den Text${detail}`}
+                  onCopyText={() => void copy()}
+                  fileLabel={fileLabel}
+                  fileTitle={`${fileLabel} — kopiert die Notiz als Markdown-Datei${detail}`}
+                  onCopyFile={() => void copyFile()}
+                />
+                <DeleteButton label="Notiz löschen" onClick={() => setDeleting(true)} />
+                <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={toggleRef} />
+              </>
+            }
+            meta={
+              <>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-text-secondary">
+                  <CalendarDays className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden />
+                  <time dateTime={createdAt}>
+                    {FULL_TIMESTAMP_FORMAT.format(new Date(createdAt))}
+                  </time>
+                </span>
+                <DossierBadges
+                  kind="note"
+                  sessionId={noteId}
+                  sessionLabel={heading}
+                  dossiers={dossiers}
+                  variant="editor"
+                  onOpenDossier={onOpenDossier}
+                  onOpenChange={setSelectionOpen}
+                />
+              </>
+            }
+          >
+            {/* Zeile 3: alle Zustände an einer Stelle */}
+            <div className="flex items-start justify-between gap-4 pl-14 pr-6 text-xs text-text-secondary">
+              <div className="flex min-w-0 flex-wrap items-start gap-x-4">
+                {aiHint && (
+                  <p className="pb-3">
+                    Die KI-Anwendung sieht diese Notiz erst, wenn Sie sie pseudonymisiert haben.
+                  </p>
+                )}
+                <NotePseudonymizationStatus
+                  state={pseudonymization.state}
+                  outdated={hasChips && unchecked && !busy}
+                  // Das Ergebnis gilt nur, solange die Notiz noch so ist
+                  current={
+                    !unchecked &&
+                    pseudonymization.state.count === noteDocChips(state.document).length
+                  }
+                  onCancel={() => withFocus(pseudonymization.cancel)}
+                  onRetry={() => withFocus(pseudonymization.start)}
+                />
+              </div>
+              <p role="status" className="shrink-0 pb-3 text-text-tertiary empty:pb-0">
+                {status}
+              </p>
+            </div>
+          </ItemHeader>
+
+          <div {...textScroll} data-testid="note-scroll" className="min-h-0 flex-1 overflow-y-auto">
+            {state.conflict && (
+              <div
+                role="alert"
+                className="mx-6 mt-4 flex flex-col items-start gap-2 rounded-lg border border-border-strong bg-surface-1 px-4 py-3"
+              >
+                <p className="text-sm text-text-primary">
+                  Diese Notiz wurde inzwischen von einer KI-Anwendung geändert.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => resolveConflict(editor.keepMine)}
+                    className={BUTTON}
+                  >
+                    Meine Fassung behalten
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resolveConflict(editor.takeTheirs)}
+                    className={BUTTON}
+                  >
+                    Geänderte Fassung übernehmen
+                  </button>
+                </div>
+              </div>
+            )}
+            {unsavedTitle !== null && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 px-6 pt-4">
+                <p className="text-sm text-error-text">
+                  {unsavedTitle.length > MAX_STORED_TITLE_CHARS
+                    ? `Der Titel ist zu lang (höchstens ${MAX_STORED_TITLE_CHARS} Zeichen) und wurde nicht gespeichert.`
+                    : 'Der Titel konnte nicht gespeichert werden.'}
+                </p>
                 <button
                   type="button"
-                  onClick={() => resolveConflict(editor.takeTheirs)}
-                  className={BUTTON}
+                  onClick={() => void saveTitle(unsavedTitle).catch(() => {})}
+                  className={LINK}
                 >
-                  Geänderte Fassung übernehmen
+                  Erneut versuchen
                 </button>
               </div>
-            </div>
-          )}
-          {unsavedTitle !== null && (
-            <div role="alert" className="flex flex-wrap items-center gap-3 px-6 pt-4">
-              <p className="text-sm text-error-text">
-                {unsavedTitle.length > MAX_STORED_TITLE_CHARS
-                  ? `Der Titel ist zu lang (höchstens ${MAX_STORED_TITLE_CHARS} Zeichen) und wurde nicht gespeichert.`
-                  : 'Der Titel konnte nicht gespeichert werden.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => void saveTitle(unsavedTitle).catch(() => {})}
-                className={LINK}
-              >
-                Erneut versuchen
-              </button>
-            </div>
-          )}
-          {state.error && (
-            <div role="alert" className="flex flex-wrap items-center gap-3 px-6 pt-4">
-              <p className="text-sm text-error-text">{state.error}</p>
-              <button type="button" onClick={editor.retry} className={LINK}>
-                Erneut versuchen
-              </button>
-            </div>
-          )}
-          <NoteEditorField
-            key={noteId}
-            ref={fieldRef}
-            draft={editor}
-            state={state}
-            focus={focus?.kind === 'title' ? undefined : focus}
-            onFocusConsumed={onFocusConsumed}
-            panelHost={panelHost}
-            processedAt={note.data.processedAt}
-            processedWithModels={note.data.processedWithModels}
-          />
+            )}
+            {state.error && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 px-6 pt-4">
+                <p className="text-sm text-error-text">{state.error}</p>
+                <button type="button" onClick={editor.retry} className={LINK}>
+                  Erneut versuchen
+                </button>
+              </div>
+            )}
+            <NoteEditorField
+              key={noteId}
+              ref={fieldRef}
+              draft={editor}
+              state={state}
+              focus={focus?.kind === 'title' ? undefined : focus}
+              onFocusConsumed={onFocusConsumed}
+              panelHost={panelHost}
+              processedAt={note.data.processedAt}
+              processedWithModels={note.data.processedWithModels}
+            />
+          </div>
         </div>
         <SidePanelFrame
           isOpen={panelShown}

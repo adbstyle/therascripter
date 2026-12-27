@@ -16,7 +16,8 @@ const events = vi.hoisted(() => ({
 vi.mock('../ChangeEvents', () => ({
   notifySessionsChanged: (ids: string[] = []) => events.sessions.push([...ids]),
   notifyDossiersChanged: (ids: string[] = []) => events.dossiers.push([...ids]),
-  notifyNotesChanged: () => {}
+  notifyNotesChanged: () => {},
+  notifyLiteratureChanged: () => {}
 }))
 
 import { DossierService } from '../DossierService'

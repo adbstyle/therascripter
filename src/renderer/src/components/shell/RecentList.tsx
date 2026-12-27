@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { BookUser, FileText, Mic, NotebookPen } from 'lucide-react'
+import { BookOpen, BookUser, FileText, Mic, NotebookPen } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useNavigation } from '../../navigation/navigation'
@@ -63,6 +63,22 @@ function toItem(
       open: () => navigate({ kind: 'note', noteId: note.id })
     }
   }
+  if (entry.kind === 'literature') {
+    const { work } = entry
+    return {
+      key: `literature:${work.id}`,
+      icon: BookOpen,
+      kindLabel: 'Fachliteratur',
+      label: work.title,
+      recording: false,
+      current: route.kind === 'literatureWork' && route.workId === work.id,
+      open: () => navigate({ kind: 'literatureWork', workId: work.id })
+    }
+  }
+  if (entry.kind !== 'session') {
+    const unknown: never = entry
+    throw new Error(`Unknown recent entry: ${JSON.stringify(unknown)}`)
+  }
   const { session } = entry
   const title = sessionTitleIn(session, mode).trim()
   const isPdf = session.type === 'pdf'
@@ -84,7 +100,7 @@ function toItem(
 
 /**
  * «Zuletzt geöffnet» in der Seitenleiste (#213): höchstens acht Dossiers,
- * Sitzungen, PDF-Dokumente und Notizen gemischt, das zuletzt geöffnete zuerst, eine
+ * Sitzungen, PDF-Dokumente, Notizen und Werke gemischt, das zuletzt geöffnete zuerst, eine
  * laufende Aufnahme vor allen anderen (Reihenfolge aus dem Main-Prozess).
  * Lädt bei jeder Änderung nach, die Titel, Namen, Zustand oder Liste
  * betrifft; gelöschte Einträge verschwinden so sofort (PC 2).
@@ -102,7 +118,8 @@ export default function RecentList(): React.JSX.Element {
       (cb) => window.api.recent.onChanged(() => cb()),
       (cb) => window.api.sessions.onChanged(() => cb()),
       (cb) => window.api.dossiers.onChanged(() => cb()),
-      (cb) => window.api.notes.onChanged(() => cb())
+      (cb) => window.api.notes.onChanged(() => cb()),
+      (cb) => window.api.literature.onChanged(() => cb())
     ],
     []
   )

@@ -1,4 +1,5 @@
 import type { Session } from './Session'
+import type { LiteratureRef } from './Literature'
 
 /**
  * Patientendossiers (Epic #192, Story #204).
@@ -99,6 +100,8 @@ export interface DossierDeletePreview {
    * Person dieses Dossiers zugeordnet ist (#257).
    */
   people: { others: number; assignedSessions: number }
+  /** Verknüpfte Werke der Fachliteratur — sie bleiben erhalten (#279). */
+  literatureCount: number
   /** Eine exklusiv zugeordnete Sitzung wird gerade aufgenommen — Löschen gesperrt (#207 AK 2). */
   blockedByRecording: boolean
   /** Stand der Vorschau; `dossier:delete` löscht nur, wenn er noch stimmt (#207 AK 1). */
@@ -117,9 +120,13 @@ export type DeleteDossierResult =
 /**
  * Eintrag der Sitzungsliste (`session:list`): Listen-Projektion einer Sitzung
  * mit den Patientendossiers, denen sie zugeordnet ist — alphabetisch nach
- * Nachname, dann Vorname (#205 AK 5).
+ * Nachname, dann Vorname (#205 AK 5) — und der verknüpften Fachliteratur.
  */
-export type SessionListItem = Session & { dossiers: DossierRef[] }
+export type SessionListItem = Session & {
+  dossiers: DossierRef[]
+  /** Verknüpfte Fachliteratur, nach Titel (#279). */
+  literature: LiteratureRef[]
+}
 
 /**
  * Eintrag im Verlauf eines Patientendossiers (#205 AK 6–14). `sortDay` ist der

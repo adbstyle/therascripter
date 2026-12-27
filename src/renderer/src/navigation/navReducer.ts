@@ -61,7 +61,7 @@ export type NavAction =
   | { type: 'consumeAnchor'; entryId: number }
   /** Wieder zu öffnendes Overlay verwerfen, sobald es geöffnet ist (einmal pro Rückkehr). */
   | { type: 'consumeOverlay'; entryId: number }
-  /** Fundstelle einer Sitzung bzw. Notiz verwerfen, sobald sie aufgelöst ist (einmal melden). */
+  /** Fundstelle einer Sitzung, Notiz bzw. eines Werks verwerfen, sobald sie aufgelöst ist (einmal melden). */
   | { type: 'consumeFocus'; entryId: number }
   /** Sicht der offenen Sitzung auf ein anderes Patientendossier umschalten. */
   | { type: 'setSessionDossier'; entryId: number; dossierId: string }
@@ -101,12 +101,14 @@ export function navReducer(state: NavState, action: NavAction): NavState {
       const route = state.current.route
       if (
         state.current.id !== action.entryId ||
-        (route.kind !== 'session' && route.kind !== 'note') ||
-        !route.focus
+        (route.kind !== 'session' && route.kind !== 'note' && route.kind !== 'literatureWork') ||
+        !(route.focus || (route.kind === 'literatureWork' && route.tab))
       ) {
         return state
       }
-      const { focus: _consumed, ...rest } = route
+      const rest = { ...route }
+      delete rest.focus
+      if (rest.kind === 'literatureWork') delete rest.tab
       return { ...state, current: { ...state.current, route: rest } }
     }
     case 'setSessionDossier': {
@@ -248,8 +250,9 @@ function step(
 
 /**
  * Entfernt Einträge zu gelöschten Objekten (#213 PC 3). Zeigt der aktuelle
- * Eintrag auf ein gelöschtes Objekt, wird er ersetzt: ein Dossier durch die
- * Übersicht, eine Sitzung durch den vorherigen Eintrag (sonst die Startseite).
+ * Eintrag auf ein gelöschtes Objekt, wird er ersetzt: ein Dossier oder Werk
+ * durch die zugehörige Übersicht, eine Sitzung bzw. Notiz durch den vorherigen
+ * Eintrag (sonst die Startseite).
  */
 function purge(state: NavState, predicate: (route: Route) => boolean): NavState {
   const keep = (entries: Entry[]): Entry[] => dedupe(entries.filter((e) => !predicate(e.route)))
@@ -265,11 +268,11 @@ function purge(state: NavState, predicate: (route: Route) => boolean): NavState 
     return { ...state, back: nextBack, forward: nextForward }
   }
 
-  const deleted = state.current.route
+  const overview = overviewFor(state.current.route)
   let current: Entry
   let nextId = state.nextId
-  if (deleted.kind === 'dossier' || deleted.kind === 'dossierSearch') {
-    current = { id: nextId++, route: { kind: 'dossiers' } }
+  if (overview) {
+    current = { id: nextId++, route: overview }
   } else if (back.length > 0) {
     current = back[back.length - 1]
     back = back.slice(0, -1)
@@ -281,6 +284,28 @@ function purge(state: NavState, predicate: (route: Route) => boolean): NavState 
     current,
     forward: dropLeading(forward, current),
     nextId
+  }
+}
+
+/** Übersicht, die eine gelöschte Seite ersetzt; null: zum vorherigen Eintrag zurück. */
+function overviewFor(deleted: Route): Route | null {
+  switch (deleted.kind) {
+    case 'dossier':
+    case 'dossierSearch':
+      return { kind: 'dossiers' }
+    case 'literatureWork':
+    case 'literatureSearch':
+      return { kind: 'literature' }
+    case 'sessions':
+    case 'dossiers':
+    case 'literature':
+    case 'session':
+    case 'note':
+      return null
+    default: {
+      const unknown: never = deleted
+      throw new Error(`Unknown route: ${JSON.stringify(unknown)}`)
+    }
   }
 }
 

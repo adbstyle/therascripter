@@ -69,7 +69,7 @@ Sessions, PDF documents and notes share one header (`components/review/ItemHeade
   - **Copy** («Pseudonymisiert kopieren» / «Klartext kopieren»): see Clipboard Export. Both copy buttons take the warning colors of the view toggle in the Klartext view.
   - **Copy as file** («Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren», #246): see Markdown File Export.
   - **Delete** («Eintrag löschen»): confirmation dialog, then back.
-  - **«Übersicht ein-/ausblenden»**: the right panel; laid over the text when the column is narrow.
+  - **«Übersicht ein-/ausblenden»**: the right side panel; laid over the content when the window is narrow.
 - **Row 2:** date (recordings: date and time, not clickable; PDFs: document date, click to change), dossiers, «+ Zuordnen» and «Sprechernamen aus: …» (only with speakers and several dossiers, see [Speakers](#speakers-257)).
 
 ## Context Menu
@@ -171,7 +171,7 @@ All text outputs of a transcript — this export, the Cmd+C serializer (both fla
 
 ## Undo / Redo
 
-Standard ProseMirror undo/redo is available via **Cmd+Z** (undo) and **Cmd+Shift+Z** (redo). The footer status bar shows them in German with macOS symbols («⌘Z Widerrufen · ⇧⌘Z Wiederholen»). Opening a session never saves it: `setContent` runs with `emitUpdate: false`, so only a user edit reaches `review:save`. In a narrow editor column (row narrower than 720 px) the right panel overlays the text instead of sitting beside it; Esc closes it first.
+Standard ProseMirror undo/redo is available via **Cmd+Z** (undo) and **Cmd+Shift+Z** (redo). The footer status bar shows them in German with macOS symbols («⌘Z Widerrufen · ⇧⌘Z Wiederholen»). Opening a session never saves it: `setContent` runs with `emitUpdate: false`, so only a user edit reaches `review:save`. In a narrow editor (row narrower than 760 px) the right panel overlays the content instead of sitting beside it; Esc closes it first.
 
 The initial document content loaded from disk is not undoable — the editor resets its undo history after loading by creating a fresh `EditorState` with the loaded document but empty history.
 
@@ -189,7 +189,7 @@ A connected AI application can change the open entry. The editor reloads it on `
 
 The editor is the page of the route `{ kind: 'session', sessionId, dossierId?, focus? }` (Epic #192, `src/renderer/src/navigation/`). Users open it by clicking a session card in `review` status; the sessions list remembers that card on its history entry (`anchorId`). Opening works during a recording too.
 
-The header button that shows or hides the editor's right panel (overview of placeholders, speakers, provenance) is labelled «Übersicht ein-/ausblenden» (`aria-pressed`, setting `reviewPanelOpen`) — distinct from «Seitenleiste», the app sidebar toggle in the title bar. Pressing Esc while editing the title only cancels the title edit; it does not leave the editor.
+The header button that shows or hides the editor's right panel (tabs «Pseudonymisierungen», «Sprecher», «Verarbeitung», «Literatur»; shared with the other detail views, see [patient-dossiers.md](patient-dossiers.md#side-panel-290)) is labelled «Übersicht ein-/ausblenden» (`aria-pressed`, setting `sidePanelOpen`) — distinct from «Seitenleiste», the app sidebar toggle in the title bar. Pressing Esc while editing the title only cancels the title edit; it does not leave the editor.
 
 There is **no close button** (decision in Epic #192, as in the approved prototype). Users go back with ‹ in the title bar, ⌘[ («Gehe zu → Zurück») or Esc (menu commands are ignored while a modal dialog is open; the focused element is blurred before every page change, so a title being edited is saved); «Zurück» remains only in the load-error view. `RouteView` passes `onBack = back({ fromEntryId, fallback: sessions })`: it acts only while the editor is still the current page (a deletion may already have removed the entry from the history) and falls back to the sessions list if the history holds nothing. Back on the list, the scroll position is restored and the card you came from is highlighted. The list reloads on its own via `sessions:changed` — a title edit in the editor shows there without a manual refresh.
 

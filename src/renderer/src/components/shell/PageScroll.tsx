@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { PageScrollContext, type PageScrollInfo } from '../../navigation/useScrollRestoration'
 
@@ -45,6 +45,36 @@ export function PageScroll({
       >
         {children}
       </main>
+    </PageScrollContext.Provider>
+  )
+}
+
+/**
+ * Eine Seite mit rechter Seitenleiste (#290) scrollt ihren Inhalt in diesem
+ * Bereich statt im Container der Shell, damit die Leiste stehen bleibt. Er
+ * übernimmt dessen Rolle: Position je Verlaufseintrag und Anker gelten hier.
+ */
+export function NestedPageScroll({
+  className,
+  children
+}: {
+  className: string
+  children: ReactNode
+}): React.JSX.Element {
+  const outer = useContext(PageScrollContext)
+  const [element, setElement] = useState<HTMLElement | null>(null)
+  const info = useMemo(() => (outer ? { ...outer, element } : null), [outer, element])
+
+  return (
+    <PageScrollContext.Provider value={info}>
+      <div
+        ref={setElement}
+        data-testid="page-content-scroll"
+        onScroll={(e) => outer?.positions.set(outer.entryId, e.currentTarget.scrollTop)}
+        className={`relative min-h-0 overflow-y-auto ${className}`}
+      >
+        {children}
+      </div>
     </PageScrollContext.Provider>
   )
 }

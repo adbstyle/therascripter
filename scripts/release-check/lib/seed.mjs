@@ -64,7 +64,7 @@ import {
  * ablösen (retireObsoleteModels, reconcileActiveModels) — dafür prüft
  * checks.mjs, dass jedes aktive Modell installiert ist.
  */
-export const SEED_SETTINGS_KEYS = ['theme', 'reviewPanelOpen', 'consentReminderShown']
+export const SEED_SETTINGS_KEYS = ['theme', 'consentReminderShown']
 
 const BLOCKLIST = [
   ['Praxis Seefeld', 'ORGANISATION'],
@@ -220,7 +220,6 @@ export async function ensureSeed({ tag, appPath, fixtures, logFile, log }) {
   try {
     await page.eval(`Promise.all([
       window.api.settings.set('theme', 'dark'),
-      window.api.settings.set('reviewPanelOpen', true),
       window.api.settings.set('consentReminderShown', true)
     ])`)
     for (const [term, type] of BLOCKLIST) {

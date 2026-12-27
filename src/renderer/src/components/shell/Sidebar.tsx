@@ -1,4 +1,4 @@
-import { BookUser, FileText, Files, Mic, NotebookPen, Plus, Search } from 'lucide-react'
+import { BookOpen, BookUser, FileText, Files, Mic, NotebookPen, Plus, Search } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useNavigation } from '../../navigation/navigation'
 import { useRecordingState } from '../../contexts/recording'
@@ -6,23 +6,36 @@ import { useWorkspaceActions } from '../../contexts/workspaceActions'
 import SidebarFooter from './SidebarFooter'
 import RecentList from './RecentList'
 import { openSearchModal } from '../../stores/searchSession'
+import { LITERATURE_TITLE } from '../../../../shared/literature-config'
 
 /**
  * Seitenleiste der App (Epic #192, ersetzt die frühere untere Leiste).
  * Reihenfolge wie im abgenommenen Prototyp: Suchen ⌘K (#209) —
  * Einträge mit PDF-Import und Aufnahme — Alle Patientendossiers mit
- * «Neues Patientendossier» (#204) — Zuletzt geöffnet (#213) — unten
+ * «Neues Patientendossier» (#204) — Fachliteratur mit
+ * «Werk hinzufügen» (#278) — Zuletzt geöffnet (#213) — unten
  * Einstellungen, Update, Feedback.
  */
 export default function Sidebar(): React.JSX.Element {
   const { route, navigate } = useNavigation()
   const { isRecording } = useRecordingState()
-  const { startRecording, importPdfs, createNote, isImporting, openNewDossier } =
-    useWorkspaceActions()
+  const {
+    startRecording,
+    importPdfs,
+    importLiterature,
+    createNote,
+    isImporting,
+    isImportingLiterature,
+    openNewDossier
+  } = useWorkspaceActions()
   const sessionsActive = route.kind === 'sessions'
   // Die Dossier-Seite gehört zum Bereich «Alle Patientendossiers»
   const dossiersActive =
     route.kind === 'dossiers' || route.kind === 'dossier' || route.kind === 'dossierSearch'
+  const literatureActive =
+    route.kind === 'literature' ||
+    route.kind === 'literatureWork' ||
+    route.kind === 'literatureSearch'
 
   return (
     <nav
@@ -75,6 +88,20 @@ export default function Sidebar(): React.JSX.Element {
         onClick={() => navigate({ kind: 'dossiers' })}
       >
         <SidebarIconButton icon={Plus} label="Neues Patientendossier" onClick={openNewDossier} />
+      </SidebarRow>
+      <SidebarRow
+        icon={BookOpen}
+        label={LITERATURE_TITLE}
+        active={literatureActive}
+        current={route.kind === 'literature'}
+        onClick={() => navigate({ kind: 'literature' })}
+      >
+        <SidebarIconButton
+          icon={Plus}
+          label="Werk hinzufügen"
+          disabled={isImportingLiterature}
+          onClick={() => void importLiterature()}
+        />
       </SidebarRow>
       <RecentList />
       <span className="flex-1" />

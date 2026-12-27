@@ -241,11 +241,13 @@
   padding: 6px 10px;
 }
 
-.ProseMirror p.search-hit-paragraph-semantic {
+.ProseMirror p.search-hit-paragraph-semantic,
+.reader-text p.search-hit-paragraph-semantic {
   position: relative;
 }
 
-.ProseMirror p.search-hit-paragraph-semantic::before {
+.ProseMirror p.search-hit-paragraph-semantic::before,
+.reader-text p.search-hit-paragraph-semantic::before {
   content: '';
   position: absolute;
   left: -14px;

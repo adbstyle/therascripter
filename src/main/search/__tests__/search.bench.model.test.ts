@@ -18,6 +18,19 @@ import { applyTestSchema } from '../../db/__tests__/test-utils'
 import { readFixtureDocs, type FixtureDoc } from './chunker-fixture-docs'
 import { insertSession } from './helpers'
 import { DEFAULT_REFERENCE_DIR, loadQueries } from './referenceSet'
+import { LiteratureSearch, type LiteratureSearchOptions } from '../LiteratureSearch'
+import { LiteratureIndex } from '../LiteratureIndex'
+import { LiteratureVectorStore } from '../LiteratureVectorStore'
+import { LiteratureIndexRepository } from '../../db/repositories/LiteratureIndexRepository'
+import {
+  SEARCH_LITERATURE_HITS_PER_WORK,
+  SEARCH_LITERATURE_MAX_SEMANTIC_WORKS,
+  SEARCH_LITERATURE_MAX_WORKS,
+  SEARCH_LITERATURE_THRESHOLD
+} from '../../../shared/search-config'
+import { DEFAULT_LITERATURE_DIR, loadQueryLanguages } from './literatureSet'
+import { pageTexts } from './referencePipeline'
+import { addWork } from './literatureHelpers'
 
 // Leistungs- und Speichermessung der ECHTEN Suche (#209 AK 14/15, PR S6) auf
 // einem Bestand von 2'000 Einträgen — nur mit echtem Modell UND
@@ -370,6 +383,176 @@ describe.skipIf(!ENABLED)('search benchmark with 2,000 documents (real model)', 
     expect(searchPeak + mainExtra).toBeLessThan(3.5 * GiB)
     await rt.worker.stop('test')
     rt.dispose()
+    db.close()
+  }, 1_800_000)
+})
+
+// Fachliteratur (#282 PC3, #283 PC2: unter 2 s mit 100 Werken): ein Bestand aus
+// 100 Büchern zu je rund 745 Abschnitten aus den Texten des Literatur-Sets,
+// Vektoren synthetisch. Scan, Kosinus und Treffer brauchen kein Modell; mit
+// Modell und Python bettet der echte Suchprozess die Anfragen ein (auf einem
+// Mac, mit 8 GB Arbeitsspeicher noch nicht gemessen).
+const WORKS = Number(process.env.THERASCRIPT_SEARCH_BENCH_WORKS ?? 100)
+const PAGES = 500
+const WORDS_PER_PAGE = 330
+
+/** Longest time the event loop was not served while `run` ran. */
+async function longestBlock<T>(run: () => Promise<T>): Promise<{ value: T; block: number }> {
+  let block = 0
+  let last = performance.now()
+  let running = true
+  const tick = (): void => {
+    const now = performance.now()
+    block = Math.max(block, now - last)
+    last = now
+    if (running) setImmediate(tick)
+  }
+  setImmediate(tick)
+  const value = await run()
+  await new Promise((r) => setImmediate(r))
+  running = false
+  return { value, block }
+}
+
+describe.runIf(REQUESTED)('search benchmark with 100 books of literature', () => {
+  const report: string[] = []
+  let dir: string | null = null
+  afterAll(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true })
+    console.log(`\n[Messung Fachliteratur, ${WORKS} Werke]\n${report.join('\n')}\n`)
+  })
+
+  it('answers in time without blocking the main process', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'therascript-literature-bench-'))
+    const db = new Database(join(dir, 'therascript.db'))
+    db.pragma('journal_mode = WAL')
+    db.pragma('foreign_keys = ON')
+    db.pragma('synchronous = NORMAL')
+    applyTestSchema(db)
+
+    const words = readFixtureDocs(DEFAULT_LITERATURE_DIR)
+      .flatMap((d) => pageTexts(d.document))
+      .join(' ')
+      .split(/\s+/)
+    const random = rng(7)
+    const page = (): string => {
+      const at = Math.floor(random() * (words.length - WORDS_PER_PAGE))
+      return words.slice(at, at + WORDS_PER_PAGE).join(' ')
+    }
+    for (let i = 0; i < WORKS; i++) {
+      addWork(db, `w${String(i).padStart(3, '0')}`, Array.from({ length: PAGES }, page))
+    }
+
+    const repo = new LiteratureIndexRepository(db)
+    const modelId = model?.modelId ?? catalogEntry.id
+    const info = model ?? { dir: '', modelId, ...catalogEntry.embedding! }
+    const index = new LiteratureIndex({
+      db,
+      repo,
+      resolveModel: () => info,
+      embedDocuments: async () => [],
+      lastUserSearchAt: () => Number.NEGATIVE_INFINITY,
+      onVectorsChanged: () => {},
+      onChanged: () => {}
+    })
+    while (index.textSlice(() => true));
+
+    const worker = ENABLED
+      ? new SearchWorker({
+          resolveModel: () => model,
+          resolveCommand: () => ({ bin: PYTHON!, args: [SCRIPT] }),
+          isProcessingActive: () => false
+        })
+      : null
+    const languages = loadQueryLanguages(DEFAULT_LITERATURE_DIR)
+    const queries = loadQueries(DEFAULT_LITERATURE_DIR)
+      .filter((q) => languages.get(q.id) === 'de')
+      .slice(0, WARM_QUERIES)
+      .map((q) => q.text)
+    const vectors = new Map<string, Float32Array>()
+    for (const query of queries) {
+      if (worker) vectors.set(query, await worker.embedQuery(query))
+    }
+    const standIn = new Float32Array(info.dim)
+    for (let k = 0; k < standIn.length; k++) standIn[k] = random() - 0.5
+    const norm = Math.hypot(...standIn)
+    for (let k = 0; k < standIn.length; k++) standIn[k] /= norm
+
+    // Every fiftieth section is close to the stand-in query
+    const insert = db.prepare(
+      'INSERT INTO literature_vectors (index_id, ord, vec) VALUES (?, ?, ?)'
+    )
+    const rows = db.prepare('SELECT id, section_count AS n FROM literature_index').all() as Array<{
+      id: number
+      n: number
+    }>
+    let sections = 0
+    db.transaction(() => {
+      for (const { id, n } of rows) {
+        for (let ord = 0; ord < n; ord++) {
+          const near = ord % 50 === 0
+          const v = new Float32Array(info.dim)
+          for (let k = 0; k < v.length; k++) {
+            v[k] = near ? standIn[k] + (random() - 0.5) * 0.02 : random() - 0.5
+          }
+          insert.run(id, ord, vectorToBlob(quantizeVector(v).q))
+        }
+        sections += n
+      }
+      db.prepare('UPDATE literature_index SET vec_done = 1, vec_model = ?').run(modelId)
+    })()
+    db.pragma('wal_checkpoint(TRUNCATE)')
+
+    const store = new LiteratureVectorStore(db)
+    const search = new LiteratureSearch({
+      db,
+      semantic: {
+        embedQuery: async (text) =>
+          worker ? await worker.embedQuery(text) : (vectors.get(text) ?? standIn),
+        getState: () => ({ phase: 'ready', reason: null }),
+        resolveModel: () => info,
+        store
+      }
+    })
+    const options: LiteratureSearchOptions = {
+      workIds: null,
+      titles: true,
+      perWork: SEARCH_LITERATURE_HITS_PER_WORK,
+      maxWorks: SEARCH_LITERATURE_MAX_WORKS,
+      maxSemanticWorks: SEARCH_LITERATURE_MAX_SEMANTIC_WORKS,
+      threshold: SEARCH_LITERATURE_THRESHOLD
+    }
+
+    let t = performance.now()
+    const cold = await longestBlock(() => search.findAll(queries[0], options))
+    report.push(
+      `Bestand: ${rows.length} Werke, ${sections} Abschnitte`,
+      `Erste Antwort samt Laden der Vektoren: ${ms(performance.now() - t)}, längste Blockade ${ms(cold.block)}`
+    )
+    expect(cold.value.semantic).toBe('complete')
+
+    const times: number[] = []
+    const exactTimes: number[] = []
+    let block = cold.block
+    for (const query of queries) {
+      t = performance.now()
+      const exact = await longestBlock(() => search.find(query, options))
+      exactTimes.push(performance.now() - t)
+      t = performance.now()
+      const both = await longestBlock(() => search.findAll(query, options))
+      times.push(performance.now() - t)
+      block = Math.max(block, exact.block, both.block)
+    }
+    const exactStats = stats(exactTimes)
+    const bothStats = stats(times)
+    report.push(
+      `Nur genaue Begriffe: Median ${ms(exactStats.median)}, Maximum ${ms(exactStats.max)}`,
+      `Mit Suche nach Bedeutung (${worker ? 'echter Suchprozess' : 'ohne Modell, Anfrage als fester Vektor'}): Median ${ms(bothStats.median)}, Maximum ${ms(bothStats.max)}`,
+      `Längste Blockade des Main-Prozesses: ${ms(block)}; Vektoren ${(store.bytes / MiB).toFixed(0)} MiB`
+    )
+    expect(bothStats.max).toBeLessThan(1_200)
+    expect(block).toBeLessThan(50)
+    await worker?.stop('test')
     db.close()
   }, 1_800_000)
 })

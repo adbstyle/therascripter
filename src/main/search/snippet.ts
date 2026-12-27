@@ -25,7 +25,7 @@ import type { RankedHit } from './ranking'
  * normalizeWithMap auf den Originaltext zurückgerechnet.
  */
 
-interface UnitMatch {
+export interface UnitMatch {
   /** Bereich im Unit-Text. */
   start: number
   end: number
@@ -44,12 +44,18 @@ function unitsWithMatches(chunk: StoredChunk, terms: string[]): UnitWithText[] {
     if (terms.length === 0 || !terms.some((t) => normalizeSearchText(text).includes(t))) {
       return { unit, text, matches: [] }
     }
-    const normalized = normalizeWithMap(text)
-    const matches = terms
+    return { unit, text, matches: findMatches(text, terms) }
+  })
+}
+
+/** Ranges of the normalised `terms` in `text`, in original offsets, sorted and merged. */
+export function findMatches(text: string, terms: string[]): UnitMatch[] {
+  const normalized = normalizeWithMap(text)
+  return mergeOverlapping(
+    terms
       .flatMap((term) => findNormalizedRanges(normalized, term))
       .sort((a, b) => a.start - b.start || b.end - a.end)
-    return { unit, text, matches: mergeOverlapping(matches) }
-  })
+  )
 }
 
 function mergeOverlapping(ranges: UnitMatch[]): UnitMatch[] {

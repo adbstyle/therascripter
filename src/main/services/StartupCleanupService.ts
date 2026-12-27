@@ -3,6 +3,7 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 import { getDataDir } from '../db/connection'
 import { fileExists, writeFile } from '../utils/file-ops'
+import { LITERATURE_DIR, LITERATURE_STAGING_DIR } from '../literature/literatureFiles'
 
 // Startup-Sweep für PHI-tragende Temp-Artefakte, die ein harter Crash /
 // SIGKILL / Stromausfall hinterlassen kann (das reguläre finally-Cleanup der
@@ -147,6 +148,66 @@ export function sweepOrphanedSessionFiles(dataDir: string, knownSessionIds: Set<
     }
   }
   return removed
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Removes what is left in `literature/` of an interrupted import and the
+ * directories of works that are no longer in the database (Epic #193). Other
+ * names stay. Rows marked for deletion count as known. If the database names no
+ * work at all (new or lost database) or cannot be read, the directories stay:
+ * they would otherwise take every original with them. Must run before an import
+ * can start.
+ *
+ * Returns the number of removed directories.
+ */
+export function sweepOrphanedLiterature(dataDir: string, knownIds: () => string[]): number {
+  const dir = join(dataDir, LITERATURE_DIR)
+  let removed = 0
+  const remove = (path: string): void => {
+    try {
+      rmSync(path, { recursive: true, force: true })
+      removed++
+    } catch (err) {
+      console.error(`[StartupCleanup] Literature leftover not removed (${errorCode(err)})`)
+    }
+  }
+  const directories = (path: string): string[] => {
+    try {
+      return readdirSync(path, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+    } catch {
+      return []
+    }
+  }
+
+  const staging = join(dir, LITERATURE_STAGING_DIR)
+  for (const name of directories(staging)) remove(join(staging, name))
+
+  const works = directories(dir).filter((name) => UUID_PATTERN.test(name))
+  if (works.length === 0) return removed
+  let known = new Set<string>()
+  try {
+    known = new Set(knownIds().map((id) => id.toLowerCase()))
+  } catch (err) {
+    console.error(`[StartupCleanup] Literature ids not readable (${errorCode(err)})`)
+  }
+  if (known.size === 0) {
+    console.warn(
+      `[StartupCleanup] Kept ${works.length} literature directories without a list of works`
+    )
+    return removed
+  }
+  for (const name of works) {
+    if (!known.has(name.toLowerCase())) remove(join(dir, name))
+  }
+  return removed
+}
+
+function errorCode(error: unknown): string {
+  return (error as NodeJS.ErrnoException)?.code ?? 'unknown'
 }
 
 /** Hält Spotlight aus dem Datenverzeichnis heraus (PHI soll nicht indexiert werden). */

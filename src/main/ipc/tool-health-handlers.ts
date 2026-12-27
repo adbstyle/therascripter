@@ -11,14 +11,17 @@ import type { ToolHealthState } from '../../shared/tool-blocked'
 import { INSTALL_GUIDE_URL } from '../../shared/constants/website'
 
 /** Einmal beim Start (gepackte App: prüft und behebt im Hintergrund). */
-export function initToolHealth(): ToolHealthService {
+export function initToolHealth(onStateChange?: () => void): ToolHealthService {
   const service = new ToolHealthService({
     isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath,
     bundlePath: runningBundlePath(),
     mainExecutable: app.getPath('exe'),
     run: (bin, args) => runSubprocess({ bin, args, timeoutMs: 30_000 }),
-    onStateChange: (state) => sendToRenderer('toolHealth:state', state),
+    onStateChange: (state) => {
+      sendToRenderer('toolHealth:state', state)
+      onStateChange?.()
+    },
     log: (message) => console.log(message)
   })
   setToolHealthService(service)

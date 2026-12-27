@@ -5,6 +5,7 @@ import {
   openSearchModal,
   purgeDeletedDossiers,
   purgeDeletedDocuments,
+  purgeDeletedWorks,
   searchModalOpen
 } from '../../stores/searchSession'
 import { SearchModal } from './SearchModal'
@@ -48,6 +49,11 @@ export function SearchHost(): React.JSX.Element | null {
   )
   useEffect(
     () => window.api.dossiers.onChanged(({ deletedIds }) => purgeDeletedDossiers(deletedIds)),
+    []
+  )
+
+  useEffect(
+    () => window.api.literature.onChanged(({ deletedIds }) => purgeDeletedWorks(deletedIds)),
     []
   )
 

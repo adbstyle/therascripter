@@ -12,6 +12,13 @@ import {
   formatNotes,
   formatSearch
 } from './aiReadFormat'
+import { AI_SEARCH_WAIT_MS, type AiLiteratureService } from './AiLiteratureService'
+import {
+  ENTRIES_PER_WORK,
+  formatLiteratureSearch,
+  formatWorkList,
+  formatWorkText
+} from './aiLiteratureFormat'
 import { createMatcher } from './aiSearch'
 import type { AiReadableEntry, AiReadService } from './AiReadService'
 import type { AiDecision, AiRequestService } from './AiRequestService'
@@ -54,6 +61,7 @@ export interface AiToolContext {
     AiReadService,
     'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult' | 'notes'
   >
+  literature: Pick<AiLiteratureService, 'works' | 'read' | 'scan' | 'searchResult'>
   writer: Pick<AiWriteService, 'change' | 'changeAssignment' | 'addNote' | 'changeNote'>
   accesses: Pick<AiAccessRepository, 'add' | 'markUnchanged'>
   /** Speichert ausstehende Eingaben im offenen Editor; wirft nie. */
@@ -167,7 +175,22 @@ export const AI_TOOL_TEXTS = {
   noteStale: `${REJECTED} Die Notiz hat sich seit dem Lesen geändert oder der Stand stimmt nicht. Sie mit notizen_lesen neu lesen und die Änderung auf dem neuen Text machen.`,
   notePlaceholder: `${REJECTED} Jeder Platzhalter der Notiz steht für Text, den Therascript erhalten muss: keinen weglassen oder verdoppeln und keine neuen ohne Nummer wie [PERSON] einführen. Kann ein Platzhalter verschiedene Personen bezeichnen, die Sätze mit ihm unverändert und an ihrer Reihenfolge lassen. Sonst kann die Person die Notiz in Therascript selbst bearbeiten.`,
   noteProtected: `${REJECTED} Diese Notiz kann Therascript nicht sicher ändern. Die Person kann sie in Therascript selbst bearbeiten.`,
-  invalidNoteChange: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. notiz_id, stand und text angeben.`
+  invalidNoteChange: `${REJECTED} Die Angaben passen nicht zu diesem Werkzeug. notiz_id, stand und text angeben.`,
+  workNotFound:
+    'Unter dieser Werk-ID gibt es kein Werk, das diese Verbindung lesen darf. literatur_auflisten nennt die lesbaren.',
+  noLiterature:
+    'Mit diesem Patientendossier oder seinen Einträgen ist keine Fachliteratur verknüpft.',
+  nothingToSearchLiterature:
+    'Diese Verbindung kann derzeit keine Fachliteratur lesen. Lesbar ist nur, was die Person in Therascript mit einem freigegebenen Patientendossier oder einem seiner Einträge verknüpft hat.',
+  workPending:
+    'Therascript bereitet dieses Werk noch auf; sein Text ist noch nicht lesbar. Später nochmals versuchen.',
+  workNoText:
+    'Dieses Werk ist nicht lesbar: Therascript hat darin keinen Text gefunden oder konnte die Datei nicht verarbeiten.',
+  workStale:
+    'Der Text dieses Werks hat sich seit dem Lesen geändert. Bitte ohne stand ab Teil 1 neu lesen.',
+  noSuchPart: (last: number) => `Diesen Teil gibt es nicht. Letzter Teil: ${last}.`,
+  invalidLiteratureSearch:
+    'Die Angaben passen nicht zu diesem Werkzeug. suchtext braucht 2 bis 200 Zeichen mit mindestens einem Buchstaben oder einer Ziffer; dossier_id und werk_id sind freiwillig.'
 } as const
 
 /**
@@ -297,6 +320,71 @@ async function searchEntries(
     entries: result.hits.map(({ view }) => view.id),
     dossiers: [...scope, ...result.hits.flatMap(({ view }) => publicIdsOf(view))]
   })
+}
+
+/**
+ * Die Suche wartet auf das Modell; danach wird die Verbindung neu geprüft, und
+ * bis zur Antwort kommt kein `await` mehr (#284).
+ */
+async function searchLiterature(
+  context: AiToolContext,
+  args: { suchtext: string; dossier_id?: string; werk_id?: string }
+): Promise<Answer> {
+  // Zuerst: auch das Warten auf den Entscheid zählt
+  const deadline = performance.now() + AI_SEARCH_WAIT_MS
+  const found = await connected(context)
+  if ('answer' in found) return found.answer
+  const { id } = found.connection
+  const scan = await context.literature.scan(
+    id,
+    { query: args.suchtext, publicId: args.dossier_id ?? null, workId: args.werk_id ?? null },
+    deadline
+  )
+  if (scan === 'dossier-not-found') return failed(AI_TOOL_TEXTS.dossierNotFound)
+  if (scan === 'work-not-found') return failed(AI_TOOL_TEXTS.workNotFound)
+  if (context.connections.findByClient(context.client)?.id !== id) {
+    return failed(AI_TOOL_TEXTS.withdrawn)
+  }
+  const result = context.literature.searchResult(id, scan)
+  if (result === 'dossier-not-found') return failed(AI_TOOL_TEXTS.dossierNotFound)
+  if (result === 'work-not-found') return failed(AI_TOOL_TEXTS.workNotFound)
+  const dossiers = args.dossier_id !== undefined ? [args.dossier_id] : []
+  if (result.total === 0) {
+    const text = args.dossier_id
+      ? AI_TOOL_TEXTS.noLiterature
+      : AI_TOOL_TEXTS.nothingToSearchLiterature
+    return done(text, { dossiers })
+  }
+  // `works` nur, wo Text des Werks in der Antwort steht
+  const objects: AiAccessObjects =
+    result.works.length > 0
+      ? { dossiers, works: result.works.map((work) => work.id) }
+      : { dossiers, workInfos: args.werk_id !== undefined ? [args.werk_id] : [] }
+  return done(formatLiteratureSearch(result), objects)
+}
+
+function readWork(
+  context: AiToolContext,
+  connectionId: string,
+  args: { werk_id: string; teil: number; stand?: string }
+): Answer {
+  const result = context.literature.read(connectionId, args.werk_id, args.teil, args.stand ?? null)
+  const named: AiAccessObjects = { workInfos: [args.werk_id] }
+  switch (result.kind) {
+    case 'text':
+      return done(formatWorkText(result), { works: [args.werk_id] })
+    case 'not-found':
+      return failed(AI_TOOL_TEXTS.workNotFound)
+    case 'no-text':
+      return failed(
+        result.state.text === 'pending' ? AI_TOOL_TEXTS.workPending : AI_TOOL_TEXTS.workNoText,
+        named
+      )
+    case 'stale':
+      return failed(AI_TOOL_TEXTS.workStale, named)
+    case 'no-such-part':
+      return failed(AI_TOOL_TEXTS.noSuchPart(result.last), named)
+  }
 }
 
 function changeAnswer(result: AiWriteResult, entryId: string): Answer {
@@ -520,6 +608,7 @@ const newNote = z
   })
   .strict()
   .refine((a) => (a.eintrag_ids?.length ?? 0) + (a.dossier_ids?.length ?? 0) > 0)
+const workId = z.string().trim().toLowerCase().min(1).max(64)
 const noteTarget = z.object({ dossier_id: dossierId, seite: page }).strict()
 const noteChange = z
   .object({ notiz_id: entryId, stand: z.string().trim().max(64), text: written })
@@ -633,7 +722,40 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
       }),
     AI_TOOL_TEXTS.invalidNoteRead
   ),
-  notiz_aendern: tool(noteChange, changeNote, AI_TOOL_TEXTS.invalidNoteChange)
+  notiz_aendern: tool(noteChange, changeNote, AI_TOOL_TEXTS.invalidNoteChange),
+  literatur_auflisten: tool(
+    z.object({ dossier_id: dossierId, seite: page }).strict(),
+    (context, args) =>
+      reading(context, (connectionId) => {
+        const result = context.literature.works(connectionId, args.dossier_id, args.seite)
+        if (!result) return failed(AI_TOOL_TEXTS.dossierNotFound)
+        const asked: AiAccessObjects = { dossiers: [args.dossier_id] }
+        if (result.total === 0) return done(AI_TOOL_TEXTS.noLiterature, asked)
+        if (args.seite > result.pages) {
+          return failed(AI_TOOL_TEXTS.noSuchPage(result.pages), asked)
+        }
+        return done(formatWorkList(args.dossier_id, args.seite, result), {
+          ...asked,
+          entries: result.items.flatMap((work) => work.entries.slice(0, ENTRIES_PER_WORK)),
+          workInfos: result.items.map((work) => work.id)
+        })
+      })
+  ),
+  literatur_lesen: tool(
+    z.object({ werk_id: workId, teil: page, stand: z.string().trim().max(16).optional() }).strict(),
+    (context, args) => reading(context, (connectionId) => readWork(context, connectionId, args))
+  ),
+  literatur_durchsuchen: tool(
+    z
+      .object({
+        suchtext: searchText,
+        dossier_id: dossierId.optional(),
+        werk_id: workId.optional()
+      })
+      .strict(),
+    searchLiterature,
+    AI_TOOL_TEXTS.invalidLiteratureSearch
+  )
 }
 
 /** Prüfung der Angaben, Einrichtung, Ausführung. */

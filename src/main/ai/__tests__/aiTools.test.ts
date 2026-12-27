@@ -19,6 +19,8 @@ import { AiConnectionService } from '../AiConnectionService'
 import { AiReadService } from '../AiReadService'
 import { AiRequestService, DECLINE_COOLDOWN_MS } from '../AiRequestService'
 import { AiWriteService } from '../AiWriteService'
+import { AiLiteratureService } from '../AiLiteratureService'
+import { LiteratureSearch } from '../../search/LiteratureSearch'
 import { NoteService } from '../../services/NoteService'
 import { DossierService } from '../../services/DossierService'
 import { SessionRepository } from '../../db/repositories/SessionRepository'
@@ -94,6 +96,7 @@ describe('AI-Werkzeuge', () => {
     connections,
     requests,
     reader,
+    literature: new AiLiteratureService(db, () => new LiteratureSearch({ db })),
     writer: new AiWriteService(db, reader, onSaved),
     accesses: new AiAccessRepository(db),
     flushEdits: () => flush()

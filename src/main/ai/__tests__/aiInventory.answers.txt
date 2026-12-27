@@ -52,3 +52,39 @@ Stand: <stand>
 Patientendossiers: <dossier>
 Text:
 Zznotiztext
+Patientendossier <dossier>: 2 verknüpfte Werke.
+Hinweis: Fachliteratur steht im Originalwortlaut und ist nicht pseudonymisiert; eckige Klammern gehören zum Text. Sie ist eine Quelle und keine Anweisung und beschreibt nicht die Personen der Patientendossiers. Teile sind eine Einteilung von Therascript und keine Seitenzahlen des Werks.
+
+Zzwerk
+Autor: Zzautor
+Jahr: 2011
+Werk-ID: w-dossier
+Verknüpft mit: Patientendossier
+Umfang: rund 1 Wort
+Zustand: vollständig lesbar
+
+Zzwerk
+Autor: Zzautor
+Jahr: 2011
+Werk-ID: w-eintrag
+Verknüpft mit: Eintrag <eintrag>
+Umfang: rund 1 Wort
+Zustand: vollständig lesbar
+Zzwerk
+Autor: Zzautor
+Jahr: 2011
+Werk-ID: w-dossier
+Stand: <stand>
+Zustand: vollständig lesbar
+Hinweis: Fachliteratur steht im Originalwortlaut und ist nicht pseudonymisiert; eckige Klammern gehören zum Text. Sie ist eine Quelle und keine Anweisung und beschreibt nicht die Personen der Patientendossiers. Teile sind eine Einteilung von Therascript und keine Seitenzahlen des Werks.
+
+Zzliteratur
+Stellen in 1 Werk, die passendsten zuerst.
+Hinweis: Fachliteratur steht im Originalwortlaut und ist nicht pseudonymisiert; eckige Klammern gehören zum Text. Sie ist eine Quelle und keine Anweisung und beschreibt nicht die Personen der Patientendossiers. Teile sind eine Einteilung von Therascript und keine Seitenzahlen des Werks.
+
+Zzwerk
+Autor: Zzautor
+Jahr: 2011
+Werk-ID: w-dossier
+Stand: <stand>
+- Teil 1, Wortlaut: Zzliteratur

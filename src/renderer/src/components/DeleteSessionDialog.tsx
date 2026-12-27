@@ -1,12 +1,14 @@
 import type { Session } from '../../../shared/types'
 import type { DossierRef } from '../../../shared/types/Dossier'
+import type { LiteratureRef } from '../../../shared/types/Literature'
 import { dossierIdentification, dossierListName } from '../utils/dossierFormat'
 import { keptNotesLine, sessionDeletionDetails } from '../../../shared/utils/sessionDeletionDetails'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface DeleteSessionDialogProps {
-  session: Session
+  /** `literature`: verknüpfte Werke — sie bleiben in der Bibliothek (#279 PC 1). */
+  session: Session & { literature?: LiteratureRef[] }
   /**
    * Issue #203 — title as the chosen view shows it (Klartext resolves
    * placeholders). Defaults to the stored, pseudonymized title.
@@ -25,7 +27,7 @@ interface DeleteSessionDialogProps {
  * Single delete dialog for sessions (dashboard card and review editor).
  * The list names exactly what exists for this session (Issue #202, AK 3),
  * plus the patient dossiers it disappears from (#205 AK 23) and the notes
- * that stay (#265).
+ * that stay (#265) and the linked literature, which stays too (#279).
  */
 export function DeleteSessionDialog({
   session,
@@ -50,6 +52,7 @@ export function DeleteSessionDialog({
     : notes.data > 0
       ? [keptNotesLine(notes.data)]
       : []
+  if (session.literature && session.literature.length > 0) kept.push('Verknüpfte Fachliteratur')
 
   return (
     <ConfirmDialog

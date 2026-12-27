@@ -461,3 +461,56 @@ describe('Dossier-Sicht einer Sitzung', () => {
     expect(state.current.route).toEqual(inView('a', 'd2'))
   })
 })
+
+describe('Fachliteratur (#278)', () => {
+  const literature: Route = { kind: 'literature' }
+  const work = (id: string): Route => ({ kind: 'literatureWork', workId: id })
+  const search = (id?: string): Route => ({ kind: 'literatureSearch', workId: id })
+  const focus = {
+    passage: { gen: 1, part: 0, start: 0, end: 4 },
+    marks: [],
+    snippet: 'Wort'
+  }
+  const deletedW1: NavAction = {
+    type: 'purge',
+    predicate: (route) =>
+      (route.kind === 'literatureWork' || route.kind === 'literatureSearch') &&
+      route.workId === 'w1'
+  }
+
+  it('unterscheidet Werke und Suchbereiche, nicht die Fundstelle', () => {
+    expect(routeKey(work('w1'))).toBe('literatureWork:w1')
+    expect(routeKey(search())).toBe('literatureSearch')
+    expect(routeKey(search('w1'))).toBe('literatureSearch:w1')
+    expect(sameRoute(work('w1'), { kind: 'literatureWork', workId: 'w1', focus })).toBe(true)
+  })
+
+  it('verwirft die Fundstelle, sobald sie aufgelöst ist', () => {
+    const state = run(initialNavState(), go({ kind: 'literatureWork', workId: 'w1', focus }))
+    const consumed = navReducer(state, { type: 'consumeFocus', entryId: state.current.id })
+    expect(consumed.current.route).toEqual(work('w1'))
+  })
+
+  it.each([work('w1'), search('w1')])(
+    'ersetzt die Seite eines entfernten Werks durch die Übersicht ($kind)',
+    (current) => {
+      const state = run(initialNavState(), go(work('w2')), go(work('w1')), go(current), deletedW1)
+      expect(state.current.route).toEqual(literature)
+      expect(keys(state.back)).toEqual(['sessions', 'literatureWork:w2'])
+    }
+  )
+
+  it('nimmt ein entferntes Werk aus Zurück und Vorwärts, die Suche über alles bleibt', () => {
+    const state = run(
+      initialNavState(),
+      go(search()),
+      go(work('w1')),
+      go(literature),
+      go(search('w1')),
+      { type: 'back' },
+      deletedW1
+    )
+    expect(keys(state.back)).toEqual(['sessions', 'literatureSearch'])
+    expect(state.forward).toEqual([])
+  })
+})

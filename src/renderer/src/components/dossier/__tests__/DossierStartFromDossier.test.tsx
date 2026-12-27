@@ -156,7 +156,8 @@ describe('Aufnahme aus dem Patientendossier (#206 AK 1, PC 1)', () => {
             ? [
                 {
                   ...makeSession({ id: 'rec-1', title: 'Aufnahme', status: 'recording' }),
-                  dossiers: []
+                  dossiers: [],
+                  literature: []
                 }
               ]
             : []
