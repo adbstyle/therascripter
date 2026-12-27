@@ -2,7 +2,8 @@ import type {
   RecentSearchQuery,
   SearchAvailability,
   SearchQueryInput,
-  SearchQueryResult
+  SearchQueryResult,
+  SearchScope
 } from '../Search'
 
 /**
@@ -13,7 +14,7 @@ export interface SearchApi {
    * Beim Öffnen der Suche: Stand des Suchmodells (#210 AK 4/5) und der Suche
    * nach Bedeutung; lädt das Suchmodell und die Vektoren vor (#209 AK 16).
    */
-  open(): Promise<SearchAvailability>
+  open(input?: { scope?: SearchScope }): Promise<SearchAvailability>
   /** «Erneut versuchen», wenn das Suchmodell nicht geladen werden konnte (#210 AK 5). */
   retryModel(): Promise<SearchAvailability>
   /** Verfügbarkeit hat sich geändert (z. B. Download-Fortschritt). Gibt die Abmeldung zurück. */

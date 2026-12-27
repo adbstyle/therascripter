@@ -132,6 +132,14 @@ export class LiteratureLinkRepository {
       .all(dossierId) as { workId: string; sessionId: string | null }[]
   }
 
+  /** Works that belong to a dossier, each once. */
+  workIdsInDossier(dossierId: string): string[] {
+    return this.db
+      .prepare('SELECT DISTINCT work_id FROM literature_in_dossiers WHERE dossier_id = ?')
+      .pluck()
+      .all(dossierId) as string[]
+  }
+
   countInDossier(dossierId: string): number {
     return this.db
       .prepare('SELECT COUNT(DISTINCT work_id) FROM literature_in_dossiers WHERE dossier_id = ?')

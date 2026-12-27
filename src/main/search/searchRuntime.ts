@@ -9,6 +9,7 @@ import { onNoteIndexed } from './noteIndex'
 import { LiteratureIndex } from './LiteratureIndex'
 import { LiteratureVectorStore } from './LiteratureVectorStore'
 import { LiteratureIndexRepository } from '../db/repositories/LiteratureIndexRepository'
+import { LiteratureLinkRepository } from '../db/repositories/LiteratureLinkRepository'
 import { resolvePythonSidecar } from '../ml/resolve-python'
 import { getToolHealthService } from '../services/ToolHealthService'
 import {
@@ -20,7 +21,11 @@ import {
 } from '../services/ChangeEvents'
 import type { VectorPhaseDeps } from './SearchIndexService'
 import type { SemanticSearchDeps } from './SearchService'
-import type { SearchProcessState, SemanticAvailability } from '../../shared/types/Search'
+import type {
+  SearchProcessState,
+  SearchScope,
+  SemanticAvailability
+} from '../../shared/types/Search'
 
 /**
  * Laufzeit der Suche nach Bedeutung (Epic #192, PR S4): EIN Suchprozess und
@@ -50,6 +55,8 @@ export interface SearchRuntime {
   store: VectorStore
   noteStore: VectorStore
   literatureStore: LiteratureVectorStore
+  /** Whether a dossier has linked Fachliteratur (decides the loading on open). */
+  hasLinkedLiterature: (dossierId: string) => boolean
   /** Für SearchIndexService. */
   literatureIndex: LiteratureIndex
   /** Für SearchService. */
@@ -132,6 +139,8 @@ export function createSearchRuntime(
     store,
     noteStore,
     literatureStore,
+    hasLinkedLiterature: (dossierId) =>
+      new LiteratureLinkRepository(db).countInDossier(dossierId) > 0,
     literatureIndex,
     semanticDeps: {
       embedQuery: (text) => worker.embedQuery(text),
@@ -211,6 +220,22 @@ export function semanticAvailabilityOf(state: SearchProcessState): SemanticAvail
   }
 }
 
+function needsLiterature(rt: SearchRuntime, scope: SearchScope): boolean {
+  switch (scope.kind) {
+    case 'all':
+      return false
+    case 'library':
+    case 'work':
+      return true
+    case 'dossier':
+      return rt.hasLinkedLiterature(scope.dossierId)
+    default: {
+      const unknown: never = scope
+      throw new Error(`Unknown search scope: ${String(unknown)}`)
+    }
+  }
+}
+
 /**
  * Vorladen beim Öffnen der Suche (#209 AK 16, über `search:open`): das Modell
  * und parallel die Vektoren — beides nur, wenn die Suche nach Bedeutung
@@ -218,14 +243,19 @@ export function semanticAvailabilityOf(state: SearchProcessState): SemanticAvail
  * entschieden ist; wirft nie. Der Start setzt die Phase `starting` noch
  * synchron, ein direkt danach gelesener Stand meldet also `loading`.
  */
-export async function warmupSearch(rt: SearchRuntime): Promise<SearchProcessState> {
+export async function warmupSearch(
+  rt: SearchRuntime,
+  scope: SearchScope = { kind: 'all' }
+): Promise<SearchProcessState> {
   const model = rt.semanticDeps.resolveModel()
   const reason = rt.worker.getUserReason()
   // Auch nach einem Fehler (nach der Pause) einen Neustart versuchen
   if (reason !== 'processing' && reason !== 'model-missing' && model) {
     const loading = Promise.all([
       rt.store.load(model.modelId),
-      rt.noteStore.load(model.modelId)
+      rt.noteStore.load(model.modelId),
+      // The search over all entries costs no memory for the literature
+      needsLiterature(rt, scope) ? rt.literatureStore.load(model.modelId) : undefined
     ]).catch((error) => {
       console.error('[Search] Vektoren nicht geladen:', error)
     })

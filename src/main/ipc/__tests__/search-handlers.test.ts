@@ -20,6 +20,7 @@ function service() {
       dossiers: [],
       results: [],
       truncated: false,
+      literature: null,
       semantic: 'pending' as const
     })),
     semantic: vi.fn(),
@@ -77,6 +78,7 @@ describe('search IPC handlers', () => {
             dossiers: [],
             results: [],
             truncated: false,
+            literature: null,
             semantic: opts.isSuperseded!() ? ('superseded' as const) : ('complete' as const)
           }
         }
@@ -139,5 +141,41 @@ describe('search IPC handlers', () => {
     tracker.begin(1, 3, { kind: 'all' })
     expect(all()).toBe(true)
     expect(dossier()).toBe(false)
+  })
+})
+
+describe('search IPC handlers for the literature scopes (#282)', () => {
+  const empty = {
+    dossiers: [],
+    results: [],
+    truncated: false,
+    semantic: 'pending' as const,
+    literature: null
+  }
+
+  it('passes the scope of search:open on and rejects other fields', () => {
+    const open = vi.fn()
+    const availability = { get: vi.fn(), open, retryModel: vi.fn() }
+    handleSearchOpen(availability, { scope: { kind: 'work', workId: 'w1' } })
+    expect(open).toHaveBeenLastCalledWith({ kind: 'work', workId: 'w1' })
+    handleSearchOpen(availability, undefined)
+    expect(open).toHaveBeenLastCalledWith(undefined)
+    expect(() => handleSearchOpen(availability, { extra: 1 })).toThrow(/search:open/)
+  })
+
+  it('lets a newer search:query of the same scope supersede the older one', async () => {
+    const tracker = new SemanticRequestTracker()
+    const caller = { tracker, windowId: 7 }
+    const seen: Array<() => boolean> = []
+    const query = vi.fn(async (input, options) => {
+      seen.push(options.isSuperseded)
+      await new Promise((r) => setImmediate(r))
+      return { ...empty, requestId: input.requestId }
+    })
+    const input = { query: 'Angst', scope: { kind: 'library' } }
+    const first = handleSearchQuery({ query }, { ...input, requestId: 1 }, caller)
+    const second = handleSearchQuery({ query }, { ...input, requestId: 2 }, caller)
+    expect(seen.map((superseded) => superseded())).toEqual([true, false])
+    await Promise.all([first, second])
   })
 })

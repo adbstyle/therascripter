@@ -90,6 +90,7 @@ export function answer(
     results: [],
     truncated: false,
     semantic: 'complete',
+    literature: null,
     ...overrides
   }
 }

@@ -157,3 +157,26 @@ export const LITERATURE_HOLD_POLL_MS = 1_000
 export const LITERATURE_VECTOR_MAX_FAILURES = 3
 /** Longer parts are split into sentences in slices of this size. */
 export const LITERATURE_SLICE_CHARS = 50_000
+
+/**
+ * Cosine from which a section of the Fachliteratur counts as a hit by meaning
+ * (#282), in the library and in a dossier. Calibrated on the reference set of
+ * specialist literature: the highest T at which the share of queries with a
+ * relevant passage drops by at most 5 points in both languages compared with
+ * T − 0.02 (docs/product/features/search.md).
+ */
+export const SEARCH_LITERATURE_THRESHOLD = 0.68
+/**
+ * The same inside one work, chosen by the user: the highest T at which at least
+ * 90 % of the pairs of query and work show a relevant passage in both languages.
+ */
+export const SEARCH_LITERATURE_WORK_THRESHOLD = 0.64
+export const SEARCH_LITERATURE_HITS_PER_WORK = 3
+export const SEARCH_LITERATURE_HITS_IN_WORK = 10
+export const SEARCH_LITERATURE_MAX_WORKS = 100
+/** Works found by meaning alone, per answer: noise grows with the library. */
+export const SEARCH_LITERATURE_MAX_SEMANTIC_WORKS = 20
+/** Text of a hit by which the reader finds it again after a new generation. */
+export const SEARCH_LITERATURE_ANCHOR_CHARS = 120
+/** The exact scan yields to the event loop after this long. */
+export const LITERATURE_SCAN_YIELD_MS = 10

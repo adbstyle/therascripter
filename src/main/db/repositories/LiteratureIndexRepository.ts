@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import type { LiteratureFormat } from '../../../shared/types/Literature'
 import type { BuiltLiteratureIndex, LiteratureSection } from '../../search/literatureSections'
 
 /**
@@ -25,6 +26,25 @@ export interface LiteratureVectorWork extends LiteratureIndexKey {
 
 export interface LiteratureIndexState {
   workId: string
+  vecDone: boolean
+  vecModel: string | null
+}
+
+/** A work as a search reads it: metadata and the state of its index. */
+export interface LiteratureSearchWork {
+  id: string
+  title: string
+  author: string
+  year: number | null
+  format: LiteratureFormat
+  createdAt: string
+  textGen: number
+  buildPending: boolean
+  wordCount: number
+  textlessCount: number
+  failedCount: number
+  /** null: no index of the published text. */
+  indexId: number | null
   vecDone: boolean
   vecModel: string | null
 }
@@ -165,6 +185,34 @@ export class LiteratureIndexRepository {
       vecModel: string | null
     }>
     return rows.map((row) => ({ ...row, vecDone: row.vecDone === 1 }))
+  }
+
+  /** Works not being deleted, newest first; `workIds` null: all of them. */
+  searchWorks(workIds: readonly string[] | null): LiteratureSearchWork[] {
+    const filter = workIds === null ? '' : 'AND w.id IN (SELECT value FROM json_each(?))'
+    const rows = this.db
+      .prepare(
+        `SELECT w.id, w.title, w.author, w.year, w.format, w.created_at AS createdAt,
+           w.text_gen AS textGen, w.build_gen IS NOT NULL AS buildPending,
+           w.word_count AS wordCount, w.textless_count AS textlessCount,
+           w.failed_count AS failedCount, i.id AS indexId, i.vec_done AS vecDone,
+           i.vec_model AS vecModel
+         FROM literature_works w
+         LEFT JOIN literature_index i ON i.work_id = w.id AND i.gen = w.text_gen
+         WHERE w.deleting_at IS NULL ${filter}
+         ORDER BY w.created_at DESC, w.id DESC`
+      )
+      .all(...(workIds === null ? [] : [JSON.stringify(workIds)])) as Array<
+      Omit<LiteratureSearchWork, 'buildPending' | 'vecDone'> & {
+        buildPending: number
+        vecDone: number | null
+      }
+    >
+    return rows.map((row) => ({
+      ...row,
+      buildPending: row.buildPending === 1,
+      vecDone: row.vecDone === 1
+    }))
   }
 
   // ── Vector phase ────────────────────────────────────────────────────────

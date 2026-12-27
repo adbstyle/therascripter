@@ -1,6 +1,6 @@
 import { powerMonitor } from 'electron'
 import { isPublished } from '../../shared/model-catalog'
-import type { SearchAvailability, SearchModelState } from '../../shared/types/Search'
+import type { SearchAvailability, SearchModelState, SearchScope } from '../../shared/types/Search'
 import type { SearchWorker } from '../search/SearchWorker'
 import { sendToRenderer } from '../utils/ipc-helpers'
 import {
@@ -124,8 +124,8 @@ export function resetSentAvailabilityForTests(): void {
  * möglich ist — und den Stand sofort liefern (dann meist `loading`); das
  * Ende des Ladens meldet `search:availabilityChanged`.
  */
-export function openSearch(): SearchAvailability {
+export function openSearch(scope?: SearchScope): SearchAvailability {
   const runtime = getSearchRuntime()
-  if (runtime) void warmupSearch(runtime)
+  if (runtime) void warmupSearch(runtime, scope)
   return getSearchAvailability()
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { SEARCH_MAX_QUERY_LENGTH } from '../search-config'
 import { DossierIdSchema } from './dossier-schemas'
+import { LiteratureWorkIdSchema } from './literature-schemas'
 
 // IPC-Schemas der Suche (Epic #192 — #209, #211). Alle `.strict()`: ein
 // unbekanntes Feld ist ein Programmierfehler, kein Wunsch.
@@ -18,8 +19,16 @@ export const SearchQueryTextSchema = z
 
 export const SearchScopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('all') }).strict(),
-  z.object({ kind: z.literal('dossier'), dossierId: DossierIdSchema }).strict()
+  z.object({ kind: z.literal('dossier'), dossierId: DossierIdSchema }).strict(),
+  z.object({ kind: z.literal('library') }).strict(),
+  z.object({ kind: z.literal('work'), workId: LiteratureWorkIdSchema }).strict()
 ])
+
+/** `search:open`: the scope decides which vectors are loaded ahead. */
+export const SearchOpenSchema = z
+  .object({ scope: SearchScopeSchema.optional() })
+  .strict()
+  .optional()
 
 export const SearchQueryInputSchema = z
   .object({

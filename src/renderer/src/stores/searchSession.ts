@@ -66,10 +66,22 @@ export const EMPTY_SEARCH_ENTRY: SearchEntryState = {
   interacted: false
 }
 
-export type SearchEntryKey = 'all' | `dossier:${string}`
+export type SearchEntryKey = 'all' | 'library' | `dossier:${string}` | `work:${string}`
 
 export function searchEntryKey(scope: SearchScope): SearchEntryKey {
-  return scope.kind === 'all' ? 'all' : `dossier:${scope.dossierId}`
+  switch (scope.kind) {
+    case 'all':
+    case 'library':
+      return scope.kind
+    case 'dossier':
+      return `dossier:${scope.dossierId}`
+    case 'work':
+      return `work:${scope.workId}`
+    default: {
+      const unknown: never = scope
+      throw new Error(`Unknown search scope: ${String(unknown)}`)
+    }
+  }
 }
 
 const entries = createValueStore<ReadonlyMap<SearchEntryKey, SearchEntryState>>(new Map())

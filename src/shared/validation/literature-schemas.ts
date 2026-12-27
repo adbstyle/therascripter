@@ -9,7 +9,8 @@ import { DossierIdSchema, SessionIdSchema } from './dossier-schemas'
 
 /** Arguments of the `literature:*` channels and the progress push (Epic #193). */
 
-const WorkId = z.string().min(1).max(64)
+export const LiteratureWorkIdSchema = z.string().min(1).max(64)
+const WorkId = LiteratureWorkIdSchema
 
 /** get, text, openOriginal, delete, retry, restartOcr. */
 export const LiteratureIdSchema = z.object({ workId: WorkId }).strict()

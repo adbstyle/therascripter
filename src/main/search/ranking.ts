@@ -117,16 +117,20 @@ function overlaps(a: ChunkCandidate, b: ChunkCandidate): boolean {
   return a.paraFrom <= b.paraTo && b.paraFrom <= a.paraTo
 }
 
+/** When two sections of one document count as one hit. */
+export type ChunkOverlap = (a: ChunkCandidate, b: ChunkCandidate) => boolean
+
 /** Fundstellen eines Dokuments: bis zu `maxHits`, überlappende zusammengefasst. */
 export function pickHits(
   candidates: ChunkCandidate[],
-  maxHits = SEARCH_MAX_HITS_PER_DOCUMENT
+  maxHits = SEARCH_MAX_HITS_PER_DOCUMENT,
+  overlap: ChunkOverlap = overlaps
 ): RankedHit[] {
   const hits: RankedHit[] = []
   for (const chunk of [...candidates].sort(compareChunks)) {
     // Nur mit der Fundstelle selbst vergleichen, nicht transitiv: sonst fasste
     // ein häufiges Wort über die wiederholten Units die ganze Sitzung zusammen.
-    const into = hits.find((hit) => overlaps(hit.primary, chunk))
+    const into = hits.find((hit) => overlap(hit.primary, chunk))
     if (into) {
       into.merged.push(chunk)
       continue
@@ -151,7 +155,8 @@ export function pickHits(
 export function rankDocuments(
   candidates: ChunkCandidate[],
   sortDayOf: (sessionId: string) => string,
-  maxHits = SEARCH_MAX_HITS_PER_DOCUMENT
+  maxHits = SEARCH_MAX_HITS_PER_DOCUMENT,
+  overlap?: ChunkOverlap
 ): RankedDocument[] {
   const byChunk = new Map<number, ChunkCandidate>()
   for (const c of candidates) {
@@ -193,7 +198,7 @@ export function rankDocuments(
       hasExact,
       maxCosine,
       bestBm25,
-      hits: pickHits(chunks, maxHits)
+      hits: pickHits(chunks, maxHits, overlap)
     })
   }
   return interleaveNotes(documents.sort(compareDocuments))

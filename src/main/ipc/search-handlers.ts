@@ -1,9 +1,11 @@
 import { ipcMain } from 'electron'
 import { getDatabase } from '../db/connection'
+import { createScopedSearch, type ScopedSearch } from '../search/scopedSearch'
 import { SearchService } from '../search/SearchService'
 import { getSearchRuntime } from '../search/searchRuntime'
 import { validateIpc } from '../utils/ipc-helpers'
 import {
+  SearchOpenSchema,
   SearchQueryInputSchema,
   SearchRecentRememberSchema
 } from '../../shared/validation/search-schemas'
@@ -19,10 +21,7 @@ import type {
 // SearchAvailability trägt seit PR S4 auch `semantic`: Verarbeitung und
 // Suchprozess); search:semantic (PR S4).
 
-type Service = Pick<
-  SearchService,
-  'query' | 'semantic' | 'listRecent' | 'rememberRecent' | 'clearRecent'
->
+type Service = ScopedSearch & Pick<SearchService, 'listRecent' | 'rememberRecent' | 'clearRecent'>
 
 /** Woher `search:open` und `search:retryModel` ihre Antwort nehmen. */
 export interface SearchAvailabilityProvider {
@@ -31,16 +30,27 @@ export interface SearchAvailabilityProvider {
    * Beim Öffnen der Suche: Suchmodell und Vektoren vorladen (#209 AK 16) und
    * den Stand sofort liefern; ohne: nur `get`.
    */
-  open?: () => SearchAvailability
+  open?: (scope?: SearchScope) => SearchAvailability
   /** «Erneut versuchen» (#210 AK 5): wartet den Versuch ab. */
   retryModel: () => Promise<SearchAvailability>
 }
 
+/**
+ * Synchronous for scope `all`. The other scopes read the Fachliteratur between
+ * yields, so a newer query of the same window supersedes them.
+ */
 export function handleSearchQuery(
   service: Pick<Service, 'query'>,
-  args: unknown
-): SearchQueryResult {
-  return service.query(validateIpc(SearchQueryInputSchema, args, 'search:query'))
+  args: unknown,
+  caller?: { tracker: SemanticRequestTracker; windowId: number }
+): SearchQueryResult | Promise<SearchQueryResult> {
+  const input = validateIpc(SearchQueryInputSchema, args, 'search:query')
+  if (!caller || input.scope.kind === 'all') return service.query(input)
+  const { tracker, windowId } = caller
+  const isSuperseded = tracker.begin(windowId, input.requestId, input.scope)
+  return Promise.resolve(service.query(input, { isSuperseded })).finally(() =>
+    tracker.end(windowId, input.requestId, input.scope)
+  )
 }
 
 /**
@@ -51,9 +61,21 @@ export function handleSearchQuery(
 export class SemanticRequestTracker {
   private latest = new Map<string, number>()
 
-  /** Bereich: Gesamtsuche und Dossier-Suche desselben Fensters lösen sich nicht ab. */
+  /** Bereich: die Bereiche desselben Fensters lösen sich nicht ab. */
   private key(windowId: number, scope: SearchScope): string {
-    return scope.kind === 'all' ? `${windowId}:all` : `${windowId}:dossier:${scope.dossierId}`
+    switch (scope.kind) {
+      case 'all':
+      case 'library':
+        return `${windowId}:${scope.kind}`
+      case 'dossier':
+        return `${windowId}:dossier:${scope.dossierId}`
+      case 'work':
+        return `${windowId}:work:${scope.workId}`
+      default: {
+        const unknown: never = scope
+        throw new Error(`Unknown search scope: ${String(unknown)}`)
+      }
+    }
   }
 
   begin(windowId: number, requestId: number, scope: SearchScope = { kind: 'all' }): () => boolean {
@@ -100,8 +122,12 @@ export function handleSearchRecentClear(service: Pick<Service, 'clearRecent'>): 
 }
 
 /** Beim Öffnen der Suche: Stand von Modell und Suche nach Bedeutung, Vorladen (#209 AK 16, #210 AK 4/5). */
-export function handleSearchOpen(availability: SearchAvailabilityProvider): SearchAvailability {
-  return (availability.open ?? availability.get)()
+export function handleSearchOpen(
+  availability: SearchAvailabilityProvider,
+  args?: unknown
+): SearchAvailability {
+  const scope = validateIpc(SearchOpenSchema, args, 'search:open')?.scope
+  return availability.open ? availability.open(scope) : availability.get()
 }
 
 export function handleSearchRetryModel(
@@ -110,8 +136,17 @@ export function handleSearchRetryModel(
   return availability.retryModel()
 }
 
-function defaultService(): SearchService {
-  return new SearchService(getDatabase(), { semantic: getSearchRuntime()?.semanticDeps })
+function defaultService(): Service {
+  const db = getDatabase()
+  const scoped = createScopedSearch(db, getSearchRuntime())
+  const recent = new SearchService(db)
+  return {
+    query: (input, options) => scoped.query(input, options),
+    semantic: (input, options) => scoped.semantic(input, options),
+    listRecent: () => recent.listRecent(),
+    rememberRecent: (query) => recent.rememberRecent(query),
+    clearRecent: () => recent.clearRecent()
+  }
 }
 
 export function registerSearchHandlers(
@@ -119,10 +154,12 @@ export function registerSearchHandlers(
   createService: () => Service = defaultService
 ): void {
   const tracker = new SemanticRequestTracker()
-  ipcMain.handle('search:open', () => handleSearchOpen(availability))
+  // The exact answer has its own: it must not supersede the one by meaning
+  const queryTracker = new SemanticRequestTracker()
+  ipcMain.handle('search:open', (_event, args: unknown) => handleSearchOpen(availability, args))
   ipcMain.handle('search:retryModel', () => handleSearchRetryModel(availability))
-  ipcMain.handle('search:query', (_event, args: unknown) =>
-    handleSearchQuery(createService(), args)
+  ipcMain.handle('search:query', (event, args: unknown) =>
+    handleSearchQuery(createService(), args, { tracker: queryTracker, windowId: event.sender.id })
   )
   ipcMain.handle('search:semantic', (event, args: unknown) =>
     handleSearchSemantic(createService(), tracker, event.sender.id, args)

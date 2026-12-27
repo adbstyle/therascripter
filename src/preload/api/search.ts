@@ -10,7 +10,7 @@ const onAvailabilityChanged = createChannel(
 
 /** Suche (Epic #192 — #209, #210, #211). */
 export const searchApi: SearchApi = {
-  open: () => ipcRenderer.invoke('search:open'),
+  open: (input) => ipcRenderer.invoke('search:open', input),
   retryModel: () => ipcRenderer.invoke('search:retryModel'),
   onAvailabilityChanged: (callback) => onAvailabilityChanged(callback),
   query: (input) => ipcRenderer.invoke('search:query', input),
