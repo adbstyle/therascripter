@@ -5,6 +5,7 @@ Settings is a window over the current page, not a page. It has nine sections, li
 ## The window
 
 - **Open:** «Einstellungen» and «Feedback senden» in the sidebar footer, the app menu «Einstellungen…» (⌘,) and the tray (`nav:openSettings`), the update card and the update chip of the title bar, and an incoming AI request. First launch has no app shell and therefore no settings.
+- **Size:** 1024 × 800, centred in the whole app window. Smaller app windows shrink it, keeping 24 px at the sides and 32 px above and below. The scrim covers the whole app window, including the title bar.
 - **Close:** X, Esc, a click on the scrim, «Zur Aufnahme» in the recording pill, or ⌘K (which opens search).
 - **State:** `stores/settingsWindow.ts` (`openSettings(section?)`, `closeSettings()`), in memory only. Without an argument the window shows the section last shown. It is not part of the page history: the page underneath stays mounted (scroll position, open editor, drafts), and ‹ › and ⌘[ ⌘] do nothing while it is open.
 - **Navigation never closes it.** A recording start can change the page underneath while the window stays open. A finished PDF import does not: the window is a modal dialog, so there is no jump to the new card (see [pdf-import.md](pdf-import.md)).

@@ -75,7 +75,7 @@ export function SettingsWindow({ section }: { section: SettingsSection }): React
   return (
     <div
       data-testid="settings-scrim"
-      className="fixed inset-x-0 bottom-0 top-11 z-40 bg-black/[0.42]"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/[0.42]"
       onMouseDown={(event) => {
         // mousedown statt click: eine aus dem Fenster gezogene Textauswahl
         // schliesst nicht
@@ -95,7 +95,7 @@ export function SettingsWindow({ section }: { section: SettingsSection }): React
         aria-labelledby={titleId}
         data-settings-window=""
         tabIndex={-1}
-        className="mx-auto mt-1 flex h-[min(720px,calc(100vh-64px))] w-[min(960px,calc(100vw-48px))] flex-col overflow-hidden rounded-xl border border-border bg-surface-0 shadow-[0_24px_60px_rgba(0,0,0,0.32)] outline-none [contain:layout]"
+        className="titlebar-no-drag flex h-[min(800px,calc(100vh-64px))] w-[min(1024px,calc(100vw-48px))] flex-col overflow-hidden rounded-xl border border-border bg-surface-0 shadow-[0_24px_60px_rgba(0,0,0,0.32)] outline-none [contain:layout]"
       >
         <div className="flex h-[52px] shrink-0 items-center gap-3 border-b border-border pl-5 pr-3">
           <div id={titleId} className="flex-1 text-base font-semibold text-text-primary">
