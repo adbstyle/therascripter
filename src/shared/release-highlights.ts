@@ -49,7 +49,7 @@ export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
       {
         kind: 'improvement',
         title: 'Updates direkt installieren',
-        text: 'Liegt ein Update bereit, installieren Sie es mit einem Klick unten in der Seitenleiste.'
+        text: 'Liegt ein Update bereit, installieren Sie es mit einem Klick unten in der Seitenleiste. TheraScript startet dabei neu.'
       }
     ]
   },
