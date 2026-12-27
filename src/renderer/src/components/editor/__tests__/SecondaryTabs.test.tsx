@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SecondaryTabs } from '../SecondaryTabs'
@@ -85,5 +85,75 @@ describe('SecondaryTabs', () => {
     onChange.mockClear()
     await user.keyboard('{Home}')
     expect(onChange).toHaveBeenLastCalledWith('a')
+  })
+  describe('scrolling the strip to the active tab', () => {
+    // jsdom kennt kein Layout: drei Tabs à 120 px in einem 299 px breiten Streifen.
+    const WIDE_TABS = [
+      { id: 'a' as const, label: 'Alpha' },
+      { id: 'b' as const, label: 'Bravo' },
+      { id: 'c' as const, label: 'Charlie' }
+    ]
+    const LAYOUT = {
+      offsetLeft: (el: HTMLElement) =>
+        Array.from(el.parentElement?.children ?? []).indexOf(el) * 120,
+      offsetWidth: () => 120,
+      clientWidth: () => 299
+    }
+    const originals = Object.keys(LAYOUT).map(
+      (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const
+    )
+
+    const stubLayout = (): void => {
+      for (const [name, read] of Object.entries(LAYOUT)) {
+        Object.defineProperty(HTMLElement.prototype, name, {
+          configurable: true,
+          get(this: HTMLElement) {
+            return read(this)
+          }
+        })
+      }
+    }
+
+    afterEach(() => {
+      for (const [name, descriptor] of originals) {
+        if (descriptor) Object.defineProperty(HTMLElement.prototype, name, descriptor)
+        else Reflect.deleteProperty(HTMLElement.prototype, name)
+      }
+    })
+
+    const tabsWith = (activeId: 'a' | 'b' | 'c'): React.JSX.Element => (
+      <SecondaryTabs
+        tabs={WIDE_TABS}
+        activeId={activeId}
+        onChange={vi.fn()}
+        ariaLabel="Test tabs"
+        idPrefix="t"
+      />
+    )
+
+    it('brings a cut-off last tab fully into view', () => {
+      stubLayout()
+      const { rerender } = render(tabsWith('a'))
+
+      rerender(tabsWith('c'))
+      expect(screen.getByRole('tablist').scrollLeft).toBe(61)
+    })
+
+    it('scrolls back to the start for the first tab', () => {
+      stubLayout()
+      const { rerender } = render(tabsWith('c'))
+
+      rerender(tabsWith('a'))
+      expect(screen.getByRole('tablist').scrollLeft).toBe(0)
+    })
+
+    it('leaves the scroll position alone when the tab is already fully visible', () => {
+      stubLayout()
+      const { rerender } = render(tabsWith('a'))
+      screen.getByRole('tablist').scrollLeft = 30
+
+      rerender(tabsWith('b'))
+      expect(screen.getByRole('tablist').scrollLeft).toBe(30)
+    })
   })
 })
