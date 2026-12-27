@@ -5,6 +5,7 @@ import { normalizeDossierKey } from '../../../../shared/utils/dossier-normalize'
 import { useAiOverview } from '../../hooks/useAiOverview'
 import { useToast } from '../../hooks/useToast'
 import { AiConnectionList } from './AiConnectionList'
+import { AiDataOverview } from './AiDataOverview'
 import { AiRequestList } from './AiRequestList'
 import { AiSetupSection } from './AiSetupSection'
 import { AI_PAGE_TEXTS as T, AI_REQUEST_TEXTS } from './aiTexts'
@@ -117,6 +118,7 @@ export default function AiSettings(): React.JSX.Element {
         onChanged={reload}
       />
       <AiSetupSection overview={overview} onRemoving={onRemoving} onChanged={reload} />
+      <AiDataOverview />
     </div>
   )
 }

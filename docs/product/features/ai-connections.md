@@ -63,3 +63,7 @@ README, `website/index.html#faq-ki`, `website/impressum.html#ki-verbindungen`, t
 ## Checks, redaction, residual risks
 
 See [security.md](../architecture/security.md) «AI connections».
+
+## What the AI application can read and change
+
+The list per piece of data is in [ai-data.md](ai-data.md) and on the settings page. Both are built from `src/shared/ai/inventory.ts`. `aiInventory.test.ts` fails when a database column, a tool input or the content of a tool answer no longer matches it.
