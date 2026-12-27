@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, Settings } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { MessageSquare, Settings } from 'lucide-react'
 import { useShellHints } from '../../hooks/useShellHints'
 import { openSettings } from '../../stores/settingsWindow'
 import { ReconcileDot, UpdateChip } from './ShellHints'
-import { FEEDBACK_EMAIL } from '../../../../shared/constants/feedback'
+
+const ENTRY =
+  'flex min-w-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] leading-[18px] text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
 /**
  * Fuss der Seitenleiste: Einstellungen (mit Hinweispunkt nach einer
  * automatischen Modell-Anpassung, #84), Hinweis «Update bereit/verfügbar»
- * (#164 AK 5, #167) bzw. die Versionsnummer, Feedback-Adresse zum Kopieren.
+ * (#164 AK 5, #167), «Feedback senden» und die Versionsnummer.
  */
 export default function SidebarFooter(): React.JSX.Element {
   const { updateHint, reconcilePending } = useShellHints()
   const [appVersion, setAppVersion] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const copyResetRef = useRef<number | null>(null)
 
   useEffect(() => {
     window.api.system
@@ -23,32 +23,9 @@ export default function SidebarFooter(): React.JSX.Element {
       .catch(() => {})
   }, [])
 
-  useEffect(
-    () => () => {
-      if (copyResetRef.current !== null) window.clearTimeout(copyResetRef.current)
-    },
-    []
-  )
-
-  const handleCopyFeedback = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(FEEDBACK_EMAIL)
-    } catch {
-      return
-    }
-    setCopied(true)
-    if (copyResetRef.current !== null) window.clearTimeout(copyResetRef.current)
-    copyResetRef.current = window.setTimeout(() => setCopied(false), 1800)
-  }
-
   return (
     <div className="mt-3 flex flex-col gap-0.5 border-t border-border pt-2">
-      <button
-        type="button"
-        onClick={() => openSettings()}
-        aria-haspopup="dialog"
-        className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] leading-[18px] text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
+      <button type="button" onClick={() => openSettings()} aria-haspopup="dialog" className={ENTRY}>
         <span className="relative inline-flex">
           <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden />
           {/* Issue #84 — automatische Anpassung noch nicht gesehen; Settings → Modelle räumt ihn */}
@@ -59,33 +36,17 @@ export default function SidebarFooter(): React.JSX.Element {
 
       {updateHint && <UpdateChip hint={updateHint} placement="sidebar" />}
 
-      <div className="flex min-w-0 items-center justify-between gap-2 px-2.5 py-1">
+      <div className="flex min-w-0 items-center justify-between gap-2 pr-2.5">
         <button
           type="button"
-          onClick={handleCopyFeedback}
-          aria-label={
-            copied
-              ? 'Feedback-Adresse in die Zwischenablage kopiert'
-              : `Feedback-Adresse ${FEEDBACK_EMAIL} in die Zwischenablage kopieren`
-          }
-          title={copied ? undefined : FEEDBACK_EMAIL}
-          className="-mx-1 flex min-w-0 items-center gap-1 rounded px-1 text-left text-xs text-text-tertiary transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={() => openSettings('feedback')}
+          aria-haspopup="dialog"
+          className={ENTRY}
         >
-          {copied ? (
-            <>
-              <Check className="h-3 w-3 shrink-0 text-primary" strokeWidth={2.5} aria-hidden />
-              <span className="text-primary">Adresse kopiert</span>
-            </>
-          ) : (
-            <>
-              <span className="shrink-0">Feedback:</span>
-              <span className="truncate underline decoration-dotted">{FEEDBACK_EMAIL}</span>
-            </>
-          )}
+          <MessageSquare className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          Feedback senden
         </button>
-        {!updateHint && (
-          <span className="shrink-0 text-xs text-text-tertiary">v{appVersion ?? '…'}</span>
-        )}
+        <span className="shrink-0 text-xs text-text-tertiary">v{appVersion ?? '…'}</span>
       </div>
     </div>
   )

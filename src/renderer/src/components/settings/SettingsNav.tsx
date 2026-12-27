@@ -1,4 +1,14 @@
-import { Cpu, Info, Lock, Palette, Plug, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import {
+  Cpu,
+  Info,
+  Lock,
+  MessageSquare,
+  Palette,
+  Plug,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAiOverview } from '../../hooks/useAiOverview'
 import { useAppUpdate } from '../../hooks/useAppUpdate'
@@ -25,7 +35,10 @@ const GROUPS: NavEntry[][] = [
     { id: 'updates', label: 'Updates', icon: RefreshCw },
     { id: 'neuerungen', label: 'Neuerungen', icon: Sparkles }
   ],
-  [{ id: 'ueber', label: 'Über', icon: Info }]
+  [
+    { id: 'feedback', label: 'Feedback', icon: MessageSquare },
+    { id: 'ueber', label: 'Über', icon: Info }
+  ]
 ]
 
 /** Bereichsliste links im Einstellungsfenster, mit Zähler und Hinweispunkten. */

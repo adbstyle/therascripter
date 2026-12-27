@@ -11,6 +11,7 @@ import AiSettings from '../ai/AiSettings'
 import WhatsNewHistory from '../whatsnew/WhatsNewHistory'
 import ModelsSettings from './ModelsSettings'
 import DataPrivacySettings from './DataPrivacySettings'
+import FeedbackSettings from './FeedbackSettings'
 import { SettingsNav } from './SettingsNav'
 import { SectionTitle } from './SettingsUi'
 import { SettingsRecordingPill } from './SettingsRecordingPill'
@@ -31,6 +32,7 @@ const SECTIONS: Partial<Record<SettingsSection, Section>> = {
   daten: { title: 'Daten & Datenschutz', Content: DataPrivacySettings },
   updates: { title: 'Updates', Content: UpdateSettings },
   neuerungen: { title: 'Neuerungen', Content: WhatsNewHistory },
+  feedback: { title: 'Feedback', Content: FeedbackSettings },
   ueber: { title: 'Über', Content: AboutPage, ownTitle: true }
 }
 
