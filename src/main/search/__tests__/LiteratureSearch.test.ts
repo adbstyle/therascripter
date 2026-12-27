@@ -6,6 +6,7 @@ import { SemanticRequestTracker } from '../../ipc/search-handlers'
 import { createScopedSearch, type ScopedSearchRuntime } from '../scopedSearch'
 import { SearchService } from '../SearchService'
 import { VectorStore } from '../VectorStore'
+import { LiteratureIndexRepository } from '../../db/repositories/LiteratureIndexRepository'
 import { LiteratureRepository } from '../../db/repositories/LiteratureRepository'
 import { LiteratureLinkRepository } from '../../db/repositories/LiteratureLinkRepository'
 import { DossierService } from '../../services/DossierService'
@@ -175,6 +176,22 @@ describe('literature search', () => {
       'UPDATE literature_works SET text_gen = 2, build_gen = NULL, build_queued_at = NULL WHERE id = ?'
     ).run('c')
     expect((await search.find('Wortlaut', options({ workIds: () => ['c'] }))).works).toEqual([])
+  })
+
+  it('checks the works once more after the hits are built', async () => {
+    const { db, search } = await setup({ a: ['Wortlaut eins'], b: ['Wortlaut zwei'] })
+    const repo = new LiteratureRepository(db)
+    const original = LiteratureIndexRepository.prototype.partText
+    const spy = vi
+      .spyOn(LiteratureIndexRepository.prototype, 'partText')
+      .mockImplementationOnce(function (this: LiteratureIndexRepository, ...args) {
+        repo.markDeleting('a')
+        repo.markDeleting('b')
+        return original.apply(this, args)
+      })
+    const found = await search.find('Wortlaut', options())
+    expect(found).toMatchObject({ works: [], coverage: { total: 0 } })
+    spy.mockRestore()
   })
 
   it('counts the coverage, without a model too', async () => {

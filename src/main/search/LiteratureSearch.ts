@@ -28,9 +28,10 @@ import type { ScoredChunk, VectorStore } from './VectorStore'
 
 /**
  * Search in the Fachliteratur (#282, #283): exact scan over the blob of each
- * work, cosine over the vectors of the finished works, one ranking. Works are
- * read again synchronously after the last await, so that nothing removed,
- * unlinked or rebuilt meanwhile is in the answer. Queries are never logged.
+ * work, cosine over the vectors of the finished works, one ranking. Hits are
+ * built with yields in between; the works are then read once more,
+ * synchronously, so that nothing removed, unlinked or rebuilt meanwhile is in
+ * the answer. Queries are never logged.
  */
 
 export type LiteratureSemanticDeps = Pick<
@@ -117,15 +118,26 @@ interface Match {
 }
 
 interface Collected {
-  works: LiteratureSearchWork[]
   matches: Match[]
   terms: string[]
 }
 
 /** Chunk ids unique within one answer (`ord` alone repeats between works). */
 const SLOT = 1_000_000
+/** Sections by meaning kept per work, times the hits shown: overlaps merge some. */
+const CANDIDATES_PER_HIT = 10
 
 const yieldToLoop = (): Promise<void> => new Promise((r) => setImmediate(r))
+
+/** Yields once enough time has passed since the last yield. */
+function pauser(): () => Promise<void> {
+  let sliceStart = performance.now()
+  return async () => {
+    if (performance.now() - sliceStart < LITERATURE_SCAN_YIELD_MS) return
+    await yieldToLoop()
+    sliceStart = performance.now()
+  }
+}
 
 /** Same length as the part text, so offsets stay valid. */
 const flatten = (text: string): string => text.replace(/\n/g, ' ')
@@ -218,7 +230,7 @@ export class LiteratureSearch implements AiLiteratureSearcher {
     const sections = new Map<number, LiteratureSection[]>()
     const { terms, scans, scored, semantic } = await this.gather(query, options, sections)
     const collected = this.collect(terms, scans, scored, options)
-    return { literature: this.results(collected, options, sections), semantic }
+    return { literature: await this.results(collected, options, sections), semantic }
   }
 
   coverage(workIds: readonly string[] | null): LiteratureCoverage {
@@ -230,7 +242,7 @@ export class LiteratureSearch implements AiLiteratureSearcher {
     const sections = new Map<number, LiteratureSection[]>()
     const terms = queryWords(query)
     const scans = await this.scan(terms, options, sections)
-    return this.hitRefs(this.collect(terms, scans, [], options), scope, sections)
+    return this.hitRefs(this.collect(terms, scans, [], options), options, scope, sections)
   }
 
   async complete(
@@ -241,7 +253,7 @@ export class LiteratureSearch implements AiLiteratureSearcher {
     const sections = new Map<number, LiteratureSection[]>()
     const { terms, scans, scored, semantic } = await this.gather(query, options, sections)
     const collected = this.collect(terms, scans, scored, options)
-    return { hits: this.hitRefs(collected, scope, sections), semantic }
+    return { hits: await this.hitRefs(collected, options, scope, sections), semantic }
   }
 
   incomplete(workIds: string[]): Set<string> {
@@ -400,7 +412,10 @@ export class LiteratureSearch implements AiLiteratureSearcher {
         }
       }
       if (work.indexId !== null) {
+        // Best first; an exact section keeps its cosine in any place
+        let kept = 0
         for (const chunk of byMeaning.get(work.id) ?? []) {
+          if (!candidates.has(chunk.ord) && kept++ >= options.perWork * CANDIDATES_PER_HIT) continue
           candidate(chunk.ord).semantic = { cosine: chunk.cosine }
         }
       }
@@ -425,7 +440,7 @@ export class LiteratureSearch implements AiLiteratureSearcher {
       }
       matches.push(match)
     })
-    return { works, matches: matches.sort(compareMatches), terms }
+    return { matches: matches.sort(compareMatches), terms }
   }
 
   private sectionsOf(
@@ -453,11 +468,27 @@ export class LiteratureSearch implements AiLiteratureSearcher {
     )
   }
 
-  private results(
-    { works, matches, terms }: Collected,
+  /**
+   * The works in scope now and, of `matches`, those that are still there,
+   * linked and indexed as before. Called synchronously after the last yield.
+   */
+  private recheck<T extends { work: LiteratureSearchWork }>(
+    matches: T[],
+    options: LiteratureSearchOptions
+  ): { works: LiteratureSearchWork[]; valid: T[] } {
+    const works = this.repo.searchWorks(options.workIds?.() ?? null)
+    const indexIds = new Map(works.map((work) => [work.id, work.indexId]))
+    return {
+      works,
+      valid: matches.filter((m) => indexIds.get(m.work.id) === m.work.indexId)
+    }
+  }
+
+  private async results(
+    { matches, terms }: Collected,
     options: LiteratureSearchOptions,
     cache: Map<number, LiteratureSection[]>
-  ): LiteratureSearchResults {
+  ): Promise<LiteratureSearchResults> {
     const shown: Match[] = []
     let semanticOnly = 0
     let truncated = false
@@ -473,8 +504,10 @@ export class LiteratureSearch implements AiLiteratureSearcher {
       if (byMeaningOnly) semanticOnly++
       shown.push(match)
     }
-    const results: LiteratureWorkResult[] = []
+    const results: Array<{ work: LiteratureSearchWork; result: LiteratureWorkResult }> = []
+    const pause = pauser()
     for (const match of shown) {
+      await pause()
       const { work } = match
       const parts = new Map<number, string>()
       const partText = (ord: number): string => {
@@ -491,7 +524,7 @@ export class LiteratureSearch implements AiLiteratureSearcher {
         )
         .filter((hit): hit is LiteratureHit => hit !== null)
       if (body.length === 0 && match.titleHits.length === 0) continue
-      results.push({
+      const result: LiteratureWorkResult = {
         id: work.id,
         title: work.title,
         author: work.author,
@@ -499,21 +532,29 @@ export class LiteratureSearch implements AiLiteratureSearcher {
         format: work.format,
         readability: literatureReadability(work),
         hits: [...match.titleHits, ...body]
-      })
+      }
+      results.push({ work, result })
     }
-    return { works: results, truncated, coverage: this.coverageOf(works) }
+    const { works, valid } = this.recheck(results, options)
+    return { works: valid.map((r) => r.result), truncated, coverage: this.coverageOf(works) }
   }
 
-  private hitRefs(
+  private async hitRefs(
     { matches }: Collected,
+    options: LiteratureSearchOptions,
     scope: LiteratureSearchScope,
     cache: Map<number, LiteratureSection[]>
-  ): LiteratureHitRef[] {
-    return matches
-      .flatMap((match) =>
-        this.hitsOf(match, scope.perWork, cache).map((hit) => ({ ...hit, work: match.work }))
-      )
-      .sort((a, b) => compareChunks(a.primary, b.primary))
+  ): Promise<LiteratureHitRef[]> {
+    const hits: Array<ReturnType<LiteratureSearch['hitsOf']>[number] & Pick<Match, 'work'>> = []
+    const pause = pauser()
+    for (const match of matches) {
+      await pause()
+      for (const hit of this.hitsOf(match, scope.perWork, cache)) {
+        hits.push({ ...hit, work: match.work })
+      }
+    }
+    return this.recheck(hits, options)
+      .valid.sort((a, b) => compareChunks(a.primary, b.primary))
       .slice(0, scope.limit)
       .map(({ section, primary, work }) => ({
         workId: work.id,
@@ -556,8 +597,20 @@ function bodyHit(
   if (passages.length === 0) return null
   const textOf = ([part, start, end]: LiteratureUnitRef): string =>
     flatten(partText(part).slice(start, end))
+  // The offset table only for units that contain a term, each at most once
+  const found = new Map<LiteratureUnitRef, UnitMatch[]>()
+  const matchesOf = (unit: LiteratureUnitRef): UnitMatch[] => {
+    let matches = found.get(unit)
+    if (!matches) {
+      const text = textOf(unit)
+      const normalized = normalizeSearchText(text)
+      matches = terms.some((term) => normalized.includes(term)) ? findMatches(text, terms) : []
+      found.set(unit, matches)
+    }
+    return matches
+  }
   const matched = terms.length
-    ? section.units.find((unit) => findMatches(textOf(unit), terms).length > 0)
+    ? section.units.find((unit) => matchesOf(unit).length > 0)
     : undefined
   const share = (part: number): number =>
     section.units.reduce((sum, [p, s, e]) => sum + (p === part ? e - s : 0), 0)
@@ -567,9 +620,10 @@ function bodyHit(
 
   const marks: UnitMatch[] = []
   if (terms.length) {
-    for (const [part, start, end] of section.units) {
+    for (const unit of section.units) {
+      const [part, start] = unit
       if (part !== passage.part) continue
-      for (const m of findMatches(textOf([part, start, end]), terms)) {
+      for (const m of matchesOf(unit)) {
         marks.push({ start: start + m.start, end: start + m.end })
       }
     }
@@ -580,6 +634,7 @@ function bodyHit(
   const raw = partText(passage.part)
   const shown: LiteratureUnitRef = matched ?? [passage.part, passage.start, passage.end]
   const snippetText = textOf(shown)
+  const snippetMatches = matched ? matchesOf(matched) : []
   const anchor = unique[0]?.start ?? passage.start
   let snippetEnd = Math.min(anchor + SEARCH_LITERATURE_ANCHOR_CHARS, raw.length)
   // Never half a surrogate pair
@@ -587,7 +642,7 @@ function bodyHit(
   return {
     field: 'body',
     kind: terms.length ? 'exact' : 'semantic',
-    snippet: buildSnippet(snippetText, matched ? findMatches(snippetText, terms) : []),
+    snippet: buildSnippet(snippetText, snippetMatches),
     focus: { passage, marks: unique, snippet: raw.slice(anchor, snippetEnd) }
   }
 }

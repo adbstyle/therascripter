@@ -11,10 +11,23 @@ import { findExactCandidates, parseQuery } from '../exactSearch'
 import type { SearchModelInfo } from '../searchModel'
 import { SearchIndexRepository, SEARCH_SORT_DAY } from '../../db/repositories/SearchIndexRepository'
 import { MODEL_DEFINITIONS } from '../../../shared/model-catalog'
-import { SEARCH_SEMANTIC_THRESHOLD } from '../../../shared/search-config'
+import {
+  SEARCH_LITERATURE_HITS_PER_WORK,
+  SEARCH_LITERATURE_MAX_SEMANTIC_WORKS,
+  SEARCH_LITERATURE_MAX_WORKS,
+  SEARCH_LITERATURE_THRESHOLD,
+  SEARCH_SEMANTIC_THRESHOLD
+} from '../../../shared/search-config'
 import { applyTestSchema } from '../../db/__tests__/test-utils'
 import { readFixtureDocs } from './chunker-fixture-docs'
 import { indexAll, insertSession } from './helpers'
+import { addWorkAt } from './literatureHelpers'
+import { LiteratureIndex } from '../LiteratureIndex'
+import { LiteratureVectorStore } from '../LiteratureVectorStore'
+import { LiteratureSearch } from '../LiteratureSearch'
+import { literatureBm25, scanLiterature, type LiteratureScanHit } from '../literatureExact'
+import { queryWords } from '../exactSearch'
+import { LiteratureIndexRepository } from '../../db/repositories/LiteratureIndexRepository'
 import {
   loadQueries,
   productionDocuments,
@@ -217,6 +230,195 @@ export async function runPipeline(
     db.close()
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** Stand-in for the search process in tests without the model. */
+export interface Embedder {
+  embedDocuments: (texts: string[]) => Promise<Float32Array[]>
+  embedQuery: (text: string) => Promise<Float32Array>
+}
+
+/** The page texts of a reference article: one paragraph per page. */
+export function pageTexts(document: unknown): string[] {
+  const doc = document as { content: Array<{ content?: Array<{ text?: string }> }> }
+  return doc.content.map((p) => (p.content ?? []).map((n) => n.text ?? '').join(''))
+}
+
+/**
+ * The same run for Fachliteratur (#282), with the code that ships: each article
+ * is a work (one page = one part), then text phase and vector phase of
+ * `LiteratureIndex`, the vector store and the exact scan.
+ */
+export async function runLiteraturePipeline(
+  label: string,
+  { referenceDir, python, model }: PipelineOptions,
+  embedder?: Embedder
+): Promise<PipelineResult> {
+  const log: string[] = []
+  const dir = mkdtempSync(join(tmpdir(), 'therascript-literature-set-'))
+  const db = new Database(join(dir, 'therascript.db'))
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+  applyTestSchema(db)
+  const worker = embedder
+    ? null
+    : new SearchWorker({
+        resolveModel: () => model,
+        resolveCommand: () => ({ bin: python, args: [SCRIPT] }),
+        isProcessingActive: () => false
+      })
+  const { embedDocuments, embedQuery } = embedder ?? {
+    embedDocuments: (texts: string[]) => worker!.embedDocuments(texts),
+    embedQuery: (text: string) => worker!.embedQuery(text)
+  }
+  try {
+    const docs = readFixtureDocs(referenceDir)
+    const sortDays: ReferenceRun['sortDays'] = {}
+    for (const doc of docs) {
+      const { title, date } = headerOf(join(referenceDir, 'reports', `${doc.id}.txt`))
+      sortDays[doc.id] = `${date}T09:00:00.000Z`
+      addWorkAt(db, doc.id, title, pageTexts(doc.document), new Date(sortDays[doc.id]))
+    }
+
+    const repo = new LiteratureIndexRepository(db)
+    const store = new LiteratureVectorStore(db)
+    const index = new LiteratureIndex({
+      db,
+      repo,
+      resolveModel: () => model,
+      embedDocuments,
+      lastUserSearchAt: () => Number.NEGATIVE_INFINITY,
+      onVectorsChanged: (id) => store.refreshSession(id),
+      onChanged: () => {}
+    })
+    let t = performance.now()
+    while (index.textSlice(() => true));
+    log.push(`${label}: Textphase ${docs.length} Werke in ${(performance.now() - t).toFixed(0)} ms`)
+    t = performance.now()
+    await worker?.ensureStarted('warmup')
+    let vectorized = 0
+    for (;;) {
+      const outcome = await index.vectorStep(() => false)
+      if (outcome !== 'done') {
+        expect(outcome).toBe('idle')
+        break
+      }
+      vectorized++
+    }
+    log.push(
+      `${label}: Vektorphase ${vectorized} Abschnitte in ${(performance.now() - t).toFixed(0)} ms`
+    )
+
+    const sections: ReferenceSection[] = []
+    const chunkIdOf = new Map<string, number>()
+    const scans = docs.map((doc, slot) => {
+      const data = repo.scanData(doc.id)!
+      const unitIds = unitIdsByPosition(doc.id, doc.document, 'pdf')
+      repo.sections(data.indexId).forEach((section, ord) => {
+        const chunkId = slot * 1_000_000 + ord
+        chunkIdOf.set(`${doc.id}:${ord}`, chunkId)
+        sections.push({
+          chunkId,
+          sessionId: doc.id,
+          field: 'body',
+          ord,
+          paraFrom: section.units[0][0],
+          paraTo: section.units[section.units.length - 1][0],
+          units: section.units.map(([p, s]) => {
+            const id = unitIds.get(`${p}:${s}`)
+            if (!id) throw new Error(`Unit ${doc.id} p=${p} s=${s} ohne ID`)
+            return id
+          })
+        })
+      })
+      return { id: doc.id, ...data }
+    })
+    expect(vectorized).toBe(sections.length)
+
+    await store.load(model.modelId)
+    const position = new Map(sections.map((s, i) => [s.chunkId, i]))
+    const queries: ReferenceRun['queries'] = []
+    t = performance.now()
+    for (const q of loadQueries(referenceDir)) {
+      const scored = await store.score(await embedQuery(q.text), { threshold: null })
+      const cosines = new Array<number>(sections.length).fill(Number.NEGATIVE_INFINITY)
+      for (const c of scored) {
+        cosines[position.get(chunkIdOf.get(`${c.sessionId}:${c.ord}`)!)!] = c.cosine
+      }
+      queries.push({
+        id: q.id,
+        type: q.type,
+        text: q.text,
+        cosines,
+        exact: exactOfWorks(q.text, scans, chunkIdOf)
+      })
+    }
+    log.push(`${label}: ${queries.length} Anfragen in ${(performance.now() - t).toFixed(0)} ms`)
+    const run: ReferenceRun = { overlapByUnit: true, sections, sortDays, queries }
+
+    // The ranking of the evaluation is the one of LiteratureSearch
+    const search = new LiteratureSearch({
+      db,
+      semantic: {
+        embedQuery,
+        getState: () => ({ phase: 'ready', reason: null }),
+        resolveModel: () => model,
+        store
+      }
+    })
+    for (const q of queries) {
+      const { literature } = await search.findAll(q.text, {
+        workIds: null,
+        titles: false,
+        perWork: SEARCH_LITERATURE_HITS_PER_WORK,
+        maxWorks: SEARCH_LITERATURE_MAX_WORKS,
+        maxSemanticWorks: SEARCH_LITERATURE_MAX_SEMANTIC_WORKS,
+        threshold: SEARCH_LITERATURE_THRESHOLD
+      })
+      expect(
+        literature.works.map((w) => `${w.id}:${w.hits.map((h) => h.kind).join(',')}`),
+        q.id
+      ).toEqual(
+        productionDocuments(run, q, SEARCH_LITERATURE_THRESHOLD).map(
+          (d) => `${d.sessionId}:${d.hits.map((h) => h.kind).join(',')}`
+        )
+      )
+    }
+    log.push(`${label}: Produktiv-Rangfolge = LiteratureSearch`)
+    return { run, log }
+  } finally {
+    await worker?.stop('test')
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** Exact candidates over all works, with BM25 as `LiteratureSearch` computes it. */
+function exactOfWorks(
+  query: string,
+  works: Array<{ id: string; norm: Buffer; offsets: Uint32Array }>,
+  chunkIdOf: Map<string, number>
+): Array<{ chunkId: number; bm25: number }> {
+  const terms = queryWords(query).map((t) => Buffer.from(t, 'utf-8'))
+  const df = terms.map(() => 0)
+  let count = 0
+  let length = 0
+  const hits: Array<{ chunkId: number; hit: LiteratureScanHit; size: number }> = []
+  for (const { id, norm, offsets } of works) {
+    const scan = scanLiterature(norm, offsets, terms)
+    count += scan.count
+    length += scan.length
+    scan.df.forEach((n, i) => (df[i] += n))
+    for (const hit of scan.hits) {
+      const size = offsets[hit.ord + 1] - offsets[hit.ord]
+      hits.push({ chunkId: chunkIdOf.get(`${id}:${hit.ord}`)!, hit, size })
+    }
+  }
+  const stats = { df, count, avgLength: count ? length / count : 0 }
+  return hits.map(({ chunkId, hit, size }) => ({
+    chunkId,
+    bm25: literatureBm25(hit.tf, size, stats)
+  }))
 }
 
 export const f2 = (x: number): string => x.toFixed(3)

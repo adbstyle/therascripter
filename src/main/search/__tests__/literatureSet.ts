@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { TARGET_NDCG10, readJsonl, type ReferenceRun } from './referenceSet'
+import { SEARCH_LITERATURE_HITS_IN_WORK } from '../../../shared/search-config'
+import { TARGET_NDCG10, productionDocuments, readJsonl, type ReferenceRun } from './referenceSet'
 
 /**
  * Messung der Suche auf Fachliteratur (Spike #276,
@@ -138,4 +139,83 @@ export function loadQrelVariants(dir: string, qrels: Qrels): Array<{ name: strin
     { name: 'mit den Noten der Gegenprobe', qrels: from(part('gegenprobe'), qrels) },
     { name: 'nur Stellen, die genau passen', qrels: from(onlyExact) }
   ]
+}
+
+export interface SingleWorkRow {
+  threshold: number
+  /** Pairs of query and work with a relevant passage that show one in the first ten. */
+  relevantShown: number
+  /** Pairs without a relevant passage that show nothing. */
+  irrelevantEmpty: number
+}
+
+/**
+ * The view of one work (#282): per query and work the first ten hits of that
+ * work at threshold T.
+ */
+export function calibrateSingleWork(
+  run: ReferenceRun,
+  qrels: Qrels,
+  thresholds: number[]
+): SingleWorkRow[] {
+  const works = [...new Set(run.sections.map((s) => s.sessionId))].map((id) => {
+    const own = run.sections.map((s) => s.sessionId === id)
+    const sections = run.sections.filter((_, i) => own[i])
+    const ids = new Set(sections.map((s) => s.chunkId))
+    const queries = new Map(
+      run.queries.map((q) => [
+        q.id,
+        {
+          ...q,
+          cosines: q.cosines.filter((_, i) => own[i]),
+          exact: q.exact.filter((e) => ids.has(e.chunkId))
+        }
+      ])
+    )
+    return { run: { ...run, sections }, queries }
+  })
+  return thresholds.map((threshold) => {
+    let relevant = 0
+    let shown = 0
+    let irrelevant = 0
+    let empty = 0
+    for (const q of run.queries) {
+      const rels = qrels.get(q.id)
+      if (!rels) continue
+      for (const work of works) {
+        const units = new Map(work.run.sections.map((s) => [s.chunkId, s.units]))
+        const isRelevant = (chunkId: number): boolean =>
+          units.get(chunkId)!.some((u) => rels.has(u))
+        const hits = productionDocuments(
+          work.run,
+          work.queries.get(q.id)!,
+          threshold,
+          SEARCH_LITERATURE_HITS_IN_WORK
+        ).flatMap((d) => d.hits.map((h) => h.primary.chunkId))
+        if (work.run.sections.some((s) => isRelevant(s.chunkId))) {
+          relevant++
+          if (hits.some(isRelevant)) shown++
+        } else {
+          irrelevant++
+          if (hits.length === 0) empty++
+        }
+      }
+    }
+    return {
+      threshold,
+      relevantShown: relevant ? shown / relevant : 0,
+      irrelevantEmpty: irrelevant ? empty / irrelevant : 0
+    }
+  })
+}
+
+export function singleWorkTable(rows: SingleWorkRow[]): string {
+  const pct = (x: number): string => `${Math.round(x * 100)} %`
+  return [
+    '| T | one work: relevant passage in the first ten | one work without a relevant passage: nothing shown |',
+    '|---|---|---|',
+    ...rows.map(
+      (r) => `| ${r.threshold.toFixed(2)} | ${pct(r.relevantShown)} | ${pct(r.irrelevantEmpty)} |`
+    )
+  ].join('\n')
 }

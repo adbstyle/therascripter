@@ -14,16 +14,22 @@ export function buildText(db: Database.Database, id: string, pages: string[]): v
   repo.publish(id)
 }
 
-export function addWork(db: Database.Database, id: string, pages: string[]): void {
-  new LiteratureRepository(db).create({
-    id,
-    format: 'pdf',
-    fileName: `${id}.pdf`,
-    title: `Titel ${id}`,
-    author: '',
-    year: null
-  })
+export function addWorkAt(
+  db: Database.Database,
+  id: string,
+  title: string,
+  pages: string[],
+  createdAt?: Date
+): void {
+  new LiteratureRepository(db).create(
+    { id, format: 'pdf', fileName: `${id}.pdf`, title, author: '', year: null },
+    createdAt
+  )
   buildText(db, id, pages)
+}
+
+export function addWork(db: Database.Database, id: string, pages: string[]): void {
+  addWorkAt(db, id, `Titel ${id}`, pages)
 }
 
 /** Pages of 150 words each, so that every page is about one section. */

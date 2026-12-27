@@ -2,8 +2,8 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { existsSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { SEARCH_SEMANTIC_THRESHOLD } from '../../../shared/search-config'
-import { ci, describeReport, f2, runPipeline, searchModelAt } from './referencePipeline'
+import { SEARCH_LITERATURE_THRESHOLD } from '../../../shared/search-config'
+import { ci, describeReport, f2, runLiteraturePipeline, searchModelAt } from './referencePipeline'
 import type { PipelineResult } from './referencePipeline'
 import {
   evaluateRun,
@@ -30,16 +30,17 @@ import {
   type Language
 } from './literatureSet'
 
-// Spike #276: Güte der Suche auf deutscher und englischer Fachliteratur, mit
-// denselben Bausteinen wie der Abnahmetest der Sitzungssuche
-// (referencePipeline.ts). Alle Artikel bilden EINEN Bestand, jede Rangfolge
-// läuft über alle. Ausgewertet wird je Sprache der Anfragen.
+// Güte der Suche auf deutscher und englischer Fachliteratur (Spike #276, #282)
+// mit dem ausgelieferten Code (runLiteraturePipeline). Alle Artikel bilden
+// EINEN Bestand, jede Rangfolge läuft über alle. Ausgewertet wird je Sprache
+// der Anfragen.
 //
 // Läuft nur über `npm run test:literature-quality` (setzt
 // THERASCRIPT_LITERATURE_QUALITY=1) mit THERASCRIPT_SEARCH_MODEL_DIR und
 // THERASCRIPT_SEARCH_PYTHON; in `npm test` skip. Fehlt etwas: rot mit Meldung.
 // Optional THERASCRIPT_LITERATURE_QUALITY_OUT=<datei.json>: Ergebnis zum
-// Archivieren (ohne Texte).
+// Archivieren (ohne Texte); THERASCRIPT_LITERATURE_RUN_OUT=<run.json>: die
+// ganzen Messdaten für `scripts/search-calibrate.ts --set literature`.
 
 vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => '/tmp' } }))
 vi.mock('../../utils/ipc-helpers', () => ({ sendToRenderer: vi.fn() }))
@@ -128,11 +129,18 @@ if (!REQUESTED || MISSING.length > 0) {
     const reports = {} as Record<Language, QualityReport>
 
     const evaluate = (run: ReferenceRun, language: Language): QualityReport =>
-      evaluateRun(queriesOfLanguage(run, languages, language), qrels, SEARCH_SEMANTIC_THRESHOLD)
+      evaluateRun(queriesOfLanguage(run, languages, language), qrels, SEARCH_LITERATURE_THRESHOLD)
 
     beforeAll(async () => {
-      first = await runPipeline('Lauf 1', options)
+      first = await runLiteraturePipeline('Lauf 1', options)
       out.push(...first.log)
+      const runFile = process.env.THERASCRIPT_LITERATURE_RUN_OUT
+      if (runFile) {
+        // Ids and numbers only, no texts of queries
+        const queries = first.run.queries.map((q) => ({ ...q, text: '' }))
+        writeFileSync(runFile, JSON.stringify({ ...first.run, queries }))
+        out.push(`Messdaten: ${runFile}`)
+      }
       const diagnostics = {} as Record<Language, { germanShare: number; ownLanguage: number }>
       for (const language of LITERATURE_LANGUAGES) {
         const report = (reports[language] = evaluate(first.run, language))
@@ -151,7 +159,7 @@ if (!REQUESTED || MISSING.length > 0) {
           `Zur Information: nDCG@10 nur über Artikel der Sprache ${language}: ${f2(diagnostics[language].ownLanguage)}`
         )
       }
-      const both = evaluateRun(first.run, qrels, SEARCH_SEMANTIC_THRESHOLD).semantic
+      const both = evaluateRun(first.run, qrels, SEARCH_LITERATURE_THRESHOLD).semantic
       const verdict = literatureVerdict(reports.de.semantic, reports.en.semantic)
       const variants = loadQrelVariants(DIR, qrels).map(({ name, qrels: other }) => {
         const [de, en] = LITERATURE_LANGUAGES.map(
@@ -159,7 +167,7 @@ if (!REQUESTED || MISSING.length > 0) {
             evaluateRun(
               queriesOfLanguage(first.run, languages, l),
               other,
-              SEARCH_SEMANTIC_THRESHOLD
+              SEARCH_LITERATURE_THRESHOLD
             ).semantic
         )
         return { name, de: de.ndcg10, en: en.ndcg10, viable: literatureVerdict(de, en).viable }
@@ -226,7 +234,7 @@ if (!REQUESTED || MISSING.length > 0) {
     }
 
     it('repeats with the same value to two decimals in a fresh search process', async () => {
-      const second = await runPipeline('Lauf 2', options)
+      const second = await runLiteraturePipeline('Lauf 2', options)
       out.push('', ...second.log)
       for (const language of LITERATURE_LANGUAGES) {
         const again = evaluate(second.run, language).semantic.ndcg10

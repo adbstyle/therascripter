@@ -274,6 +274,44 @@ How the editor shows the place: [review-editor.md](review-editor.md#jump-to-a-se
 
 `components/search/__tests__/SearchModal.test.tsx` (open/toggle/Esc, recent searches, two-stage answer, overtaken answers, debounce, append without jumps, superseded, views, no hits, truncated, keyboard and ARIA, return with `reopenOverlay`, deleted hits, all availability notes), `SearchEntryPoints.test.tsx`, `views/__tests__/DossierSearchPage.test.tsx`, `views/__tests__/ReviewEditor.searchFocus.test.tsx`, `extensions/__tests__/searchHighlight.test.ts`, `stores/__tests__/searchSession.test.ts`, `navigation/__tests__/navReducer.test.ts` («Suche»).
 
+## Fachliteratur (#282, #283)
+
+⌘K shows no literature. The literature has its own index tables (`literature_index`, `literature_index_text`, `literature_vectors`), its own scan and its own pages.
+
+**Index.** One page or EPUB section counts as one paragraph, then the chunker of the sessions applies (measured that way). There is no FTS5: one normalised text blob per work is searched with `Buffer.indexOf`, so removing a book is one cascading delete. Both phases run in the loop of `SearchIndexService`, after sessions and notes, one section at a time; the vector phase holds back for 10 s after a user query.
+
+**Query** (`LiteratureSearch`, dispatch in `scopedSearch.ts`). `search:query` and `search:semantic` take the scopes `library`, `work` and `dossier` (linked works, `literature_in_dossiers`); the dossier scope returns the hits of its entries and, in `literature`, those of its works, embedding the query once. Exact hits need every word in one section. Library only: title, author and year are matched, also of works without readable text. Two hits of one work merge only when they share a unit. Order of works: title or author match, exact, highest cosine, BM25, newest. Works are scanned and hits built with yields in between; the works are then read once more, so nothing removed, unlinked or rebuilt meanwhile is in the answer. `coverage` counts the works in scope that are still being prepared, unreadable or only partly readable (`isSearchPending`, the rule of the list too).
+
+| Scope | Passages per work | Works | Threshold by meaning |
+|---|---|---|---|
+| Library | 3 | 100, of these at most 20 found by meaning alone | 0.68 |
+| Dossier | 3 | as library | 0.68 |
+| One work | 10 | 1 | 0.64 |
+
+For AI applications (#284) `LiteratureSearch` also returns whole sections with one passage per page (`exact`, `complete`, `incomplete`).
+
+**Thresholds** (full run of the 128 reference queries over 418 sections, fp32 on the CPU; `npm run test:literature-quality` has to be repeated on a Mac, where MPS in bf16 gives slightly different cosines):
+
+| T | relevant passage shown (de / en) | query without answer shows nothing by meaning (de / en) | nDCG@10 (de / en) |
+|---|---|---|---|
+| 0.64 | 84 / 93 % | 0 / 0 % | .450 / .442 |
+| 0.66 | 82 / 88 % | 25 / 13 % | .442 / .428 |
+| **0.68** | **77 / 86 %** | **50 / 25 %** | **.418 / .422** |
+| 0.69 | 73 / 73 % | 50 / 38 % | .395 / .400 |
+| 0.71 (sessions) | 64 / 63 % | 63 / 63 % | .356 / .340 |
+
+Single work: a relevant passage is among the first ten for 91 / 91 % of the pairs of query and work at 0.64, 69 / 80 % at 0.68, 95 / 97 % without a threshold. Rule, repeated after any change of model, chunker, prefix, normalisation, page text cleaning or reference set: library and dossier take the highest T at which «shown» drops by at most 5 points in both languages compared with T − 0.02; one work takes the highest T with at least 90 % of the pairs in both languages. `literaturePipeline.test.ts` locks both constants.
+
+```bash
+THERASCRIPT_SEARCH_MODEL_DIR=… THERASCRIPT_SEARCH_PYTHON=… PYTHONDONTWRITEBYTECODE=1 \
+  THERASCRIPT_LITERATURE_RUN_OUT=run.json npm run test:literature-quality
+npx tsx scripts/search-calibrate.ts run.json --set literature --from 0.60 --to 0.74
+```
+
+The quality test runs the code that ships (`runLiteraturePipeline`) and requires nDCG@10 before the threshold of at least 0.42 (German) and 0.39 (English). Without the model, `literaturePipeline.test.ts` runs the same pipeline with a stand-in in `npm test`.
+
+**Speed.** `npm run bench:search` also builds 100 books of 500 pages (71'656 sections) with synthetic vectors and requires an answer under 1.2 s and no block of the main process of 50 ms or more. This block needs no model; with one, the real search process embeds the queries. Measured on a Linux VM with the query as a fixed vector: first answer with loading the vectors 0.55 s, exact only median 0.14 s (max 0.47 s), with meaning median 0.23 s (max 0.56 s), longest block 44 ms, vectors 54 MiB. Not measured on a Mac with 8 GB.
+
 ## Tests
 
-`src/main/search/__tests__/`: `SearchWorker.idle.test.ts` (fake timers: idle rule, preparation, memory restart, start gate), `search.dossierEquivalence.test.ts` (random: dossier search == filtered overall search), `search.earlierVersion.test.ts`, `searchAvailability.test.ts` (event dedupe, provisioner glue, hook factory), `SearchWorker.test.ts` (fake service: start, single flight, idle stop, stop during start, memory restart, SIGKILL → tool-blocked, crash, timeout), `SearchIndexService.vectors.test.ts` (batches, commit per batch, backoff, restart, priority, generations, model change, abort), `VectorStore.test.ts` (int8 vs float32 ranking, deletion, 66'000-vector timing), `SearchService.semantic.test.ts` (ranking, threshold, dossier = filtered search, superseded, unavailable), `embeddingText.parity.test.ts`, `searchWorker.model.test.ts` (real model, skipped without it), `reference-set.model.test.ts` (acceptance test, only via `npm run test:search-quality`), `search.bench.model.test.ts` (only via `npm run bench:search`), `referenceMetrics.test.ts` (metric port); `src/main/utils/__tests__/line-process.test.ts` (real processes with `fixtures/fake-line-service.mjs`); `src/main/services/__tests__/TaskQueueService.beforeTask.test.ts`; `search.blocking.test.ts`, `chunker.test.ts`, `chunker.parity.test.ts`, `SearchIndexService.test.ts` (text phase, quiet window, recording pause, restart, generations, `search_rev` writers), `SearchService.test.ts` (exact search, snippets, focus, dossier filter, dossier hits), `ranking.test.ts`, `SearchRecentRepository.test.ts`, `search.secureDelete.test.ts` (real database file, raw bytes), `search.performance.test.ts`; `src/main/db/migrations/__tests__/021-search-index.test.ts`, `src/shared/utils/__tests__/search-normalize.test.ts`, `src/main/ipc/__tests__/search-handlers.test.ts`.
+`src/main/search/__tests__/`: `SearchWorker.idle.test.ts` (fake timers: idle rule, preparation, memory restart, start gate), `search.dossierEquivalence.test.ts` (random: dossier search == filtered overall search), `search.earlierVersion.test.ts`, `searchAvailability.test.ts` (event dedupe, provisioner glue, hook factory), `SearchWorker.test.ts` (fake service: start, single flight, idle stop, stop during start, memory restart, SIGKILL → tool-blocked, crash, timeout), `SearchIndexService.vectors.test.ts` (batches, commit per batch, backoff, restart, priority, generations, model change, abort), `VectorStore.test.ts` (int8 vs float32 ranking, deletion, 66'000-vector timing), `SearchService.semantic.test.ts` (ranking, threshold, dossier = filtered search, superseded, unavailable), `embeddingText.parity.test.ts`, `searchWorker.model.test.ts` (real model, skipped without it), `reference-set.model.test.ts` (acceptance test, only via `npm run test:search-quality`), `search.bench.model.test.ts` (only via `npm run bench:search`), `referenceMetrics.test.ts` (metric port); `src/main/utils/__tests__/line-process.test.ts` (real processes with `fixtures/fake-line-service.mjs`); `src/main/services/__tests__/TaskQueueService.beforeTask.test.ts`; `search.blocking.test.ts`, `chunker.test.ts`, `chunker.parity.test.ts`, `SearchIndexService.test.ts` (text phase, quiet window, recording pause, restart, generations, `search_rev` writers), `SearchService.test.ts` (exact search, snippets, focus, dossier filter, dossier hits), `ranking.test.ts`, `SearchRecentRepository.test.ts`, `LiteratureSearch.test.ts` (scopes, limits, coverage, removal during a query), `literaturePipeline.test.ts`, `search.secureDelete.test.ts` (real database file, raw bytes), `search.performance.test.ts`; `src/main/db/migrations/__tests__/021-search-index.test.ts`, `src/shared/utils/__tests__/search-normalize.test.ts`, `src/main/ipc/__tests__/search-handlers.test.ts`.
