@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, PanelLeft } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ViewModeToggle } from './ViewModeToggle'
 import { useNavigation } from '../../navigation/navigation'
+import { useSettingsWindow } from '../../hooks/useSettingsWindow'
 import { useRecordingState } from '../../contexts/recording'
 import { RECONCILE_HINT, useShellHints } from '../../hooks/useShellHints'
 import { ReconcileDot, RecordingDot, UpdateChip } from './ShellHints'
@@ -57,6 +58,8 @@ function NavigationButtons({
 }: Pick<TitleBarProps, 'sidebarOpen' | 'onToggleSidebar'>): React.JSX.Element {
   const { canBack, canForward, back, forward } = useNavigation()
   const { reconcilePending } = useShellHints()
+  // Die Seite unter dem Einstellungsfenster wird nicht durchgeblättert
+  const settingsOpen = useSettingsWindow().open
   const { isRecording } = useRecordingState()
   // Festes Label plus aria-pressed: der Zustand steckt im «gedrückt», nicht im Namen.
   // Eingeklappt trägt der Knopf, was die Seitenleiste sonst zeigt: die laufende
@@ -81,14 +84,14 @@ function NavigationButtons({
         icon={ChevronLeft}
         label="Zurück"
         shortcut="⌘["
-        disabled={!canBack}
+        disabled={!canBack || settingsOpen}
         onClick={() => back()}
       />
       <TitleBarButton
         icon={ChevronRight}
         label="Vorwärts"
         shortcut="⌘]"
-        disabled={!canForward}
+        disabled={!canForward || settingsOpen}
         onClick={forward}
       />
     </div>
@@ -97,7 +100,7 @@ function NavigationButtons({
 
 function CollapsedUpdateChip(): React.JSX.Element | null {
   const { updateHint } = useShellHints()
-  return updateHint ? <UpdateChip hint={updateHint} placement="titlebar" /> : null
+  return updateHint ? <UpdateChip hint={updateHint} /> : null
 }
 
 interface TitleBarButtonProps {

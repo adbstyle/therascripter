@@ -3,6 +3,7 @@ import { useLiveQuery, type LiveQueryEvent } from '../../hooks/useLiveQuery'
 import { useAmbiguousDossierNames } from '../../stores/dossierNames'
 import { dossierLabel } from '../../utils/dossierFormat'
 import { FULL_TIMESTAMP_FORMAT, TIMESTAMP_SECONDS_FORMAT } from '../../utils/sessionDates'
+import { settingsButton } from '../settings/settingsStyles'
 import { sessionTitleIn } from '../../viewMode/sessionText'
 import { useViewMode } from '../../viewMode/useViewMode'
 import { entryDateLabel } from '../../../../shared/utils/sessionMarkdown'
@@ -11,9 +12,6 @@ import { AI_ACCESS_KINDS, AI_ACCESS_TEXTS as T } from './aiTexts'
 
 /** Ab so vielen Objekten steht zuerst nur ihre Anzahl da. */
 const SHOWN_AT_ONCE = 5
-
-const BUTTON =
-  'rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50'
 
 const onWindowFocus: LiveQueryEvent = (callback) => {
   window.addEventListener('focus', callback)
@@ -159,7 +157,11 @@ export function AiAccessLog({ connectionId, name }: AiAccessLogProps): React.JSX
           <p role="alert" className="text-sm text-text-secondary">
             {T.loadFailed}
           </p>
-          <button type="button" className={BUTTON} onClick={() => void refresh()}>
+          <button
+            type="button"
+            className={`${settingsButton} aria-disabled:opacity-50`}
+            onClick={() => void refresh()}
+          >
             {T.retry}
           </button>
         </div>
@@ -175,7 +177,7 @@ export function AiAccessLog({ connectionId, name }: AiAccessLogProps): React.JSX
             {cursors.length > 0 && (
               <button
                 type="button"
-                className={BUTTON}
+                className={`${settingsButton} aria-disabled:opacity-50`}
                 aria-disabled={busy}
                 onClick={() => turnTo(cursors.slice(0, -1))}
               >
@@ -185,7 +187,7 @@ export function AiAccessLog({ connectionId, name }: AiAccessLogProps): React.JSX
             {page.hasOlder && (
               <button
                 type="button"
-                className={BUTTON}
+                className={`${settingsButton} aria-disabled:opacity-50`}
                 aria-disabled={busy}
                 onClick={() => turnTo([...cursors, page.accesses.at(-1)!.id])}
               >
@@ -200,14 +202,14 @@ export function AiAccessLog({ connectionId, name }: AiAccessLogProps): React.JSX
 
   return (
     <div className="space-y-2">
-      <h3
+      <h4
         ref={headingRef}
         tabIndex={-1}
         className="text-sm font-semibold text-text-primary focus:outline-none"
       >
         {T.heading(name)}
-      </h3>
-      <p className="text-xs text-text-tertiary">{T.intro}</p>
+      </h4>
+      <p className="text-xs text-text-secondary">{T.intro}</p>
       {content()}
     </div>
   )

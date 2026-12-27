@@ -73,16 +73,6 @@ describe('NavigationProvider', () => {
     expect(route()).toBe('sessions')
   })
 
-  it('öffnet die Einstellungen aus App-Menü und Tray (nav:openSettings)', () => {
-    render(
-      <NavigationProvider initialRoute={{ kind: 'settings', subpage: 'updates' }}>
-        <Probe />
-      </NavigationProvider>
-    )
-    act(() => emitApiEvent(window.api, 'nav.onOpenSettings'))
-    expect(route()).toBe('settings:')
-  })
-
   it('entfernt gelöschte Sitzungen aus dem Verlauf (sessions:changed, #213 PC 3)', async () => {
     render(
       <NavigationProvider>

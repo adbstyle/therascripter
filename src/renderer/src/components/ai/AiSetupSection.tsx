@@ -6,12 +6,8 @@ import { AI_CLIENTS } from '../../../../shared/ai/clients'
 import type { AiAppStatus, AiOverview } from '../../../../shared/types/AiConnection'
 import { useToast } from '../../hooks/useToast'
 import { ConfirmDialog } from '../ConfirmDialog'
+import { settingsButton, settingsButtonPrimary } from '../settings/settingsStyles'
 import { AI_CONNECT_SENTENCE, AI_SETUP_TEXTS as T } from './aiTexts'
-
-const BUTTON =
-  'shrink-0 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 aria-disabled:opacity-50'
-const PRIMARY_BUTTON =
-  'shrink-0 rounded-lg bg-primary-solid px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 aria-disabled:opacity-50'
 
 interface AiSetupSectionProps {
   overview: AiOverview
@@ -128,22 +124,27 @@ export function AiSetupSection({
         {canSetUp &&
           button(
             state === 'other-copy' ? T.setUpAgain : T.setUp,
-            PRIMARY_BUTTON,
+            `${settingsButtonPrimary} aria-disabled:opacity-50`,
             () => void setUp(client),
             !overview.canSetUp
           )}
-        {canRemove && button(T.remove, BUTTON, () => void remove(client, false))}
+        {canRemove &&
+          button(
+            T.remove,
+            `${settingsButton} aria-disabled:opacity-50`,
+            () => void remove(client, false)
+          )}
       </div>
     )
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-3">
-      <h2 id={headingId} className="text-sm font-semibold text-text-primary">
+    <section aria-labelledby={headingId} className="space-y-0.5">
+      <h3 id={headingId} className="text-sm font-semibold text-text-primary">
         {T.heading}
-      </h2>
-      <ol className="list-decimal space-y-4 pl-5 text-sm text-text-secondary marker:font-semibold marker:text-text-primary">
-        <li className="space-y-2">
+      </h3>
+      <ol className="text-sm text-text-secondary">
+        <Step number={1} className="space-y-2">
           <p className="font-medium text-text-primary">{T.setUpTitle}</p>
           <p>{T.setUpText}</p>
           {!overview.canSetUp && (
@@ -174,7 +175,7 @@ export function AiSetupSection({
                   <p className="font-medium text-text-primary">{AI_CLIENTS[app.client].label}</p>
                   <p
                     className={`break-words text-xs ${
-                      app.state === 'unreadable' ? 'text-error-text' : 'text-text-tertiary'
+                      app.state === 'unreadable' ? 'text-error-text' : 'text-text-secondary'
                     }`}
                   >
                     {T.status(
@@ -189,19 +190,19 @@ export function AiSetupSection({
               </li>
             ))}
           </ul>
-        </li>
-        <li className="space-y-1">
+        </Step>
+        <Step number={2} className="space-y-1">
           <p className="font-medium text-text-primary">{T.restartTitle}</p>
           <p>{T.restartText}</p>
-        </li>
-        <li className="space-y-2">
+        </Step>
+        <Step number={3} className="space-y-2">
           <p className="font-medium text-text-primary">{T.sentenceTitle}</p>
           <CopySentence />
-        </li>
-        <li className="space-y-1">
+        </Step>
+        <Step number={4} className="space-y-1">
           <p className="font-medium text-text-primary">{T.rightsTitle}</p>
           <p>{T.rightsText}</p>
-        </li>
+        </Step>
       </ol>
 
       {confirming && (
@@ -219,6 +220,29 @@ export function AiSetupSection({
         />
       )}
     </section>
+  )
+}
+
+/** Ein Schritt der Einrichtung; die Zahl ist nur Schmuck, die Liste zählt selbst. */
+function Step({
+  number,
+  className,
+  children
+}: {
+  number: number
+  className: string
+  children: ReactNode
+}): React.JSX.Element {
+  return (
+    <li className="flex items-start gap-4 border-b border-border py-3.5">
+      <span
+        aria-hidden
+        className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 px-1.5 text-[11px] font-medium text-text-secondary"
+      >
+        {number}
+      </span>
+      <div className={`min-w-0 flex-1 ${className}`}>{children}</div>
+    </li>
   )
 }
 
@@ -244,7 +268,7 @@ function CopySentence(): React.JSX.Element {
   return (
     <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-1 px-3 py-2">
       <p className="min-w-0 flex-1 select-text text-text-primary">{AI_CONNECT_SENTENCE}</p>
-      <button type="button" className={BUTTON} onClick={() => void copy()}>
+      <button type="button" className={settingsButton} onClick={() => void copy()}>
         {copied ? T.copied : T.copy}
       </button>
       <span role="status" className="sr-only">

@@ -48,8 +48,8 @@ export function ConfirmDialog({
 
       {allSections.map((section) => (
         <div key={section.heading} className="mb-4">
-          <p className="mb-1 text-xs font-medium text-text-tertiary">{section.heading}</p>
-          <ul className="list-inside list-disc text-xs text-text-tertiary">
+          <p className="mb-1 text-xs font-medium text-text-secondary">{section.heading}</p>
+          <ul className="list-inside list-disc text-xs text-text-secondary">
             {section.items.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -57,7 +57,7 @@ export function ConfirmDialog({
         </div>
       ))}
 
-      <p className="mb-4 text-xs text-text-tertiary">
+      <p className="mb-4 text-xs text-text-secondary">
         Diese Aktion kann nicht rückgängig gemacht werden.
       </p>
 

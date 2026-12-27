@@ -29,6 +29,7 @@ import {
 } from './ipc/recording-handlers'
 import { registerSettingsHandlers } from './ipc/settings-handlers'
 import { registerMicrophoneHandlers } from './ipc/microphone-handlers'
+import { registerFeedbackHandlers } from './ipc/feedback-handlers'
 import { initToolHealth, registerToolHealthHandlers } from './ipc/tool-health-handlers'
 import { registerTaskHandlers } from './ipc/task-handlers'
 import { registerBlocklistHandlers } from './ipc/blocklist-handlers'
@@ -413,6 +414,7 @@ app.whenReady().then(() => {
   registerPipelineHandlers()
   registerAppUpdateHandlers()
   registerMicrophoneHandlers()
+  registerFeedbackHandlers()
   registerToolHealthHandlers()
   registerDossierHandlers()
   registerDossierAssignmentHandlers()

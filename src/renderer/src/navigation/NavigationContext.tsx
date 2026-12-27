@@ -17,8 +17,8 @@ interface NavigationProviderProps {
 
 /**
  * Verlauf der besuchten Seiten (Epic #192, #213 AK 5). Abonniert die
- * Menübefehle «Gehe zu» (`nav:command`), «Einstellungen…» aus App-Menü und
- * Tray (`nav:openSettings`) und entfernt gelöschte Sitzungen aus dem Verlauf
+ * Menübefehle «Gehe zu» (`nav:command`) und entfernt gelöschte Sitzungen aus dem
+ * Verlauf
  * (`sessions:changed`, `dossiers:changed`, `notes:changed`, #213 PC 3).
  */
 export function NavigationProvider({
@@ -67,11 +67,6 @@ export function NavigationProvider({
         else if (command === 'forward') forward()
       }),
     [back, forward]
-  )
-
-  useEffect(
-    () => window.api.nav.onOpenSettings(() => navigate({ kind: 'settings', subpage: null })),
-    [navigate]
   )
 
   useEffect(

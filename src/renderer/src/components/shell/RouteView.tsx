@@ -1,9 +1,8 @@
 import { useCallback } from 'react'
 import { useNavigation } from '../../navigation/navigation'
-import { HOME_ROUTE, type SubPage } from '../../navigation/routes'
+import { HOME_ROUTE } from '../../navigation/routes'
 import SessionsPage from '../../views/SessionsPage'
 import ReviewEditor from '../../views/ReviewEditor'
-import Settings from '../../views/Settings'
 import DossiersPage from '../../views/DossiersPage'
 import DossierPage from '../../views/DossierPage'
 import DossierSearchPage from '../../views/DossierSearchPage'
@@ -29,10 +28,6 @@ export default function RouteView(): React.JSX.Element {
   const switchSessionDossier = useCallback(
     (dossierId: string) => setSessionDossier(entryId, dossierId),
     [setSessionDossier, entryId]
-  )
-  const openSubpage = useCallback(
-    (subpage: SubPage | null) => navigate({ kind: 'settings', subpage }),
-    [navigate]
   )
 
   switch (route.kind) {
@@ -62,8 +57,6 @@ export default function RouteView(): React.JSX.Element {
           onOpenDossier={openDossier}
         />
       )
-    case 'settings':
-      return <Settings subpage={route.subpage} onSubpageChange={openSubpage} />
     case 'dossiers':
       return <DossiersPage />
     case 'dossier':

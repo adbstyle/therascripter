@@ -38,11 +38,11 @@ export function BlocklistDialog({
 
   return (
     <DialogShell
-      ariaLabel={mode === 'add' ? 'Eintrag hinzufügen' : 'Eintrag bearbeiten'}
+      ariaLabel={mode === 'add' ? 'Begriff hinzufügen' : 'Begriff bearbeiten'}
       onDismiss={onCancel}
     >
       <h3 className="mb-4 text-base font-semibold text-text-primary">
-        {mode === 'add' ? 'Eintrag hinzufügen' : 'Eintrag bearbeiten'}
+        {mode === 'add' ? 'Begriff hinzufügen' : 'Begriff bearbeiten'}
       </h3>
 
       <form onSubmit={handleSubmit}>

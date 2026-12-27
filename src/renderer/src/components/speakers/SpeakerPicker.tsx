@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Check } from 'lucide-react'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { computePopoverPlacement } from '../../hooks/usePopoverPlacement'
+import { onSettingsOpened } from '../../stores/settingsWindow'
 import { trapFocus } from '../../utils/focusTrap'
 import { roleProblem, SELF_NAME } from '../../../../shared/utils/speakerRoles'
 import type {
@@ -119,6 +120,9 @@ export function SpeakerPicker({
     document.addEventListener('mousedown', onMouseDown)
     return () => document.removeEventListener('mousedown', onMouseDown)
   }, [anchor, onClose])
+
+  // Die Seite bleibt unter dem Einstellungsfenster stehen, die Auswahl nicht
+  useEffect(() => onSettingsOpened(() => onClose(false)), [onClose])
 
   // Fokus geht anderswohin (z. B. Suchfenster): die Auswahl schliesst
   function onBlur(event: FocusEvent<HTMLDivElement>): void {

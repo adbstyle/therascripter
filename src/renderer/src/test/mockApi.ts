@@ -173,6 +173,9 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       openGuide: vi.fn().mockResolvedValue(undefined),
       onState: on('toolHealth.onState')
     },
+    feedback: {
+      compose: vi.fn().mockResolvedValue({ status: 'handed-over' })
+    },
     nav: {
       initialSidebarOpen: true,
       onOpenSettings: on('nav.onOpenSettings'),

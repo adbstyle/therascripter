@@ -1,22 +1,13 @@
-import { useNavigation } from '../../navigation/navigation'
+import { openSettings } from '../../stores/settingsWindow'
 import { RECONCILE_HINT } from '../../hooks/useShellHints'
 
-/** Chip «Update bereit/verfügbar» → Einstellungen › Updates (Seitenleiste und Titelleiste). */
-export function UpdateChip({
-  hint,
-  placement
-}: {
-  hint: string
-  placement: 'sidebar' | 'titlebar'
-}): React.JSX.Element {
-  const { navigate } = useNavigation()
+/** Chip «Update bereit/verfügbar» bei eingeklappter Seitenleiste → Einstellungen › Updates. */
+export function UpdateChip({ hint }: { hint: string }): React.JSX.Element {
   return (
     <button
       type="button"
-      onClick={() => navigate({ kind: 'settings', subpage: 'updates' })}
-      className={`flex items-center gap-2 rounded-md text-left text-xs font-medium text-primary transition-colors hover:bg-primary-light/30 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-        placement === 'sidebar' ? 'px-2.5 py-1' : 'titlebar-no-drag h-[30px] px-2'
-      }`}
+      onClick={() => openSettings('updates')}
+      className="titlebar-no-drag flex h-[30px] items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-primary transition-colors hover:bg-primary-light/30 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span aria-hidden className="ml-1 h-1.5 w-1.5 rounded-full bg-primary" />
       <span>{hint}</span>

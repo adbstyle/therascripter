@@ -17,7 +17,7 @@ export function AiDataOverview(): React.JSX.Element {
             )}
           </caption>
           <thead>
-            <tr className="border-b border-border text-xs text-text-tertiary">
+            <tr className="border-b border-border text-xs text-text-secondary">
               <th scope="col" className="w-1/2 py-1 pr-3 font-medium">
                 {T.columns.data}
               </th>

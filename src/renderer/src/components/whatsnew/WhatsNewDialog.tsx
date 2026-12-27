@@ -3,7 +3,8 @@ import { DialogShell } from '../DialogShell'
 import { HighlightList } from './HighlightList'
 import { RELEASE_HIGHLIGHTS } from '../../../../shared/release-highlights'
 import { highlightsFor } from '../../../../shared/utils/releaseHighlights'
-import { isModalDialogOpen, useNavigation } from '../../navigation/navigation'
+import { isModalDialogOpen } from '../../navigation/navigation'
+import { openSettings } from '../../stores/settingsWindow'
 
 /**
  * Neuerungen der installierten Version, einmal nach jedem Versionswechsel
@@ -15,7 +16,6 @@ import { isModalDialogOpen, useNavigation } from '../../navigation/navigation'
 export function WhatsNewDialog({ ready }: { ready: boolean }): React.JSX.Element | null {
   const [version, setVersion] = useState<string | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
-  const { navigate } = useNavigation()
 
   useEffect(() => {
     let cancelled = false
@@ -75,7 +75,7 @@ export function WhatsNewDialog({ ready }: { ready: boolean }): React.JSX.Element
           className="rounded-lg px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-2"
           onClick={() => {
             close()
-            navigate({ kind: 'settings', subpage: 'neuerungen' })
+            openSettings('neuerungen')
           }}
         >
           Frühere Versionen

@@ -7,6 +7,7 @@ import { MAX_AI_CONNECTION_NAME_LENGTH } from '../../../../shared/validation/ai-
 import { useToast } from '../../hooks/useToast'
 import { readAiRequestDraft, writeAiRequestDraft } from '../../stores/aiRequestDrafts'
 import { DossierFormField } from '../dossier/DossierFormField'
+import { settingsButton, settingsButtonPrimary } from '../settings/settingsStyles'
 import { AiNotice, AiNotices } from './AiNotice'
 import { AiRightsField } from './AiRightsField'
 import { toRightsList, toRightsMap, type AiRightsMap } from './aiRights'
@@ -23,11 +24,6 @@ export interface AiRequestFormProps {
   onAnswering: (requestId: string, answering: boolean) => void
   onAnswered: () => void
 }
-
-const PRIMARY_BUTTON =
-  'rounded-lg bg-primary-solid px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 aria-disabled:opacity-50'
-const SECONDARY_BUTTON =
-  'rounded-lg border border-border px-4 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-50'
 
 /**
  * Anfrage einer KI-Anwendung (#260 AK 2–6): Name, Rechte je Patientendossier
@@ -120,17 +116,17 @@ export function AiRequestForm({
   return (
     <section
       aria-labelledby={titleId}
-      className="space-y-5 rounded-xl border border-primary bg-surface-0 p-5"
+      className="space-y-4 rounded-xl border border-primary bg-surface-0 p-4"
     >
       <div className="space-y-1">
-        <h2
+        <h3
           id={titleId}
           tabIndex={-1}
           data-ai-request-heading={client}
-          className="rounded-md text-base font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-md text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {T.title(client)}
-        </h2>
+        </h3>
         <p className="break-words text-sm text-text-secondary">
           {existing ? T.hasConnection(client, existing.name) : T.noConnection(client)}
         </p>
@@ -153,7 +149,7 @@ export function AiRequestForm({
       </div>
 
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-text-primary">{T.rightsHeading}</h3>
+        <h4 className="text-sm font-semibold text-text-primary">{T.rightsHeading}</h4>
         <AiRightsField
           dossiers={dossiers}
           failed={dossiersFailed}
@@ -174,25 +170,25 @@ export function AiRequestForm({
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <button
           type="button"
-          className={PRIMARY_BUTTON}
+          className={`${settingsButton} aria-disabled:opacity-50`}
+          aria-label={`${T.decline}: ${AI_CLIENTS[client].label}`}
+          aria-disabled={busy || undefined}
+          onClick={decline}
+        >
+          {T.decline}
+        </button>
+        <button
+          type="button"
+          className={`${settingsButtonPrimary} aria-disabled:opacity-50`}
           aria-label={`${T.accept}: ${AI_CLIENTS[client].label}`}
           aria-disabled={busy || undefined}
           disabled={dossiers === null}
           onClick={accept}
         >
           {T.accept}
-        </button>
-        <button
-          type="button"
-          className={SECONDARY_BUTTON}
-          aria-label={`${T.decline}: ${AI_CLIENTS[client].label}`}
-          aria-disabled={busy || undefined}
-          onClick={decline}
-        >
-          {T.decline}
         </button>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
+import { useSettingsWindow } from './useSettingsWindow'
 
 const TRIGGER_DELAY_MS = 150
 
@@ -47,9 +48,11 @@ export function useSelectionToolbar({
 } {
   const [state, setState] = useState<SelectionToolbarState | null>(null)
   const triggerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Unter dem Einstellungsfenster entsteht auch nachträglich keine Leiste
+  const covered = useSettingsWindow().open
 
   useEffect(() => {
-    if (!editor || !enabled) {
+    if (!editor || !enabled || covered) {
       setState(null)
       return
     }
@@ -100,7 +103,7 @@ export function useSelectionToolbar({
       target.removeEventListener('keyup', handleKeyUp as EventListener)
       target.removeEventListener('keydown', handleKeyDown as EventListener)
     }
-  }, [editor, enabled, containerRef, singleParagraphOnly])
+  }, [editor, enabled, covered, containerRef, singleParagraphOnly])
 
   const hide = (): void => setState(null)
 

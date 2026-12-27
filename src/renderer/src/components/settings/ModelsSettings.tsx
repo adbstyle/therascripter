@@ -1,30 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { ModelCatalogEntry } from '../../../../shared/validation/model-catalog-schemas'
 import type { ModelDownloadStatus } from '../../../../shared/types/IpcApi'
 import { useReconcileEvents } from '../../hooks/useReconcileEvents'
 import { useToast } from '../../hooks/useToast'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { formatBytes } from '../../utils/formatBytes'
-import ModelCard from './ModelCard'
+import ModelRow from './ModelRow'
+import { ModelGroupBox } from './ModelGroupBox'
+import { orderModels } from './modelStatus'
+import { modelDownload } from '../../stores/modelDownload'
 import DiarizationPipelineSection from './DiarizationPipelineSection'
 import ReconcileEventsBanner from './ReconcileEventsBanner'
 import SearchModelCard from './SearchModelCard'
-
-/**
- * Issue #84 / Story E — sort by status (active first, then installed, then
- * missing). Within each bucket, preserve the catalog order. This replaces
- * the previous "Installiert" / "Zum Download verfügbar" sub-headers, which
- * fragmented a small list and hid the disk-reality behind two clicks.
- */
-function statusOrder(entry: ModelCatalogEntry): number {
-  if (entry.isActive) return 0
-  if (entry.isInstalled) return 1
-  return 2
-}
-
-function sortByStatus(entries: ModelCatalogEntry[]): ModelCatalogEntry[] {
-  return [...entries].sort((a, b) => statusOrder(a) - statusOrder(b))
-}
 
 export default function ModelsSettings(): React.JSX.Element {
   const toast = useToast()
@@ -33,8 +20,8 @@ export default function ModelsSettings(): React.JSX.Element {
   const [diarizationModels, setDiarizationModels] = useState<ModelCatalogEntry[]>([])
   const [nerModels, setNerModels] = useState<ModelCatalogEntry[]>([])
   const [summarizationModels, setSummarizationModels] = useState<ModelCatalogEntry[]>([])
-  const [downloadingId, setDownloadingId] = useState<string | null>(null)
-  const [progress, setProgress] = useState<number | undefined>(undefined)
+  const download = useSyncExternalStore(modelDownload.subscribe, modelDownload.get)
+  const downloadingId = download.id
   const [deleteCandidate, setDeleteCandidate] = useState<ModelCatalogEntry | null>(null)
 
   // Mark reconcile events as seen on mount — the banner stays visible until
@@ -51,7 +38,7 @@ export default function ModelsSettings(): React.JSX.Element {
     }
   }, [reconcileEvents, reconcileMarkSeen])
 
-  const reload = async (): Promise<void> => {
+  const reload = useCallback(async (): Promise<void> => {
     const [asr, diarization, ner, summarization] = await Promise.all([
       window.api.modelCatalog.list('asr'),
       window.api.modelCatalog.list('diarization'),
@@ -62,28 +49,34 @@ export default function ModelsSettings(): React.JSX.Element {
     setDiarizationModels(diarization)
     setNerModels(ner)
     setSummarizationModels(summarization)
-  }
+  }, [])
 
+  // Auch nach dem Ende eines Downloads, den ein früher geöffnetes Fenster
+  // gestartet hat
   useEffect(() => {
     reload()
+  }, [reload, downloadingId])
+
+  useEffect(() => {
     const unsubscribe = window.api.modelDownload.onStatus((status: ModelDownloadStatus) => {
       if (status.state === 'downloading') {
-        setProgress(status.progress.currentModelProgress)
+        modelDownload.set({
+          id: status.progress.currentModel,
+          progress: status.progress.currentModelProgress
+        })
       } else if (status.state === 'complete') {
-        setProgress(undefined)
-        setDownloadingId(null)
+        modelDownload.set({ id: null })
         reload()
       } else if (status.state === 'error') {
         toast.error(status.error)
-        setProgress(undefined)
-        setDownloadingId(null)
+        modelDownload.set({ id: null })
       }
     })
     // Im Hintergrund geladen oder umgestellt (Nachlader, ASR-Standard)
     const unsubscribeChanged = window.api.modelCatalog.onChanged?.(() => {
       reload()
     })
-    // Fortschritt und Wartegrund eines Nachladers — nur die Karte ändert sich
+    // Fortschritt und Wartegrund eines Nachladers — nur die Zeile ändert sich
     const unsubscribeBackground = window.api.modelCatalog.onBackgroundState?.(({ id, state }) => {
       const patch = (list: ModelCatalogEntry[]): ModelCatalogEntry[] =>
         list.some((m) => m.id === id)
@@ -99,27 +92,28 @@ export default function ModelsSettings(): React.JSX.Element {
       unsubscribeChanged?.()
       unsubscribeBackground?.()
     }
-  }, [toast])
+  }, [toast, reload])
 
   const handleDownload = async (id: string): Promise<void> => {
-    setDownloadingId(id)
+    modelDownload.set({ id })
     try {
       await window.api.modelCatalog.download(id)
       // download returns the catalog for the model's group only — reload all
-      // groups to keep grids in sync regardless of which one triggered the
+      // groups to keep them in sync regardless of which one triggered the
       // download.
       await reload()
       toast.success('Modell erfolgreich heruntergeladen.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
-      setDownloadingId(null)
+    } finally {
+      // Läuft auch, wenn das Fenster inzwischen geschlossen ist
+      if (modelDownload.get().id === id) modelDownload.set({ id: null })
     }
   }
 
   const handleCancelDownload = async (): Promise<void> => {
     await window.api.modelCatalog.cancelDownload()
-    setDownloadingId(null)
-    setProgress(undefined)
+    modelDownload.set({ id: null })
   }
 
   const handleDeleteConfirmed = async (model: ModelCatalogEntry): Promise<void> => {
@@ -165,10 +159,6 @@ export default function ModelsSettings(): React.JSX.Element {
     ...summarizationModels
   ].some((m) => !m.isInstalled && m.backgroundState?.status === 'downloading')
   const anyBusy = downloadingId !== null || backgroundLoading
-  const sharedActions = {
-    onCancelDownload: handleCancelDownload,
-    onDelete: (m: ModelCatalogEntry) => setDeleteCandidate(m)
-  }
 
   // Diarization is shipped as a single bundled suite (pyannote-suite). The
   // pipeline picker (3.1 vs community-1) only makes sense when the suite is
@@ -176,141 +166,86 @@ export default function ModelsSettings(): React.JSX.Element {
   const diarizationSuite = diarizationModels[0] ?? null
   const diarizationInstalled = diarizationSuite?.isInstalled === true
 
+  const renderRows = (
+    models: ModelCatalogEntry[],
+    options: { optional?: boolean; deletable?: boolean } = {}
+  ): React.JSX.Element[] =>
+    orderModels(models).map((m) => (
+      <ModelRow
+        key={m.id}
+        model={m}
+        downloading={downloadingId === m.id}
+        progress={downloadingId === m.id ? download.progress : undefined}
+        busy={anyBusy}
+        fixed={!options.optional && models.length === 1 && m.isRequired}
+        optional={options.optional}
+        deletable={options.deletable}
+        onDownload={() => handleDownload(m.id)}
+        onCancelDownload={handleCancelDownload}
+        onDelete={() => setDeleteCandidate(m)}
+        onActivate={() => handleActivate(m)}
+        onDeactivate={() => handleDeactivate(m)}
+      />
+    ))
+
   return (
-    <div className="space-y-8">
+    <div className="mt-3 flex flex-col gap-4">
       {reconcile.events.length > 0 && (
         <ReconcileEventsBanner events={reconcile.events} onDismiss={reconcile.dismiss} />
       )}
 
-      {/* ── Spracherkennung ───────────────────────────────────────────── */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="mb-1 text-lg font-semibold">Spracherkennung</h2>
-          <p className="text-sm text-text-secondary">
-            Wandelt Audio in Text um. Ein Modellwechsel wirkt sich nur auf neue Einträge aus.
-          </p>
-        </div>
+      <ModelGroupBox
+        title="Spracherkennung"
+        intro="Wandelt Audio in Text um. Ein Modellwechsel wirkt sich nur auf neue Einträge aus."
+      >
+        {renderRows(asrModels)}
+      </ModelGroupBox>
 
-        <div className="space-y-3">
-          {sortByStatus(asrModels).map((m) => (
-            <ModelCard
-              key={m.id}
-              model={m}
-              downloading={downloadingId === m.id}
-              progress={downloadingId === m.id ? progress : undefined}
-              anyBusy={anyBusy}
-              onDownload={() => handleDownload(m.id)}
-              onCancelDownload={sharedActions.onCancelDownload}
-              onDelete={() => sharedActions.onDelete(m)}
-              onActivate={() => handleActivate(m)}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* ── Sprechererkennung ─────────────────────────────────────────── */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="mb-1 text-lg font-semibold">Sprechererkennung</h2>
-          <p className="text-sm text-text-secondary">
+      <ModelGroupBox
+        title="Sprechererkennung"
+        intro={
+          <>
             Trennt verschiedene Gesprächspersonen anhand der Stimmenmerkmale.
-          </p>
-        </div>
-
-        {diarizationSuite && (
-          <ModelCard
-            model={diarizationSuite}
-            downloading={downloadingId === diarizationSuite.id}
-            progress={downloadingId === diarizationSuite.id ? progress : undefined}
-            anyBusy={anyBusy}
-            deletable={false}
-            onDownload={() => handleDownload(diarizationSuite.id)}
-            onCancelDownload={sharedActions.onCancelDownload}
-            onDelete={() => sharedActions.onDelete(diarizationSuite)}
-            onActivate={() => handleActivate(diarizationSuite)}
-          />
+            {diarizationSuite && ` Paket pyannote · ${formatBytes(diarizationSuite.sizeBytes)}.`}
+            {diarizationInstalled &&
+              ' Wählen Sie, welche Pipeline für neue Aufnahmen verwendet werden soll.'}
+          </>
+        }
+      >
+        {/* Die Wahl der Pipeline erscheint nur, wenn das Paket installiert ist */}
+        {diarizationInstalled ? (
+          <DiarizationPipelineSection busy={anyBusy} />
+        ) : (
+          renderRows(diarizationModels, { deletable: false })
         )}
+      </ModelGroupBox>
 
-        {/* Pipeline-Picker erscheint nur, wenn das pyannote-Bundle installiert ist —
-            Wahl-Affordances existieren nicht, wo nichts wählbar ist. */}
-        {diarizationInstalled && <DiarizationPipelineSection />}
-      </section>
+      <ModelGroupBox
+        title="Pseudonymisierung"
+        intro="Erkennt Personen, Orte und andere sensible Entitäten und ersetzt sie durch typisierte Platzhalter (z. B. [PERSON 1]). DSGVO-rechtlich Pseudonymisierung — die Originale bleiben lokal gespeichert, bis Sie die Sitzung selbst löschen."
+      >
+        {renderRows(nerModels, { deletable: false })}
+      </ModelGroupBox>
 
-      {/* ── Pseudonymisierung ─────────────────────────────────────────── */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="mb-1 text-lg font-semibold">Pseudonymisierung</h2>
-          <p className="text-sm text-text-secondary">
-            Erkennt Personen, Orte und andere sensible Entitäten und ersetzt sie durch typisierte
-            Platzhalter (z.&nbsp;B. [PERSON&nbsp;1]). DSGVO-rechtlich Pseudonymisierung — die
-            Originale bleiben lokal gespeichert, bis Sie die Sitzung selbst löschen.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          {sortByStatus(nerModels).map((m) => (
-            <ModelCard
-              key={m.id}
-              model={m}
-              downloading={downloadingId === m.id}
-              progress={downloadingId === m.id ? progress : undefined}
-              anyBusy={anyBusy}
-              deletable={false}
-              onDownload={() => handleDownload(m.id)}
-              onCancelDownload={sharedActions.onCancelDownload}
-              onDelete={() => sharedActions.onDelete(m)}
-              onActivate={() => handleActivate(m)}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* ── Suche (Epic #192) — Statuskarte, kein Aktivieren/Löschen ──── */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="mb-1 text-lg font-semibold">Suche</h2>
-          <p className="text-sm text-text-secondary">
-            Findet Textstellen in Ihren Sitzungen und PDF-Dokumenten nach ihrer Bedeutung. Gehört
-            zur Grundausstattung und wird bei Bedarf im Hintergrund geladen; der Suchindex liegt nur
-            auf Ihrem Mac.
-          </p>
-        </div>
+      {/* Suche (Epic #192): kein Aktivieren und kein Löschen */}
+      <ModelGroupBox
+        title="Suche"
+        intro="Findet Textstellen in Ihren Sitzungen und PDF-Dokumenten nach ihrer Bedeutung. Gehört zur Grundausstattung und wird bei Bedarf im Hintergrund geladen; der Suchindex liegt nur auf Ihrem Mac."
+      >
         <SearchModelCard />
-      </section>
+      </ModelGroupBox>
 
-      {/* ── Zusammenfassung ───────────────────────────────────────────── */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="mb-1 text-lg font-semibold">Zusammenfassung (optional)</h2>
-          <p className="text-sm text-text-secondary">
-            Lokales Sprachmodell für 2-Satz-Zusammenfassungen am Ende der Verarbeitung. Ohne
-            installiertes Modell wird der Schritt geräuschlos übersprungen.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          {sortByStatus(summarizationModels).map((m) => (
-            <ModelCard
-              key={m.id}
-              model={m}
-              downloading={downloadingId === m.id}
-              progress={downloadingId === m.id ? progress : undefined}
-              anyBusy={anyBusy}
-              optional
-              onDownload={() => handleDownload(m.id)}
-              onCancelDownload={sharedActions.onCancelDownload}
-              onDelete={() => sharedActions.onDelete(m)}
-              onActivate={() => handleActivate(m)}
-              onDeactivate={() => handleDeactivate(m)}
-            />
-          ))}
-        </div>
-      </section>
+      <ModelGroupBox
+        title="Zusammenfassung (optional)"
+        intro="Lokales Sprachmodell für 2-Satz-Zusammenfassungen am Ende der Verarbeitung. Ohne installiertes Modell wird der Schritt geräuschlos übersprungen."
+      >
+        {renderRows(summarizationModels, { optional: true })}
+      </ModelGroupBox>
 
       {deleteCandidate && (
         <ConfirmDialog
           title={`${deleteCandidate.label} löschen?`}
-          message={`${formatBytes(deleteCandidate.sizeBytes)} werden freigegeben. Du kannst das Modell später jederzeit erneut herunterladen.`}
+          message={`${formatBytes(deleteCandidate.sizeBytes)} werden freigegeben. Sie können das Modell später jederzeit erneut herunterladen.`}
           confirmLabel="Löschen"
           destructive
           onConfirm={() => handleDeleteConfirmed(deleteCandidate)}
@@ -320,6 +255,3 @@ export default function ModelsSettings(): React.JSX.Element {
     </div>
   )
 }
-
-/** Issue #84 / Story E — exported for unit tests. */
-export { sortByStatus }

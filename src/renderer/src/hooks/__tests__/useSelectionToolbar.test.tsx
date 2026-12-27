@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useRef } from 'react'
 import { useSelectionToolbar } from '../useSelectionToolbar'
+import { _resetSettingsWindowForTests, openSettings } from '../../stores/settingsWindow'
 import { createTestEditor, type TestEditorHandle } from '../../../../test-support/createTestEditor'
 
 const TRIGGER_DELAY_MS = 150
@@ -82,6 +83,24 @@ describe('useSelectionToolbar', () => {
     })
 
     expect(result.current.state).toBeNull()
+  })
+
+  it('stays hidden while the settings window is open', async () => {
+    handle = createTestEditor({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hallo Welt' }] }]
+    })
+    handle.editor.commands.setTextSelection({ from: 1, to: 6 })
+
+    const { result } = run()
+    act(() => openSettings())
+    act(() => fireMouseUp())
+    await act(async () => {
+      await flushTimers()
+    })
+
+    expect(result.current.state).toBeNull()
+    act(() => _resetSettingsWindowForTests())
   })
 
   it('returns an anchor when text is selected', async () => {

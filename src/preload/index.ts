@@ -282,6 +282,9 @@ const api: IpcApi = {
     initial: readInitialViewMode(),
     set: (mode) => ipcRenderer.invoke('viewMode:set', { mode })
   },
+  feedback: {
+    compose: (input) => ipcRenderer.invoke('feedback:compose', input)
+  },
   dossiers: dossierApi,
   speakers: speakerApi,
   search: searchApi,

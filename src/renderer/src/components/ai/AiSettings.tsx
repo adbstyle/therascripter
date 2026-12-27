@@ -4,6 +4,7 @@ import type { AiConnection } from '../../../../shared/types/AiConnection'
 import { normalizeDossierKey } from '../../../../shared/utils/dossier-normalize'
 import { useAiOverview } from '../../hooks/useAiOverview'
 import { useToast } from '../../hooks/useToast'
+import { settingsButton } from '../settings/settingsStyles'
 import { AiConnectionList } from './AiConnectionList'
 import { AiDataOverview } from './AiDataOverview'
 import { AiRequestList } from './AiRequestList'
@@ -88,17 +89,13 @@ export default function AiSettings(): React.JSX.Element {
   )
 
   if (!overview) {
-    if (!error) return <div className="text-sm text-text-tertiary">{T.loading}</div>
+    if (!error) return <div className="text-sm text-text-secondary">{T.loading}</div>
     return (
       <div className="space-y-2">
         <p role="alert" className="text-sm text-error-text">
           {T.loadFailed}
         </p>
-        <button
-          type="button"
-          onClick={reload}
-          className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2"
-        >
+        <button type="button" onClick={reload} className={settingsButton}>
           {T.retry}
         </button>
       </div>
@@ -106,8 +103,8 @@ export default function AiSettings(): React.JSX.Element {
   }
 
   return (
-    <div ref={rootRef} className="max-w-2xl space-y-8 pb-8">
-      <p className="text-sm text-text-secondary">{T.intro}</p>
+    <div ref={rootRef} className="space-y-7">
+      <p className="mt-0.5 text-sm text-text-secondary">{T.intro}</p>
       {overview.requests.length > 0 && (
         <AiRequestList requests={overview.requests} onAnswering={onAnswering} onAnswered={reload} />
       )}

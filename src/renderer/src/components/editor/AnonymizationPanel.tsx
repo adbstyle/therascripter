@@ -8,6 +8,7 @@ import type {
   AnonymizedIdentity,
   OriginalVariant
 } from '../../hooks/useAnonymizationOverview'
+import type { ActionPopoverCloseReason } from './ActionPopover'
 import { ChipActionMenu } from './ChipActionMenu'
 
 interface AnonymizationPanelProps {
@@ -126,7 +127,7 @@ function IdentityRow({
     setMenuRect(triggerRef.current.getBoundingClientRect())
   }, [])
 
-  const closeMenu = useCallback((reason: 'activated' | 'dismissed') => {
+  const closeMenu = useCallback((reason: ActionPopoverCloseReason) => {
     setMenuRect(null)
     /*
      * Only refocus the trigger on dismissal (Escape, outside click, Tab).

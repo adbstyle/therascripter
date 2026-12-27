@@ -396,11 +396,12 @@ describe('Anfrage einer KI-Anwendung', () => {
   it('zeigt die offene Anfrage zuoberst', async () => {
     show({ connections: [makeAiConnection({ client: 'claude-code', name: 'Terminal' })] })
     await ready()
-    const headings = screen.getAllByRole('heading', { level: 2 })
+    const headings = screen.getAllByRole('heading', { level: 3 })
     expect(headings.map((h) => h.textContent)).toEqual([
       'Claude Desktop möchte sich mit Therascript verbinden',
       'Verbindungen',
-      'So verbinden Sie eine KI-Anwendung'
+      'So verbinden Sie eine KI-Anwendung',
+      'Was die KI-Anwendung lesen und ändern kann'
     ])
     const connections = screen.getByRole('region', { name: 'Verbindungen' })
     expect(within(connections).getByText('Terminal')).toBeInTheDocument()

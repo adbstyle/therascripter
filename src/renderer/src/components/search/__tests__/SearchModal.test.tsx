@@ -11,6 +11,8 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SearchHost } from '../SearchHost'
+import { SettingsHost } from '../../settings/SettingsHost'
+import { _resetSettingsWindowForTests } from '../../../stores/settingsWindow'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { createMockApi, emitApiEvent } from '../../../test/mockApi'
 import { useNavigation } from '../../../navigation/navigation'
@@ -82,6 +84,7 @@ beforeAll(() => {
 afterAll(() => configure({ asyncUtilTimeout }))
 
 beforeEach(() => {
+  _resetSettingsWindowForTests()
   _resetSearchSessionForTests()
   _resetViewModeStoreForTests()
   window.api = createMockApi({
@@ -839,11 +842,17 @@ describe('Review S5: Fokus, Kopieren, Reihenfolge, Fehler, Leistung', () => {
     )
   })
 
-  it('⌘, (Einstellungen) schliesst das Suchfenster', async () => {
-    renderHost()
+  it('⌘, (Einstellungen) schliesst das Suchfenster und öffnet die Einstellungen', async () => {
+    renderWithProviders(
+      <>
+        <SearchHost />
+        <SettingsHost />
+      </>
+    )
     await openModal()
     act(() => emitApiEvent(window.api, 'nav.onOpenSettings'))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: 'Einstellungen' })).toBeInTheDocument()
   })
 
   it('zeigt einen Fehler der exakten Suche nicht als «Keine Treffer», mit «Erneut versuchen»', async () => {
