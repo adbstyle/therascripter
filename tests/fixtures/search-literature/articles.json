@@ -3,19 +3,14 @@
     "id": "de1",
     "language": "de",
     "title": "Personalisierte Psychotherapie der posttraumatischen Belastungsstörung – Übersicht zur Auswahl von Behandlungsmethoden und -techniken mittels statistischer Verfahren",
-    "authors": [
-      "Carolin Steuwe",
-      "Jakob Blaß",
-      "Sabine C. Herpertz",
-      "Martin Drießen"
-    ],
+    "authors": ["Carolin Steuwe", "Jakob Blaß", "Sabine C. Herpertz", "Martin Drießen"],
     "citation": "Nervenarzt. 2023 Sep 27;94(11):1050–8. [Article in German] doi: 10.1007/s00115-023-01549-6",
     "year": 2023,
     "doi": "10.1007/s00115-023-01549-6",
     "pmcid": "PMC10620257",
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "changes": "Text aus der PDF-Datei entnommen, Abbildungen und Layout entfernt"
+    "changes": "Text aus der PDF-Datei entnommen, Abbildungen und Layout entfernt; Werbung des Verlags am Ende der letzten Seite entfernt"
   },
   {
     "id": "de2",
@@ -42,11 +37,7 @@
     "id": "de3",
     "language": "de",
     "title": "Körperpsychotherapeutische Gruppentherapie für jugendliche Patientinnen mit Anorexia nervosa – Erste Ergebnisse zu Therapiebeurteilung und Körpermaßschätzungen",
-    "authors": [
-      "Lea Anna Graute",
-      "Ida Wessing",
-      "Anke Dalhoff"
-    ],
+    "authors": ["Lea Anna Graute", "Ida Wessing", "Anke Dalhoff"],
     "citation": "Psychotherapie (Heidelb). 2023 Apr 4;68(3):179–86. [Article in German] doi: 10.1007/s00278-023-00655-9",
     "year": 2023,
     "doi": "10.1007/s00278-023-00655-9",
@@ -81,10 +72,7 @@
     "id": "de5",
     "language": "de",
     "title": "Psychotherapie nach einem Suizidversuch – Evidenzlage und Bewertung",
-    "authors": [
-      "Tobias Teismann",
-      "Anja Gysin-Maillart"
-    ],
+    "authors": ["Tobias Teismann", "Anja Gysin-Maillart"],
     "citation": "Bundesgesundheitsblatt Gesundheitsforschung Gesundheitsschutz. 2021 Dec 8;65(1):40–6. [Article in German] doi: 10.1007/s00103-021-03466-y",
     "year": 2021,
     "doi": "10.1007/s00103-021-03466-y",
@@ -110,7 +98,7 @@
     "pmcid": "PMC8656138",
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "changes": "Text aus der PDF-Datei entnommen, Abbildungen und Layout entfernt"
+    "changes": "Text aus der PDF-Datei entnommen, Abbildungen und Layout entfernt; Anzeigenvermerk am Ende der letzten Seite entfernt"
   },
   {
     "id": "de7",
@@ -130,17 +118,13 @@
     "pmcid": "PMC11222194",
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "changes": "Text aus der PDF-Datei entnommen, Abbildungen und Layout entfernt"
+    "changes": "Text aus der PDF-Datei entnommen, Abbildungen und Layout entfernt; Einreichungsaufruf der Zeitschrift am Ende der letzten Seite entfernt"
   },
   {
     "id": "de8",
     "language": "de",
     "title": "Psychotherapeutische Interventionen bei Burnout – Ein Umbrella-Review und Impulse für die Therapie",
-    "authors": [
-      "Sarah Kern",
-      "Lucia Jerg-Bretzke",
-      "Petra Beschoner"
-    ],
+    "authors": ["Sarah Kern", "Lucia Jerg-Bretzke", "Petra Beschoner"],
     "citation": "Bundesgesundheitsblatt Gesundheitsforschung Gesundheitsschutz. 2024 Oct 15;67(11):1279–87. [Article in German] doi: 10.1007/s00103-024-03961-y",
     "year": 2024,
     "doi": "10.1007/s00103-024-03961-y",
@@ -153,12 +137,7 @@
     "id": "en1",
     "language": "en",
     "title": "Extinction and beyond: an expanded framework for exposure and response prevention for obsessive-compulsive disorder",
-    "authors": [
-      "Hannah Berg",
-      "Ryan D. Webler",
-      "Samuel Klein",
-      "Matt G. Kushner"
-    ],
+    "authors": ["Hannah Berg", "Ryan D. Webler", "Samuel Klein", "Matt G. Kushner"],
     "citation": "Front Psychol. 2024 May 31;15:1331155. doi: 10.3389/fpsyg.2024.1331155",
     "year": 2024,
     "doi": "10.3389/fpsyg.2024.1331155",
@@ -171,11 +150,7 @@
     "id": "en2",
     "language": "en",
     "title": "Imagery rescripting and cognitive restructuring for inpatients with moderate and severe depression – a controlled pilot study",
-    "authors": [
-      "Jabin Kanczok",
-      "Kamila Jauch-Chara",
-      "Franz-Josef Müller"
-    ],
+    "authors": ["Jabin Kanczok", "Kamila Jauch-Chara", "Franz-Josef Müller"],
     "citation": "BMC Psychiatry. 2024 Mar 8;24:194. doi: 10.1186/s12888-024-05637-y",
     "year": 2024,
     "doi": "10.1186/s12888-024-05637-y",
@@ -213,9 +188,7 @@
     "id": "en4",
     "language": "en",
     "title": "Eye Movement Desensitisation and Reprocessing (EMDR) therapy for prolonged grief: theory, research, and practice",
-    "authors": [
-      "Liam Spicer"
-    ],
+    "authors": ["Liam Spicer"],
     "citation": "Front Psychiatry. 2024 Apr 15;15:1357390. doi: 10.3389/fpsyt.2024.1357390",
     "year": 2024,
     "doi": "10.3389/fpsyt.2024.1357390",
@@ -228,11 +201,7 @@
     "id": "en5",
     "language": "en",
     "title": "Few negative effects of psychotherapy in a psychiatric day hospital: a follow-up survey to a multiprofessional treatment with acceptance and commitment therapy",
-    "authors": [
-      "Christoph Richter",
-      "Ronja Rutschmann",
-      "Nina Romanczuk-Seiferth"
-    ],
+    "authors": ["Christoph Richter", "Ronja Rutschmann", "Nina Romanczuk-Seiferth"],
     "citation": "Front Psychiatry. 2024 Feb 8;15:1235067. doi: 10.3389/fpsyt.2024.1235067",
     "year": 2024,
     "doi": "10.3389/fpsyt.2024.1235067",
@@ -245,12 +214,7 @@
     "id": "en6",
     "language": "en",
     "title": "Successful remote treatment of a client with Hikikomori using internet-delivered cognitive therapy for social anxiety disorder: a case report",
-    "authors": [
-      "Motohiro Sakai",
-      "Naoki Yoshinaga",
-      "Graham R. Thew",
-      "David M. Clark"
-    ],
+    "authors": ["Motohiro Sakai", "Naoki Yoshinaga", "Graham R. Thew", "David M. Clark"],
     "citation": "Front Psychiatry. 2024 May 27;15:1368722. doi: 10.3389/fpsyt.2024.1368722",
     "year": 2024,
     "doi": "10.3389/fpsyt.2024.1368722",
@@ -263,9 +227,7 @@
     "id": "en7",
     "language": "en",
     "title": "Chemical Reactions, Drowning Swimmers, Owner's Manuals: The Power of Metaphors in Couple Therapy",
-    "authors": [
-      "Arthur C. Nielsen"
-    ],
+    "authors": ["Arthur C. Nielsen"],
     "citation": "Fam Process. 2026 Feb 17;65(1):e70120. doi: 10.1111/famp.70120",
     "year": 2026,
     "doi": "10.1111/famp.70120",
@@ -278,11 +240,7 @@
     "id": "en8",
     "language": "en",
     "title": "Therapist Attachment and the Working Alliance: The Moderating Effect of Emotional Regulation",
-    "authors": [
-      "Desireé Ruiz-Aranda",
-      "Sara Cardoso-Álvarez",
-      "Javier Fenollar-Cortés"
-    ],
+    "authors": ["Desireé Ruiz-Aranda", "Sara Cardoso-Álvarez", "Javier Fenollar-Cortés"],
     "citation": "Front Psychol. 2021 Dec 10;12:784010. doi: 10.3389/fpsyg.2021.784010",
     "year": 2021,
     "doi": "10.3389/fpsyg.2021.784010",

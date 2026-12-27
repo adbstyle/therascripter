@@ -2,20 +2,21 @@
 
 Fester Massstab für die Suche nach Bedeutung in deutscher und englischer Fachliteratur.
 Mass, Abschnitte und Auswertung sind dieselben wie beim Referenz-Set der Sitzungssuche
-(`tests/fixtures/search-reference/`).
+(`tests/fixtures/search-reference/`). Die Urteile entstanden etwas anders, siehe «Vergleich mit der
+Sitzungssuche».
 
 ## Ergebnis (2026-12-27)
 
-**Knapp nicht tragfähig.** Der deutsche Wert liegt 0.009 unter dem Zielwert der Sitzungssuche
+**Knapp nicht tragfähig.** Der deutsche Wert liegt 0.008 unter dem Zielwert der Sitzungssuche
 (0.52). Der englische Wert liegt 7 % unter dem deutschen, erlaubt sind 10 %.
 
 | | Deutsche Artikel | Englische Artikel |
 |---|---|---|
-| nDCG@10 (Bedeutung, vor der Schwelle) | **0.511** | **0.477** |
+| nDCG@10 (Bedeutung, vor der Schwelle) | **0.512** | **0.477** |
 | 95 %-CI (Bootstrap über die Anfragen) | 0.421–0.598 | 0.396–0.560 |
-| Wiederholung, frischer Prozess und frische Datenbank | 0.511 | 0.477 |
-| Hit@5 | 0.68 | 0.68 |
-| Wörtliche Treffer zuerst, ohne Schwelle | 0.545 | 0.562 |
+| Wiederholung, frischer Prozess und frische Datenbank | 0.512 | 0.477 |
+| Hit@5 | 0.70 | 0.68 |
+| Wörtliche Treffer zuerst, ohne Schwelle | 0.546 | 0.562 |
 | Reihenfolge der App (Schwelle 0.71, gruppiert) | 0.334 | 0.327 |
 
 Die Messunsicherheit ist rund ±0.09. Der Abstand zum Zielwert liegt also weit innerhalb davon.
@@ -33,15 +34,27 @@ jeweils die untere Grenze des 95 %-CI, auf zwei Stellen abgerundet. `npm run
 test:literature-quality` prüft sie (`LITERATURE_TARGETS` in
 `src/main/search/__tests__/literatureSet.ts`).
 
+### Vergleich mit der Sitzungssuche
+
+- **Urteile:** Bei der Sitzungssuche wurden die ersten Treffer der Suche nachträglich noch einmal
+  bewertet. Das brachte 106 zusätzliche Urteile und hebt den Wert. Hier fehlt dieser Schritt, dafür
+  gab es zwei volle Durchgänge. Ohne die 106 Urteile hat die Sitzungssuche 0.544 (95 %-CI
+  0.494–0.592). An dieser unteren Grenze gemessen wäre auch die Literatursuche tragfähig.
+- **Schwelle:** In der Reihenfolge der App hat die Sitzungssuche 0.383, die Literatur 0.334 und
+  0.327. Bei der Schwelle 0.71 liegt nur bei 54 % der deutschen und 45 % der englischen Anfragen
+  mindestens eine passende Stelle über der Schwelle (Sitzungen 60 %). Die Umsetzung muss die
+  Schwelle für Literatur eigens prüfen.
+
 Vollständige Werte samt den ersten zehn Abschnitten je Anfrage: `results/quality.json`.
 
 ### Woran es liegt
 
 - Umschreibungen und Fallbezüge finden ihre Stelle oft nicht: Bei 12 der 56 deutschen und 13 der
   56 englischen Anfragen steht keine genau passende Stelle in den ersten zehn Abschnitten.
-- Literaturverzeichnisse belegen 8 % der ersten zehn Plätze. Ohne sie wird der Wert nicht
-  durchgehend besser (deutsch 0.490, englisch 0.495; die Verzeichnisse nur grob erkannt).
-- Innerhalb einer Sprache liegt der Wert höher (nur deutsche Artikel 0.556, nur englische 0.542).
+- Literaturverzeichnisse belegen rund 10 % der ersten zehn Plätze. Ohne sie steigt der Wert leicht,
+  auf 0.519 (deutsch) und 0.497 (englisch). Weggelassen sind die Abschnitte nach der Überschrift
+  «Literatur» oder «References», ausser den 6, die eine bewertete Stelle enthalten.
+- Innerhalb einer Sprache liegt der Wert höher (nur deutsche Artikel 0.557, nur englische 0.542).
 
 ## Inhalt
 
@@ -59,10 +72,13 @@ Anfragen je Sprache: 16 Fachbegriffe im Wortlaut, 16 Umschreibungen, 8 Fragen, 8
 8 mit Fallbezug, 8 ohne Treffer (`negativ`). `language` ist die Sprache der Artikel, auf die eine
 Anfrage zielt.
 
-**Lizenz.** Alle Artikel stehen unter CC BY 4.0. Der Text stammt aus den PDF-Dateien der Verlage
+**Lizenz.** Alle Artikel stehen unter CC BY 4.0. Die Texte in `reports/` stehen deshalb nicht unter
+der MIT-Lizenz dieses Repositorys; Nachweise in `articles.json`. Der Text stammt aus den PDF-Dateien der Verlage
 (offener Bestand von PubMed Central), gelesen mit derselben Bibliothek wie in der App
 (`scripts/literature-extract.ts`). Trennstriche, Kopfzeilen und Literaturverzeichnisse sind
 absichtlich geblieben, weil die App sie auch sieht. Abbildungen und Layout fehlen.
+Entfernt sind auch Werbung und Hinweise der Verlage, die nicht zum Artikel gehören, am Ende von
+`de1`, `de6` und `de7`. Danach wurde neu gemessen; bewertete Stellen waren nicht betroffen.
 
 ## Herkunft der Relevanzurteile
 
@@ -89,7 +105,7 @@ Empfindlichkeit gegen andere Urteile:
 
 | Urteile | Deutsch | Englisch | Tragfähig |
 |---|---|---|---|
-| wie gemessen | 0.511 | 0.477 | nein |
+| wie gemessen | 0.512 | 0.477 | nein |
 | nur erster Durchgang | 0.507 | 0.470 | nein |
 | nur zweiter Durchgang | 0.516 | 0.483 | nein |
 | mit den Noten der Gegenprobe | 0.513 | 0.473 | nein |
