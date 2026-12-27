@@ -94,7 +94,7 @@ function NavigationButtons({
 
 function CollapsedUpdateChip(): React.JSX.Element | null {
   const { updateHint } = useShellHints()
-  return updateHint ? <UpdateChip hint={updateHint} placement="titlebar" /> : null
+  return updateHint ? <UpdateChip hint={updateHint} /> : null
 }
 
 interface TitleBarButtonProps {

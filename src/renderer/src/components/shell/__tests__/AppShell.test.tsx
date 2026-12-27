@@ -373,13 +373,13 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Patientendossiers' })).toBeInTheDocument()
   })
 
-  it('führt vom Update-Hinweis zu Einstellungen › Updates', async () => {
+  it('führt von der Update-Karte zu Einstellungen › Updates', async () => {
     const user = userEvent.setup()
     window.api.appUpdate.getState = vi
       .fn()
-      .mockResolvedValue({ ...IDLE_APP_UPDATE, phase: 'ready', version: '0.11.0' })
+      .mockResolvedValue({ ...IDLE_APP_UPDATE, phase: 'available', version: '0.11.0' })
     renderShell()
-    await user.click(await screen.findByRole('button', { name: 'Update bereit' }))
+    await user.click(await screen.findByRole('button', { name: /^Update verfügbar/ }))
     expect(await screen.findByRole('heading', { name: 'Updates' })).toBeInTheDocument()
   })
 
@@ -533,7 +533,9 @@ describe('AppShell — Befunde aus dem Review', () => {
     expect(within(banner).queryByRole('button', { name: 'Update bereit' })).not.toBeInTheDocument()
     expect(within(banner).getByRole('button', { name: 'Seitenleiste' })).toBeInTheDocument()
     // Der Fuss der Seitenleiste lädt den Update-Stand beim Einblenden neu (asynchron)
-    expect(await within(nav).findByRole('button', { name: 'Update bereit' })).toBeInTheDocument()
+    expect(
+      await within(nav).findByRole('button', { name: /^Update installieren/ })
+    ).toBeInTheDocument()
     expect(
       await within(nav).findByLabelText('Automatische Anpassung — Hinweis in Modelle')
     ).toBeInTheDocument()
