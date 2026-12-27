@@ -7,7 +7,7 @@ import { AI_REQUEST_TEXTS as T } from './aiTexts'
 export function AiNotice({ heading, text }: { heading: string; text: string }): React.JSX.Element {
   return (
     <div className="space-y-0.5">
-      <h4 className="text-xs font-semibold">{heading}</h4>
+      <h5 className="text-xs font-semibold">{heading}</h5>
       <p className="text-sm">{text}</p>
     </div>
   )
@@ -30,7 +30,7 @@ export function AiNotices({
 }): React.JSX.Element {
   return (
     <div className="space-y-3 rounded-lg border border-warning-border bg-warning-bg px-4 py-3 text-warning-text">
-      <h3 className="text-sm font-semibold">{heading}</h3>
+      <h4 className="text-sm font-semibold">{heading}</h4>
       <AiNotice heading={T.dataHeading} text={data} />
       <AiNotice heading={T.writeHeading} text={T.write(client)} />
       <AiNotice heading={T.scopeHeading} text={T.scope(client)} />

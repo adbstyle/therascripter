@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AiSettings from '../AiSettings'
+import { SettingsHost } from '../../settings/SettingsHost'
+import { _resetSettingsWindowForTests, openSettings } from '../../../stores/settingsWindow'
 import { pruneAiRequestDrafts } from '../../../stores/aiRequestDrafts'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import {
@@ -54,6 +56,12 @@ function saved(id: string, patch: Partial<AiConnection>): AiConnection {
 
 const button = (name: string): Promise<HTMLElement> => screen.findByRole('button', { name })
 
+/** Umbenennen und Löschen liegen im «…»-Menü der Verbindung. */
+async function choose(action: 'Umbenennen' | 'Löschen', name = 'Praxis'): Promise<void> {
+  await userEvent.click(await button(`Weitere Aktionen für ${name}`))
+  await userEvent.click(screen.getByRole('menuitem', { name: `${action}: ${name}` }))
+}
+
 async function expand(name = 'Praxis'): Promise<HTMLElement> {
   await userEvent.click(await button(`Rechte ändern: ${name}`))
   const group = screen.getByRole('group', { name: `Rechte von «${name}»` })
@@ -74,6 +82,7 @@ const setRights = vi.fn(async (id: string, rights: AiDossierRight[]) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  _resetSettingsWindowForTests()
   pruneAiRequestDrafts([])
   window.api = createMockApi({
     ai: {
@@ -224,12 +233,50 @@ describe('Verbindungen verwalten (#240)', () => {
   })
 })
 
+describe('Menü «Weitere Aktionen»', () => {
+  const trigger = (): Promise<HTMLElement> => button('Weitere Aktionen für Praxis')
+  const item = (action: string): HTMLElement =>
+    screen.getByRole('menuitem', { name: `${action}: Praxis` })
+
+  it('führt mit den Pfeiltasten durch die Einträge und schliesst mit Escape', async () => {
+    show()
+    await userEvent.click(await trigger())
+    expect(item('Umbenennen')).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(item('Löschen')).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(item('Umbenennen')).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(await trigger()).toHaveFocus()
+  })
+
+  it('gibt nach dem Abbrechen des Löschens den Fokus an «…» zurück', async () => {
+    show()
+    await choose('Löschen')
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(await trigger()).toHaveFocus()
+  })
+
+  it('Escape schliesst im Einstellungsfenster nur das Menü', async () => {
+    overview = makeAiOverview({ connections: [desktop] })
+    renderWithProviders(<SettingsHost />)
+    act(() => openSettings('ki'))
+    await userEvent.click(await trigger())
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Einstellungen' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
 describe('Verbindung umbenennen (#240 AK 2)', () => {
   const dialog = (): HTMLElement => screen.getByRole('dialog', { name: 'Verbindung umbenennen' })
   const field = (): HTMLInputElement => within(dialog()).getByRole('textbox')
 
   async function open(): Promise<void> {
-    await userEvent.click(await button('Umbenennen: Praxis'))
+    await choose('Umbenennen')
   }
 
   it('speichert mit Enter und gibt den Fokus zurück', async () => {
@@ -242,7 +289,7 @@ describe('Verbindung umbenennen (#240 AK 2)', () => {
     expect(await screen.findByText('Name geändert in «Zweitpraxis».')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Umbenennen: Zweitpraxis' })).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Weitere Aktionen für Zweitpraxis' })).toHaveFocus()
     )
   })
 
@@ -252,7 +299,7 @@ describe('Verbindung umbenennen (#240 AK 2)', () => {
     await userEvent.keyboard('x{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(window.api.ai.rename).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Umbenennen: Praxis' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Weitere Aktionen für Praxis' })).toHaveFocus()
   })
 
   it('meldet einen leeren und einen vergebenen Namen am Feld', async () => {
@@ -300,7 +347,7 @@ describe('Verbindung löschen (#240 AK 5)', () => {
 
   it('löscht erst nach der Bestätigung', async () => {
     show()
-    await userEvent.click(await button('Löschen: Praxis'))
+    await choose('Löschen')
     expect(screen.getByRole('dialog', { name: 'Verbindung «Praxis» löschen?' })).toBeInTheDocument()
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Abbrechen' }))
     expect(window.api.ai.deleteConnection).not.toHaveBeenCalled()
@@ -312,7 +359,7 @@ describe('Verbindung löschen (#240 AK 5)', () => {
       emitApiEvent(window.api, 'ai.onChanged') // ohne eigenes `act`: läuft schon im Klick
     })
     show({ requests: [makeAiRequest({ existing: desktop })] })
-    await userEvent.click(await button('Löschen: Praxis'))
+    await choose('Löschen')
     expect(dialog()).toHaveTextContent('Die offene Anfrage verfällt.')
     await confirm()
 
@@ -327,7 +374,7 @@ describe('Verbindung löschen (#240 AK 5)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     window.api.ai.deleteConnection = vi.fn().mockRejectedValue(new Error('x'))
     show()
-    await userEvent.click(await button('Löschen: Praxis'))
+    await choose('Löschen')
     await confirm()
     expect(await screen.findByText(/konnte nicht gelöscht werden/)).toBeInTheDocument()
   })
@@ -356,7 +403,7 @@ describe('Verbindung löschen (#240 AK 5)', () => {
     ['auch Claude Desktop verbunden', { connections: [desktop, code] }, [DESKTOP]]
   ])('nennt die Folgen: %s', async (_case, state, expected) => {
     show({ apps: [], ...state })
-    await userEvent.click(await button('Löschen: Terminal'))
+    await choose('Löschen', 'Terminal')
     expect(dialog()).toHaveTextContent(
       'Claude Code kann danach über diese Verbindung nicht mehr auf Patientendossiers zugreifen.'
     )
@@ -376,7 +423,7 @@ describe('Zugriffsprotokoll (#266)', () => {
     expect(await screen.findByText('Noch kein Zugriff.')).toBeInTheDocument()
     expect(window.api.ai.accessLog).toHaveBeenCalledWith('c1', null)
 
-    await userEvent.click(await button('Löschen: Praxis'))
+    await choose('Löschen')
     expect(screen.getByRole('dialog')).toHaveTextContent(
       'Das Zugriffsprotokoll dieser Verbindung wird ebenfalls gelöscht.'
     )

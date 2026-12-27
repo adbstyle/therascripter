@@ -98,6 +98,7 @@ export const AI_CONNECTION_TEXTS = {
   rename: 'Umbenennen',
   delete: 'Löschen',
   actionLabel: (action: string, name: string): string => `${action}: ${name}`,
+  moreActions: (name: string): string => `Weitere Aktionen für ${name}`,
   requestOpen: (client: AiClientKey): string =>
     `${label(client)} fragt gerade an. Wenn Sie hier etwas ändern, beginnt das Formular der Anfrage oben neu mit diesem Stand.`,
   rightsOf: (name: string): string => `Rechte von «${name}»`,

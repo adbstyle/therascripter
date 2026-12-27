@@ -64,8 +64,8 @@ export function AiConnectionList({
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-2">
-      <h2
+    <section aria-labelledby={headingId} className="space-y-0.5">
+      <h3
         ref={headingRef}
         id={headingId}
         tabIndex={-1}
@@ -73,11 +73,11 @@ export function AiConnectionList({
         className="-mx-1 rounded-md px-1 text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         {T.heading}
-      </h2>
+      </h3>
       {connections.length === 0 ? (
         <p className="text-sm text-text-secondary">{T.empty}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul>
           {connections.map((connection) => (
             <AiConnectionCard
               key={connection.id}
