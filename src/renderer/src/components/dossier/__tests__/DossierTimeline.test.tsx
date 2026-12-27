@@ -93,6 +93,8 @@ function renderTimeline(
 
 beforeEach(() => {
   _resetViewModeStoreForTests()
+  // jsdom kennt weder Masse noch `scrollIntoView`
+  Element.prototype.scrollIntoView = vi.fn()
 })
 afterEach(() => {
   _resetViewModeStoreForTests()

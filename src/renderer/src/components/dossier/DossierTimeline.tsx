@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigation } from '../../navigation/navigation'
-import { useScrollRestoration } from '../../navigation/useScrollRestoration'
+import { STICKY_HEADING_PX, useScrollRestoration } from '../../navigation/useScrollRestoration'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useStartOfToday } from '../../hooks/useStartOfToday'
 import { useAnyInPipeline } from '../../hooks/useAnyInPipeline'
@@ -103,7 +103,7 @@ export function DossierTimeline({
   }, [anyOpen])
   const entries = frozen ?? timeline.data
 
-  useScrollRestoration(!timeline.loading)
+  useScrollRestoration(!timeline.loading, { stickyTop: STICKY_HEADING_PX })
 
   // Nur die ID: der Dialog zeigt so immer den aktuellen Stand des Eintrags
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)

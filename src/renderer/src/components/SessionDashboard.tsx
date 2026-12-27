@@ -13,7 +13,7 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import type { NoteListItem } from '../../../shared/types/Note'
 import { useViewMode } from '../viewMode/useViewMode'
 import { sessionTitleIn } from '../viewMode/sessionText'
-import { useScrollRestoration } from '../navigation/useScrollRestoration'
+import { STICKY_HEADING_PX, useScrollRestoration } from '../navigation/useScrollRestoration'
 import { useWorkspaceActions } from '../contexts/workspaceActions'
 
 interface SessionDashboardProps {
@@ -62,7 +62,7 @@ export default function SessionDashboard({
   const viewMode = useViewMode()
   const [isDragOver, setIsDragOver] = useState(false)
 
-  useScrollRestoration(!loading)
+  useScrollRestoration(!loading, { stickyTop: STICKY_HEADING_PX })
 
   // Derive processing state from sessions list (avoids race with brief isProcessing=false between tasks)
   const isAnyProcessing = useMemo(() => isAnyInPipeline(sessions), [sessions])

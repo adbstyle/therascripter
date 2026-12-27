@@ -26,8 +26,11 @@ export const PageScrollContext = createContext<PageScrollInfo | null>(null)
  *
  * Läuft einmal pro Besuch: `PageScroll` wird pro Verlaufseintrag neu
  * gemountet und damit auch die Seite, die diesen Hook aufruft.
+ *
+ * `stickyTop`: so viel vom oberen Rand verdeckt eine klebende Überschrift; eine
+ * Karte darunter gilt als nicht sichtbar.
  */
-export function useScrollRestoration(ready: boolean): void {
+export function useScrollRestoration(ready: boolean, { stickyTop = 0 } = {}): void {
   const info = useContext(PageScrollContext)
   const done = useRef(false)
 
@@ -47,14 +50,14 @@ export function useScrollRestoration(ready: boolean): void {
       container.querySelectorAll<HTMLElement>('[data-session-id], [data-anchor-id]')
     ).find((el) => (el.dataset.sessionId ?? el.dataset.anchorId) === info.anchorId)
     if (!card) return
-    if (!isFullyVisible(card, container)) {
+    if (!isFullyVisible(card, container, stickyTop)) {
       card.scrollIntoView({ block: 'center', behavior: 'instant' })
     }
     card.classList.add('session-highlight')
     card.addEventListener('animationend', () => card.classList.remove('session-highlight'), {
       once: true
     })
-  }, [info, ready])
+  }, [info, ready, stickyTop])
 }
 
 /**
@@ -91,8 +94,11 @@ export function pruneScrollPositions(positions: Map<number, number>, liveIds: nu
   }
 }
 
-function isFullyVisible(el: HTMLElement, container: HTMLElement): boolean {
+/** Höhe der klebenden Überschriften («Heute», Monat): so viel ist oben verdeckt. */
+export const STICKY_HEADING_PX = 32
+
+function isFullyVisible(el: HTMLElement, container: HTMLElement, stickyTop: number): boolean {
   const box = el.getBoundingClientRect()
   const view = container.getBoundingClientRect()
-  return box.top >= view.top && box.bottom <= view.bottom
+  return box.top >= view.top + stickyTop && box.bottom <= view.bottom
 }

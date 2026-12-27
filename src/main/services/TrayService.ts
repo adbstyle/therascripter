@@ -135,7 +135,7 @@ export class TrayService {
     }
 
     // Auch während der Aufnahme verfügbar — die Navigation ist nicht mehr
-    // gesperrt; die RecordingBar zeigt die laufende Aufnahme in Settings an.
+    // gesperrt.
     menuItems.push({
       label: 'Einstellungen…',
       // Application Menu owns the real ⌘, accelerator so it only fires when
