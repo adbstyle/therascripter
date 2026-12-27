@@ -37,13 +37,16 @@ export const DEFAULT_REFERENCE_DIR = join(
   'search-reference'
 )
 
+/** Zielwert der Sitzungssuche (README des Referenz-Sets): untere CI-Grenze des Spikes, abgerundet. */
+export const TARGET_NDCG10 = 0.52
+
 export interface ReferenceQuery {
   id: string
   type: string
   text: string
 }
 
-function readJsonl<T>(path: string): T[] {
+export function readJsonl<T>(path: string): T[] {
   if (!existsSync(path)) return []
   return readFileSync(path, 'utf-8')
     .split('\n')

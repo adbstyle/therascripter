@@ -196,6 +196,10 @@ The test also asserts that the production order it evaluates is exactly what `Se
 
 **Limits.** The set is small (14 documents, 148 sections, 126 queries with hits, 10 without) and fictional. Titles in the set are generic («Sitzung 1»); such short titles reach high cosine values (best title median 0.68) and pushed the value down to 0.46 when they took part in the search by meaning — since the second visual review they no longer do (titles are found exactly only, «Index» above). The target is defined on the 148 text sections and unchanged by that (0.568 before and after).
 
+### Specialist literature (Spike #276)
+
+`npm run test:literature-quality` measures the same search on 16 German and English specialist articles (`tests/fixtures/search-literature`, 64 German queries per article language, one common stock): nDCG@10 **0.512** (95 % CI 0.421–0.598) for German and **0.477** (0.396–0.560) for English articles. That misses the criterion (German ≥ 0.52) by 0.008, well within the uncertainty; the product owner decided on 2026-12-27 to build the literature search with this method anyway. Acceptance targets: ≥ 0.42 (German) and ≥ 0.39 (English). Terms, topics and questions work; paraphrases and case descriptions often miss their passage. At the threshold 0.71 only 54 % (German) and 45 % (English) of the queries have a relevant section above it (sessions: 60 %), so the threshold has to be checked separately for literature. Method, origin of the judgements and limits: README of the set.
+
 ## Threshold (#209 AK 6)
 
 Calibrated from the acceptance test (`npx tsx scripts/search-calibrate.ts <data.json>`); table re-measured after titles left the search by meaning (second visual review) — only the production columns changed, mostly fewer documents per query (at 0.71: 2.6 → 2.2 with hits), the by-meaning columns and the threshold stay as they were. «By meaning» = all text sections with cosine ≥ T; «production» = the order the user sees (exact hits first, each document once with up to three hits). Recall grade 2 = (query, section with grade 2) pairs that are shown.
