@@ -129,6 +129,17 @@ describe('Suchfenster öffnen und schliessen', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('verweist ohne letzte Suchen auf die Suche in der Fachliteratur (#282)', async () => {
+    window.api.search.recentList = vi.fn().mockResolvedValue([])
+    renderHost()
+    const dialog = await openModal()
+
+    fireEvent.click(await within(dialog).findByRole('button', { name: '«Fachliteratur»' }))
+
+    expect(route()).toEqual({ kind: 'literature' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('Suchfeld: zugänglicher Name ohne Tastaturhinweis, Bereich «Alle Inhalte» bleibt sichtbar (#211 AK 2)', async () => {
     renderHost()
     await openModal()

@@ -1,5 +1,6 @@
 import type {
   SearchAvailability,
+  SearchScope,
   SemanticAvailability,
   SemanticSearchStatus
 } from '../../../shared/types/Search'
@@ -14,6 +15,10 @@ import { describeSearchModel } from './searchModelStatus'
 
 export const EXACT_SEARCH_STILL_WORKS =
   'Genaue Begriffe, Klarnamen und Patientendossiers finden Sie schon jetzt.'
+
+/** The same for the Fachliteratur, where titles and authors are searched. */
+export const LITERATURE_EXACT_STILL_WORKS =
+  'Genaue Begriffe, Titel und Autoren finden Sie schon jetzt.'
 
 /** #209 AK 18: Text während einer Verarbeitung. */
 export const SEARCH_PROCESSING_TEXT =
@@ -56,8 +61,11 @@ function reasonOf(value: string | null | undefined): UnavailableReason | null {
  */
 export function semanticNotice(
   availability: SearchAvailability | null,
-  status: SemanticSearchStatus | null
+  status: SemanticSearchStatus | null,
+  scope: SearchScope['kind'] = 'all'
 ): SemanticNotice | null {
+  const literature = scope === 'library' || scope === 'work'
+  const stillWorks = literature ? LITERATURE_EXACT_STILL_WORKS : EXACT_SEARCH_STILL_WORKS
   const live = availability ? reasonOf(availability.semantic) : null
   // Verarbeitung bzw. fehlendes Modell sagt der Live-Stand zuverlässiger; ist
   // er wieder «bereit», holt die Suche die Bedeutung ohnehin nach. Ein Abbruch
@@ -79,7 +87,9 @@ export function semanticNotice(
       return {
         tone: 'info',
         title: 'Suche nach Bedeutung während der Verarbeitung nicht verfügbar',
-        text: `${SEARCH_PROCESSING_TEXT} ${EXACT_SEARCH_STILL_WORKS}`
+        text: literature
+          ? `Die Suche nach Bedeutung ist möglich, sobald die Verarbeitung beendet ist. ${LITERATURE_EXACT_STILL_WORKS}`
+          : `${SEARCH_PROCESSING_TEXT} ${EXACT_SEARCH_STILL_WORKS}`
       }
     case 'model-missing': {
       const model = availability?.model
@@ -87,7 +97,7 @@ export function semanticNotice(
         return {
           tone: 'info',
           title: 'Suche nach Bedeutung noch nicht verfügbar',
-          text: `${SEARCH_MODEL_PENDING_TEXT} ${EXACT_SEARCH_STILL_WORKS}`
+          text: `${SEARCH_MODEL_PENDING_TEXT} ${stillWorks}`
         }
       }
       const failed = model.status === 'failed' || model.status === 'retry-scheduled'
@@ -96,7 +106,7 @@ export function semanticNotice(
         title: failed
           ? 'Das Suchmodell konnte nicht geladen werden'
           : 'Suche nach Bedeutung erst nach dem Laden des Suchmodells verfügbar',
-        text: `${describeSearchModel(model)} ${EXACT_SEARCH_STILL_WORKS}`,
+        text: `${describeSearchModel(model)} ${stillWorks}`,
         ...(model.status === 'downloading' ? { progress: model.progress } : {}),
         ...(failed ? { action: 'retry-model' as const } : {})
       }
@@ -105,13 +115,13 @@ export function semanticNotice(
       return {
         tone: 'error',
         title: 'Suche nach Bedeutung blockiert',
-        text: `${message || SEARCH_TOOL_BLOCKED_TEXT} ${EXACT_SEARCH_STILL_WORKS}`
+        text: `${message || SEARCH_TOOL_BLOCKED_TEXT} ${stillWorks}`
       }
     case 'error':
       return {
         tone: 'error',
         title: 'Suche nach Bedeutung gerade nicht verfügbar',
-        text: `${message || SEARCH_ERROR_TEXT} ${EXACT_SEARCH_STILL_WORKS}`,
+        text: `${message || SEARCH_ERROR_TEXT} ${stillWorks}`,
         action: 'retry-semantic'
       }
   }

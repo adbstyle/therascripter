@@ -1,6 +1,8 @@
 import type {
   RecentSearchQuery,
   SearchDocumentResult,
+  LiteratureHit,
+  LiteratureWorkResult,
   SearchDossierResult,
   SearchHit,
   SearchQueryResult
@@ -20,6 +22,36 @@ export type SearchOption =
   | { key: string; kind: 'dossier'; dossier: SearchDossierResult }
   | { key: string; kind: 'document'; doc: SearchDocumentResult }
   | { key: string; kind: 'hit'; doc: SearchDocumentResult; hit: SearchHit; index: number }
+  | LiteratureOption
+
+/** Fachliteratur (#282): the head of a work (opens it) and its passages (open the place). */
+export type LiteratureOption =
+  | { key: string; kind: 'work'; work: LiteratureWorkResult }
+  | { key: string; kind: 'passage'; work: LiteratureWorkResult; hit: LiteratureHit }
+
+/** `heads` false: the search inside one work lists its passages only. */
+export function literatureOptions(
+  works: readonly LiteratureWorkResult[],
+  { heads }: { heads: boolean }
+): LiteratureOption[] {
+  const options: LiteratureOption[] = []
+  for (const work of works) {
+    if (heads) options.push({ key: `work:${work.id}`, kind: 'work', work })
+    work.hits
+      .filter((hit) => hit.field === 'body')
+      .forEach((hit, index) => {
+        options.push({ key: `passage:${work.id}:${index}`, kind: 'passage', work, hit })
+      })
+  }
+  return options
+}
+
+export function literatureRoute(option: LiteratureOption): Route {
+  const route: Route = { kind: 'literatureWork', workId: option.work.id }
+  return option.kind === 'passage' && option.hit.focus
+    ? { ...route, focus: option.hit.focus }
+    : route
+}
 
 export function recentOptions(recent: RecentSearchQuery[]): SearchOption[] {
   return recent.map((r, i) => ({ key: `recent:${i}`, kind: 'recent', query: r.query }))

@@ -69,9 +69,22 @@ export default function RouteView(): React.JSX.Element {
     case 'literature':
       return <LiteraturePage />
     case 'literatureWork':
-      return <LiteratureWorkPage key={route.workId} workId={route.workId} />
+      return (
+        <LiteratureWorkPage
+          key={route.workId}
+          workId={route.workId}
+          focus={route.focus}
+          onFocusConsumed={focusConsumed}
+        />
+      )
     case 'literatureSearch':
-      return <LiteratureSearchPage key={route.workId ?? 'library'} />
+      return (
+        <LiteratureSearchPage
+          key={route.workId ?? 'library'}
+          workId={route.workId}
+          fromWorkId={route.fromWorkId}
+        />
+      )
     default: {
       const unknown: never = route
       throw new Error(`Unknown route: ${JSON.stringify(unknown)}`)

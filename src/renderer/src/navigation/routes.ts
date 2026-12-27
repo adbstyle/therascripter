@@ -38,8 +38,11 @@ export type Route =
   | { kind: 'literature' }
   /** Leseseite eines Werks; `focus`: Fundstelle der Suche (#282). */
   | { kind: 'literatureWork'; workId: string; focus?: LiteratureFocus }
-  /** Suche in einem Werk, ohne `workId` in der ganzen Bibliothek (#282). */
-  | { kind: 'literatureSearch'; workId?: string }
+  /**
+   * Suche in einem Werk, ohne `workId` in der ganzen Bibliothek (#282).
+   * `fromWorkId`: the library search was reached from this work and can go back.
+   */
+  | { kind: 'literatureSearch'; workId?: string; fromWorkId?: string }
 
 export type RouteKind = Route['kind']
 

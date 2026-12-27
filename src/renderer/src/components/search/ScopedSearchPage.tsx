@@ -5,6 +5,7 @@ import { useScrollRestoration } from '../../navigation/useScrollRestoration'
 import type { UseSearchResult } from '../../hooks/useSearch'
 import { semanticNotice } from '../../utils/searchNotice'
 import { SemanticNoticeBox } from './SemanticNoticeBox'
+import type { SearchScope } from '../../../../shared/types/Search'
 import { moveActive, optionId, type SearchOption } from './searchOptions'
 
 interface ScopedSearchPageProps {
@@ -12,6 +13,8 @@ interface ScopedSearchPageProps {
   /** Auswählbare Einträge in Anzeigereihenfolge. */
   options: SearchOption[]
   listId: string
+  /** Scope of the search; decides the wording of the notices. */
+  scope?: SearchScope['kind']
   onOpen: (option: SearchOption) => void
   /** Accessible name of the input. */
   inputLabel: string
@@ -20,8 +23,10 @@ interface ScopedSearchPageProps {
   header?: ReactNode
   /** Line below the input that names the scope. */
   scopeLine?: ReactNode
-  /** Text of the live region. */
-  announcement: string
+  /** Text of the live region; left out when the page shows its own status line. */
+  announcement?: string
+  /** Ids of all lists the input controls, if there is more than one. */
+  controls?: string
   /** Shown before the first search. */
   idle: ReactNode
   /** false as long as parts of the results are still missing (scroll restoration). */
@@ -38,12 +43,14 @@ export function ScopedSearchPage({
   search,
   options,
   listId,
+  scope,
   onOpen,
   inputLabel,
   placeholder,
   header,
   scopeLine,
   announcement,
+  controls,
   idle,
   ready = true,
   children
@@ -80,7 +87,7 @@ export function ScopedSearchPage({
   }
 
   const searched = state.submitted !== null && state.result !== null
-  const notice = semanticNotice(search.availability, state.semantic)
+  const notice = semanticNotice(search.availability, state.semantic, scope)
 
   return (
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4 px-6 pb-6 pt-5">
@@ -94,7 +101,7 @@ export function ScopedSearchPage({
             type="search"
             role="combobox"
             aria-expanded={options.length > 0}
-            aria-controls={listId}
+            aria-controls={controls ?? listId}
             aria-autocomplete="list"
             aria-activedescendant={activeIndex >= 0 ? optionId(listId, activeIndex) : undefined}
             value={state.query}
@@ -117,9 +124,11 @@ export function ScopedSearchPage({
         />
       )}
 
-      <div role="status" aria-live="polite" className="sr-only">
-        {announcement}
-      </div>
+      {announcement !== undefined && (
+        <div role="status" aria-live="polite" className="sr-only">
+          {announcement}
+        </div>
+      )}
 
       {!searched && !state.failed && idle}
 

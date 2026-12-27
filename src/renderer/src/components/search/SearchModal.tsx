@@ -127,6 +127,8 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
         inputRef.current?.focus()
         return
       }
+      // The window over all content lists no literature
+      if (option.kind === 'work' || option.kind === 'passage') return
       search.update({ activeKey: option.key, interacted: true, scrollTop: scrollTopRef.current })
       void remember(state.submitted)
       onClose('navigate')
@@ -149,6 +151,11 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
     }
     inputRef.current?.focus()
   }, [])
+
+  const openLiterature = useCallback(() => {
+    onClose('navigate')
+    navigate({ kind: 'literature' })
+  }, [navigate, onClose])
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.target !== inputRef.current) return
@@ -310,7 +317,11 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
                 </button>
               </div>
             ) : idle ? (
-              <IdleHeader hasRecent={recent.length > 0} onClear={() => void clearRecent()} />
+              <IdleHeader
+                hasRecent={recent.length > 0}
+                onClear={() => void clearRecent()}
+                onOpenLiterature={openLiterature}
+              />
             ) : noHits ? (
               <div className="px-2.5 py-6 text-center">
                 <p className="text-sm font-semibold text-text-primary">
@@ -322,6 +333,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
                   {isSemanticUnavailable(state.semantic) &&
                     ' Die Suche nach Bedeutung hat dabei nicht mitgesucht.'}
                 </p>
+                <LiteratureLine onOpen={openLiterature} />
               </div>
             ) : searched ? (
               <ResultsHead
@@ -342,19 +354,42 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
   )
 }
 
+/** ⌘K does not search the Fachliteratur; users try it here first. */
+function LiteratureLine({ onOpen }: { onOpen: () => void }): React.JSX.Element {
+  return (
+    <p className="mt-2 text-sm text-text-secondary">
+      Fachliteratur durchsuchen Sie unter{' '}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        «Fachliteratur»
+      </button>
+      .
+    </p>
+  )
+}
+
 function IdleHeader({
   hasRecent,
-  onClear
+  onClear,
+  onOpenLiterature
 }: {
   hasRecent: boolean
   onClear: () => void
+  onOpenLiterature: () => void
 }): React.JSX.Element {
   if (!hasRecent) {
     return (
-      <p className="px-2.5 py-4 text-sm leading-relaxed text-text-secondary">
-        Findet Patientendossiers über Name oder Dossier-ID und Stellen in Sitzungen, PDF-Dokumenten
-        und Notizen nach ihrer Bedeutung, nach genauen Begriffen und nach Klarnamen.
-      </p>
+      <div className="px-2.5 py-4">
+        <p className="text-sm leading-relaxed text-text-secondary">
+          Findet Patientendossiers über Name oder Dossier-ID und Stellen in Sitzungen,
+          PDF-Dokumenten und Notizen nach ihrer Bedeutung, nach genauen Begriffen und nach
+          Klarnamen.
+        </p>
+        <LiteratureLine onOpen={onOpenLiterature} />
+      </div>
     )
   }
   return (

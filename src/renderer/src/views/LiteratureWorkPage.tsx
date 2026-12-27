@@ -25,17 +25,34 @@ import { useToast } from '../hooks/useToast'
 import { useWorkMetaAutosave } from '../hooks/useWorkMetaAutosave'
 import { isModalDialogOpen, useNavigation } from '../navigation/navigation'
 import { useOwnScrollRestoration } from '../navigation/useScrollRestoration'
-import { blockIndexAt, blocksPlainText, buildReaderBlocks } from '../utils/literatureBlocks'
+import {
+  blockIndexAt,
+  blocksPlainText,
+  buildReaderBlocks,
+  focusHighlights,
+  resolveLiteratureFocus,
+  type ResolvedFocus
+} from '../utils/literatureBlocks'
 import { bylineOf, unitNameDative } from '../utils/literatureFormat'
 import { MAX_LITERATURE_META_CHARS } from '../../../shared/literature-config'
 import { PIPELINE_UI_STRINGS } from '../../../shared/constants/pipelineWording'
-import type { LiteratureListItem } from '../../../shared/types/Literature'
+import type { LiteratureFocus, LiteratureListItem } from '../../../shared/types/Literature'
 
 const BUTTON =
   'flex h-9 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 const LINK =
   'text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 const COLUMN = 'mx-auto w-full max-w-[70ch] px-6'
+
+const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '])
+
+const GONE = 'Diese Textstelle gibt es im aktuellen Text nicht mehr.'
+
+interface JumpProps {
+  /** Search hit to show; consumed once. */
+  focus?: LiteratureFocus
+  onFocusConsumed?: () => void
+}
 
 const OPEN_ERRORS = {
   'file-missing':
@@ -44,7 +61,11 @@ const OPEN_ERRORS = {
 } as const
 
 /** Leseseite eines Werks (#278 AK 2–4, 7). */
-export default function LiteratureWorkPage({ workId }: { workId: string }): React.JSX.Element {
+export default function LiteratureWorkPage({
+  workId,
+  focus,
+  onFocusConsumed
+}: { workId: string } & JumpProps): React.JSX.Element {
   const { navigate } = useNavigation()
   const work = useLiveQuery<LiteratureListItem | null>(
     () => window.api.literature.get(workId),
@@ -52,7 +73,11 @@ export default function LiteratureWorkPage({ workId }: { workId: string }): Reac
     null
   )
 
-  if (work.data) return <Reader key={work.data.id} work={work.data} />
+  if (work.data) {
+    return (
+      <Reader key={work.data.id} work={work.data} focus={focus} onFocusConsumed={onFocusConsumed} />
+    )
+  }
 
   return (
     <PageContainer>
@@ -74,7 +99,11 @@ export default function LiteratureWorkPage({ workId }: { workId: string }): Reac
   )
 }
 
-function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
+function Reader({
+  work,
+  focus,
+  onFocusConsumed
+}: { work: LiteratureListItem } & JumpProps): React.JSX.Element {
   const { entryId, back, navigate } = useNavigation()
   const toast = useToast()
   const [removing, setRemoving] = useState(false)
@@ -123,6 +152,52 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
     }
   }, [blocks])
 
+  const [announcement, setAnnouncement] = useState('')
+
+  // Sprung zur Fundstelle (#282 AC7): einmal, sobald der Text da ist
+  const [hit, setHit] = useState<ResolvedFocus | null>(null)
+  const jumpPending = useRef(false)
+  const handled = useRef<LiteratureFocus | null>(null)
+  useLayoutEffect(() => {
+    if (!focus || handled.current === focus) return
+    // Kein Text mehr: die Stelle ist weg
+    if (work.textGen !== 0 && !text) {
+      if (failed) onFocusConsumed?.()
+      return
+    }
+    handled.current = focus
+    const found = text && resolveLiteratureFocus(text, focus)
+    if (found) {
+      jumpPending.current = true
+      setHit(found)
+      setAnnouncement(`Textstelle gefunden: ${focus.snippet.slice(0, 120)}`)
+    } else {
+      toast.info(GONE)
+      if (scroller.current) scroller.current.scrollTop = 0
+    }
+    onFocusConsumed?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, text, failed, work.textGen])
+
+  const highlights = useMemo(
+    () => (hit && text?.gen === hit.passage.gen ? focusHighlights(blocks, hit) : null),
+    [hit, text, blocks]
+  )
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!jumpPending.current || !highlights || !element) return
+    jumpPending.current = false
+    const target =
+      element.querySelector<HTMLElement>('mark.search-hit-term') ??
+      element.querySelector<HTMLElement>('[data-search-hit]')
+    target?.scrollIntoView?.({ block: 'center' })
+    element.focus({ preventScroll: true })
+  }, [highlights])
+
+  function clearHit(): void {
+    if (hit) setHit(null)
+  }
+
   useEffect(() => {
     if (!focusAuthor || !panelShown) return
     authorRef.current?.focus()
@@ -130,7 +205,6 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
   }, [focusAuthor, panelShown])
 
   // Nur der Wechsel zu fertig oder gescheitert wird angesagt, nie der Fortschritt
-  const [announcement, setAnnouncement] = useState('')
   const lastState = useRef(work.processing.state)
   useEffect(() => {
     const state = work.processing.state
@@ -269,6 +343,11 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
           restoration.ref(element)
         }}
         onScroll={restoration.onScroll}
+        onWheel={clearHit}
+        onTouchMove={clearHit}
+        onKeyDown={(e) => {
+          if (SCROLL_KEYS.has(e.key)) clearHit()
+        }}
         role="region"
         aria-label="Text des Werks"
         tabIndex={0}
@@ -304,7 +383,7 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
               </div>
             )
           )}
-          <ReaderText blocks={blocks} format={work.format} />
+          <ReaderText blocks={blocks} format={work.format} highlights={highlights} />
         </div>
       </div>
     )

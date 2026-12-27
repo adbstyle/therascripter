@@ -159,3 +159,49 @@ export function resolveLiteratureFocus(
   }
   return null
 }
+
+export interface BlockHighlight {
+  /** Exact words, offsets in the text of the block. */
+  marks: { start: number; end: number }[]
+  /** Bar beside the paragraph: a hit by meaning. */
+  bar: boolean
+}
+
+/**
+ * What a hit highlights, by block index: the exact words, or for a hit by
+ * meaning every paragraph of its passage.
+ */
+export function focusHighlights(
+  blocks: ReaderBlock[],
+  { passage, marks }: ResolvedFocus
+): Map<number, BlockHighlight> {
+  const bar = marks.length === 0
+  const ranges = bar ? [passage] : marks
+  const highlights = new Map<number, BlockHighlight>()
+  blocks.forEach((block, index) => {
+    if (block.kind !== 'paragraph') return
+    const found: BlockHighlight['marks'] = []
+    let touched = false
+    let position = 0
+    for (const segment of block.segments) {
+      position += segment.separator.length
+      if (segment.part === passage.part) {
+        for (const range of ranges) {
+          const start = Math.max(range.start, segment.start)
+          const end = Math.min(range.end, segment.end)
+          if (end <= start) continue
+          touched = true
+          if (!bar) {
+            found.push({
+              start: position + start - segment.start,
+              end: position + end - segment.start
+            })
+          }
+        }
+      }
+      position += segment.text.length
+    }
+    if (touched) highlights.set(index, { marks: found.sort((a, b) => a.start - b.start), bar })
+  })
+  return highlights
+}

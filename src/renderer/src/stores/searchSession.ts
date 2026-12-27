@@ -134,6 +134,42 @@ function withoutSessions(
   return { ...result, results }
 }
 
+function withoutWorks(
+  result: SearchQueryResult | null,
+  deleted: ReadonlySet<string>
+): SearchQueryResult | null {
+  if (!result?.literature) return result
+  const works = result.literature.works.filter((work) => !deleted.has(work.id))
+  if (works.length === result.literature.works.length) return result
+  return { ...result, literature: { ...result.literature, works } }
+}
+
+/**
+ * Removed works leave every remembered answer, and the search inside a removed
+ * work ends (#282 PC5).
+ */
+export function purgeDeletedWorks(deletedIds: readonly string[]): void {
+  if (deletedIds.length === 0) return
+  const deleted = new Set(deletedIds)
+  let changed = false
+  const map = new Map<SearchEntryKey, SearchEntryState>()
+  for (const [key, entry] of entries.get()) {
+    if (key.startsWith('work:') && deleted.has(key.slice('work:'.length))) {
+      changed = true
+      latestRequest.delete(key)
+      continue
+    }
+    const result = withoutWorks(entry.result, deleted)
+    const ranked = withoutWorks(entry.ranked, deleted)
+    if (result !== entry.result || ranked !== entry.ranked) changed = true
+    map.set(
+      key,
+      result === entry.result && ranked === entry.ranked ? entry : { ...entry, result, ranked }
+    )
+  }
+  if (changed) entries.set(map)
+}
+
 /** Gelöschte Sitzungen, PDF-Dokumente und Notizen verschwinden aus allen gemerkten Treffern. */
 export function purgeDeletedDocuments(deletedIds: readonly string[]): void {
   if (deletedIds.length === 0) return
@@ -230,12 +266,26 @@ export function purgeDeletedDossiers(deletedIds: readonly string[]): void {
   if (changed) entries.set(map)
 }
 
+/** Shown entries keep their place, each in its newer version; new ones follow. */
+function keepPositions<T extends { id: string }>(shown: T[], next: T[]): T[] {
+  const fresh = new Map(next.map((item) => [item.id, item]))
+  const known = new Set(shown.map((item) => item.id))
+  const kept = shown.map((item) => fresh.get(item.id) ?? item)
+  return [...kept, ...next.filter((item) => !known.has(item.id))]
+}
+
+function orderDiffers(shown: { id: string }[], ranked: { id: string }[]): boolean {
+  if (shown.length !== ranked.length) return true
+  return shown.some((item, i) => item.id !== ranked[i].id)
+}
+
 /**
  * Treffer nach Bedeutung kommen nach (#209, Bauplan 6). Ohne Arbeit an der
  * Liste gilt die gerankte Reihenfolge der zweiten Antwort («passendste
  * zuerst»). Hat der USER schon gearbeitet, bleiben die angezeigten Dokumente
  * an ihrer Stelle — jedes aber in der Fassung der zweiten Antwort (neue
- * Fundstellen erscheinen) — und neue kommen unten dazu.
+ * Fundstellen erscheinen) — und neue kommen unten dazu. Die Werke der
+ * Fachliteratur sind eine zweite Liste mit derselben Regel.
  */
 export function mergeSemanticResult(
   shown: SearchQueryResult,
@@ -243,19 +293,24 @@ export function mergeSemanticResult(
   keepOrder: boolean
 ): SearchQueryResult {
   if (!keepOrder) return next
-  const fresh = new Map(next.results.map((d) => [d.id, d]))
-  const known = new Set(shown.results.map((d) => d.id))
-  const kept = shown.results.map((d) => fresh.get(d.id) ?? d)
-  const added = next.results.filter((d) => !known.has(d.id))
-  return { ...next, results: [...kept, ...added] }
+  const literature =
+    shown.literature && next.literature
+      ? {
+          ...next.literature,
+          works: keepPositions(shown.literature.works, next.literature.works)
+        }
+      : next.literature
+  return { ...next, results: keepPositions(shown.results, next.results), literature }
 }
 
 /** Weicht die angezeigte Reihenfolge von der gerankten ab? */
 export function isReordered(entry: SearchEntryState): boolean {
   const { result, ranked } = entry
   if (!result || !ranked || result === ranked) return false
-  if (result.results.length !== ranked.results.length) return true
-  return result.results.some((d, i) => d.id !== ranked.results[i].id)
+  return (
+    orderDiffers(result.results, ranked.results) ||
+    orderDiffers(result.literature?.works ?? [], ranked.literature?.works ?? [])
+  )
 }
 
 /** «Nach Relevanz sortieren» bzw. erneutes Öffnen: Reihenfolge der Antwort herstellen. */

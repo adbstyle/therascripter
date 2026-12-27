@@ -7,7 +7,7 @@ import { createMockApi, emitApiEvent } from '../../test/mockApi'
 import type { MockApiOverrides } from '../../test/mockApi'
 import { makeLiteratureText, makeWork } from '../../test/literatureFixtures'
 import { renderWithProviders } from '../../test/renderWithProviders'
-import type { LiteratureListItem } from '../../../../shared/types/Literature'
+import type { LiteratureFocus, LiteratureListItem } from '../../../../shared/types/Literature'
 
 function Probe(): React.JSX.Element {
   const { route } = useNavigation()
@@ -275,5 +275,72 @@ describe('LiteratureWorkPage', () => {
     await user.click(button('Zur Fachliteratur'))
 
     expect(route()).toEqual({ kind: 'literature' })
+  })
+})
+
+describe('LiteratureWorkPage: Sprung zur Fundstelle (#282)', () => {
+  const focus = (over: Partial<LiteratureFocus> = {}): LiteratureFocus => ({
+    passage: { gen: 1, part: 1, start: 0, end: 25 },
+    marks: [{ start: 4, end: 14 }],
+    snippet: 'Exposition wirkt bei Angst',
+    ...over
+  })
+
+  function open(target: LiteratureFocus, texts: string[], gen = 1) {
+    const consumed = vi.fn()
+    window.api = createMockApi({
+      literature: {
+        get: vi.fn().mockResolvedValue(makeWork({ textGen: gen })),
+        text: vi.fn().mockResolvedValue(makeLiteratureText(texts, { gen }))
+      }
+    })
+    renderWithProviders(
+      <LiteratureWorkPage workId="w1" focus={target} onFocusConsumed={consumed} />,
+      { route: { kind: 'literatureWork', workId: 'w1' } }
+    )
+    return consumed
+  }
+
+  const marks = (): (string | null)[] =>
+    Array.from(document.querySelectorAll('mark.search-hit-term'), (m) => m.textContent)
+
+  it('markiert die Wörter, sagt die Stelle an und vergisst sie beim Scrollen', async () => {
+    const consumed = open(focus(), ['Vorwort.', 'Die Exposition wirkt.'])
+
+    await waitFor(() => expect(marks()).toEqual(['Exposition']))
+    expect(screen.getByText(/^Textstelle gefunden: Exposition wirkt/)).toBeInTheDocument()
+    expect(consumed).toHaveBeenCalledTimes(1)
+    expect(await reader()).toHaveFocus()
+
+    fireEvent.wheel(await reader())
+    expect(marks()).toEqual([])
+  })
+
+  it('hinterlegt bei Treffern nach Bedeutung den Absatz mit einem Balken', async () => {
+    open(focus({ marks: [] }), ['Vorwort.', 'Die Exposition wirkt.'])
+
+    await waitFor(() =>
+      expect(screen.getByText('Die Exposition wirkt.')).toHaveClass('search-hit-paragraph-semantic')
+    )
+    expect(screen.getByText('Vorwort.')).not.toHaveClass('search-hit-paragraph-semantic')
+  })
+
+  it.each([
+    ['in derselben Seite', ['Vorwort.', 'Neu davor. Die Exposition wirkt bei Angst.']],
+    ['auf einer anderen Seite', ['Die Exposition wirkt bei Angst.', 'Anderes.']]
+  ])('findet die Stelle nach neuer Texterkennung %s wieder', async (_name, texts) => {
+    open(focus(), texts, 2)
+
+    await waitFor(() => expect(marks()).toEqual(['Exposition']))
+  })
+
+  it('meldet eine verschwundene Stelle', async () => {
+    const consumed = open(focus(), ['Ganz anderer Text.'], 2)
+
+    expect(
+      await screen.findByText('Diese Textstelle gibt es im aktuellen Text nicht mehr.')
+    ).toBeInTheDocument()
+    expect(marks()).toEqual([])
+    expect(consumed).toHaveBeenCalled()
   })
 })

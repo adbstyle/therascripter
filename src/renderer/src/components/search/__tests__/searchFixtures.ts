@@ -1,4 +1,8 @@
 import type {
+  LiteratureCoverage,
+  LiteratureHit,
+  LiteratureSearchResults,
+  LiteratureWorkResult,
   SearchDocumentResult,
   SearchDossierResult,
   SearchHit,
@@ -102,4 +106,50 @@ export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => voi
     resolve = r
   })
   return { promise, resolve }
+}
+
+export function literatureHit(overrides: Partial<LiteratureHit> = {}): LiteratureHit {
+  return {
+    field: 'body',
+    kind: 'exact',
+    snippet: {
+      text: 'Die Exposition wirkt bei Angst',
+      marks: [{ start: 4, end: 14 }],
+      truncatedStart: true,
+      truncatedEnd: true
+    },
+    focus: {
+      passage: { gen: 1, part: 0, start: 0, end: 30 },
+      marks: [{ start: 4, end: 14 }],
+      snippet: 'Exposition wirkt bei Angst'
+    },
+    ...overrides
+  }
+}
+
+export function makeLiteratureResult(
+  id: string,
+  overrides: Partial<LiteratureWorkResult> = {}
+): LiteratureWorkResult {
+  return {
+    id,
+    title: `Werk ${id}`,
+    author: 'Muster',
+    year: 2019,
+    format: 'pdf',
+    readability: 'full',
+    hits: [literatureHit()],
+    ...overrides
+  }
+}
+
+export function literature(
+  works: LiteratureWorkResult[],
+  coverage: Partial<LiteratureCoverage> = {}
+): LiteratureSearchResults {
+  return {
+    works,
+    truncated: false,
+    coverage: { total: works.length, pending: 0, unreadable: 0, partial: 0, ...coverage }
+  }
 }

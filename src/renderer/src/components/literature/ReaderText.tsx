@@ -1,20 +1,48 @@
 import { memo } from 'react'
 import { unitNameDative } from '../../utils/literatureFormat'
-import { paragraphBlockText, type ReaderBlock } from '../../utils/literatureBlocks'
+import {
+  paragraphBlockText,
+  type BlockHighlight,
+  type ReaderBlock
+} from '../../utils/literatureBlocks'
 import type { LiteratureFormat } from '../../../../shared/types/Literature'
 
 type ParagraphBlock = Extract<ReaderBlock, { kind: 'paragraph' }>
 
+function marked(text: string, marks: BlockHighlight['marks']): React.ReactNode {
+  if (marks.length === 0) return text
+  const parts: React.ReactNode[] = []
+  let at = 0
+  for (const mark of marks) {
+    if (mark.start < at) continue
+    parts.push(text.slice(at, mark.start))
+    parts.push(
+      <mark key={mark.start} className="search-hit-term bg-transparent text-inherit">
+        {text.slice(mark.start, mark.end)}
+      </mark>
+    )
+    at = mark.end
+  }
+  parts.push(text.slice(at))
+  return parts
+}
+
 const Paragraph = memo(function Paragraph({
   block,
-  index
+  index,
+  highlight
 }: {
   block: ParagraphBlock
   index: number
+  highlight: BlockHighlight | null
 }): React.JSX.Element {
   return (
-    <p data-block={index} className="mb-3 break-words">
-      {paragraphBlockText(block)}
+    <p
+      data-block={index}
+      data-search-hit={highlight ? 'true' : undefined}
+      className={`mb-3 break-words ${highlight?.bar ? 'search-hit-paragraph-semantic' : ''}`}
+    >
+      {marked(paragraphBlockText(block), highlight?.marks ?? [])}
     </p>
   )
 })
@@ -26,16 +54,24 @@ const Paragraph = memo(function Paragraph({
  */
 export const ReaderText = memo(function ReaderText({
   blocks,
-  format
+  format,
+  highlights
 }: {
   blocks: ReaderBlock[]
   format: LiteratureFormat
+  /** Search hit, by block index. */
+  highlights?: ReadonlyMap<number, BlockHighlight> | null
 }): React.JSX.Element {
   return (
     <div className="reader-text text-base leading-relaxed text-text-primary">
       {blocks.map((block, index) =>
         block.kind === 'paragraph' ? (
-          <Paragraph key={block.key} block={block} index={index} />
+          <Paragraph
+            key={block.key}
+            block={block}
+            index={index}
+            highlight={highlights?.get(index) ?? null}
+          />
         ) : (
           // Nicht auswählbar: der Hinweis soll in keiner Kopie stehen
           <p
