@@ -48,6 +48,36 @@ function shuffled<T>(items: T[], next: () => number): T[] {
   return result
 }
 
+/** What a recogniser with upright boxes reports for a page scanned askew. */
+function askew(page: OcrPage, degrees: number): OcrPage {
+  const { width, height } = page
+  const cos = Math.cos((degrees * Math.PI) / 180)
+  const sin = Math.sin((degrees * Math.PI) / 180)
+  const turn = (x: number, y: number): [number, number] => {
+    const [dx, dy] = [x * width - width / 2, (1 - y) * height - height / 2]
+    return [
+      (width / 2 + dx * cos - dy * sin) / width,
+      1 - (height / 2 + dx * sin + dy * cos) / height
+    ]
+  }
+  const lines = page.lines.map((l) => {
+    const corners = [0, 1, 2, 3].map((i) => turn(l.quad[2 * i], l.quad[2 * i + 1]))
+    const xs = corners.map((c) => c[0])
+    const ys = corners.map((c) => c[1])
+    const [left, right] = [Math.min(...xs), Math.max(...xs)]
+    const [bottom, top] = [Math.min(...ys), Math.max(...ys)]
+    const middle = (l.quad[1] + l.quad[7]) / 2
+    return {
+      text: l.text,
+      quad: [left, top, right, top, right, bottom, left, bottom],
+      words: l.words.map(([a, b]): [number, number] => [turn(a, middle)[0], turn(b, middle)[0]])
+    }
+  })
+  return { ...page, lines }
+}
+
+const ANGLES = [-3, -2, -1, 1, 2, 3]
+
 describe('orderPage', () => {
   it('has the seven measured pages', () => {
     expect(FIXTURES).toHaveLength(7)
@@ -96,6 +126,70 @@ describe('orderPage', () => {
     const right = column('right', 8, 1050, 400, 1850)
     const lines = [title, ...left.flatMap((l, i) => [l, right[i]])]
     expect(order(lines)).toEqual(texts([title, ...left, ...right]))
+  })
+
+  it.each(ANGLES)('reads two columns under a title on a page askew by %s degrees', (degrees) => {
+    const title = line('A title across both columns of the page', 200, 200, 1800)
+    const left = column('left', 42, 150, 400, 980)
+    const right = column('right', 42, 1020, 400, 1850)
+    // Ragged lines at the end of a paragraph, as in running text.
+    for (const i of [6, 17, 25]) {
+      left[i] = line(left[i].text, 150, 400 + 60 * i, 500)
+      right[i] = line(right[i].text, 1020, 400 + 60 * i, 1500)
+    }
+    const page = askew({ ...PAGE, ink: 0.2, lines: [title, ...left, ...right] }, degrees)
+    expect(order(shuffled(page.lines, random(5)))).toEqual(texts([title, ...left, ...right]))
+  })
+
+  it.each(FIXTURES.flatMap((page) => ANGLES.map((angle) => [page.name, angle, page] as const)))(
+    'reads %s with upright boxes, askew by %s degrees, in consecutive ranks',
+    (_name, degrees, page) => {
+      const ranks = orderPage(askew(page, degrees))
+        .map((placed) => /^r(\d+)/.exec(placed.text))
+        .filter((match) => match !== null)
+        .map((match) => Number(match![1]))
+      const known = page.lines.filter((l) => l.text.startsWith('r')).length
+      expect(ranks).toEqual(Array.from({ length: known }, (_, i) => i))
+    }
+  )
+
+  /** Two columns, a table across both, two columns; `end` closes the part above. */
+  function interrupted(end: string, next: string) {
+    const above = [column('a', 6, 150, 300, 950), column('b', 6, 1050, 300, 1850)]
+    const table = column('table', 3, 150, 700, 1850)
+    const below = [column('c', 6, 150, 920, 950), column('d', 6, 1050, 920, 1850)]
+    above[1][5] = line(end, 1050, 600, 1850)
+    below[0][0] = line(next, 150, 920, 950)
+    return { above: above.flat(), table, below: below.flat() }
+  }
+
+  it('moves a table that interrupts a hyphenated word behind the text that follows', () => {
+    const { above, table, below } = interrupted('und viele Erwachse-', 'nen berichten davon')
+    expect(order([...above, ...table, ...below])).toEqual(texts([...above, ...below, ...table]))
+  })
+
+  it.each([
+    ['the sentence ends before it', 'und viele Erwachsene.', 'nen berichten davon'],
+    ['a capital follows it', 'und viele Erwachse-', 'Nun berichten sie'],
+    ['the hyphen is suspended', 'die Kinder-', 'und Jugendlichen']
+  ])('leaves a table in place when %s', (_case, end, next) => {
+    const { above, table, below } = interrupted(end, next)
+    expect(order([...above, ...table, ...below])).toEqual(texts([...above, ...table, ...below]))
+  })
+
+  it('leaves two loosely set lines of one column in place when the text goes on', () => {
+    const loose = (start: string, end: string, y: number): OcrLine => ({
+      ...line(`${start} ${end}`, 150, y, 1850),
+      words: [
+        [150 / 2000, 900 / 2000],
+        [1000 / 2000, 1850 / 2000]
+      ]
+    })
+    const full = ['nen berichten davon', 'full two', 'full three'].map((text, i) =>
+      line(text, 150, 360 + 60 * i, 1850)
+    )
+    const lines = [loose('viele', 'Erwachse-', 300), ...full, loose('konnten', 'gehen', 540)]
+    expect(order(lines)).toEqual(['viele', 'Erwachse-', ...texts(full), 'konnten', 'gehen'])
   })
 
   it('reads a short right column after the whole left one', () => {

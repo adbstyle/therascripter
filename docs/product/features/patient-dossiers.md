@@ -48,7 +48,7 @@ Both confirmation dialogs of «TheraScript vollständig entfernen» — the in-a
 
 ### Side panel (#290)
 
-Dossier, session, PDF document and note show their details in the same right side panel (`components/review/SidePanelFrame.tsx`, `PanelTabs.tsx`, `hooks/useSidePanel.ts`): 340 px, tinted, not resizable, from below the title bar to the bottom of the window, next to header and content. App-wide banners stay above the whole content column. The tabs (`SecondaryTabs`) are left aligned and scroll sideways; names are never shortened; every opened view starts on the first tab.
+Dossier, session, PDF document and note show their details in the same right side panel (`components/review/SidePanelFrame.tsx`, `PanelTabs.tsx`, `hooks/useSidePanel.ts`): 340 px, tinted, not resizable, from below the title bar to the bottom of the window, next to header and content. App-wide banners stay above the whole content column. The tabs (`SecondaryTabs`) are left aligned and scroll sideways; names are never shortened; a side with more tabs shows a fade with an arrow (pointer only, keyboard navigation is unchanged) and the selected tab is kept clear of it; every opened view starts on the first tab.
 
 Shown or hidden is one choice for all views (`sidePanelOpen`, default shown; the earlier `reviewPanelOpen` is not read). Below a row width of 760 px (back to beside from 800 px) the panel is an overlay: it starts closed, Esc closes it, and toggling there does not change the stored choice. The dossier page scrolls its content in `NestedPageScroll`, so the panel stays in place.
 

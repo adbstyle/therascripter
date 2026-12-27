@@ -44,8 +44,13 @@ function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
+/** Whether the word at the end of `text` goes on at the start of `next`. */
+export function breaksWord(text: string, next: string): boolean {
+  return HYPHENATED.test(text) && LOWERCASE_START.test(next) && !SUSPENDED_HYPHEN.test(next)
+}
+
 function append(paragraph: string, next: string): string {
-  if (HYPHENATED.test(paragraph) && LOWERCASE_START.test(next) && !SUSPENDED_HYPHEN.test(next)) {
+  if (breaksWord(paragraph, next)) {
     return paragraph.slice(0, -1) + next
   }
   return `${paragraph} ${next}`
