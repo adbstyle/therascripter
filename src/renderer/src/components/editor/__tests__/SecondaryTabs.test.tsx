@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SecondaryTabs } from '../SecondaryTabs'
 
@@ -176,6 +176,68 @@ describe('SecondaryTabs', () => {
 
       rerender(tabsWith('b'))
       expect(screen.getByRole('tablist').scrollLeft).toBe(30)
+    })
+
+    const arrow = (side: 'links' | 'rechts'): HTMLElement | null =>
+      screen.queryByTitle(`Weitere Tabs ${side}`)
+
+    it('marks only the side that has more tabs', () => {
+      stubLayout()
+      render(tabsWith('a'))
+      expect(arrow('links')).toBeNull()
+      expect(arrow('rechts')).not.toBeNull()
+
+      const strip = screen.getByRole('tablist')
+      strip.scrollLeft = 61
+      fireEvent.scroll(strip)
+      expect(arrow('links')).not.toBeNull()
+      expect(arrow('rechts')).toBeNull()
+    })
+
+    it('shows no arrow when all tabs fit', () => {
+      stubLayout()
+      render(
+        <SecondaryTabs
+          tabs={WIDE_TABS.slice(0, 2)}
+          activeId="a"
+          onChange={vi.fn()}
+          ariaLabel="Test tabs"
+          idPrefix="t"
+        />
+      )
+      expect(arrow('links')).toBeNull()
+      expect(arrow('rechts')).toBeNull()
+    })
+
+    it('scrolls with the arrows without selecting a tab or joining the tab order', async () => {
+      stubLayout()
+      const onChange = vi.fn()
+      render(
+        <SecondaryTabs
+          tabs={WIDE_TABS}
+          activeId="a"
+          onChange={onChange}
+          ariaLabel="Test tabs"
+          idPrefix="t"
+        />
+      )
+      const user = userEvent.setup()
+      expect(arrow('rechts')).toHaveAttribute('tabindex', '-1')
+
+      await user.click(arrow('rechts')!)
+      expect(screen.getByRole('tablist').scrollLeft).toBe(61)
+      await user.click(arrow('links')!)
+      expect(screen.getByRole('tablist').scrollLeft).toBe(0)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('keeps a selected middle tab clear of the arrows', () => {
+      stubLayout()
+      const { rerender } = render(tabsWith('c'))
+      screen.getByRole('tablist').scrollLeft = 110
+
+      rerender(tabsWith('b'))
+      expect(screen.getByRole('tablist').scrollLeft).toBe(88)
     })
   })
 })
