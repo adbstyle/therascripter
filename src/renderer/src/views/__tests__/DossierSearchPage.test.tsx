@@ -14,9 +14,17 @@ import {
   searchEntryKey
 } from '../../stores/searchSession'
 import { _resetViewModeStoreForTests, setViewMode } from '../../viewMode/viewModeStore'
-import { answer, deferred, doc, exactHit } from '../../components/search/__tests__/searchFixtures'
+import {
+  answer,
+  deferred,
+  doc,
+  exactHit,
+  literature,
+  makeLiteratureResult
+} from '../../components/search/__tests__/searchFixtures'
+import { makeDossierWork, makeLiteratureText, makeWork } from '../../test/literatureFixtures'
 import type { Dossier } from '../../../../shared/types/Dossier'
-import type { SearchQueryInput } from '../../../../shared/types/Search'
+import type { LiteratureSearchResults, SearchQueryInput } from '../../../../shared/types/Search'
 import type { SpeakerNames } from '../../../../shared/types/Speakers'
 
 /**
@@ -391,5 +399,102 @@ describe('Sprechernamen in den Treffern (#257)', () => {
     expect(screen.getByText('Person B · 00:14:32')).toBeTruthy()
     await act(async () => first.resolve({ s1: { B: 'Therapeut:in 1' } }))
     expect(screen.getByText('Klient:in 1 · 00:14:32')).toBeTruthy()
+  })
+})
+
+describe('Fachliteratur in der Suche im Patientendossier (#283)', () => {
+  function setup(
+    results: LiteratureSearchResults,
+    linked: string[],
+    entries = [doc('s1', { hits: [exactHit()] })]
+  ): { listForDossier: ReturnType<typeof vi.fn> } {
+    const listForDossier = vi
+      .fn()
+      .mockResolvedValue(linked.map((id) => makeDossierWork({ id, title: `Werk ${id}` })))
+    window.api = createMockApi({
+      dossiers: { get: vi.fn().mockResolvedValue(DOSSIER) },
+      search: {
+        query: vi
+          .fn()
+          .mockImplementation(async (input: SearchQueryInput) =>
+            answer(input.requestId, { results: entries, literature: results })
+          )
+      },
+      literature: {
+        listForDossier,
+        get: vi.fn().mockResolvedValue(makeWork()),
+        text: vi.fn().mockResolvedValue(makeLiteratureText(['Die Exposition wirkt bei Angst.']))
+      }
+    })
+    renderWithProviders(
+      <>
+        <RouteView />
+        <RouteProbe />
+      </>,
+      { route: { kind: 'dossierSearch', dossierId: 'd1' } }
+    )
+    return { listForDossier }
+  }
+
+  async function type(): Promise<void> {
+    fireEvent.change(
+      await screen.findByRole('combobox', {
+        name: 'Suchanfrage im Patientendossier Hofer, Lukas'
+      }),
+      { target: { value: 'angst' } }
+    )
+  }
+
+  it('zeigt die Textstellen unter den Treffern und führt mit den Pfeiltasten hinein', async () => {
+    const user = userEvent.setup()
+    setup(literature([makeLiteratureResult('w1')], { total: 2, pending: 1 }), ['w1', 'w2'])
+    await type()
+
+    const heading = await screen.findByRole('heading', { name: 'Fachliteratur' })
+    const lists = screen.getAllByRole('listbox')
+    expect(lists).toHaveLength(2)
+    expect(lists[1]).toHaveAttribute('aria-labelledby', heading.id)
+    expect(screen.getByRole('note', { name: 'Unvollständige Treffer' })).toHaveTextContent(
+      '1 Werk wird noch aufbereitet'
+    )
+
+    // Kopf und Fundstelle des Eintrags, dann Kopf und Textstelle des Werks
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+
+    expect(await screen.findByRole('region', { name: 'Text des Werks' })).toBeInTheDocument()
+  })
+
+  it('sagt, wenn in der verknüpften Fachliteratur nichts passt', async () => {
+    setup(literature([], { total: 1 }), ['w1'], [])
+    await type()
+
+    expect(
+      await screen.findByText('Keine Textstelle in der verknüpften Fachliteratur.')
+    ).toBeInTheDocument()
+    expect(screen.getByText(/passt keine Stelle zu dieser Anfrage/)).toBeInTheDocument()
+  })
+
+  it('sieht ohne verknüpfte Werke aus wie bisher', async () => {
+    setup(literature([]), [])
+    await type()
+
+    await screen.findByText('[PERSON 1] Sitzung s1')
+    expect(screen.queryByRole('heading', { name: 'Fachliteratur' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('listbox')).toHaveLength(1)
+  })
+
+  it('zeigt ein gelöstes Werk auch in gemerkten Treffern nicht mehr', async () => {
+    const { listForDossier } = setup(
+      literature([makeLiteratureResult('w1'), makeLiteratureResult('w2')]),
+      ['w1', 'w2']
+    )
+    await type()
+    await screen.findByText('Werk w2')
+
+    listForDossier.mockResolvedValue([makeDossierWork({ id: 'w1' })])
+    await act(async () => emitApiEvent(window.api, 'literature.onChanged', { deletedIds: [] }))
+
+    expect(screen.queryByText('Werk w2')).not.toBeInTheDocument()
+    expect(screen.getByText('Werk w1')).toBeInTheDocument()
   })
 })
