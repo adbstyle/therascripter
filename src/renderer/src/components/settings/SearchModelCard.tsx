@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertCircle, CheckCircle2, Clock, Loader2, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import type { SearchModelState } from '../../../../shared/types/Search'
 import {
   describeSearchModel as describe,
   searchModelStatusLabel as statusLabel
 } from '../../utils/searchModelStatus'
+import Toggle from '../Toggle'
+import { ModelProgress, ModelRowFrame } from './ModelRow'
+import { settingsButtonPrimary } from './settingsStyles'
 
 /**
- * Statuskarte «Suchmodell» in Einstellungen → Modelle (Epic #192, #210 AK 4/5).
+ * Zeile «Suchmodell» in Einstellungen → Modelle (Epic #192, #210 AK 4/5).
  * Reine Anzeige: das Suchmodell wird weder aktiviert noch gelöscht; fehlt es,
  * lädt es die App selbst im Hintergrund nach. Nur bei einem Fehlschlag gibt
  * es «Erneut versuchen».
@@ -53,85 +56,57 @@ export default function SearchModelCard(): React.JSX.Element {
 
   const canRetry = state?.status === 'failed' || state?.status === 'retry-scheduled'
 
+  const ready = state?.status === 'ready'
+
   return (
-    <div
-      className="rounded-lg border border-border p-4"
-      role="group"
-      aria-labelledby="search-model-name"
+    <ModelRowFrame
+      name="Suchmodell"
+      meta={
+        // Angesagt wird nur der Zustandswechsel, nicht jedes Prozent
+        <span role="status" aria-live="polite">
+          {!state ? '' : ready ? 'Immer aktiv' : statusLabel(state)}
+        </span>
+      }
+      description={state ? describe(state) : 'Zustand wird abgefragt…'}
+      actions={
+        ready && (
+          <Toggle
+            checked
+            onChange={() => {}}
+            label="Suchmodell verwenden"
+            title="Wird immer gebraucht"
+            locked
+            dimmed
+          />
+        )
+      }
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3 id="search-model-name" className="font-semibold text-text-primary">
-              Suchmodell
-            </h3>
-            {state && <StatusIcon state={state} />}
-            {/* Angesagt wird nur der Zustandswechsel, nicht jedes Prozent */}
-            <span role="status" aria-live="polite" className="text-sm text-text-secondary">
-              {state ? statusLabel(state) : ''}
-            </span>
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-text-secondary">
-            {state ? describe(state) : 'Zustand wird abgefragt…'}
-          </p>
+      {state?.status === 'downloading' && (
+        <ModelProgress
+          value={state.progress}
+          label="Fortschritt beim Laden des Suchmodells"
+          text={`${state.progress} %`}
+        />
+      )}
 
-          {state?.status === 'downloading' && (
-            <div className="mt-3 space-y-1">
-              <div
-                className="h-2 overflow-hidden rounded-full bg-surface-2"
-                role="progressbar"
-                aria-valuenow={state.progress}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="Fortschritt beim Laden des Suchmodells"
-              >
-                <div
-                  className="h-full rounded-full bg-primary transition-all duration-300"
-                  style={{ width: `${state.progress}%` }}
-                />
-              </div>
-              <p className="text-xs text-text-tertiary">{state.progress} %</p>
-            </div>
-          )}
+      {deferredRetry && (
+        <p className="mt-2 text-sm text-text-secondary">
+          Gerade läuft eine Aufnahme oder Verarbeitung. Das Suchmodell wird geladen, sobald sie
+          abgeschlossen ist.
+        </p>
+      )}
 
-          {deferredRetry && (
-            <p className="mt-3 text-sm text-text-secondary">
-              Gerade läuft eine Aufnahme oder Verarbeitung. Das Suchmodell wird geladen, sobald sie
-              abgeschlossen ist.
-            </p>
-          )}
-
-          {canRetry && (
-            <button
-              type="button"
-              onClick={retry}
-              disabled={retrying}
-              className="titlebar-no-drag mt-3 inline-flex items-center gap-2 rounded-lg bg-primary-solid px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover disabled:opacity-50"
-            >
-              <RotateCw className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              Erneut versuchen
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+      {canRetry && (
+        <button
+          type="button"
+          onClick={retry}
+          disabled={retrying}
+          className={`${settingsButtonPrimary} mt-3`}
+        >
+          <RotateCw className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          Erneut versuchen
+        </button>
+      )}
+    </ModelRowFrame>
   )
-}
-
-function StatusIcon({ state }: { state: SearchModelState }): React.JSX.Element | null {
-  switch (state.status) {
-    case 'ready':
-      return <CheckCircle2 className="h-4 w-4 text-success" strokeWidth={2} aria-hidden="true" />
-    case 'downloading':
-      return (
-        <Loader2 className="h-4 w-4 animate-spin text-primary" strokeWidth={2} aria-hidden="true" />
-      )
-    case 'waiting':
-    case 'retry-scheduled':
-      return <Clock className="h-4 w-4 text-text-tertiary" strokeWidth={2} aria-hidden="true" />
-    case 'failed':
-      return <AlertCircle className="h-4 w-4 text-error-text" strokeWidth={2} aria-hidden="true" />
-    case 'unpublished':
-      return null
-  }
 }
