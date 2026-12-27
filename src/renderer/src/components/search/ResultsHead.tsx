@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, Info } from 'lucide-react'
+import { ArrowDownWideNarrow, TriangleAlert } from 'lucide-react'
 
 /**
  * Kopf der Trefferliste: in der pseudonymisierten Ansicht deutlich, dass die
@@ -23,7 +23,11 @@ export function ResultsHead({
           aria-label="Ausschnitte im Klartext"
           className="flex gap-2 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-xs text-warning-text"
         >
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
+          <TriangleAlert
+            className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+            strokeWidth={2}
+            aria-hidden
+          />
           <span>
             <strong className="font-semibold">Ausschnitte im Klartext:</strong> Die Treffer zeigen
             Klarnamen, auch in der pseudonymisierten Ansicht. Auswählen und kopieren lassen sie sich

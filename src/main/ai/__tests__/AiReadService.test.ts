@@ -224,6 +224,20 @@ describe('AiReadService', () => {
     }
   })
 
+  it('verdeckt Name und Geburtsdatum aus den Stammdaten in selbst benannten Rollen', () => {
+    new DossierService(db).update(dossiers.own.id, { birthDate: '1980-03-05' })
+    const id = addEntry({ content: [paragraph(speaker('A'), text(' Hallo'))] })
+    const result = new SessionSpeakerService(db).assign({
+      sessionId: id,
+      dossierId: dossiers.own.id,
+      speakerKey: 'A',
+      speakerKeys: ['A'],
+      target: { kind: 'newPerson', role: 'Mutter von Vorname Nachname, 5.3.1980' }
+    })
+    expect(result.ok).toBe(true)
+    expect(read(id).dossiers[0].speakers[0].role).toBe('Mutter von [PERSON], [DATUM] 1')
+  })
+
   it('PC 4–6: Rollen je lesbarem Dossier; ein anderes bleibt samt Rolle unsichtbar', () => {
     const id = addEntry({
       // das fremde Dossier ist zuerst zugeordnet

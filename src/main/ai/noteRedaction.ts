@@ -85,6 +85,43 @@ export function noteStand(rev: number, shown: string): string {
   return `${rev}-${createHash('sha256').update(shown).digest('hex').slice(0, 8)}`
 }
 
+interface MasterData {
+  firstName: string
+  lastName: string
+  birthDate: string | null
+}
+
+/** Name und Geburtsdatum aus den Stammdaten als zu verdeckende Angaben. */
+function masterDataTerms(dossiers: MasterData[]): { original: string; type: string }[] {
+  return [
+    ...dossiers.flatMap(({ firstName, lastName }) =>
+      [firstName, lastName, `${firstName} ${lastName}`].map((original) => ({
+        original,
+        type: 'PERSON'
+      }))
+    ),
+    ...dossiers.flatMap(({ birthDate }) =>
+      birthDate ? dateSpellings(birthDate).map((original) => ({ original, type: 'DATUM' })) : []
+    )
+  ]
+}
+
+/** Dasselbe für alle Patientendossiers eines Eintrags, auch nicht freigegebene. */
+export function entryMasterDataTerms(
+  db: Database.Database,
+  sessionId: string
+): { original: string; type: string }[] {
+  return masterDataTerms(
+    db
+      .prepare(
+        `SELECT d.first_name AS firstName, d.last_name AS lastName, d.birth_date AS birthDate
+         FROM dossiers d JOIN session_dossiers sd ON sd.dossier_id = d.id
+         WHERE sd.session_id = ?`
+      )
+      .all(sessionId) as MasterData[]
+  )
+}
+
 export function createNoteRedactor(
   db: Database.Database,
   noteId: string,
@@ -136,20 +173,12 @@ export function createNoteRedactor(
     .pluck()
     .all({ noteId }) as string[]
 
-  const names = [
-    ...dossiers.flatMap(({ firstName, lastName }) => [
-      firstName,
-      lastName,
-      `${firstName} ${lastName}`
-    ]),
-    // Selbst benannte Rollen sind freie Eingaben und können Namen sein
-    ...roles.filter((role) => !PRESET_ROLES.includes(role))
-  ]
   const known = [
-    ...names.map((original) => ({ original, type: 'PERSON' })),
-    ...dossiers.flatMap(({ birthDate }) =>
-      birthDate ? dateSpellings(birthDate).map((original) => ({ original, type: 'DATUM' })) : []
-    )
+    ...masterDataTerms(dossiers),
+    // Selbst benannte Rollen sind freie Eingaben und können Namen sein
+    ...roles
+      .filter((role) => !PRESET_ROLES.includes(role))
+      .map((original) => ({ original, type: 'PERSON' }))
   ]
 
   return createRedactor({

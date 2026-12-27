@@ -9,8 +9,8 @@ interface Result {
 
 /**
  * Patientendossiers, denen die laufende Aufnahme gerade zugeordnet ist —
- * deren Verlauf zeigt die Live-Karte (#206). Die Shell blendet dort die
- * Aufnahme-Leiste aus, die Dossier-Seite zeigt den Consent-Hinweis.
+ * deren Verlauf zeigt die Live-Karte (#206), und die Dossier-Seite zeigt
+ * dazu den Consent-Hinweis.
  *
  * Folgt Zuordnungen auch während der Aufnahme (Plaketten, #205 AK 3) über
  * `sessions:changed`/`dossiers:changed`. Bis die erste Antwort zur neuen

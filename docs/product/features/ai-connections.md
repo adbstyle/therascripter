@@ -44,7 +44,7 @@ Source: `src/shared/ai/tools.json`.
 |------------------------|-------------|-------|
 | Summary, transcript, custom speaker roles, notes | Diagnoses, medication; date, kind and ID of entries; dossier and note ID | Titles, name, birth date, note of the master data, audio, original PDF, notes without a dossier |
 
-Custom speaker roles are redacted with what was recognised in their entry and with the Sperrliste. [Notes](notes.md) are plain text the user or an AI application wrote; they are redacted with the Sperrliste, name and birth date of their dossiers (also of dossiers they were removed from), self-defined roles of their people and what is replaced in the entries of their dossiers or in the entries they were made from. There is no new recognition run, so anything else goes out as written, including names from a deleted session the user typed into a note.
+Custom speaker roles are redacted with what was recognised in their entry, with the Sperrliste and with name and birth date of the entry's dossiers. [Notes](notes.md) are plain text the user or an AI application wrote; they are redacted with the Sperrliste, name and birth date of their dossiers (also of dossiers they were removed from), self-defined roles of their people and what is replaced in the entries of their dossiers or in the entries they were made from. There is no new recognition run, so anything else goes out as written, including names from a deleted session the user typed into a note.
 
 ## In the app
 
@@ -66,4 +66,4 @@ See [security.md](../architecture/security.md) «AI connections».
 
 ## What the AI application can read and change
 
-The list per piece of data is in [ai-data.md](ai-data.md) and in Settings → KI-Verbindungen. Both are built from `src/shared/ai/inventory.ts`. `aiInventory.test.ts` fails when a database column, a tool input or the content of a tool answer no longer matches it.
+The list per piece of data is in [ai-data.md](ai-data.md) and in Settings → KI-Verbindungen. Both are built from `src/shared/ai/inventory.ts`. `aiInventory.test.ts` fails when a database column or a tool input is not classified, when a column not listed as readable shows up in a tool answer, or when the answers to its sample data change. A value that the app computes from several columns is only caught by the last check.

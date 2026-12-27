@@ -7,7 +7,7 @@ Settings is a window over the current page, not a page. It has nine sections, li
 - **Open:** «Einstellungen» and «Feedback senden» in the sidebar footer, the app menu «Einstellungen…» (⌘,) and the tray (`nav:openSettings`), the update card and the update chip of the title bar, and an incoming AI request. First launch has no app shell and therefore no settings.
 - **Close:** X, Esc, a click on the scrim, «Zur Aufnahme» in the recording pill, or ⌘K (which opens search).
 - **State:** `stores/settingsWindow.ts` (`openSettings(section?)`, `closeSettings()`), in memory only. Without an argument the window shows the section last shown. It is not part of the page history: the page underneath stays mounted (scroll position, open editor, drafts), and ‹ › and ⌘[ ⌘] do nothing while it is open.
-- **Navigation never closes it.** A finished PDF import or a recording start can change the page underneath while the window stays open.
+- **Navigation never closes it.** A recording start can change the page underneath while the window stays open. A finished PDF import does not: the window is a modal dialog, so there is no jump to the new card (see [pdf-import.md](pdf-import.md)).
 - **Recording:** the window header shows «Aufnahme läuft», the duration and «Zur Aufnahme».
 - **Dialogs:** `isModalDialogOpen()` counts the window itself, `isOtherDialogOpen()` only other dialogs, including those nested in the window. The window element has `[contain:layout]`, so a nested `DialogShell` covers only the window. A nested dialog or an open menu takes Esc first.
 - **⌘, guard:** ⌘, does nothing while another dialog is open. With search open it closes search and opens the window.

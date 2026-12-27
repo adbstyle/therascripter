@@ -14,7 +14,7 @@ interface UseRecordingResult {
   dossierId: string | null
   // Pegel und Dauer liegen bewusst NICHT im React-State: sonst rendert die
   // ganze App mit jedem Wert neu (Issue #140) — beim Pegel ~60× pro Sekunde.
-  // Nur die Anzeigen abonnieren sie (VUMeter, RecordingSessionCard, RecordingBar).
+  // Nur die Anzeigen abonnieren sie (VUMeter, RecordingSessionCard).
   /** Live-Pegel: RMS 0–1, ein Wert pro ~16-ms-Fenster des Worklets */
   level: ValueStore<number>
   /** Aufnahmedauer in Sekunden, sekündlich vom Main-Prozess */

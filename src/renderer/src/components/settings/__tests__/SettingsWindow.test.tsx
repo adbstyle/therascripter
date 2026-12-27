@@ -7,9 +7,16 @@ import { SearchHost } from '../../search/SearchHost'
 import TitleBar from '../../shell/TitleBar'
 import { DialogShell } from '../../DialogShell'
 import { useNavigation } from '../../../navigation/navigation'
+import { useWorkspaceActions } from '../../../contexts/workspaceActions'
 import { routeKey } from '../../../navigation/routes'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { createMockApi, emitApiEvent, makeAiOverview, makeAiRequest } from '../../../test/mockApi'
+import {
+  createMockApi,
+  emitApiEvent,
+  makeAiOverview,
+  makeAiRequest,
+  makeSession
+} from '../../../test/mockApi'
 import { _resetSearchSessionForTests } from '../../../stores/searchSession'
 import {
   _resetSettingsWindowForTests,
@@ -41,6 +48,7 @@ vi.mock('../../../hooks/useRecording', async () => {
 function Page({ onPageEscape }: { onPageEscape: () => void }): React.JSX.Element {
   const { route, navigate } = useNavigation()
   const [dialog, setDialog] = useState(false)
+  const { importPdfs } = useWorkspaceActions()
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onPageEscape()
@@ -53,6 +61,7 @@ function Page({ onPageEscape }: { onPageEscape: () => void }): React.JSX.Element
       <p data-testid="route">{routeKey(route)}</p>
       <button onClick={() => navigate({ kind: 'dossiers' })}>Zur Übersicht</button>
       <button onClick={() => openSettings()}>Öffnen</button>
+      <button onClick={() => void importPdfs(['/tmp/a.pdf'])}>PDF importieren</button>
       <button onClick={() => setDialog(true)}>Dialog öffnen</button>
       {dialog && (
         <DialogShell ariaLabel="Dialog" onDismiss={() => setDialog(false)}>
@@ -214,6 +223,22 @@ describe('Einstellungsfenster', () => {
     renderWindow()
     openViaMenu()
     fireEvent.click(screen.getByText('Zur Übersicht'))
+    expect(route()).toBe('dossiers')
+    expect(settings()).not.toBeNull()
+  })
+
+  it('lässt die Seite darunter nach einem PDF-Import stehen', async () => {
+    window.api.import.pdf = vi.fn().mockResolvedValue({
+      sessions: [makeSession({ id: 'p1', type: 'pdf', status: 'queued' })],
+      unassigned: [],
+      failed: []
+    })
+    const user = renderWindow()
+    await user.click(screen.getByRole('button', { name: 'Zur Übersicht' }))
+    openViaMenu()
+
+    await act(async () => fireEvent.click(screen.getByText('PDF importieren')))
+    expect(window.api.import.pdf).toHaveBeenCalled()
     expect(route()).toBe('dossiers')
     expect(settings()).not.toBeNull()
   })

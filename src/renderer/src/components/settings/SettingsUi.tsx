@@ -46,8 +46,16 @@ export function SettingsRow({
   )
 }
 
-const NOTICE_TONES: Record<'warn' | 'info' | 'error', { box: string; icon: LucideIcon }> = {
-  warn: { box: 'border-warning-border bg-warning-bg text-warning-text', icon: TriangleAlert },
+const NOTICE_TONES: Record<
+  'warn' | 'info' | 'error',
+  { box: string; icon: LucideIcon; iconColor?: string }
+> = {
+  warn: {
+    box: 'border-warning-border bg-warning-bg text-warning-text',
+    icon: TriangleAlert,
+    // Ruhiges Gelb: nur das Symbol trägt die Warnfarbe, der Text bleibt neutral
+    iconColor: 'text-warning'
+  },
   info: { box: 'border-info-border bg-info-bg text-info-text', icon: Info },
   error: { box: 'border-error-border bg-error-bg text-error-text', icon: CircleAlert }
 }
@@ -71,7 +79,11 @@ export function Notice({
       role={role}
       className={`flex items-start gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-sm ${NOTICE_TONES[tone].box} ${className}`}
     >
-      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
+      <Icon
+        className={`h-[18px] w-[18px] shrink-0 ${NOTICE_TONES[tone].iconColor ?? ''}`}
+        strokeWidth={1.75}
+        aria-hidden
+      />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   )

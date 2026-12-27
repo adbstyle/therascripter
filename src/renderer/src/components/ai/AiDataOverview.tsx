@@ -8,9 +8,14 @@ export function AiDataOverview(): React.JSX.Element {
         {T.heading}
       </h3>
       <p className="text-sm text-text-secondary">{T.intro}</p>
-      {AI_DATA.map(({ area, items }) => (
+      {AI_DATA.map(({ area, condition, items }) => (
         <table key={area} className="w-full table-fixed text-left text-sm">
-          <caption className="pb-1 text-left font-medium text-text-primary">{area}</caption>
+          <caption className="pb-1 text-left font-medium text-text-primary">
+            {area}
+            {condition && (
+              <span className="block pt-1 font-normal text-text-secondary">{condition}</span>
+            )}
+          </caption>
           <thead>
             <tr className="border-b border-border text-xs text-text-secondary">
               <th scope="col" className="w-1/2 py-1 pr-3 font-medium">

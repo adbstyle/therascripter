@@ -168,7 +168,7 @@ type Route =
 |---|---|
 | `modelsReady === null` | Title bar (`minimal`) and an empty area |
 | `modelsReady === false` | Title bar (`minimal`) + `FirstLaunchScreen` — no sidebar, no navigation |
-| otherwise | `AppShell`: `TitleBar` (sidebar button, ‹ ›, wordmark, view toggle) above `Sidebar` + content column (banners, `RecordingBar`, `PageScroll` → `RouteView`) |
+| otherwise | `AppShell`: `TitleBar` (sidebar button, ‹ ›, wordmark, view toggle) above `Sidebar` + content column (banners, `PageScroll` → `RouteView`) |
 | route `sessions` | `SessionsPage` (`PageHeader` with «PDF importieren» / «Aufnahme starten», `ConsentBanner`, `SessionDashboard`) |
 | route `session` | `ReviewEditor` (own header, scrolls internally; no close button — Esc, ‹ or ⌘[ go back) |
 | route `dossiers` | `DossiersPage` (heading with count and «Neues Patientendossier», name filter, list sorted by last name; empty state with instructions) |
@@ -178,7 +178,7 @@ type Route =
 | route `dossier` | `DossierPage` (`DossierHeader` + `DossierHeaderActions` with «Im Dossier suchen» (#211), «PDF importieren» / «Aufnahme starten» into this dossier (#206) and the menu «…», `ConsentBanner` while its timeline shows the recording, `DossierTimeline` on the left (drop PDFs to import them into the dossier), `DossierMasterDataForm` with autosave on the right; wraps below ~800 px) |
 
 **Navigation constraints:**
-- The app stays fully navigable during recording; the sessions list and the page of every dossier the recording is assigned to show the live `RecordingSessionCard`, every other route the `RecordingBar`. Starting a recording navigates to the sessions list — except from a dossier page, which stays (#206).
+- The app stays fully navigable during recording; the sessions list and the page of every dossier the recording is assigned to show the live `RecordingSessionCard`; other routes show no recording bar. Starting a recording navigates to the sessions list — except from a dossier page, which stays (#206).
 - The sidebar can be hidden (title-bar button, ⌃⌘S); the state is stored as `sidebarOpen` in electron-store and read synchronously by the preload before the first render.
 - The app stays alive in the macOS menu bar when the window is closed (standard macOS behavior via `TrayService`).
 - The main window starts at the size of the primary display's work area (screen minus menu bar and Dock) on every start; it is not macOS full screen, and size and position are not stored across quits. While the app runs, a size the user chose survives hiding and reopening the window. The bounds are set at construction (no `maximize()`, which would show a window that must stay hidden after an update restart).

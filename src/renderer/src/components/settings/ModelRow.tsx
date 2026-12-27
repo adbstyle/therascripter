@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { ExternalLink, Trash2 } from 'lucide-react'
+import { ExternalLink, Trash2, TriangleAlert } from 'lucide-react'
 import type { ModelCatalogEntry } from '../../../../shared/validation/model-catalog-schemas'
 import { describeBackgroundModel } from '../../utils/backgroundModelStatus'
 import { formatBytes } from '../../utils/formatBytes'
@@ -140,6 +140,13 @@ export default function ModelRow({
         {parts.length > 0 && suffix ? ' · ' : ''}
         {suffix && (
           <span className={status === 'inconsistent' ? 'text-warning-text' : undefined}>
+            {status === 'inconsistent' && (
+              <TriangleAlert
+                className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-warning"
+                strokeWidth={2}
+                aria-hidden
+              />
+            )}
             {suffix}
           </span>
         )}

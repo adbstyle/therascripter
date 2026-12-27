@@ -315,27 +315,43 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     expect(await screen.findByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
   })
 
-  it('zeigt die Aufnahme-Leiste überall ausser auf der Sitzungsliste', async () => {
+  it('führt während der Aufnahme über die Seitenleiste zurück zur Live-Karte', async () => {
     const user = userEvent.setup()
     rec.set(true)
     window.api.sessions.list = vi.fn().mockResolvedValue([recordingSession, reviewSession])
-    renderShell()
-    await screen.findByRole('heading', { name: 'Einträge' })
-    expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
+    renderShell({ kind: 'dossiers' })
+    const nav = screen.getByRole('navigation', { name: 'Seitenleiste' })
 
-    // Andere Seite
-    await user.click(screen.getByRole('button', { name: 'Alle Patientendossiers' }))
-    const bar = await screen.findByLabelText('Zur laufenden Aufnahme wechseln')
+    await user.click(within(nav).getByRole('button', { name: 'Einträge' }))
 
-    // Zurück zur Liste über die Leiste
-    await user.click(bar)
-    await screen.findByRole('heading', { name: 'Einträge' })
-    expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Aufnahme stoppen' })).toBeInTheDocument()
+  })
 
-    // Sitzung im Editor
-    await user.click(await screen.findByRole('button', { name: 'Erstgespräch öffnen' }))
-    await screen.findByText('Editor s1')
-    expect(screen.getByLabelText('Zur laufenden Aufnahme wechseln')).toBeInTheDocument()
+  it('zeigt bei eingeklappter Seitenleiste die laufende Aufnahme am Knopf, bis sie stoppt', async () => {
+    window.api = createMockApi({
+      nav: { initialSidebarOpen: false },
+      modelReconcile: {
+        getEvents: vi.fn().mockResolvedValue([{ id: 'e1', status: 'pending' }])
+      }
+    })
+    rec.set(true)
+    renderShell({ kind: 'dossiers' })
+    const banner = screen.getByRole('banner', { name: 'TheraScript' })
+
+    expect(
+      await within(banner).findByRole('button', {
+        name: 'Seitenleiste — Aufnahme läuft, Automatische Anpassung — Hinweis in Modelle'
+      })
+    ).toBeInTheDocument()
+    expect(within(banner).getByTestId('recording-dot')).toBeInTheDocument()
+
+    act(() => rec.set(false))
+    expect(within(banner).queryByTestId('recording-dot')).not.toBeInTheDocument()
+    expect(
+      within(banner).getByRole('button', {
+        name: 'Seitenleiste — Automatische Anpassung — Hinweis in Modelle'
+      })
+    ).toBeInTheDocument()
   })
 
   it('zeigt den Consent-Hinweis einmal pro Aufnahme, auch nach einem Seitenwechsel nicht wieder', async () => {
@@ -355,7 +371,8 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
 
     await user.click(screen.getByRole('button', { name: 'Alle Patientendossiers' }))
     await screen.findByRole('heading', { level: 1, name: 'Patientendossiers' })
-    await user.click(screen.getByLabelText('Zur laufenden Aufnahme wechseln'))
+    const nav = screen.getByRole('navigation', { name: 'Seitenleiste' })
+    await user.click(within(nav).getByRole('button', { name: 'Einträge' }))
     await screen.findByRole('heading', { name: 'Einträge' })
     expect(screen.queryByText(/StGB/)).not.toBeInTheDocument()
 
@@ -487,9 +504,11 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
         <AppShell />
         <Probe />
       </>,
-      { route: { kind: 'dossiers' } }
+      { route: { kind: 'sessions' } }
     )
-    await screen.findByLabelText('Zur laufenden Aufnahme wechseln')
+    await screen.findByRole('button', { name: 'Aufnahme stoppen' })
+    // Die Karte abonniert die Dauer in einem Effekt; erst danach kommt set() an
+    await act(async () => {})
     const before = renders
     const { duration } = await recordingMocks()
     act(() => {

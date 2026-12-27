@@ -137,16 +137,11 @@ describe('Aufnahme aus dem Patientendossier (#206 AK 1, PC 1)', () => {
     // Bleibt auf der Dossier-Seite …
     expect(await screen.findByRole('heading', { name: 'Lukas Hofer' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Einträge' })).not.toBeInTheDocument()
-    // … der Verlauf zeigt die Live-Karte, deshalb keine Aufnahme-Leiste doppelt
+    // … der Verlauf zeigt die Live-Karte
     const timeline = screen.getByRole('region', { name: 'Verlauf' })
     expect(
       await within(timeline).findByRole('button', { name: 'Aufnahme stoppen' })
     ).toBeInTheDocument()
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Zur laufenden Aufnahme wechseln' })
-      ).not.toBeInTheDocument()
-    )
     // Consent-Hinweis wie auf der Sitzungsliste
     expect(screen.getByRole('button', { name: 'Hinweis schliessen' })).toBeInTheDocument()
     // Fokus auf «Aufnahme stoppen» der Live-Karte (Review #225)
@@ -205,10 +200,6 @@ describe('Aufnahme aus dem Patientendossier (#206 AK 1, PC 1)', () => {
       await screen.findByText(
         'Die Aufnahme vom 14.11.2026, 10:05 läuft, konnte dem Patientendossier «Hofer, Lukas» aber nicht zugeordnet werden. Sie können das in der Liste «Einträge» über «Dossier zuordnen» nachholen.'
       )
-    ).toBeInTheDocument()
-    // Nicht im Verlauf dieses Dossiers → die Aufnahme-Leiste führt zur Aufnahme
-    expect(
-      await screen.findByRole('button', { name: 'Zur laufenden Aufnahme wechseln' })
     ).toBeInTheDocument()
   })
 })

@@ -16,9 +16,18 @@ export interface AiDataItem {
   columns: readonly string[]
   /** `werkzeug.angabe`, mit der die KI-Anwendung die Angabe ändert. */
   inputs?: readonly string[]
+  /** Ändert sich nur als Folge einer anderen Änderung, ohne eigene Angabe. */
+  indirect?: true
 }
 
-export const AI_DATA: readonly { area: string; items: readonly AiDataItem[] }[] = [
+export interface AiDataArea {
+  area: string
+  /** Gilt für alle Zeilen des Bereichs. */
+  condition?: string
+  items: readonly AiDataItem[]
+}
+
+export const AI_DATA: readonly AiDataArea[] = [
   {
     area: 'Patientendossier',
     items: [
@@ -48,6 +57,8 @@ export const AI_DATA: readonly { area: string; items: readonly AiDataItem[] }[] 
   },
   {
     area: 'Einträge (Sitzungen und Dokumente)',
+    condition:
+      'Um Titel, Zusammenfassung oder Text zu ändern, genügt das Schreibrecht für eines der Patientendossiers eines Eintrags; die Änderung gilt dann in allen.',
     items: [
       { data: 'Eintrags-ID', read: 'Ja', write: null, columns: ['sessions.id'] },
       {
@@ -80,7 +91,8 @@ export const AI_DATA: readonly { area: string; items: readonly AiDataItem[] }[] 
       {
         data: 'Zuordnung zu Patientendossiers',
         read: 'Ja, soweit freigegeben',
-        write: 'Zuordnen und lösen',
+        write:
+          'Zuordnen: Schreibrecht auf das neue und auf ein bisheriges Patientendossier. Lösen: Schreibrecht auf das gelöste und auf ein weiteres des Eintrags',
         columns: ['session_dossiers.dossier_id'],
         inputs: [
           'eintrag_zuordnen.dossier_id',
@@ -92,8 +104,15 @@ export const AI_DATA: readonly { area: string; items: readonly AiDataItem[] }[] 
       {
         data: 'Rollen der Sprecher',
         read: 'Ja, selbst benannte pseudonymisiert',
-        write: null,
-        columns: ['dossier_people.role', 'dossier_people.number', 'session_speakers.person_id']
+        write:
+          'Nur beim Lösen einer Zuordnung: Die Sprecher dieses Patientendossiers gehen verloren',
+        indirect: true,
+        columns: [
+          'dossier_people.role',
+          'dossier_people.number',
+          'session_speakers.person_id',
+          'session_therapists.speaker_key'
+        ]
       },
       {
         data: 'Tonaufnahme, Original-PDF, Text vor der Pseudonymisierung und die ersetzten Angaben',
@@ -116,6 +135,8 @@ export const AI_DATA: readonly { area: string; items: readonly AiDataItem[] }[] 
   },
   {
     area: 'Notizen',
+    condition:
+      'Lesbar nur mit Leserecht auf alle Patientendossiers der Notiz, änderbar nur mit Schreibrecht auf alle; ohne Patientendossier nie. Eine selbst geschriebene oder geänderte Notiz ist erst nach der Pseudonymisierung lesbar. Was die KI-Anwendung schreibt, pseudonymisiert Therascript nicht.',
     items: [
       {
         data: 'Text',
@@ -196,6 +217,8 @@ export const AI_INTERNAL_COLUMNS: readonly string[] = [
   'sessions.search_rev',
   'session_dossiers.session_id',
   'session_dossiers.assigned_at',
+  'session_therapists.session_id',
+  'session_therapists.source',
   'dossier_people.id',
   'dossier_people.dossier_id',
   'dossier_people.is_owner',
@@ -240,7 +263,6 @@ export const AI_UNSHARED_TABLES: readonly string[] = [
   'search_fts_idx',
   'search_index_state',
   'search_recent_queries',
-  'session_therapists',
   'sqlite_sequence',
   'task_queue'
 ]
@@ -248,20 +270,21 @@ export const AI_UNSHARED_TABLES: readonly string[] = [
 export const AI_DATA_TEXTS = {
   heading: 'Was die KI-Anwendung lesen und ändern kann',
   intro:
-    'Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen.',
+    'Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen. Mit dem Recht zum Schreiben kann sie zudem verdeckte Angaben erraten, etwa einen Namen, indem sie ihn schreibt und wieder liest.',
   columns: { data: 'Angabe', read: 'Lesen', write: 'Ändern' },
   never: 'Nein',
   other:
-    'Nie erhält sie ausserdem die Sperrliste, den Suchverlauf, das Zugriffsprotokoll und andere Verbindungen.',
+    'Nie erhält sie ausserdem die Sperrliste als Liste, den Suchverlauf, das Zugriffsprotokoll und andere Verbindungen.',
   log: 'Therascript führt für jede Verbindung ein Zugriffsprotokoll: Zeit, Aktion und betroffene Einträge, Patientendossiers und Notizen, nie Texte.'
 }
 
 export function renderAiDataMarkdown(): string {
   const { columns, never } = AI_DATA_TEXTS
-  const tables = AI_DATA.map(({ area, items }) =>
+  const tables = AI_DATA.map(({ area, condition, items }) =>
     [
       `## ${area}`,
       '',
+      ...(condition ? [condition, ''] : []),
       `| ${columns.data} | ${columns.read} | ${columns.write} | Quelle in der Datenbank |`,
       '| --- | --- | --- | --- |',
       ...items.map(
