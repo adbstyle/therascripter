@@ -48,8 +48,8 @@ export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
       },
       {
         kind: 'improvement',
-        title: 'Reiter rechts und ruhigere Schrift',
-        text: 'Bei Sitzungen, PDF-Dokumenten, Notizen und Patientendossiers stehen die Angaben neu rechts in Reitern, die Sie ein- und ausblenden können. Die App verwendet zudem weniger Schriftgrössen.'
+        title: 'Transkripte als Gruppenchat',
+        text: 'Transkripte mit Sprechern lesen Sie neu wie einen Gruppenchat. Die Angaben zu Einträgen und Patientendossiers stehen rechts in Reitern, und beide Seitenleisten ziehen Sie am Rand auf die gewünschte Breite.'
       }
     ]
   },
