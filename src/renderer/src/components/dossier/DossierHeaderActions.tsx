@@ -8,10 +8,11 @@ import { useRecordingState } from '../../contexts/recording'
 import { useWorkspaceActions } from '../../contexts/workspaceActions'
 import { flushPendingEdits } from '../../services/pendingEdits'
 import { discardDossierDraft, hasUnsavedDossierChanges } from '../../stores/dossierDrafts'
-import { copyButtonClass, copyDetail, fileCopyLabel } from '../../utils/copyButton'
+import { copyButtonClass, fileCopyLabel } from '../../utils/copyButton'
 import { useViewMode } from '../../viewMode/useViewMode'
 import { getViewMode } from '../../viewMode/viewModeStore'
 import { DeleteDossierDialog } from './DeleteDossierDialog'
+import { tooltip } from '../tooltip/tooltip'
 
 interface DossierHeaderActionsProps {
   dossierId: string
@@ -107,7 +108,7 @@ export function DossierHeaderActions({
         type="button"
         onClick={() => navigate({ kind: 'dossierSearch', dossierId })}
         aria-label="Im Dossier suchen"
-        title="Im Dossier suchen"
+        {...tooltip('Im Dossier suchen')}
         className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @min-[48rem]:px-3"
       >
         <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden />
@@ -117,7 +118,7 @@ export function DossierHeaderActions({
         type="button"
         onClick={() => void copyAsFile()}
         aria-label={fileCopyLabel(viewMode)}
-        title={`${fileCopyLabel(viewMode)} — kopiert das Patientendossier als Markdown-Datei ${copyDetail(viewMode)}`}
+        {...tooltip(fileCopyLabel(viewMode))}
         className={copyButtonClass(viewMode)}
       >
         <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
@@ -126,7 +127,7 @@ export function DossierHeaderActions({
         type="button"
         onClick={() => void createNote({ dossierId })}
         aria-label="Neue Notiz"
-        title="Neue Notiz"
+        {...tooltip('Neue Notiz')}
         className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @min-[48rem]:px-3"
       >
         <NotebookPen className="h-4 w-4" strokeWidth={1.75} aria-hidden />
@@ -137,7 +138,7 @@ export function DossierHeaderActions({
         onClick={() => void importPdfs(undefined, { dossierId, dossierName })}
         disabled={isImporting}
         aria-label="PDF importieren"
-        title="PDF importieren"
+        {...tooltip('PDF importieren')}
         className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-2.5 @min-[48rem]:px-3 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
       >
         <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden />
@@ -158,7 +159,7 @@ export function DossierHeaderActions({
           ref={triggerRef}
           type="button"
           aria-label="Weitere Aktionen"
-          title="Weitere Aktionen"
+          {...tooltip('Weitere Aktionen')}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}

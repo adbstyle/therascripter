@@ -7,6 +7,7 @@ import SidebarFooter from './SidebarFooter'
 import RecentList from './RecentList'
 import { openSearchModal } from '../../stores/searchSession'
 import { LITERATURE_TITLE } from '../../../../shared/literature-config'
+import { tooltip } from '../tooltip/tooltip'
 
 /**
  * Seitenleiste der App (Epic #192, ersetzt die frühere untere Leiste).
@@ -171,7 +172,7 @@ function SidebarIconButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      title={label}
+      {...tooltip(label)}
       className={`inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-md transition-colors last:mr-1 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-40 ${
         tone === 'recording' ? 'text-recording' : 'text-text-secondary hover:text-text-primary'
       }`}

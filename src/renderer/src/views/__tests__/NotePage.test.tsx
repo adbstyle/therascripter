@@ -148,7 +148,7 @@ describe('NotePage (#265)', () => {
   it('nennt «Erneut pseudonymisieren» auch mit gekürztem sichtbarem Text', async () => {
     renderNote(chipNote())
     const button = await screen.findByRole('button', { name: 'Erneut pseudonymisieren' })
-    expect(button).toHaveAttribute('title', 'Erneut pseudonymisieren')
+    expect(button).toHaveAttribute('data-tooltip', 'Erneut pseudonymisieren')
   })
 
   it('kopiert den Text (AK 7)', async () => {

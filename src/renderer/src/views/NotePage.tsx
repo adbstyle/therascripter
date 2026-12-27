@@ -14,7 +14,6 @@ import { PageContainer } from '../components/shell/PageHeader'
 import { CopyButtons, DeleteButton, ItemHeader, PanelToggle } from '../components/review/ItemHeader'
 import { SidePanelFrame } from '../components/review/SidePanelFrame'
 import { useSidePanel } from '../hooks/useSidePanel'
-import { copyDetail } from '../utils/copyButton'
 import { getViewMode } from '../viewMode/viewModeStore'
 import { buildNoteMarkdown, noteMarkdownFileName } from '../../../shared/utils/sessionMarkdown'
 import { DossierBadges } from '../components/dossier/DossierBadges'
@@ -26,6 +25,7 @@ import { noteDocChips, noteDocText } from '../../../shared/utils/noteDocument'
 import type { SessionFocus } from '../navigation/routes'
 import type { Note, SetNoteTitleResult } from '../../../shared/types/Note'
 import { MAX_STORED_TITLE_CHARS } from '../../../shared/validation/summary-schemas'
+import { tooltip } from '../components/tooltip/tooltip'
 
 interface NotePageProps {
   noteId: string
@@ -161,7 +161,6 @@ export default function NotePage({
     : pseudonymized
       ? 'Pseudonymisiert als Datei kopieren'
       : 'Text als Datei kopieren'
-  const detail = plain || pseudonymized ? ` ${copyDetail(viewMode)}` : ''
   // Eigener Titel wie bei Sitzungen; ohne ihn folgt die erste Zeile dem Text
   const stored = savedTitle && savedTitle.base === note.data ? savedTitle : note.data
   const unsavedTitle = failedTitle?.noteId === noteId ? failedTitle.title : null
@@ -283,7 +282,7 @@ export default function NotePage({
                   // Während des Laufs nicht `disabled`: der Fokus bliebe nicht
                   aria-disabled={busy || undefined}
                   aria-label={startLabel}
-                  title={startLabel}
+                  {...tooltip(startLabel)}
                   className={`${BUTTON} @max-[40rem]:w-9 @max-[40rem]:justify-center @max-[40rem]:px-0 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
                 >
                   <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
@@ -299,10 +298,8 @@ export default function NotePage({
                 <CopyButtons
                   viewMode={viewMode}
                   textLabel={copyLabel}
-                  textTitle={`${copyLabel} — kopiert den Text${detail}`}
                   onCopyText={() => void copy()}
                   fileLabel={fileLabel}
-                  fileTitle={`${fileLabel} — kopiert die Notiz als Markdown-Datei${detail}`}
                   onCopyFile={() => void copyFile()}
                 />
                 <DeleteButton label="Notiz löschen" onClick={() => setDeleting(true)} />

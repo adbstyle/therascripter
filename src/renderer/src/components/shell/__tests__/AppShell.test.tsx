@@ -126,9 +126,16 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     ])
     for (const button of iconButtons) {
       expect(button.textContent).toBe('')
-      expect(button.getAttribute('title')).toContain(button.getAttribute('aria-label'))
+      expect(button.getAttribute('data-tooltip')).toContain(button.getAttribute('aria-label'))
+      expect(button).not.toHaveAttribute('title')
     }
-    expect(iconButtons[0]).toHaveAttribute('title', 'Seitenleiste ein-/ausblenden (⌃⌘S)')
+    expect(iconButtons[0]).toHaveAttribute('data-tooltip', 'Seitenleiste ein-/ausblenden')
+    expect(iconButtons[0]).toHaveAttribute('data-tooltip-keys', '⌃⌘S')
+    expect(iconButtons.slice(0, 3).map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([
+      'Control+Meta+S',
+      'Meta+[',
+      'Meta+]'
+    ])
   })
 
   it('hält die Titelleiste als Zieh-Bereich und nimmt alle Knöpfe davon aus', async () => {

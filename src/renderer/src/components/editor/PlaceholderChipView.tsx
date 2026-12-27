@@ -7,6 +7,7 @@ import type { PlaceholderType, EntitySource } from '../../../../shared/types'
 import { CHIP_STYLES, SOURCE_LABELS, formatPlaceholderLabel } from '../../constants/editorConstants'
 import type { ActionPopoverCloseReason } from './ActionPopover'
 import { ChipActionMenu } from './ChipActionMenu'
+import { TOOLTIP_CLASS } from '../tooltip/tooltip'
 import { useChipActions } from '../../contexts/ChipActionsContext'
 import { useIsPlainView } from '../../viewMode/useViewMode'
 import { plainChipText } from '../../extensions/viewModeClipboard'
@@ -223,7 +224,7 @@ export function PlaceholderChipView({
               pointerEvents: 'none'
             }}
             // select-none: the tooltip shows the original (#203 AK 9)
-            className="select-none whitespace-nowrap rounded bg-tooltip-bg px-2 py-1 text-xs font-normal text-white shadow-lg"
+            className={`${TOOLTIP_CLASS} font-normal`}
           >
             {original}
           </span>,

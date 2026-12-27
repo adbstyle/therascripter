@@ -6,6 +6,7 @@ import { useSettingsWindow } from '../../hooks/useSettingsWindow'
 import { useRecordingState } from '../../contexts/recording'
 import { RECONCILE_HINT, useShellHints } from '../../hooks/useShellHints'
 import { ReconcileDot, RecordingDot, UpdateChip } from './ShellHints'
+import { tooltip } from '../tooltip/tooltip'
 
 interface TitleBarProps {
   /** `minimal`: nur die Wortmarke (Ersteinrichtung, Ladezustand). */
@@ -76,6 +77,7 @@ function NavigationButtons({
         label={hints.length > 0 ? `Seitenleiste — ${hints.join(', ')}` : 'Seitenleiste'}
         tooltip="Seitenleiste ein-/ausblenden"
         shortcut="⌃⌘S"
+        keyShortcuts="Control+Meta+S"
         pressed={sidebarOpen}
         dot={dot || undefined}
         onClick={() => onToggleSidebar?.()}
@@ -84,6 +86,7 @@ function NavigationButtons({
         icon={ChevronLeft}
         label="Zurück"
         shortcut="⌘["
+        keyShortcuts="Meta+["
         disabled={!canBack || settingsOpen}
         onClick={() => back()}
       />
@@ -91,6 +94,7 @@ function NavigationButtons({
         icon={ChevronRight}
         label="Vorwärts"
         shortcut="⌘]"
+        keyShortcuts="Meta+]"
         disabled={!canForward || settingsOpen}
         onClick={forward}
       />
@@ -109,6 +113,8 @@ interface TitleBarButtonProps {
   /** Tooltip, falls er vom Namen abweicht (ohne Kürzel). */
   tooltip?: string
   shortcut: string
+  /** Dasselbe Kürzel für `aria-keyshortcuts`. */
+  keyShortcuts: string
   pressed?: boolean
   dot?: 'recording' | 'reconcile'
   disabled?: boolean
@@ -118,8 +124,9 @@ interface TitleBarButtonProps {
 function TitleBarButton({
   icon: Icon,
   label,
-  tooltip,
+  tooltip: tooltipText,
   shortcut,
+  keyShortcuts,
   pressed,
   dot,
   disabled,
@@ -132,7 +139,8 @@ function TitleBarButton({
       disabled={disabled}
       aria-label={label}
       aria-pressed={pressed}
-      title={`${tooltip ?? label} (${shortcut})`}
+      aria-keyshortcuts={keyShortcuts}
+      {...tooltip(tooltipText ?? label, shortcut)}
       className={`titlebar-no-drag inline-flex h-[30px] w-[30px] items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-40 ${
         pressed ? 'bg-surface-2' : ''
       }`}

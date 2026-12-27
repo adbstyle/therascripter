@@ -12,6 +12,7 @@ import type {
   PersonResult,
   RemovePersonResult
 } from '../../../../shared/types/Speakers'
+import { tooltip } from '../tooltip/tooltip'
 
 type FailureReason = Extract<PersonResult | RemovePersonResult, { ok: false }>['reason'] | 'error'
 
@@ -188,7 +189,7 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
                       <button
                         type="button"
                         aria-label={`Rolle von ${name} ändern`}
-                        title="Rolle ändern"
+                        {...tooltip('Rolle ändern')}
                         aria-expanded={editing}
                         onClick={(e) =>
                           toggleForm({ personId: person.id }, editing, e.currentTarget)
@@ -200,7 +201,7 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
                       <button
                         type="button"
                         aria-label={`${name} entfernen`}
-                        title="Entfernen"
+                        {...tooltip('Entfernen')}
                         onClick={(e) => {
                           // Zweiter Klick eines Doppelklicks: die Liste ist nachgerückt
                           if (e.detail > 1 || busyRef.current) return
