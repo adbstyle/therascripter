@@ -458,6 +458,44 @@ describe('LiteratureProcessor', () => {
     expect(repo.get('w1')!.buildMode).toBe('ocr')
   })
 
+  it('schliesst «Erneut versuchen» nach einer gescheiterten neuen Erkennung ab', async () => {
+    let broken = true
+    add('w1', [
+      text('gut'),
+      async () => {
+        if (broken) throw new Error('kaputt')
+        return text('wieder da')
+      }
+    ])
+    const processor = start({ recognizer: recognizer(async () => '') })
+    await done('w1')
+    expect(states('w1')).toEqual(['done', 'failed'])
+    repo.queueBuild('w1', 'ocr')
+    processor.wake()
+    await done('w1')
+    expect(repo.get('w1')!.buildError).toBe('no-text')
+    broken = false
+    log.length = 0
+    const gen = repo.queueRetry('w1')!
+    expect(repo.partsOf('w1', gen).map((p) => [p.method, p.state])).toEqual([
+      ['text', 'done'],
+      ['ocr', 'pending']
+    ])
+    processor.wake()
+    await done('w1')
+    expect(log).toEqual(['ocr w1 1'])
+  })
+
+  it('öffnet die Datei nicht endlos, wenn im Modus ocr ein Textteil offen ist', async () => {
+    add('w1', [text('eins')])
+    repo.queueBuild('w1', 'ocr')
+    repo.startBuild('w1', 2, 1, 'text')
+    start({ recognizer: recognizer() })
+    await done('w1')
+    expect(log).toEqual(['open w1', 'read w1 0'])
+    expect(open.size).toBe(0)
+  })
+
   it('pausiert die Erkennung bei blockiertem Werkzeug, Text läuft weiter', async () => {
     let blocked = false
     add('scan', [scan(), scan()])

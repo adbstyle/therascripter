@@ -415,6 +415,7 @@ export class LiteratureRepository {
   /**
    * «Erneut versuchen». With failed parts in the published text only those are
    * done again, the others are copied; otherwise everything is built anew.
+   * In mode `ocr` the parts to do again are recognised.
    */
   queueRetry(id: string, now: Date = new Date()): number | null {
     return this.db.transaction(() => {
@@ -425,12 +426,13 @@ export class LiteratureRepository {
       this.db
         .prepare(
           `INSERT INTO literature_parts (work_id, gen, ord, method, state, attempts, text)
-           SELECT work_id, ?, ord, method,
+           SELECT work_id, ?, ord,
+             CASE WHEN state = 'failed' AND ? = 'ocr' THEN 'ocr' ELSE method END,
              CASE WHEN state = 'failed' THEN 'pending' ELSE state END,
              CASE WHEN state = 'failed' THEN 0 ELSE attempts END, text
            FROM literature_parts WHERE work_id = ? AND gen = ?`
         )
-        .run(gen, id, work.textGen)
+        .run(gen, work.buildMode, id, work.textGen)
       this.db
         .prepare(
           `INSERT INTO literature_toc (work_id, gen, ord, level, title, part, para)

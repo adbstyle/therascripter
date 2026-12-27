@@ -291,7 +291,8 @@ export class LiteratureProcessor {
     }
 
     // No file is held while pages are recognised: it is in memory as a whole.
-    if (work.buildMode === 'ocr') file.close()
+    // With text parts left it has to stay, or the next step would open it again.
+    if (repository.waitsForRecognition(work.id, gen)) file.close()
     else this.cached = { workId: work.id, file }
     return 'again'
   }
