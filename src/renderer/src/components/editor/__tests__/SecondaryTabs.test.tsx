@@ -179,7 +179,7 @@ describe('SecondaryTabs', () => {
     })
 
     const arrow = (side: 'links' | 'rechts'): HTMLElement | null =>
-      screen.queryByTitle(`Weitere Tabs ${side}`)
+      document.querySelector<HTMLElement>(`[data-tooltip="Weitere Tabs ${side}"]`)
 
     it('marks only the side that has more tabs', () => {
       stubLayout()
