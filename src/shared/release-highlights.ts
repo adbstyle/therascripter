@@ -34,6 +34,26 @@ export const HIGHLIGHT_HISTORY_LENGTH = 5
 
 export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
   {
+    version: '0.14.0',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Claude mit Patientendossiers verbinden',
+        text: 'Verbinden Sie Claude Desktop oder Claude Code unter Einstellungen → KI-Verbindungen. Sie bestimmen für jedes Patientendossier, ob Claude lesen oder auch ändern darf. Was Claude liest, kann es an seinen Anbieter senden.'
+      },
+      {
+        kind: 'feature',
+        title: 'Eigene Notizen',
+        text: 'Mit «Neue Notiz» schreiben Sie Notizen und ordnen sie Patientendossiers zu. Mit «Pseudonymisieren» ersetzen Sie erkannte Angaben durch Platzhalter.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Alles unter «Einträge»',
+        text: 'Aufnahmen, PDF-Dokumente und Notizen stehen neu gemeinsam unter «Einträge». Nach einem PDF-Import springt TheraScript zur neuen Karte.'
+      }
+    ]
+  },
+  {
     version: '0.13.0',
     entries: [
       {
