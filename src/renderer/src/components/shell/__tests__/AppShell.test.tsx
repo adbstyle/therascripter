@@ -780,7 +780,7 @@ describe('AppShell — Breite der Seitenleiste', () => {
   }
   const expireClickGuard = (): void => {
     act(() => {
-      vi.advanceTimersByTime(500)
+      vi.advanceTimersByTime(1000)
     })
     vi.useRealTimers()
   }

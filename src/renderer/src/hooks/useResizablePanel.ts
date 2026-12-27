@@ -17,7 +17,7 @@ const KEY_STEPS = {
 } as const
 
 /** So lange und so nah am Klick, der zugeklappt hat, werden weitere Klicks verschluckt. */
-const SWALLOW_MS = 500
+const SWALLOW_MS = 1000
 const SWALLOW_RADIUS_PX = 5
 const SWALLOWED_EVENTS = ['pointerdown', 'mousedown', 'click', 'dblclick'] as const
 
