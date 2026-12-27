@@ -325,6 +325,20 @@ export class SearchService {
     }
   }
 
+  /**
+   * Von Treffern, die über ein `await` gehalten wurden, die jetzt noch
+   * sichtbaren und im Umfang liegenden (#209 PC 1, #211 AK 1).
+   */
+  stillShown(results: SearchDocumentResult[], scope: SearchScope): SearchDocumentResult[] {
+    const ids = results.map((result) => result.id)
+    const visible = new Set([
+      ...this.visibleSortDays(ids).keys(),
+      ...noteSortDays(this.db, ids).keys()
+    ])
+    const allowed = scope.kind === 'dossier' ? this.documentsOfDossier(scope.dossierId) : null
+    return results.filter((r) => visible.has(r.id) && (!allowed || allowed.has(r.id)))
+  }
+
   /** Tag im Verlauf der sichtbaren unter den Sitzungen. */
   private visibleSortDays(ids: string[]): Map<string, string> {
     const map = new Map<string, string>()

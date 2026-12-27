@@ -308,6 +308,10 @@ export class LiteratureSearch implements AiLiteratureSearcher {
           failed
         )
       : Promise.resolve(null)
+    // The store is released when the search process stops; scoring it then
+    // would find nothing and pass for a complete search
+    const generation = semantic?.store.generation
+    const released = (): boolean => semantic?.store.generation !== generation
     const [scans, vector] = await Promise.all([this.scan(terms, options, sections), embedding])
 
     let scored: ScoredChunk[] = []
@@ -323,6 +327,11 @@ export class LiteratureSearch implements AiLiteratureSearcher {
       } catch (error) {
         failed(error)
       }
+    }
+    if (vector && !failure && released()) {
+      const reason = this.userReason()
+      failure = reason === null ? 'error' : semanticStatusOf(reason)
+      scored = []
     }
     let result: SemanticSearchStatus
     if (options.isCancelled?.()) result = 'superseded'

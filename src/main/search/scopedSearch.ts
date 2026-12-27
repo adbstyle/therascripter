@@ -149,11 +149,12 @@ export function createScopedSearch(
           .find(input.query, search)
           .then((found) => literatureOnly(input, found, status))
       }
-      const hits = entries.query(input)
-      return literature.find(input.query, search).then(
-        (found) => ({ ...hits, literature: found }),
-        (error) => ({ ...hits, literature: withoutLiterature(literature, search, error) })
-      )
+      // Literature first: the entries are then read with no `await` before the
+      // answer, so nothing deleted or unassigned meanwhile is in it
+      return literature
+        .find(input.query, search)
+        .catch((error) => withoutLiterature(literature, search, error))
+        .then((found) => ({ ...entries.query(input), literature: found }))
     },
 
     async semantic(input, options = {}) {
@@ -175,6 +176,8 @@ export function createScopedSearch(
       ])
       return {
         ...hits,
+        // The entries waited for the literature: read once more
+        results: entries.stillShown(hits.results, scope),
         literature: answer.literature,
         semantic: hits.semantic === 'complete' ? answer.semantic : hits.semantic
       }

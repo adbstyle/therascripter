@@ -344,3 +344,70 @@ describe('scoped search', () => {
     expect([library(), work(), all()]).toEqual([true, false, false])
   })
 })
+
+describe('races across an await', () => {
+  async function dossierWithEntry() {
+    const context = await setup({ a: ['Ankerwort hier'] })
+    const { db } = context
+    const docs = new Map<string, unknown>()
+    addIndexedSession(db, docs, { id: 's1' }, [{ text: 'Ankerwort in der Sitzung' }])
+    addIndexedSession(db, docs, { id: 's2' }, [{ text: 'Ankerwort im Gespräch' }])
+    indexAll(createIndexService(db, docs))
+    const id = dossier(db)
+    const assign = db.prepare(
+      "INSERT INTO session_dossiers (session_id, dossier_id, assigned_at) VALUES (?, ?, datetime('now'))"
+    )
+    assign.run('s1', id)
+    assign.run('s2', id)
+    new LiteratureLinkRepository(db).link('a', { kind: 'dossier', id })
+    const remove = (): void => {
+      db.prepare("UPDATE sessions SET deleting_at = datetime('now') WHERE id = 's1'").run()
+      db.prepare("DELETE FROM session_dossiers WHERE session_id = 's2'").run()
+    }
+    return { ...context, remove, scope: { kind: 'dossier' as const, dossierId: id } }
+  }
+
+  it('drops entries deleted or unassigned while the exact literature search runs', async () => {
+    const { db, runtime, scope, remove } = await dossierWithEntry()
+    const input = { requestId: 1, query: 'Ankerwort', scope }
+    const scoped = createScopedSearch(db, runtime)
+    expect((await scoped.query(input)).results).toHaveLength(2)
+    const pending = scoped.query(input)
+    remove()
+    expect((await pending).results).toEqual([])
+  })
+
+  it('drops entries deleted or unassigned while the literature is scored', async () => {
+    const { db, store, runtime, scope, remove } = await dossierWithEntry()
+    const score = store.score.bind(store)
+    vi.spyOn(store, 'score').mockImplementation(async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      remove()
+      return score(...args)
+    })
+    const answer = await createScopedSearch(db, runtime).semantic({
+      requestId: 1,
+      query: 'Ankerwort',
+      scope
+    })
+    expect(answer.results).toEqual([])
+  })
+
+  it('does not report complete when the vectors were released meanwhile', async () => {
+    const { db, store, semantic } = await setup({ a: ['Ankerwort hier'] })
+    let reason: 'processing' | null = null
+    const search = new LiteratureSearch({
+      db,
+      semantic: { ...semantic, getState: () => ({ phase: 'stopped', reason }) }
+    })
+    const score = store.score.bind(store)
+    vi.spyOn(store, 'score').mockImplementation(async (...args) => {
+      reason = 'processing'
+      store.release()
+      return score(...args)
+    })
+    const answer = await search.findAll('Ankerwort', options())
+    expect(answer.semantic).toBe('unavailable-processing')
+    expect(answer.literature.works).toHaveLength(1)
+  })
+})

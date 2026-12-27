@@ -138,6 +138,11 @@ export class VectorStore {
     readonly dim = 768
   ) {}
 
+  /** Steigt bei jeder Freigabe: wer über ein `await` hält, erkennt sie daran. */
+  get generation(): number {
+    return this.epoch
+  }
+
   get isLoaded(): boolean {
     return this.loaded
   }
