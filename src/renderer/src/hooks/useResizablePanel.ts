@@ -16,6 +16,28 @@ const KEY_STEPS = {
   sidePanel: { small: 24, large: 120 }
 } as const
 
+/** So lange und so nah am Klick, der zugeklappt hat, werden weitere Klicks verschluckt. */
+const SWALLOW_MS = 500
+const SWALLOW_RADIUS_PX = 5
+const SWALLOWED_EVENTS = ['pointerdown', 'mousedown', 'click', 'dblclick'] as const
+
+/**
+ * Nach dem Zuklappen per Klick rückt die Seite unter den Zeiger; der zweite Klick
+ * eines Doppelklicks öffnete sonst, was dort liegt. Ohne Bindung an den Hook: er
+ * verschwindet mit der Leiste.
+ */
+function swallowFollowUpClicks(x: number, y: number): void {
+  const swallow = (event: MouseEvent): void => {
+    if (Math.hypot(event.clientX - x, event.clientY - y) > SWALLOW_RADIUS_PX) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  SWALLOWED_EVENTS.forEach((type) => window.addEventListener(type, swallow, true))
+  setTimeout(() => {
+    SWALLOWED_EVENTS.forEach((type) => window.removeEventListener(type, swallow, true))
+  }, SWALLOW_MS)
+}
+
 export interface ResizeHandleBindings {
   'aria-valuenow': number
   'aria-valuemin': number
@@ -24,7 +46,7 @@ export interface ResizeHandleBindings {
   cursor: 'col-resize' | 'e-resize' | 'w-resize'
   onPointerDown: (event: PointerEvent<HTMLElement>) => void
   onPointerMove: (event: PointerEvent<HTMLElement>) => void
-  onPointerUp: () => void
+  onPointerUp: (event: PointerEvent<HTMLElement>) => void
   onPointerCancel: () => void
   onLostPointerCapture: () => void
   onDoubleClick: () => void
@@ -57,6 +79,7 @@ interface Drag {
   collapsed: boolean
   cursor: string
   userSelect: string
+  onEscape: (event: globalThis.KeyboardEvent) => void
 }
 
 /**
@@ -115,19 +138,23 @@ export function useResizablePanel({ panel, edge, reserve, onCollapse }: Options)
   }, [resizing, cursor])
 
   /** Beendet das Ziehen; liefert den beendeten Zug, falls einer lief. */
-  const finish = useCallback((): Drag | null => {
-    const drag = dragRef.current
-    if (!drag) return null
-    dragRef.current = null
-    document.body.style.cursor = drag.cursor
-    document.body.style.userSelect = drag.userSelect
-    setResizing(false)
-    setCollapsed(false)
-    // Zugeklappt gilt weiter die Breite von vor dem Zug
-    if (drag.collapsed) setPanelWidth(panel, drag.storedBefore)
-    else if (drag.changed) savePanelWidth(panel)
-    return drag
-  }, [panel])
+  const finish = useCallback(
+    (cancelled = false): Drag | null => {
+      const drag = dragRef.current
+      if (!drag) return null
+      dragRef.current = null
+      window.removeEventListener('keydown', drag.onEscape, true)
+      document.body.style.cursor = drag.cursor
+      document.body.style.userSelect = drag.userSelect
+      setResizing(false)
+      setCollapsed(false)
+      // Abgebrochen oder zugeklappt gilt weiter die Breite von vor dem Zug
+      if (cancelled || drag.collapsed) setPanelWidth(panel, drag.storedBefore)
+      else if (drag.changed) savePanelWidth(panel)
+      return drag
+    },
+    [panel]
+  )
 
   const release = useCallback(() => {
     finish()
@@ -155,7 +182,16 @@ export function useResizablePanel({ panel, edge, reserve, onCollapse }: Options)
       event.preventDefault()
       event.currentTarget.setPointerCapture?.(event.pointerId)
       const { style } = document.body
+      // Esc bricht nur den Zug ab: die Seite darunter (Editor) sieht die Taste nicht
+      const onEscape = (key: globalThis.KeyboardEvent): void => {
+        if (key.key !== 'Escape') return
+        key.preventDefault()
+        key.stopImmediatePropagation()
+        finish(true)
+      }
+      window.addEventListener('keydown', onEscape, true)
       dragRef.current = {
+        onEscape,
         startX: event.clientX,
         startWidth: width,
         storedBefore: stored,
@@ -186,9 +222,11 @@ export function useResizablePanel({ panel, edge, reserve, onCollapse }: Options)
       drag.changed = true
       setPanelWidth(panel, next)
     },
-    onPointerUp: () => {
+    onPointerUp: (event) => {
       const drag = finish()
-      if (drag && (drag.collapsed || !drag.dragged)) onCollapse?.(false)
+      if (!drag || !onCollapse || (drag.dragged && !drag.collapsed)) return
+      if (!drag.dragged) swallowFollowUpClicks(event.clientX, event.clientY)
+      onCollapse(false)
     },
     onPointerCancel: release,
     onLostPointerCapture: release,

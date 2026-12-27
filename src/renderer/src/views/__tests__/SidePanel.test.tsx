@@ -270,6 +270,28 @@ describe('Breite der rechten Seitenleiste ziehen', () => {
     expect(document.body.style.userSelect).toBe('')
   })
 
+  it('bricht den Zug mit Esc ab, ohne zu speichern', async () => {
+    await renderDossier()
+    await shown()
+    const onKey = vi.fn()
+    window.addEventListener('keydown', onKey)
+    pointer('pointerdown', 500)
+    pointer('pointermove', 440)
+    expectWidth(DEFAULT + 60)
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false)
+    expectWidth(DEFAULT)
+    expect(document.body.style.cursor).toBe('')
+    expect(document.body.style.userSelect).toBe('')
+    pointer('pointermove', 400)
+    pointer('pointerup', 400)
+    expectWidth(DEFAULT)
+    expect(saved()).toEqual([])
+    expect(onKey).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onKey).toHaveBeenCalledTimes(1)
+    window.removeEventListener('keydown', onKey)
+  })
+
   it('hat ohne bekannten Platz keine Obergrenze und endet nicht durch Ziehen', async () => {
     await renderDossier()
     await shown()

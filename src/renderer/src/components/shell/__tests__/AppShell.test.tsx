@@ -765,11 +765,78 @@ describe('AppShell — Breite der Seitenleiste', () => {
     expectWidth(DEFAULT)
   })
 
-  it('klappt bei einem Klick ohne Ziehen zu', async () => {
+  /** Klappt per Klick zu; die Uhr steht, damit die Klicksperre nicht in andere Tests reicht. */
+  const clickCollapse = async (): Promise<void> => {
     await open()
+    vi.useFakeTimers()
     drag(500, 503)
+  }
+  const expireClickGuard = (): void => {
+    act(() => {
+      vi.advanceTimersByTime(500)
+    })
+    vi.useRealTimers()
+  }
+
+  it('klappt bei einem Klick ohne Ziehen zu', async () => {
+    await clickCollapse()
     expectCollapsed()
     expect(saved()).toEqual([])
+    expireClickGuard()
+  })
+
+  it('verschluckt nach dem Zuklappen kurz die Klicks an derselben Stelle', async () => {
+    const card = document.body.appendChild(document.createElement('button'))
+    const types = ['pointerdown', 'mousedown', 'click', 'dblclick']
+    const reached: string[] = []
+    types.forEach((type) => card.addEventListener(type, () => reached.push(type)))
+    const clickAt = (clientX: number): boolean[] =>
+      types.map((type) =>
+        fireEvent(card, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }))
+      )
+    await clickCollapse()
+
+    expect(clickAt(506)).toEqual([false, false, false, false])
+    expect(reached).toEqual([])
+    clickAt(520)
+    expect(reached).toEqual(types)
+    expireClickGuard()
+    reached.length = 0
+    clickAt(503)
+    expect(reached).toEqual(types)
+    card.remove()
+  })
+
+  it('bricht den Zug mit Esc ab, ohne zu speichern oder zuzuklappen', async () => {
+    await open()
+    const onKey = vi.fn()
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
+    for (const wanted of [DEFAULT + 60, 0]) {
+      pointer('pointerdown', 500)
+      pull(wanted)
+      expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false)
+      expectWidth(DEFAULT)
+      expect(nav()).not.toHaveAttribute('inert')
+      expect(document.body.style.cursor).toBe('')
+      expect(document.body.style.userSelect).toBe('')
+      pull(wanted)
+      pointer('pointerup', 500)
+      expectWidth(DEFAULT)
+    }
+    // Auch ein Zug ohne Bewegung klappt nach Esc nicht zu
+    pointer('pointerdown', 500)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    pointer('pointerup', 500)
+    expect(nav()).toBeInTheDocument()
+    expect(onKey).not.toHaveBeenCalled()
+    expect(saved()).toEqual([])
+    expect(saved('sidebarOpen')).toEqual([])
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onKey).toHaveBeenCalledTimes(2)
+    window.removeEventListener('keydown', onKey)
+    document.removeEventListener('keydown', onKey, true)
   })
 
   it('verschiebt mit den Tasten in Schritten', async () => {
