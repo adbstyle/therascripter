@@ -39,7 +39,7 @@ export function ResultsHead({
         <button
           type="button"
           onClick={onSortByRelevance}
-          className="inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <ArrowDownWideNarrow className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
           Neue Treffer nach Bedeutung — nach Relevanz sortieren

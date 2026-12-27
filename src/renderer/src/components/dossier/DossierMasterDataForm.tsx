@@ -93,7 +93,7 @@ export function DossierMasterDataForm({ autosave }: DossierMasterDataFormProps):
             <button
               type="button"
               onClick={retry}
-              className="self-start font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="self-start underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Erneut versuchen
             </button>

@@ -6,7 +6,7 @@ import { ReconcileDot } from './ShellHints'
 import SidebarUpdateCard from './SidebarUpdateCard'
 
 const ENTRY =
-  'flex min-w-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] leading-[18px] text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  'flex min-w-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm leading-[18px] text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
 /**
  * Fuss der Seitenleiste: darüber die Update-Karte (#164 AK 5, #167), dann

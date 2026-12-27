@@ -69,9 +69,9 @@ export function SettingsNav({ section }: { section: SettingsSection }): React.JS
               type="button"
               onClick={() => openSettings(id)}
               aria-current={id === section ? 'page' : undefined}
-              className={`flex h-8 w-full shrink-0 items-center gap-2 rounded-lg px-2.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`flex h-8 w-full shrink-0 items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 id === section
-                  ? 'bg-surface-3 font-medium text-text-primary'
+                  ? 'bg-surface-3 font-semibold text-text-primary'
                   : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary'
               }`}
             >
@@ -81,7 +81,7 @@ export function SettingsNav({ section }: { section: SettingsSection }): React.JS
                 <>
                   <span
                     aria-hidden
-                    className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary-solid px-1 text-[11px] text-white"
+                    className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary-solid px-1 text-xs font-normal text-white"
                   >
                     {requests}
                   </span>{' '}

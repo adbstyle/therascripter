@@ -48,14 +48,14 @@ export function AiRightsTable({
     <div className="space-y-2">
       <table aria-label={label} className="w-full table-fixed text-sm">
         <thead>
-          <tr className="text-left text-xs font-medium text-text-secondary">
-            <th scope="col" className="py-2 pr-2 align-bottom font-medium">
+          <tr className="text-left text-xs font-semibold text-text-secondary">
+            <th scope="col" className="py-2 pr-2 align-bottom font-semibold">
               {T.name}
             </th>
-            <th scope="col" className="w-28 py-2 pr-2 align-bottom font-medium">
+            <th scope="col" className="w-28 py-2 pr-2 align-bottom font-semibold">
               {T.dossierId}
             </th>
-            <th scope="col" className="w-24 py-2 text-center align-bottom font-medium">
+            <th scope="col" className="w-24 py-2 text-center align-bottom font-semibold">
               <span className="block">{T.read}</span>
               <AllCheckbox
                 label={T.allRead}
@@ -64,7 +64,7 @@ export function AiRightsTable({
                 onChange={(on) => onChange((prev) => setRead(prev, allIds(), on))}
               />
             </th>
-            <th scope="col" className="w-24 py-2 text-center align-bottom font-medium">
+            <th scope="col" className="w-24 py-2 text-center align-bottom font-semibold">
               <span className="block">{T.write}</span>
               <AllCheckbox
                 label={T.allWrite}

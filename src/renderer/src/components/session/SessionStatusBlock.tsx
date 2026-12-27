@@ -88,7 +88,7 @@ export function SessionStatusBlock({
       statusContent = (
         <>
           <Info className="h-3.5 w-3.5 text-text-secondary" strokeWidth={1.75} aria-hidden="true" />
-          <span className="text-xs font-medium text-text-secondary">
+          <span className="text-xs text-text-secondary">
             {PIPELINE_UI_STRINGS.emptySpeechHeadline}
           </span>
         </>
@@ -104,7 +104,7 @@ export function SessionStatusBlock({
     }
   } else if (isQueued) {
     statusContent = (
-      <span className="text-xs font-medium text-text-secondary" aria-live="polite">
+      <span className="text-xs text-text-secondary" aria-live="polite">
         {queuePosition != null ? PIPELINE_UI_STRINGS.waiting(queuePosition) : statusConfig.label}
       </span>
     )
@@ -115,11 +115,9 @@ export function SessionStatusBlock({
       : current.totalSteps > 0
         ? PIPELINE_UI_STRINGS.step(current.stepIndex, current.totalSteps, stepLabel)
         : stepLabel
-    statusContent = <span className="text-xs font-medium text-primary">{headline}</span>
+    statusContent = <span className="text-xs text-primary">{headline}</span>
   } else {
-    statusContent = (
-      <span className={`text-xs font-medium ${statusConfig.color}`}>{statusConfig.label}</span>
-    )
+    statusContent = <span className={`text-xs ${statusConfig.color}`}>{statusConfig.label}</span>
   }
 
   // ---- Progress-Zeile ---------------------------------------------------
@@ -168,7 +166,7 @@ export function SessionStatusBlock({
       )}
       {session.status === 'error' && (toolBlocked || session.retryCount < 3) && onRetry && (
         <button
-          className="pointer-events-auto relative z-10 mt-1.5 text-xs font-medium text-primary hover:text-primary-hover disabled:cursor-not-allowed disabled:text-text-secondary"
+          className="pointer-events-auto relative z-10 mt-1.5 text-xs text-primary hover:text-primary-hover disabled:cursor-not-allowed disabled:text-text-secondary"
           onClick={() => onRetry(session.id)}
           disabled={retryDisabled}
           title={retryDisabled ? 'Ein anderer Eintrag wird gerade verarbeitet' : undefined}

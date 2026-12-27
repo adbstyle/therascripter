@@ -46,11 +46,11 @@ export function ViewModeToggle(): React.JSX.Element {
             onClick={() => {
               if (!active) setViewMode(mode)
             }}
-            className={`flex h-6 items-center gap-1 rounded border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`flex h-6 items-center gap-1 rounded border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               active
                 ? mode === 'plain'
-                  ? 'border-warning-border bg-warning-bg text-warning-text shadow-sm'
-                  : 'border-transparent bg-surface-0 text-text-primary shadow-sm'
+                  ? 'border-warning-border bg-warning-bg font-semibold text-warning-text shadow-sm'
+                  : 'border-transparent bg-surface-0 font-semibold text-text-primary shadow-sm'
                 : 'border-transparent text-text-tertiary hover:text-text-secondary'
             }`}
           >
@@ -59,7 +59,9 @@ export function ViewModeToggle(): React.JSX.Element {
               strokeWidth={2}
               aria-hidden
             />
-            {label}
+            <span className="weight-stable" data-label={label}>
+              {label}
+            </span>
           </button>
         )
       })}

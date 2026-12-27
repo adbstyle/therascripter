@@ -91,7 +91,7 @@ export function SpeakerPanel({
           const name = assigned?.name ?? 'Nicht zugeordnet'
           return (
             <li key={key} className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-sm font-medium text-text-primary">{label}</span>
+              <span className="text-sm font-semibold text-text-primary">{label}</span>
               {quotes.map((quote, index) => (
                 <p key={index} className="break-words text-xs leading-4 text-text-secondary">
                   {`«${quote}»`}
@@ -126,7 +126,7 @@ export function SpeakerPanel({
         <button
           type="button"
           onClick={() => onSwap(dossierId, [keys[0], keys[1]])}
-          className="flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-sm font-medium text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-sm text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <ArrowLeftRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
           Tauschen

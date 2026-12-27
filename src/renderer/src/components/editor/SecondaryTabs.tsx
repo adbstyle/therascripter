@@ -26,7 +26,8 @@ interface IndicatorRect {
  * Tabs are `flex-1` so a small fixed set (2-3 short labels) feels
  * balanced in the panel header, but content sets the minimum width
  * (no `min-w-0` / no truncate). When labels collectively exceed the
- * strip width, the strip becomes horizontally scrollable.
+ * strip width, the strip becomes horizontally scrollable. Selecting a tab
+ * scrolls the strip just far enough to show it completely.
  *
  * The 2px primary-color indicator is positioned by measuring the active
  * tab's actual offset/width — so it tracks correctly for any number of
@@ -40,6 +41,7 @@ export function SecondaryTabs<TId extends string>({
   idPrefix
 }: SecondaryTabsProps<TId>): React.JSX.Element {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const stripRef = useRef<HTMLDivElement>(null)
   const tabCount = tabs.length
   const activeIndex = Math.max(
     0,
@@ -55,6 +57,19 @@ export function SecondaryTabs<TId extends string>({
     }
 
     measure()
+
+    // Angeschnittenen aktiven Tab ganz zeigen. Nicht in measure(), sonst machte
+    // jede Grössenänderung das eigene Scrollen rückgängig.
+    const strip = stripRef.current
+    const el = tabRefs.current[activeIndex]
+    if (strip && el) {
+      const right = el.offsetLeft + el.offsetWidth
+      if (el.offsetLeft < strip.scrollLeft) {
+        strip.scrollLeft = el.offsetLeft
+      } else if (right > strip.scrollLeft + strip.clientWidth) {
+        strip.scrollLeft = right - strip.clientWidth
+      }
+    }
 
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
@@ -93,6 +108,7 @@ export function SecondaryTabs<TId extends string>({
 
   return (
     <div
+      ref={stripRef}
       role="tablist"
       aria-label={ariaLabel}
       className="relative flex h-12 shrink-0 items-stretch overflow-x-auto border-b border-border"
@@ -113,15 +129,15 @@ export function SecondaryTabs<TId extends string>({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium transition-colors focus-visible:bg-surface-2 focus-visible:outline-none ${
+            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-sm transition-colors focus-visible:bg-surface-2 focus-visible:outline-none ${
               isActive
-                ? 'text-text-primary'
+                ? 'font-semibold text-text-primary'
                 : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary'
             }`}
           >
             <span>{tab.label}</span>
             {tab.badge != null && tab.badge > 0 && (
-              <span className="shrink-0 rounded-full bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
+              <span className="shrink-0 rounded-full bg-surface-3 px-1.5 py-0.5 text-xs font-normal text-text-secondary">
                 {tab.badge}
               </span>
             )}

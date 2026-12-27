@@ -96,7 +96,7 @@ export default function DataPrivacySettings(): React.JSX.Element {
           übersehen; diese bleiben im Klartext stehen.
         </p>
         <p>
-          DSGVO-rechtlich heisst das <span className="font-medium">Pseudonymisierung</span> — die
+          DSGVO-rechtlich heisst das <span className="font-semibold">Pseudonymisierung</span> — die
           Originaldaten bleiben lokal auf Ihrem Mac gespeichert; in der pseudonymisierten Ansicht
           und im dort kopierten Text stehen an ihrer Stelle die Platzhalter.
         </p>
@@ -231,7 +231,7 @@ function FileVaultBadge({ active }: { active: boolean | null }): React.JSX.Eleme
           ]
   return (
     <span
-      className={`inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-medium ${style}`}
+      className={`inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-2 text-xs ${style}`}
     >
       <Icon className={`h-3 w-3 ${iconStyle}`} strokeWidth={2.25} aria-hidden />
       {label}

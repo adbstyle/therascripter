@@ -165,7 +165,7 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
           <button
             type="button"
             onClick={() => void people.refresh()}
-            className="font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Erneut versuchen
           </button>
@@ -240,7 +240,7 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
         type="button"
         aria-expanded={form === 'add'}
         onClick={(e) => toggleForm('add', form === 'add', e.currentTarget)}
-        className="-ml-2 flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-sm font-medium text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="-ml-2 flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-sm text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
         Person hinzufügen
@@ -308,7 +308,7 @@ function RoleForm({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-md px-3 py-1 text-sm font-medium text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-md px-3 py-1 text-sm text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Abbrechen
         </button>
@@ -316,7 +316,7 @@ function RoleForm({
           type="button"
           disabled={roleProblem(role) !== null}
           onClick={() => onSubmit(role)}
-          className="rounded-md bg-primary-solid px-3 py-1 text-sm font-medium text-white hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+          className="rounded-md bg-primary-solid px-3 py-1 text-sm font-semibold text-white hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
         >
           {submitLabel}
         </button>

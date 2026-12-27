@@ -88,7 +88,7 @@ export default function DossiersPage(): React.JSX.Element {
         <button
           type="button"
           onClick={openNewDossier}
-          className="flex items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="flex items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
           Neues Patientendossier
@@ -155,14 +155,14 @@ function EmptyOverview({ onCreate }: { onCreate: () => void }): React.JSX.Elemen
       <h2 className="text-base font-semibold leading-6 text-text-primary">
         Noch keine Patientendossiers
       </h2>
-      <p className="text-[13px] leading-[19px] text-text-secondary">
+      <p className="text-sm leading-5 text-text-secondary">
         Ein Patientendossier bündelt alle Sitzungen und PDF-Dokumente einer Person. Legen Sie es mit
         Vor- und Nachnamen an; weitere Angaben sind freiwillig.
       </p>
       <button
         type="button"
         onClick={onCreate}
-        className="rounded-lg bg-primary-solid px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        className="rounded-lg bg-primary-solid px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
         Neues Patientendossier
       </button>

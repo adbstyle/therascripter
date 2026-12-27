@@ -42,7 +42,7 @@ export default function MicrophoneSetupRow(): React.JSX.Element | null {
         <Mic className="mt-0.5 h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
       )}
       <div className="flex-1 text-sm">
-        <p className="font-medium text-text-primary">Mikrofon</p>
+        <p className="font-semibold text-text-primary">Mikrofon</p>
         <p className="text-text-secondary">
           {granted
             ? 'Therascript darf das Mikrofon für Aufnahmen verwenden.'
@@ -53,7 +53,7 @@ export default function MicrophoneSetupRow(): React.JSX.Element | null {
       </div>
       {!granted && !refused && (
         <button
-          className="shrink-0 rounded-lg border border-border-strong px-3 py-1.5 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-1 disabled:opacity-50"
+          className="shrink-0 rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary transition-colors hover:bg-surface-1 disabled:opacity-50"
           onClick={handleAllow}
           disabled={asking}
         >

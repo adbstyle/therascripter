@@ -59,7 +59,7 @@ export function RoleField({
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-text-secondary">
+      <label htmlFor={id} className="text-xs font-semibold text-text-secondary">
         Rolle
       </label>
       <input

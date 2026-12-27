@@ -272,3 +272,17 @@
   background: var(--color-primary-light);
   border-radius: 8px;
 }
+
+/* Beschriftung, die nur gewählt halbfett ist: die Breite der halbfetten Fassung
+   ist immer reserviert, damit beim Umschalten nichts springt. */
+.weight-stable {
+  display: inline-grid;
+}
+
+.weight-stable::after {
+  content: attr(data-label) / '';
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}

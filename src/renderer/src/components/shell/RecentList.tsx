@@ -113,7 +113,7 @@ export default function RecentList(): React.JSX.Element {
     <section aria-labelledby={headingId} className="mt-3 flex flex-col gap-0.5">
       <h2
         id={headingId}
-        className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-[0.04em] text-text-secondary"
+        className="px-2.5 pb-1 text-xs font-semibold uppercase tracking-[0.04em] text-text-secondary"
       >
         Zuletzt geöffnet
       </h2>
@@ -144,8 +144,8 @@ function RecentItemButton({ item }: { item: Item }): React.JSX.Element {
       onClick={item.open}
       aria-current={item.current ? 'page' : undefined}
       title={`${item.kindLabel}: ${item.label}`}
-      className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-[5px] text-left text-[13px] leading-[18px] transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-        item.current ? 'bg-surface-2 text-text-primary' : 'text-text-secondary'
+      className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-[5px] text-left text-sm leading-[18px] transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        item.current ? 'bg-surface-2 font-semibold text-text-primary' : 'text-text-secondary'
       }`}
     >
       <Icon

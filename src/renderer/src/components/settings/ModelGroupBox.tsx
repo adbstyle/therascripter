@@ -17,7 +17,7 @@ export function ModelGroupBox({
       className="shrink-0 overflow-hidden rounded-xl border border-border-strong"
     >
       <div className="bg-surface-2 px-4 py-3">
-        <h3 id={titleId} className="text-[15px] font-semibold leading-[22px] text-text-primary">
+        <h3 id={titleId} className="text-base font-semibold leading-[22px] text-text-primary">
           {title}
         </h3>
         <p className="mt-0.5 text-sm text-text-secondary">{intro}</p>

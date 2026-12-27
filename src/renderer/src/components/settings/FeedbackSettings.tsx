@@ -97,7 +97,7 @@ export default function FeedbackSettings(): React.JSX.Element {
           className="mt-[3px]"
         />
         <span>
-          <span className="font-medium text-text-primary">Technische Angaben mitschicken</span>
+          <span className="font-semibold text-text-primary">Technische Angaben mitschicken</span>
           <span id={technicalId} className="block text-text-secondary">
             {technical ?? 'Wird geladen…'}
           </span>

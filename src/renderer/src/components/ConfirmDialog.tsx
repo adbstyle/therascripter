@@ -48,7 +48,7 @@ export function ConfirmDialog({
 
       {allSections.map((section) => (
         <div key={section.heading} className="mb-4">
-          <p className="mb-1 text-xs font-medium text-text-secondary">{section.heading}</p>
+          <p className="mb-1 text-xs font-semibold text-text-secondary">{section.heading}</p>
           <ul className="list-inside list-disc text-xs text-text-secondary">
             {section.items.map((item) => (
               <li key={item}>{item}</li>
@@ -64,13 +64,13 @@ export function ConfirmDialog({
       <div className="flex justify-end gap-2">
         <button
           ref={cancelRef}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-2"
+          className="rounded-lg px-4 py-2 text-sm text-text-secondary hover:bg-surface-2"
           onClick={onCancel}
         >
           Abbrechen
         </button>
         <button
-          className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${
+          className={`rounded-lg px-4 py-2 text-sm font-semibold text-white ${
             destructive
               ? 'bg-recording-solid hover:bg-recording-solid-hover'
               : 'bg-primary-solid hover:bg-primary-solid-hover'

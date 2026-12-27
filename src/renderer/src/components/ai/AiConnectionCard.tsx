@@ -85,7 +85,7 @@ export function AiConnectionCard({
     <li className="border-b border-border py-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-[160px] flex-1">
-          <p className="break-words text-sm font-medium text-text-primary">{name}</p>
+          <p className="break-words text-sm font-semibold text-text-primary">{name}</p>
           <p className="text-sm text-text-secondary">{AI_CLIENTS[client].label}</p>
           <p className="text-xs text-text-secondary">
             {T.counts(shown.size, [...shown.values()].filter((right) => right === 'write').length)}

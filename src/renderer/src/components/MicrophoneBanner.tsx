@@ -48,7 +48,7 @@ export default function MicrophoneBanner({
         </button>
         {isLost ? (
           <button
-            className="titlebar-no-drag rounded-md px-3 py-1.5 text-xs font-semibold text-warning-text-secondary transition-colors hover:text-warning-text"
+            className="titlebar-no-drag rounded-md px-3 py-1.5 text-xs text-warning-text-secondary transition-colors hover:text-warning-text"
             onClick={onDismiss}
           >
             Später

@@ -163,14 +163,16 @@ export default function SessionDashboard({
         <div className="text-center">
           {isDragOver ? (
             <>
-              <p className="mb-1 text-lg font-medium text-primary">PDF hier ablegen</p>
+              <p className="mb-1 text-base font-semibold text-primary">PDF hier ablegen</p>
               <p className="text-sm text-text-tertiary">
                 Lassen Sie die Datei los, um sie zu importieren.
               </p>
             </>
           ) : (
             <>
-              <p className="mb-1 text-lg font-medium text-text-secondary">Noch keine Einträge</p>
+              <p className="mb-1 text-base font-semibold text-text-secondary">
+                Noch keine Einträge
+              </p>
               <p className="text-sm text-text-tertiary">
                 Starten Sie eine Aufnahme, importieren Sie ein PDF-Dokument oder legen Sie eine
                 Notiz an.
@@ -192,7 +194,7 @@ export default function SessionDashboard({
       >
         {isDragOver && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary-light/80">
-            <p className="text-lg font-medium text-primary">PDF hier ablegen</p>
+            <p className="text-base font-semibold text-primary">PDF hier ablegen</p>
           </div>
         )}
 
