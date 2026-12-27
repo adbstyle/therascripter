@@ -18,9 +18,19 @@ function mount(model: SearchModelState, retry?: SearchModelState): void {
 beforeEach(() => vi.restoreAllMocks())
 
 describe('SearchModelCard', () => {
-  it('bereit: ohne Aktivieren, Löschen oder Erneut versuchen', async () => {
+  it('nicht bereit: kein Schalter', async () => {
+    mount({ status: 'unpublished' })
+    await screen.findByText('Noch nicht verfügbar')
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('bereit: immer aktiv, ohne Löschen oder Erneut versuchen', async () => {
     mount({ status: 'ready' })
-    expect(await screen.findByRole('status')).toHaveTextContent('Bereit')
+    expect(await screen.findByText('Immer aktiv')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Suchmodell verwenden' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
@@ -62,7 +72,7 @@ describe('SearchModelCard', () => {
     act(() =>
       emitApiEvent(window.api, 'search.onAvailabilityChanged', { model: { status: 'ready' } })
     )
-    expect(screen.getByRole('status')).toHaveTextContent('Bereit')
+    expect(screen.getByRole('status')).toHaveTextContent('Immer aktiv')
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 

@@ -38,7 +38,7 @@ const faqSection = (): string =>
 
 const SURFACES: [string, () => string][] = [
   [
-    'Über-Seite und Ersteinrichtung',
+    'Daten & Datenschutz und Ersteinrichtung',
     () => AI_DISCLOSURE.map(({ heading, text }) => `${heading} ${text}`).join(' ')
   ],
   ['README', readmeSection],
@@ -124,6 +124,8 @@ const PUBLIC_FILES = [
   'scripts/website/og-image.html',
   'src/renderer/src/components/AboutPage.tsx',
   'src/renderer/src/components/FirstLaunchScreen.tsx',
+  'src/renderer/src/components/settings/DataPrivacySettings.tsx',
+  'src/renderer/src/components/settings/FeedbackSettings.tsx',
   'src/renderer/src/components/dossier/DossierMasterDataForm.tsx',
   ...markdownIn('docs/product/architecture'),
   ...markdownIn('docs/product/features')

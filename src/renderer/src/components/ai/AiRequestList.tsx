@@ -4,7 +4,8 @@ import type { AiConnectionRequest } from '../../../../shared/types/AiConnection'
 import type { DossierListItem } from '../../../../shared/types/Dossier'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useToast } from '../../hooks/useToast'
-import { isModalDialogOpen } from '../../navigation/navigation'
+import { isOtherDialogOpen } from '../../navigation/navigation'
+import { settingsButton } from '../settings/settingsStyles'
 import { AiRequestForm, type AiRequestFormProps } from './AiRequestForm'
 import { AI_REQUEST_TEXTS as T } from './aiTexts'
 
@@ -35,7 +36,7 @@ export function AiRequestList({
 
   // Kommt eine Anfrage, während die Seite weiter unten steht, führt der Fokus hin
   useEffect(() => {
-    if (!isModalDialogOpen()) focusHeading()
+    if (!isOtherDialogOpen()) focusHeading()
   }, [])
 
   // Bei mehreren Anfragen steht die neue ausserhalb des Sichtfelds; der Fokus
@@ -60,7 +61,7 @@ export function AiRequestList({
               type="button"
               aria-label={T.goTo(client)}
               onClick={() => focusHeading(client)}
-              className="rounded-lg border border-border px-3 py-1.5 font-medium text-text-secondary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className={settingsButton}
             >
               {AI_CLIENTS[client].label}
             </button>

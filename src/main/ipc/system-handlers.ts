@@ -2,37 +2,15 @@ import { app, dialog, ipcMain, shell } from 'electron'
 import { execSync } from 'child_process'
 import { rmSync, statSync, readdirSync } from 'fs'
 import { join } from 'path'
-import { release, totalmem } from 'os'
 import { getDatabase, getDataDir, closeDatabase } from '../db/connection'
 import { getSearchIndexService } from '../search/SearchIndexService'
 import { getSearchRuntime } from '../search/searchRuntime'
 import { aiConfigFile, removeFromAllAiApps } from '../ai/aiAppConfig'
 import { stopAiGateway } from '../ai/aiRuntime'
 import { AI_CLIENTS, MCP_SERVER_NAME } from '../../shared/ai/clients'
+import { getSystemInfo } from '../utils/systemInfo'
 import { OpenInFinderSchema } from '../../shared/validation/system-schemas'
 import type { AboutInfo } from '../../shared/types'
-
-function getChipName(): string {
-  try {
-    return execSync('sysctl -n machdep.cpu.brand_string', {
-      encoding: 'utf-8',
-      timeout: 3000
-    }).trim()
-  } catch {
-    return 'Unbekannt'
-  }
-}
-
-function getMacOSVersion(): string {
-  try {
-    return execSync('sw_vers -productVersion', {
-      encoding: 'utf-8',
-      timeout: 3000
-    }).trim()
-  } catch {
-    return `Darwin ${release()}`
-  }
-}
 
 function getFileVaultStatus(): boolean | null {
   try {
@@ -86,9 +64,7 @@ export function registerSystemHandlers(): void {
     return {
       version: app.getVersion(),
       electronVersion: process.versions.electron,
-      osVersion: getMacOSVersion(),
-      chip: getChipName(),
-      totalMemoryGB: Math.round(totalmem() / (1024 * 1024 * 1024)),
+      ...getSystemInfo(),
       fileVaultActive: getFileVaultStatus(),
       storageModelsBytes: getDirSizeBytes(modelsDir),
       storageSessionsBytes: sessionsBytes,

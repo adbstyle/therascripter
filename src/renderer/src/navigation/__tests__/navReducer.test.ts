@@ -10,7 +10,7 @@ import { routeKey, sameRoute, type Route } from '../routes'
 
 const sessions: Route = { kind: 'sessions' }
 const session = (id: string): Route => ({ kind: 'session', sessionId: id })
-const settings = (subpage: 'updates' | null = null): Route => ({ kind: 'settings', subpage })
+const overview: Route = { kind: 'dossiers' }
 const dossier = (id: string): Route => ({ kind: 'dossier', dossierId: id })
 
 function run(state: NavState, ...actions: NavAction[]): NavState {
@@ -32,7 +32,7 @@ describe('routes', () => {
       sameRoute(session('a'), { kind: 'session', sessionId: 'a', focus: { kind: 'title' } })
     ).toBe(true)
     expect(sameRoute(session('a'), session('b'))).toBe(false)
-    expect(sameRoute(settings(null), settings('updates'))).toBe(false)
+    expect(sameRoute(overview, sessions)).toBe(false)
   })
 })
 
@@ -45,19 +45,19 @@ describe('navReducer', () => {
   })
 
   it('legt beim Navigieren einen Eintrag an und geht zurück und vorwärts', () => {
-    let state = run(initialNavState(), go(session('a')), go(settings()))
+    let state = run(initialNavState(), go(session('a')), go(overview))
     expect(keys(state.back)).toEqual(['sessions', 'session:a'])
 
     state = navReducer(state, { type: 'back' })
     expect(state.current.route).toEqual(session('a'))
-    expect(keys(state.forward)).toEqual(['settings:'])
+    expect(keys(state.forward)).toEqual(['dossiers'])
 
     state = navReducer(state, { type: 'back' })
     expect(state.current.route).toEqual(sessions)
 
     state = navReducer(state, { type: 'forward' })
     state = navReducer(state, { type: 'forward' })
-    expect(state.current.route).toEqual(settings())
+    expect(state.current.route).toEqual(overview)
     expect(state.forward).toEqual([])
   })
 
@@ -86,7 +86,7 @@ describe('navReducer', () => {
   })
 
   it('verwirft den Vorwärts-Verlauf bei einer neuen Navigation', () => {
-    const state = run(initialNavState(), go(session('a')), { type: 'back' }, go(settings()))
+    const state = run(initialNavState(), go(session('a')), { type: 'back' }, go(overview))
     expect(state.forward).toEqual([])
     expect(keys(state.back)).toEqual(['sessions'])
   })
@@ -124,9 +124,9 @@ describe('navReducer', () => {
   })
 
   it('ersetzt mit replace den aktuellen Eintrag', () => {
-    const state = run(initialNavState(), go(session('a')), go(settings(), { replace: true }))
+    const state = run(initialNavState(), go(session('a')), go(overview, { replace: true }))
     expect(keys(state.back)).toEqual(['sessions'])
-    expect(state.current.route).toEqual(settings())
+    expect(state.current.route).toEqual(overview)
   })
 
   it('tut am Anfang und Ende des Verlaufs nichts', () => {
@@ -151,7 +151,7 @@ describe('navReducer', () => {
   })
 
   it('überspringt ungültige Einträge', () => {
-    const state = run(initialNavState(), go(session('a')), go(session('b')), go(settings()))
+    const state = run(initialNavState(), go(session('a')), go(session('b')), go(overview))
     const isValid = (route: Route): boolean => !sameRoute(route, session('b'))
     const back = navReducer(state, { type: 'back', isValid })
     expect(back.current.route).toEqual(session('a'))
@@ -164,7 +164,7 @@ describe('navReducer', () => {
       route.kind === 'session' && route.sessionId === id
 
     it('entfernt gelöschte Sitzungen aus Zurück und Vorwärts', () => {
-      let state = run(initialNavState(), go(session('a')), go(settings()), go(session('b')))
+      let state = run(initialNavState(), go(session('a')), go(overview), go(session('b')))
       state = run(state, { type: 'back' }, { type: 'back' })
       expect(state.current.route).toEqual(session('a'))
       state = navReducer(state, {
@@ -173,13 +173,13 @@ describe('navReducer', () => {
       })
       expect(keys(state.back)).toEqual([])
       expect(state.current.route).toEqual(sessions)
-      expect(keys(state.forward)).toEqual(['settings:'])
+      expect(keys(state.forward)).toEqual(['dossiers'])
     })
 
     it('ersetzt eine gelöschte aktuelle Sitzung durch den vorherigen Eintrag', () => {
-      let state = run(initialNavState(), go(settings()), go(session('a')))
+      let state = run(initialNavState(), go(overview), go(session('a')))
       state = navReducer(state, { type: 'purge', predicate: deleted('a') })
-      expect(state.current.route).toEqual(settings())
+      expect(state.current.route).toEqual(overview)
       expect(keys(state.back)).toEqual(['sessions'])
       expect(state.forward).toEqual([])
     })
@@ -310,7 +310,7 @@ describe('Suche (#209 AK 12, #211)', () => {
       route: hit,
       options: { reopenOverlay: 'search' }
     })
-    state = run(state, go(settings()), { type: 'back' }, { type: 'back' })
+    state = run(state, go(overview), { type: 'back' }, { type: 'back' })
     expect(state.current.route).toEqual(sessions)
     expect(state.current.reopenOverlay).toBeUndefined()
   })
@@ -321,7 +321,7 @@ describe('Suche (#209 AK 12, #211)', () => {
       route: hit,
       options: { reopenOverlay: 'search' }
     })
-    state = run(state, go(settings()), { type: 'back' })
+    state = run(state, go(overview), { type: 'back' })
     // Zurück auf der Zielseite: vorwärts weiter, dann zweimal zurück
     state = run(state, { type: 'forward' }, { type: 'back' }, { type: 'back' })
     expect(state.current.route).toEqual(sessions)
@@ -412,7 +412,7 @@ describe('Dossier-Sicht einer Sitzung', () => {
     const start = run(
       initialNavState(),
       go(inView('a', 'd1')),
-      go(settings()),
+      go(overview),
       go({ kind: 'session', sessionId: 'a', dossierId: 'd1', focus })
     )
     const state = navReducer(start, {
@@ -457,7 +457,7 @@ describe('Dossier-Sicht einer Sitzung', () => {
       { type: 'forward' }
     )
     expect(state.current.route).toEqual(inView('a', 'd2'))
-    state = run(state, go(settings()), { type: 'back' })
+    state = run(state, go(overview), { type: 'back' })
     expect(state.current.route).toEqual(inView('a', 'd2'))
   })
 })

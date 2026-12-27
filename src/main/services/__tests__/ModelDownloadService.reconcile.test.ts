@@ -571,8 +571,8 @@ describe('recordInstalledVersion', () => {
 
 // Issue #84 Story E follow-up — getActiveModelIdBelief returns the raw
 // settings value without the disk-presence check, so the Settings catalog
-// can expose the inconsistent state (active=true, installed=false) via the
-// <ModelStatusBadge>. Executors keep using getActiveModelId (the filtered
+// can expose the inconsistent state (active=true, installed=false) in the
+// model row. Executors keep using getActiveModelId (the filtered
 // variant) — verified here too.
 describe('getActiveModelIdBelief vs getActiveModelId', () => {
   beforeEach(() => {

@@ -53,7 +53,7 @@ dem Mac kann alles, was sie liest, an ihren Anbieter senden.
 ## Konsequenzen
 
 - Keine öffentliche Aussage schliesst eine Übermittlung ausnahmslos aus. README, Startseite,
-  Datenschutzerklärung, Über-Seite und Ersteinrichtung nennen dieselben Punkte
+  Datenschutzerklärung, Einstellungen → Daten & Datenschutz und Ersteinrichtung nennen dieselben Punkte
   (`src/shared/__tests__/privacy-statements.test.ts`).
 - Aus ADR-001 gelten weiter: lokale Modelle, Hardwarebedarf, sequenzielle Pipeline, FileVault-Prüfung,
   Spotlight-Ausschluss.

@@ -49,11 +49,11 @@ beforeEach(() => {
 })
 
 describe('importPdfs — Sprung zur neuen Karte', () => {
-  const settings: Route = { kind: 'settings', subpage: null }
+  const note: Route = { kind: 'note', noteId: 'n1' }
   const dossier: Route = { kind: 'dossier', dossierId: 'd1' }
 
   it('führt ohne Dossier zur neuesten Karte unter «Einträge»', async () => {
-    await importFrom(settings)
+    await importFrom(note)
     await waitFor(() => expect(current()).toBe('sessions p2'))
   })
 
@@ -72,8 +72,8 @@ describe('importPdfs — Sprung zur neuen Karte', () => {
     dialog.setAttribute('role', 'dialog')
     dialog.setAttribute('aria-modal', 'true')
     try {
-      await importFrom(settings)
-      expect(current()).toBe('settings')
+      await importFrom(note)
+      expect(current()).toBe('note')
     } finally {
       dialog.remove()
     }
@@ -87,7 +87,7 @@ describe('importPdfs — Sprung zur neuen Karte', () => {
           finish = () => resolve({ sessions, unassigned: [], failed: [] })
         })
     )
-    renderWithProviders(<Probe />, { route: settings })
+    renderWithProviders(<Probe />, { route: note })
     await userEvent.click(screen.getByText('importieren'))
     await userEvent.click(screen.getByText('weiter'))
     await act(async () => finish())
@@ -106,13 +106,13 @@ describe('importPdfs — Sprung zur neuen Karte', () => {
   }
 
   it('führt bei einem Teilfehler zum letzten gelungenen PDF', async () => {
-    await importResult(settings, ['p1'])
+    await importResult(note, ['p1'])
     await waitFor(() => expect(current()).toBe('sessions p1'))
   })
 
   it('bewegt nichts, wenn alle PDFs gescheitert sind', async () => {
-    await importResult(settings, [])
-    expect(current()).toBe('settings')
+    await importResult(note, [])
+    expect(current()).toBe('note')
   })
 
   it('hebt die neue Karte auch hervor, wenn «Einträge» schon offen ist', async () => {

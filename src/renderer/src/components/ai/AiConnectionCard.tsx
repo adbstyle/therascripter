@@ -2,13 +2,14 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from '
 import { AI_CLIENTS } from '../../../../shared/ai/clients'
 import type { AiConnection } from '../../../../shared/types/AiConnection'
 import { useToast } from '../../hooks/useToast'
+import { settingsButton } from '../settings/settingsStyles'
 import { AiAccessLog } from './AiAccessLog'
+import { AiConnectionMenu } from './AiConnectionMenu'
 import { AiConnectionRights } from './AiConnectionRights'
 import { toRightsList, toRightsMap, type AiRightsMap } from './aiRights'
 import { AI_ACCESS_TEXTS, AI_CONNECTION_TEXTS as T } from './aiTexts'
 
-const BUTTON =
-  'rounded-lg border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+const PANEL = 'mt-2.5 rounded-[10px] border border-border bg-surface-1 px-3.5 py-3'
 
 interface AiConnectionCardProps {
   connection: AiConnection
@@ -80,31 +81,22 @@ export function AiConnectionCard({
     [id, onUpdated, onChanged, toast]
   )
 
-  const button = (action: string, onClick: () => void, className: string): React.JSX.Element => (
-    <button
-      type="button"
-      className={`${BUTTON} ${className}`}
-      aria-label={T.actionLabel(action, name)}
-      onClick={onClick}
-    >
-      {action}
-    </button>
-  )
-
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-border bg-surface-0 px-5 py-3">
-      <div>
-        <p className="break-words text-sm font-semibold text-text-primary">{name}</p>
-        <p className="text-sm text-text-secondary">{AI_CLIENTS[client].label}</p>
-        <p className="text-xs text-text-tertiary">
-          {T.counts(shown.size, [...shown.values()].filter((right) => right === 'write').length)}
-        </p>
-        {requestOpen && <p className="mt-1 text-xs text-text-secondary">{T.requestOpen(client)}</p>}
-      </div>
-      <div className="flex flex-wrap gap-2">
+    <li className="border-b border-border py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-[160px] flex-1">
+          <p className="break-words text-sm font-medium text-text-primary">{name}</p>
+          <p className="text-sm text-text-secondary">{AI_CLIENTS[client].label}</p>
+          <p className="text-xs text-text-secondary">
+            {T.counts(shown.size, [...shown.values()].filter((right) => right === 'write').length)}
+          </p>
+          {requestOpen && (
+            <p className="mt-1 text-xs text-text-secondary">{T.requestOpen(client)}</p>
+          )}
+        </div>
         <button
           type="button"
-          className={`${BUTTON} text-text-secondary`}
+          className={settingsButton}
           aria-label={T.actionLabel(T.editRights, name)}
           aria-expanded={expanded}
           aria-controls={rightsId}
@@ -114,7 +106,7 @@ export function AiConnectionCard({
         </button>
         <button
           type="button"
-          className={`${BUTTON} text-text-secondary`}
+          className={settingsButton}
           aria-label={T.actionLabel(AI_ACCESS_TEXTS.button, name)}
           aria-expanded={logOpen}
           aria-controls={logId}
@@ -122,16 +114,25 @@ export function AiConnectionCard({
         >
           {AI_ACCESS_TEXTS.button}
         </button>
-        {button(T.rename, () => onRename(connection), 'text-text-secondary')}
-        {button(T.delete, () => onDelete(connection), 'text-error-text')}
+        <AiConnectionMenu
+          name={name}
+          onRename={() => onRename(connection)}
+          onDelete={() => onDelete(connection)}
+        />
       </div>
       <div id={rightsId} hidden={!expanded}>
         {expanded && (
-          <AiConnectionRights client={client} name={name} rights={shown} onChange={change} />
+          <div className={PANEL}>
+            <AiConnectionRights client={client} name={name} rights={shown} onChange={change} />
+          </div>
         )}
       </div>
       <div id={logId} hidden={!logOpen}>
-        {logOpen && <AiAccessLog connectionId={id} name={name} />}
+        {logOpen && (
+          <div className={PANEL}>
+            <AiAccessLog connectionId={id} name={name} />
+          </div>
+        )}
       </div>
     </li>
   )

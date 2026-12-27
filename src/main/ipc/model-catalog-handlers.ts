@@ -37,7 +37,7 @@ function listGroupOf(group: ModelGroup | undefined): SlotModelGroup {
 function buildCatalogEntries(group: SlotModelGroup): ModelCatalogEntry[] {
   // Issue #84 Story E follow-up — read the raw settings belief, not the
   // disk-filtered active id. The two flags must be reported independently
-  // so the renderer's <ModelStatusBadge> can surface the `inconsistent`
+  // so the renderer's model row can surface the `inconsistent`
   // state (active=true ∧ installed=false) when settings drift from disk.
   // Executors keep using `getActiveModelId` (the filtered variant).
   const activeBeliefId = getActiveModelIdBelief(group)

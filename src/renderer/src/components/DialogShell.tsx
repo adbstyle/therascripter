@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { trapFocus } from '../utils/focusTrap'
 
@@ -28,12 +28,18 @@ export function DialogShell({
 }: DialogShellProps): React.JSX.Element {
   const cardRef = useRef<HTMLDivElement>(null)
 
+  // Beim ersten Rendern merken: im Effekt hätte ein `autoFocus` des Dialogs den Fokus
+  // schon verschoben, und er landete nach dem Schliessen auf `body`.
+  const [previous] = useState(() => document.activeElement)
+
   useEffect(() => {
-    const previous = document.activeElement
+    const card = cardRef.current
     return () => {
+      // Nur beim echten Schliessen (StrictMode räumt Effekte auch bei offenem Dialog ab)
+      if (card?.isConnected) return
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
     }
-  }, [])
+  }, [previous])
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent): void {

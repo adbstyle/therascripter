@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight } from 'lucide-react'
+import { onSettingsOpened, settingsWindow } from '../../stores/settingsWindow'
 
 const POPOVER_WIDTH = 240
 const VIEWPORT_PADDING = 8
@@ -32,8 +33,10 @@ export type ActionPopoverItem = ActionPopoverActionItem | ActionPopoverSubmenuIt
  *    where focus lands (typically the editor) and may run async.
  *  - `'dismissed'` — Escape, outside click, or Tab; the host should return
  *    focus to its trigger to keep keyboard navigation continuous.
+ *  - `'superseded'` — the settings window opened on top; the host leaves the
+ *    focus alone, it belongs to the window.
  */
-export type ActionPopoverCloseReason = 'activated' | 'dismissed'
+export type ActionPopoverCloseReason = 'activated' | 'dismissed' | 'superseded'
 
 export interface ActionPopoverProps {
   /** Anchor rect of the trigger in viewport coordinates. */
@@ -172,9 +175,14 @@ export function ActionPopover({
     [openSub, onSelect, onClose]
   )
 
+  // The page stays mounted below the settings window — the menu must not.
+  useEffect(() => onSettingsOpened(() => onClose('superseded')), [onClose])
+
   // Keyboard navigation
   useEffect(() => {
     function handleKey(e: KeyboardEvent): void {
+      // Keys belong to the settings window, never to a menu behind it
+      if (settingsWindow.get().open) return
       if (e.key === 'Escape') {
         e.preventDefault()
         // The popover owns this Escape — prevent it from reaching window-level

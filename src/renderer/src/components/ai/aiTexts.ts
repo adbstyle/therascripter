@@ -21,15 +21,6 @@ export const AI_PAGE_TEXTS = {
   retry: 'Erneut versuchen'
 }
 
-export const AI_SUMMARY_TEXTS = {
-  requestOpen: (clients: AiClientKey[]): string =>
-    clients.length === 1
-      ? `Anfrage von ${label(clients[0])} offen`
-      : `${clients.length} Anfragen offen`,
-  connections: (count: number): string =>
-    count === 0 ? 'Keine Verbindung' : pluralize(count, 'Verbindung', 'Verbindungen')
-}
-
 /** Was an die KI-Anwendung geht; `dossiers` benennt die betroffenen Patientendossiers. */
 const dataNotice = (client: AiClientKey, dossiers: string): string => {
   const app = label(client)
@@ -107,6 +98,7 @@ export const AI_CONNECTION_TEXTS = {
   rename: 'Umbenennen',
   delete: 'Löschen',
   actionLabel: (action: string, name: string): string => `${action}: ${name}`,
+  moreActions: (name: string): string => `Weitere Aktionen für ${name}`,
   requestOpen: (client: AiClientKey): string =>
     `${label(client)} fragt gerade an. Wenn Sie hier etwas ändern, beginnt das Formular der Anfrage oben neu mit diesem Stand.`,
   rightsOf: (name: string): string => `Rechte von «${name}»`,

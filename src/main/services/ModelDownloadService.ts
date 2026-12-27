@@ -126,7 +126,7 @@ export function getActiveModelId(group: ModelGroup): string | null {
  * Issue #84 / Story E follow-up — raw settings-belief without the disk
  * presence check. Used by the catalog handler to expose the "user has
  * marked this active" bit independently of "the file is there", so the
- * Settings UI can surface the `inconsistent` ModelStatusBadge state when
+ * Settings UI can surface the `inconsistent` model row state when
  * the two diverge (e.g. user deletes the file in Finder mid-session and
  * re-opens Settings → Modelle before restarting).
  *

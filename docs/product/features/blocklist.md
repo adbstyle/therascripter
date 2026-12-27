@@ -4,7 +4,7 @@
 
 The Sperrliste supplements Therascript's automatic NER detection with user-defined terms that should always be anonymized. While flair NER catches most names, locations, and dates automatically, the Sperrliste handles recurring terms that the model may miss or that are domain-specific to a particular practice. Every term in the Sperrliste is matched against all future anonymization runs and can also be applied retroactively in the Review Editor.
 
-The Sperrliste is accessible in Settings under the "Sperrliste" tab.
+The Sperrliste is the section «Sperrliste» of the settings window.
 
 ## Entity Types
 
@@ -26,7 +26,7 @@ Note that `ORGANISATION` entities are only recognized through the Sperrliste or 
 
 ### Adding an Entry
 
-The "Eintrag hinzufügen" button in the Sperrliste tab opens a modal dialog (`BlocklistDialog`) with two fields:
+The button «Begriff hinzufügen» in Einstellungen → Sperrliste opens the dialog «Begriff hinzufügen» (`BlocklistDialog`) with two fields:
 
 - **Begriff (Term):** Free text input, 1-200 characters. Trimmed on submit. Required.
 - **Platzhaltertyp (Placeholder Type):** Dropdown with all 7 types. Defaults to `PERSON`.
@@ -35,11 +35,11 @@ Validation: the submit button is disabled when the term is empty or exceeds 200 
 
 ### Editing an Entry
 
-Each entry in the table has a "Bearbeiten" link that opens the same `BlocklistDialog` in edit mode, pre-filled with the current term and type. The entry's `id` is preserved; only `term` and `placeholder_type` are updated in the database. The `created_at` timestamp is not modified.
+The pencil button of an entry opens the same `BlocklistDialog` as «Begriff bearbeiten», pre-filled with the current term and type. The entry's `id` is preserved; only `term` and `placeholder_type` are updated in the database. The `created_at` timestamp is not modified.
 
 ### Deleting an Entry
 
-The "Löschen" link opens a `ConfirmDialog` asking the user to confirm removal. The dialog shows the term in quotation marks. Deletion removes the row from the database. Existing placeholder chips in already-processed sessions are not affected -- deletion only prevents future matching.
+The trash button of an entry opens a `ConfirmDialog` («Begriff löschen») asking the user to confirm removal. The dialog shows the term in quotation marks. Deletion removes the row from the database. Existing placeholder chips in already-processed sessions are not affected -- deletion only prevents future matching.
 
 ## Quick-Add from Review Editor
 
@@ -114,7 +114,7 @@ The repository (`src/main/db/repositories/BlocklistRepository.ts`) provides `fin
 | `src/main/ipc/blocklist-handlers.ts` | IPC handler registration (list, add, update, delete) |
 | `src/shared/validation/blocklist-schemas.ts` | Zod schemas for input validation |
 | `src/shared/utils/blocklist-matching.ts` | Umlaut normalization and word-boundary matching |
-| `src/renderer/src/components/BlocklistManager.tsx` | Settings UI: table with add/edit/delete |
+| `src/renderer/src/components/BlocklistManager.tsx` | Settings section: table with add/edit/delete |
 | `src/renderer/src/components/BlocklistDialog.tsx` | Add/edit modal dialog |
 | `src/renderer/src/components/editor/EditorContextMenu.tsx` | Right-click context menu with quick-add |
 | `src/renderer/src/components/editor/BlocklistConfirmDialog.tsx` | Confirmation dialog for quick-add |

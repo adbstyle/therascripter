@@ -4,7 +4,7 @@ import type {
   ModelCatalogEntry
 } from '../../../../shared/validation/model-catalog-schemas'
 import { useToast } from '../../hooks/useToast'
-import ModelCard from './ModelCard'
+import ModelRow from './ModelRow'
 
 interface PipelineInfo {
   id: DiarizationPipeline
@@ -28,7 +28,7 @@ const PIPELINE_INFOS: PipelineInfo[] = [
 
 /**
  * Build a pseudo-ModelCatalogEntry so the pipeline choices render as
- * ModelCards. Both pipelines piggyback on the installed pyannote-suite —
+ * ModelRows. Both pipelines piggyback on the installed pyannote-suite —
  * this section is only mounted when the suite is on disk (gated by
  * ModelsSettings, Story E), so `isInstalled: true` is accurate here.
  */
@@ -46,9 +46,12 @@ function toCatalogEntry(info: PipelineInfo, isActive: boolean): ModelCatalogEntr
   }
 }
 
-const noop = (): void => {}
-
-export default function DiarizationPipelineSection(): React.JSX.Element {
+/** Zeilen der beiden Pipelines des installierten pyannote-Pakets. */
+export default function DiarizationPipelineSection({
+  busy = false
+}: {
+  busy?: boolean
+}): React.JSX.Element {
   const toast = useToast()
   const [active, setActive] = useState<DiarizationPipeline | null>(null)
 
@@ -70,28 +73,16 @@ export default function DiarizationPipelineSection(): React.JSX.Element {
   }
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-text-secondary">
-        Das pyannote-Paket enthält zwei Pipelines. Wählen Sie, welche für neue Aufnahmen verwendet
-        werden soll.
-      </p>
-
-      <div className="space-y-3">
-        {PIPELINE_INFOS.map((info) => (
-          <ModelCard
-            key={info.id}
-            model={toCatalogEntry(info, active === info.id)}
-            downloading={false}
-            anyBusy={false}
-            deletable={false}
-            showChips={false}
-            onDownload={noop}
-            onCancelDownload={noop}
-            onDelete={noop}
-            onActivate={() => handleActivate(info.id)}
-          />
-        ))}
-      </div>
-    </div>
+    <>
+      {PIPELINE_INFOS.map((info) => (
+        <ModelRow
+          key={info.id}
+          model={toCatalogEntry(info, active === info.id)}
+          busy={busy}
+          deletable={false}
+          onActivate={() => handleActivate(info.id)}
+        />
+      ))}
+    </>
   )
 }

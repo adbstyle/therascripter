@@ -1,5 +1,6 @@
 import { createValueStore } from '../utils/valueStore'
-import { isModalDialogOpen } from '../navigation/navigation'
+import { isOtherDialogOpen } from '../navigation/navigation'
+import { closeSettings } from './settingsWindow'
 import { normalizeSearchText } from '../../../shared/utils/search-normalize'
 import type { DossierRef } from '../../../shared/types/Dossier'
 import type {
@@ -261,7 +262,9 @@ let returnFocus: Element | null = null
 /** Suchfenster öffnen — Seitenleiste «Suchen», Menü «Gehe zu → Suchen …» (⌘K). */
 export function openSearchModal(): void {
   // Nie über einem anderen Dialog (Löschen, Sperrliste …)
-  if (searchModalOpen.get() || isModalDialogOpen()) return
+  if (searchModalOpen.get() || isOtherDialogOpen()) return
+  // Die Einstellungen weichen der Suche; vorher, damit der Fokus schon zurück ist
+  closeSettings()
   returnFocus = document.activeElement
   searchModalOpen.set(true)
 }
