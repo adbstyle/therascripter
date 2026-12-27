@@ -34,6 +34,26 @@ export const HIGHLIGHT_HISTORY_LENGTH = 5
 
 export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
   {
+    version: '0.15.0',
+    entries: [
+      {
+        kind: 'improvement',
+        title: 'Einstellungen im eigenen Fenster',
+        text: 'Die Einstellungen öffnen sich neu über der App, mit allen Bereichen links. Angaben zu Datenschutz und Speicherung finden Sie jetzt unter «Daten & Datenschutz».'
+      },
+      {
+        kind: 'feature',
+        title: 'Feedback senden',
+        text: 'Unter Einstellungen → Feedback schreiben Sie uns eine Nachricht. TheraScript bereitet daraus eine E-Mail vor, die Sie in Ihrem E-Mail-Programm prüfen und selbst senden.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Updates direkt installieren',
+        text: 'Liegt ein Update bereit, installieren Sie es mit einem Klick unten in der Seitenleiste. TheraScript startet dabei neu.'
+      }
+    ]
+  },
+  {
     version: '0.14.0',
     entries: [
       {
