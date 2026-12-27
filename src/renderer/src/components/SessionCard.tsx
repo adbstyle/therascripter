@@ -1,6 +1,8 @@
 import { memo, useCallback } from 'react'
 import type { Session } from '../../../shared/types'
 import type { DossierRef } from '../../../shared/types/Dossier'
+import type { LiteratureRef } from '../../../shared/types/Literature'
+import { LiteratureChips } from './literature/LiteratureChips'
 import { useViewMode } from '../viewMode/useViewMode'
 import { sessionSummaryIn, sessionTitleIn } from '../viewMode/sessionText'
 import { startOfDay } from '../hooks/useStartOfToday'
@@ -17,7 +19,7 @@ interface SessionCardProps {
    * Mit `dossiers` (Liste und Verlauf, #205) zeigt die Karte die Plaketten der
    * Patientendossiers.
    */
-  session: Session & { dossiers?: DossierRef[] }
+  session: Session & { dossiers?: DossierRef[]; literature?: LiteratureRef[] }
   /** `timeline`: Zeit immer mit Tag, nur die anderen Dossiers als «Auch in». */
   variant?: 'list' | 'timeline'
   /** Verlauf: das Dossier der Seite — erscheint nicht als «Auch in». */
@@ -55,6 +57,17 @@ export const SessionCard = memo(function SessionCard({
   const displayTitle = title.trim().length > 0 ? title : 'Unbenannter Eintrag'
   const format = variant === 'list' ? formatCardTimestamp : formatDatedTimestamp
   const audioLabel = variant === 'list' ? 'Sprachaufnahme' : 'Sitzung'
+  const badges = session.dossiers !== undefined && (
+    <DossierBadges
+      sessionId={session.id}
+      sessionLabel={displayTitle}
+      dossiers={session.dossiers}
+      variant={variant}
+      currentDossierId={currentDossierId}
+      onOpenChange={reportOpen}
+    />
+  )
+  const literature = session.literature ?? []
 
   return (
     <EntryCard
@@ -77,15 +90,13 @@ export const SessionCard = memo(function SessionCard({
         </div>
       }
       dossiers={
-        session.dossiers !== undefined && (
-          <DossierBadges
-            sessionId={session.id}
-            sessionLabel={displayTitle}
-            dossiers={session.dossiers}
-            variant={variant}
-            currentDossierId={currentDossierId}
-            onOpenChange={reportOpen}
-          />
+        literature.length > 0 ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {badges}
+            <LiteratureChips works={literature} anchorId={session.id} />
+          </div>
+        ) : (
+          badges
         )
       }
       footerEnd={

@@ -9,6 +9,8 @@ import { useViewMode } from '../viewMode/useViewMode'
 import { sessionTitleIn } from '../viewMode/sessionText'
 import { DossierBadges } from './dossier/DossierBadges'
 import type { DossierRef } from '../../../shared/types/Dossier'
+import type { LiteratureRef } from '../../../shared/types/Literature'
+import { LiteratureChips } from './literature/LiteratureChips'
 import { consumeLiveCardFocus } from '../stores/liveCardFocus'
 import { ENTRY_INDENT, EntryHeader } from './entry/EntryCard'
 
@@ -21,7 +23,7 @@ export interface LiveRecording {
 
 interface RecordingSessionCardProps {
   /** Mit `dossiers` zeigt die Karte die Plaketten — Zuordnen auch während der Aufnahme (#205 AK 3). */
-  session: Session & { dossiers?: DossierRef[] }
+  session: Session & { dossiers?: DossierRef[]; literature?: LiteratureRef[] }
   live: LiveRecording
   'data-session-id'?: string
 }
@@ -100,6 +102,11 @@ export function RecordingSessionCard({
               dossiers={session.dossiers}
               variant="list"
             />
+          </div>
+        )}
+        {session.literature && session.literature.length > 0 && (
+          <div className="mt-2">
+            <LiteratureChips works={session.literature} anchorId={session.id} />
           </div>
         )}
       </div>

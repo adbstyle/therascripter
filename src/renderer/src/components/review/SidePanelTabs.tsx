@@ -14,6 +14,8 @@ export interface SidePanelTabsProps {
   onAddToBlocklist: (entityId: string, original: string, type: PlaceholderType) => void
   /** Inhalt des Tabs «Sprecher» (#257); ohne Sprecher im Transkript fehlt der Tab. */
   speakers?: ReactNode
+  /** Inhalt des Tabs «Literatur» (#279); Notizen haben keinen. */
+  literature?: ReactNode
   provenance: ProcessedModelsSnapshot | null
   reviewAt: string | null
   audioStats: AudioStats | null
@@ -28,6 +30,7 @@ export function SidePanelTabs({
   onChangeType,
   onAddToBlocklist,
   speakers,
+  literature,
   provenance,
   reviewAt,
   audioStats,
@@ -65,7 +68,8 @@ export function SidePanelTabs({
               emptyHint={provenanceEmptyHint}
             />
           )
-        }
+        },
+        ...(literature ? [{ id: 'literature', label: 'Literatur', content: literature }] : [])
       ]}
     />
   )

@@ -88,9 +88,13 @@ describe('Rechte Seitenleiste im Patientendossier (#290)', () => {
     expect(content).not.toContainElement(panel())
   })
 
-  it('führt Stammdaten und Personen je in einem Tab und beginnt beim ersten (AK 2/4, PC 6)', async () => {
+  it('führt Stammdaten, Personen und Literatur je in einem Tab und beginnt beim ersten (AK 2/4, PC 6)', async () => {
     const first = await renderDossier()
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Stammdaten', 'Personen'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Stammdaten',
+      'Personen',
+      'Literatur'
+    ])
     expect(tab(/^Stammdaten/)).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByLabelText('Diagnosen'))
 

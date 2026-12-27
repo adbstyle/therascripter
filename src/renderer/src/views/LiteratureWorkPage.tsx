@@ -14,6 +14,10 @@ import { ReaderText } from '../components/literature/ReaderText'
 import { RemoveWorkDialog } from '../components/literature/RemoveWorkDialog'
 import { WorkMetaFields } from '../components/literature/WorkMetaFields'
 import { WorkStatus } from '../components/literature/WorkStatus'
+import { WorkLinkChips } from '../components/literature/WorkLinkChips'
+import { WorkLinksPanel } from '../components/literature/WorkLinksPanel'
+import { WorkLinksPopover } from '../components/literature/WorkLinksPopover'
+import { LinkPopoverButton } from '../components/literature/LinkPopoverButton'
 import { useLiteratureText } from '../hooks/useLiteratureText'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useSidePanel } from '../hooks/useSidePanel'
@@ -76,6 +80,8 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
   const [removing, setRemoving] = useState(false)
   const [focusAuthor, setFocusAuthor] = useState(false)
   const authorRef = useRef<HTMLInputElement>(null)
+  const [tab, setTab] = useState<'details' | 'links'>('details')
+  const [linksOpen, setLinksOpen] = useState(false)
   const scroller = useRef<HTMLDivElement | null>(null)
   const restoration = useOwnScrollRestoration()
   const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
@@ -137,7 +143,7 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (removing || isModalDialogOpen()) return
+      if (removing || linksOpen || isModalDialogOpen()) return
       if (overlay && panelShown) {
         closeOverlay()
         return
@@ -146,7 +152,7 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [removing, overlay, panelShown, closeOverlay, back, entryId])
+  }, [removing, linksOpen, overlay, panelShown, closeOverlay, back, entryId])
 
   const hasText = blocks.some((block) => block.kind === 'paragraph')
   const missing = work.textlessCount + work.failedCount
@@ -201,8 +207,14 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
   }
 
   function editByline(): void {
+    setTab('details')
     if (!panelShown) togglePanel()
     setFocusAuthor(true)
+  }
+
+  function showLinks(): void {
+    setTab('links')
+    if (!panelShown) togglePanel()
   }
 
   const originalButton = (
@@ -351,13 +363,23 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
               </>
             }
             meta={
-              <button
-                type="button"
-                onClick={editByline}
-                className="text-xs text-text-secondary hover:text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                {bylineOf(work) || 'Autor und Jahr ergänzen'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={editByline}
+                  className="text-xs text-text-secondary hover:text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {bylineOf(work) || 'Autor und Jahr ergänzen'}
+                </button>
+                {work.dossiers.length + work.entries.length > 0 && (
+                  <WorkLinkChips work={work} onMore={showLinks} />
+                )}
+                <LinkPopoverButton
+                  label="Verknüpfen"
+                  onOpenChange={setLinksOpen}
+                  popover={(close) => <WorkLinksPopover work={work} onClose={close} />}
+                />
+              </>
             }
           />
           {unsaved && !panelShown && (
@@ -368,7 +390,10 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
               <p>Autor und Jahr sind nicht gespeichert.</p>
               <button
                 type="button"
-                onClick={togglePanel}
+                onClick={() => {
+                  setTab('details')
+                  togglePanel()
+                }}
                 className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 Angaben anzeigen
@@ -389,13 +414,16 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
         >
           <PanelTabs
             idPrefix="work-side"
+            activeId={tab}
+            onChange={setTab}
             tabs={[
               {
                 id: 'details',
                 label: 'Angaben',
                 alert: unsaved ? 'Nicht gespeichert' : undefined,
                 content: <WorkMetaFields item={work} meta={meta} authorRef={authorRef} />
-              }
+              },
+              { id: 'links', label: 'Verknüpfungen', content: <WorkLinksPanel work={work} /> }
             ]}
           />
         </SidePanelFrame>

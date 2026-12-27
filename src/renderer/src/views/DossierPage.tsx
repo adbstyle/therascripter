@@ -11,6 +11,7 @@ import { DossierHeader } from '../components/dossier/DossierHeader'
 import { DossierHeaderActions } from '../components/dossier/DossierHeaderActions'
 import { DossierTimeline } from '../components/dossier/DossierTimeline'
 import { DossierPeople } from '../components/dossier/DossierPeople'
+import { DossierLiterature } from '../components/dossier/DossierLiterature'
 import { DossierMasterDataForm } from '../components/dossier/DossierMasterDataForm'
 import { ConsentBanner } from '../components/ConsentBanner'
 import { useRecordingState } from '../contexts/recording'
@@ -26,7 +27,8 @@ interface DossierPageProps {
 /**
  * Seite eines Patientendossiers (#204): Kopf mit Name und Aktionen, darunter der
  * Verlauf (`DossierTimeline`, ab #205). Stammdaten mit Autosave und Personen
- * (#257) stehen je in einem Tab der rechten Seitenleiste (#290).
+ * (#257) und verknüpfte Literatur (#279) stehen je in einem Tab der rechten
+ * Seitenleiste (#290).
  *
  * Der Kopf zeigt den gespeicherten Stand und lädt bei `dossiers:changed`
  * nach; das Formular hält seinen eigenen Entwurf und wird davon nie
@@ -57,7 +59,7 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
   const ambiguous = useAmbiguousDossierNames()
   const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
     useSidePanel()
-  const [tab, setTab] = useState<'data' | 'people'>('data')
+  const [tab, setTab] = useState<'data' | 'people' | 'literature'>('data')
 
   // Die Überlagerung schliesst mit Esc; die Seite selbst verlässt Esc nicht
   useEffect(() => {
@@ -158,7 +160,18 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
               alert: unsaved ? 'Nicht gespeichert' : undefined,
               content: autosave && <DossierMasterDataForm autosave={autosave} />
             },
-            { id: 'people', label: 'Personen', content: <DossierPeople dossierId={dossierId} /> }
+            { id: 'people', label: 'Personen', content: <DossierPeople dossierId={dossierId} /> },
+            {
+              id: 'literature',
+              label: 'Literatur',
+              content: (
+                <DossierLiterature
+                  key={dossierId}
+                  dossierId={dossierId}
+                  dossierName={dossierName}
+                />
+              )
+            }
           ]}
         />
       </SidePanelFrame>

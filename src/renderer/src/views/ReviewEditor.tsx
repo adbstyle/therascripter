@@ -26,6 +26,7 @@ import { SummaryPanel } from '../components/review/SummaryPanel'
 import { ReviewSidePanel } from '../components/review/ReviewSidePanel'
 import { SaveStatus } from '../components/review/SaveStatus'
 import { DossierBadges } from '../components/dossier/DossierBadges'
+import { EntryLiterature } from '../components/literature/EntryLiterature'
 import { DocumentDateButton } from '../components/session/DocumentDateButton'
 import { SpeakerPanel } from '../components/speakers/SpeakerPanel'
 import { SpeakerPicker } from '../components/speakers/SpeakerPicker'
@@ -145,6 +146,7 @@ function ReviewEditor({
   // Auswahl der Dossiers bzw. Datumsdialog offen: Esc gehört dann ihnen
   const [assignOpen, setAssignOpen] = useState(false)
   const [dateDialogOpen, setDateDialogOpen] = useState(false)
+  const [literatureOpen, setLiteratureOpen] = useState(false)
   // #257 — offene Auswahl zu einem Sprecher bzw. der Dossiers im Tab «Sprecher»
   const [speakerPick, setSpeakerPick] = useState<{ key: string; anchor: HTMLElement } | null>(null)
   const [speakerAssignOpen, setSpeakerAssignOpen] = useState(false)
@@ -563,6 +565,7 @@ function ReviewEditor({
       // Ein Fenster darüber (Suche) hat Esc schon für sich genommen
       if (e.defaultPrevented) return
       if (showDeleteDialog || blocklistConfirm || assignOpen || dateDialogOpen) return
+      if (literatureOpen) return
       if (speakerPick || speakerAssignOpen) return
       // Die Überlagerung schliesst zuerst; erst ein zweites Esc geht zurück.
       if (overlay && panelShown) {
@@ -579,6 +582,7 @@ function ReviewEditor({
     blocklistConfirm,
     assignOpen,
     dateDialogOpen,
+    literatureOpen,
     speakerPick,
     speakerAssignOpen,
     overlay,
@@ -989,6 +993,14 @@ function ReviewEditor({
                 onAssignOpenChange={setSpeakerAssignOpen}
               />
             ) : null
+          }
+          literature={
+            <EntryLiterature
+              key={sessionId}
+              sessionId={sessionId}
+              sessionLabel={sessionLabel}
+              onOpenChange={setLiteratureOpen}
+            />
           }
           provenance={provenance}
           reviewAt={reviewAt}

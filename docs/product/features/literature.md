@@ -20,6 +20,13 @@ The page of a work shows its text, lets the user copy the whole text and open th
 
 A work can be linked to patient dossiers, sessions and PDF documents, in every processing state. A dossier holds the works linked to it directly and those linked to one of its entries (view `literature_in_dossiers`). A link changes neither text nor exports. Removing a link, an entry or a dossier keeps the work.
 
+In the UI (`components/literature/`):
+
+- **Cards** of sessions and PDF documents show linked works as chips (two, then «+n», which expands in place so that entries that cannot be opened yet still show every work).
+- **Side panel** (#290): the tab «Literatur» of a session or PDF document (`EntryLiterature`) and of a dossier (`components/dossier/DossierLiterature.tsx`, one list with the origin «Über …» for works linked through entries; only direct links can be unlinked there). The work page has the tab «Verknüpfungen» (`WorkLinksPanel`) and, in its header, chips and «Verknüpfen».
+- **Pickers** (`LinkLiteraturePopover`, `WorkLinksPopover` on `components/common/CheckboxPopover.tsx`) offer every processing state. Entry titles follow the chosen view and the filter searches only what is shown. While an AI application is connected, both say that it also receives a linked work.
+- The delete dialogs of sessions, PDF documents and dossiers name «Verknüpfte Fachliteratur» under what stays.
+
 ## Keeping and removing
 
 A work is kept until the user removes it or removes Therascript completely. The 24-hour period for original PDFs does not apply. «Werk entfernen» deletes the copy of the file, the text, title, author and year and the links of the work, also while it is being processed; the file the user added it from stays. Deleting a patient dossier, session or PDF document keeps linked works. «TheraScript vollständig entfernen» deletes the whole library.
