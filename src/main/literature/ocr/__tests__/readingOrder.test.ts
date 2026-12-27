@@ -218,6 +218,72 @@ describe('orderPage', () => {
     expect(order(shuffled(lines, random(9)))).toEqual(texts(lines))
   })
 
+  /** Columns of short entries side by side, as in an index, given column by column. */
+  function index(starts: number[], count: number, width: number): OcrLine[][] {
+    return starts.map((x, c) => column(`k${c}`, count, x, 300, x + width))
+  }
+
+  it.each([
+    ['a three-column index', [150, 750, 1350], 300],
+    ['a four-column page', [150, 600, 1050, 1500], 400]
+  ])('reads %s column by column', (_case, starts, width) => {
+    const title = line('A heading across all of the columns', 150, 150, 1700)
+    const lines = [title, ...index(starts, 20, width).flat()]
+    expect(order(shuffled(lines, random(11)))).toEqual(texts(lines))
+  })
+
+  it('takes short rows of three columns of running text for no table', () => {
+    const columnsOfText = [150, 750, 1350].map((x, c) =>
+      column(`k${c}`, 12, x, 300, x + 550).map((l, i) =>
+        i === 5 || i === 6 ? line(l.text, x, 300 + 60 * i, x + 200) : l
+      )
+    )
+    const lines = columnsOfText.flat()
+    expect(order(shuffled(lines, random(11)))).toEqual(texts(lines))
+  })
+
+  /** A table of four rows and three cells within the left column, from y = 900. */
+  const tableInColumn = Array.from({ length: 4 }, (_, i) =>
+    [150, 450, 750].map((x) => line(`t${i} ${x}`, x, 900 + 60 * i, x + 150))
+  ).flat()
+
+  it.each([
+    ['beside an empty area', [...column('r', 10, 1050, 300, 1850)], 1140],
+    ['below the end of the right column', [], 0]
+  ])('keeps a table within one column there %s', (_case, rightTop, rightBelow) => {
+    const left = [
+      ...column('a', 10, 150, 300, 950),
+      ...tableInColumn,
+      ...column('b', 10, 150, 1140, 950)
+    ]
+    const right = rightTop.length
+      ? [...rightTop, ...column('s', 10, 1050, rightBelow, 1850)]
+      : column('r', 10, 1050, 300, 1850)
+    const lines = [...left, ...right]
+    expect(order(shuffled(lines, random(13)))).toEqual(texts(lines))
+  })
+
+  it('keeps a table across both columns together when one label is long', () => {
+    const above = [column('a', 6, 150, 300, 950), column('b', 6, 1050, 300, 1850)]
+    const table = Array.from({ length: 4 }, (_, i) => [
+      line(`label ${i}`, 150, 700 + 60 * i, i === 2 ? 700 : 350),
+      line(`n${i}`, 1100, 700 + 60 * i, 1150),
+      line(`value ${i}`, 1600, 700 + 60 * i, 1750)
+    ]).flat()
+    const below = [column('c', 6, 150, 980, 950), column('d', 6, 1050, 980, 1850)]
+    const lines = [...above.flat(), ...table, ...below.flat()]
+    expect(order(shuffled(lines, random(9)))).toEqual(texts(lines))
+  })
+
+  it('keeps a table between full-width text row by row', () => {
+    const above = column('a', 6, 150, 300, 1850)
+    const table = Array.from({ length: 3 }, (_, i) =>
+      [150, 700, 1200, 1600].map((x) => line(`c${i} ${x}`, x, 700 + 60 * i, x + 200))
+    ).flat()
+    const lines = [...above, ...table, ...column('b', 6, 150, 920, 1850)]
+    expect(order(shuffled(lines, random(9)))).toEqual(texts(lines))
+  })
+
   it('reads a short right column after the whole left one', () => {
     const left = column('left', 12, 150, 300, 950)
     const right = column('right', 3, 1050, 300, 1850)

@@ -73,6 +73,8 @@ const CROSSING_PENALTY = 2
 const CELL_WIDTH = 0.25
 const TABLE_MIN_CELLS = 3
 const TABLE_MIN_ROWS = 2
+/** A cell this many line heights from every column edge is not on that column. */
+const EDGE_TOLERANCE = 2
 /** A side of this median text length holds list or page numbers, no column. */
 const LABEL_LENGTH = 5
 /** Above this number of lines only rows are built. */
@@ -334,37 +336,72 @@ function findGutter(lines: Box[]): Gutter | null {
 const textLength = (lines: Box[]): number => median(lines.map((l) => l.text.length))
 
 /**
- * The cells of tables: rows of narrow lines side by side, at least two of them
- * with three or more. No cell need cross the column gap, so the column cut alone
- * would hand the columns of a table to the columns of the text.
+ * Tables: runs of rows of narrow lines side by side, at least two of them with
+ * three or more. A row of three or more may hold one wide cell, such as a long
+ * label. No cell need cross the column gap, so the column cut alone would hand
+ * the columns of a table to the columns of the text.
+ *
+ * Short lines of several columns look the same. A table is told apart from them
+ * by the text around it: the lines outside all such rows show where columns
+ * start, and cells of a table start elsewhere too. Without such text nothing is
+ * a table.
  */
-function tableCells(lines: Box[]): Set<Box> {
+function findTables(lines: Box[]): Box[][][] {
   const narrow = CELL_WIDTH * (maxOf(lines, (l) => l.x1) - minOf(lines, (l) => l.x0))
-  const cells = new Set<Box>()
+  const isWide = (line: Box): boolean => line.x1 - line.x0 >= narrow
+  const runs: Box[][][] = []
+  const text: Box[] = []
   let run: Box[][] = []
   const endRun = (): void => {
     // Single lines at either end are the text around the table.
     const first = run.findIndex((row) => row.length > 1)
     const last = run.reduce((found, row, i) => (row.length > 1 ? i : found), -1)
-    const table = first < 0 ? [] : run.slice(first, last + 1)
-    if (table.filter((row) => row.length >= TABLE_MIN_CELLS).length >= TABLE_MIN_ROWS) {
-      for (const line of table.flat()) cells.add(line)
-    }
+    if (first >= 0) runs.push(run.slice(first, last + 1))
     run = []
   }
   for (const row of rows(lines)) {
-    if (row.every((line) => line.x1 - line.x0 < narrow)) run.push(row)
-    else endRun()
+    const wide = row.filter(isWide).length
+    if (wide === 0 || (wide === 1 && row.length >= TABLE_MIN_CELLS)) {
+      run.push(row)
+    } else {
+      text.push(...row)
+      endRun()
+    }
   }
   endRun()
-  return cells
+
+  const tolerance = EDGE_TOLERANCE * medianHeight(lines)
+  const startsNear = (line: Box, x0: number): boolean => Math.abs(line.x0 - x0) <= tolerance
+  const isEdge = (x0: number): boolean =>
+    text.filter((line) => startsNear(line, x0)).length >= COLUMN_MIN_LINES
+  if (!text.some((line) => isEdge(line.x0))) return []
+  return runs.filter(
+    (table) =>
+      table.filter((row) => row.length >= TABLE_MIN_CELLS && row.some((line) => !isEdge(line.x0)))
+        .length >= TABLE_MIN_ROWS
+  )
+}
+
+/**
+ * The cells of the tables that reach across the column gap. A table within one
+ * column stays with its column. Without columns every table counts.
+ */
+function spanningCells(lines: Box[]): Set<Box> {
+  const tables = findTables(lines)
+  const cells = new Set(tables.flat(2))
+  if (cells.size === 0) return cells
+  const gutter = findGutter(lines.filter((line) => !cells.has(line)))
+  if (!gutter) return cells
+  const x = (maxOf(gutter.left, (l) => l.x1) + minOf(gutter.right, (l) => l.x0)) / 2
+  const spans = (row: Box[]): boolean => row.some((l) => l.x0 < x) && row.some((l) => l.x1 > x)
+  return new Set(tables.filter((table) => table.filter(spans).length >= TABLE_MIN_ROWS).flat(2))
 }
 
 /** Reading order of a block of text: columns first, rows where there are none. */
 function columns(lines: Box[], depth: number): Box[] {
   const flat = (): Box[] => rows(lines).flat()
   if (lines.length < COLUMN_MIN_LINES || depth > COLUMN_MAX_DEPTH) return flat()
-  const table = tableCells(lines)
+  const table = spanningCells(lines)
   const gutter = findGutter(lines.filter((line) => !table.has(line)))
   if (!gutter) return flat()
 
