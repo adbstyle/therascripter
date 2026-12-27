@@ -9,6 +9,8 @@ import type { TipTapDocument } from './TipTapDocument'
 import type { AppUpdateInstallResult, AppUpdateState } from './AppUpdate'
 import type { ReconcileEvent } from './ReconcileEvent'
 import type { MicrophoneState, MicrophoneStatus } from './Microphone'
+import type { FeedbackComposeResult } from './Feedback'
+import type { FeedbackComposeInput } from '../validation/feedback-schemas'
 import type { ProcessedModelsSnapshot, AudioStats } from './Provenance'
 import type {
   ModelCatalogEntry,
@@ -294,6 +296,11 @@ export interface MicrophoneApi {
   openSettings(): Promise<void>
 }
 
+export interface FeedbackApi {
+  /** Fertige E-Mail an das E-Mail-Programm übergeben; TheraScript selbst verschickt nichts. */
+  compose(input: FeedbackComposeInput): Promise<FeedbackComposeResult>
+}
+
 export interface NavApi {
   onOpenSettings(callback: () => void): () => void
   /**
@@ -382,6 +389,7 @@ export interface IpcApi {
   microphone: MicrophoneApi
   toolHealth: ToolHealthApi
   nav: NavApi
+  feedback: FeedbackApi
   viewMode: ViewModeApi
   dossiers: DossierApi
   speakers: SpeakerApi

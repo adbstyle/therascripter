@@ -3,8 +3,7 @@ import { Check, Settings } from 'lucide-react'
 import { useShellHints } from '../../hooks/useShellHints'
 import { useNavigation } from '../../navigation/navigation'
 import { ReconcileDot, UpdateChip } from './ShellHints'
-
-export const FEEDBACK_EMAIL = 'therascript.flatworm325@passmail.com'
+import { FEEDBACK_EMAIL } from '../../../../shared/constants/feedback'
 
 /**
  * Fuss der Seitenleiste: Einstellungen (mit Hinweispunkt nach einer
