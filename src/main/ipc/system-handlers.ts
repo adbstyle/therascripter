@@ -7,6 +7,7 @@ import { getSearchIndexService } from '../search/SearchIndexService'
 import { getSearchRuntime } from '../search/searchRuntime'
 import { aiConfigFile, removeFromAllAiApps } from '../ai/aiAppConfig'
 import { stopAiGateway } from '../ai/aiRuntime'
+import { getLiteratureDir } from '../literature/literatureFiles'
 import { getLiteratureRuntime } from '../literature/literatureRuntime'
 import { AI_CLIENTS, MCP_SERVER_NAME } from '../../shared/ai/clients'
 import { getSystemInfo } from '../utils/systemInfo'
@@ -69,6 +70,8 @@ export function registerSystemHandlers(): void {
       fileVaultActive: getFileVaultStatus(),
       storageModelsBytes: getDirSizeBytes(modelsDir),
       storageSessionsBytes: sessionsBytes,
+      // Originals only; the text of the works is part of the database
+      storageLiteratureBytes: getDirSizeBytes(getLiteratureDir()),
       dataDir
     }
   })
@@ -89,6 +92,7 @@ export function registerSystemHandlers(): void {
         '• Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, ' +
         'Zuordnung der Sprecher sowie Personen mit ihrer Rolle)\n' +
         '• Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen\n' +
+        '• Fachliteratur (Originaldateien und Text)\n' +
         '• Suchindex und letzte Suchanfragen\n' +
         '• Sperrliste\n' +
         '• Einstellungen\n\n' +

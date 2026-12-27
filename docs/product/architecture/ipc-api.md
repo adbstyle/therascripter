@@ -231,8 +231,8 @@ Source: `src/main/ipc/search-handlers.ts`, service `src/main/search/SearchServic
 
 | Channel | Type | Payload | Returns | Description |
 |---|---|---|---|---|
-| `recent:list` | invoke | _(none)_ | `RecentEntry[]` | At most eight entries, newest first; the running recording (`getActiveSessionId`) always first, even if it fell out of the eight. `{kind:'dossier', dossier: DossierRef}` or `{kind:'session', session: Session (list projection incl. `titlePlain`), recording}`. Sessions with `deleting_at` are never listed |
-| `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session'\|'note', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
+| `recent:list` | invoke | _(none)_ | `RecentEntry[]` | At most eight entries, newest first; the running recording (`getActiveSessionId`) always first, even if it fell out of the eight. `{kind:'dossier', dossier: DossierRef}`, `{kind:'session', session: Session (list projection incl. `titlePlain`), recording}`, `{kind:'note', note}` or `{kind:'literature', work: LiteratureRef}`. Sessions with `deleting_at` are never listed |
+| `recent:touch` | invoke | `RecentTouchSchema` — `{kind:'dossier'\|'session'\|'note'\|'literature', id}` (strict, discriminated) | `void` | Put an opened dossier or session on top (upsert, strictly increasing `opened_at`), keep eight; unknown or deleting targets are ignored. Sent by the renderer on every dossier/session route (`useRememberOpenedRoute` in `AppShell`); `recording:start` touches the new session itself. Imported PDFs are not touched (not opened) |
 | `recent:changed` | event | `RecentChangedSchema` — `{ deletedIds: [] }` | – | After a touch; `RecentList` also reloads on `sessions:changed`/`dossiers:changed` (titles, status, deletions) |
 
 ### Note Handlers (#265)
@@ -254,6 +254,24 @@ Source: `src/main/ipc/note-handlers.ts`, schemas in `shared/validation/note-sche
 | `note:discardIfEmpty` | invoke | `{ noteId }` | Deletes a note that was never written |
 | `note:countFromSession` | invoke | `{ sessionId }` | Notes made from this entry (delete dialog) |
 | `notes:changed` | event | `{ deletedIds }` | After every change of a note |
+
+### Literature Handlers (#278)
+
+Source: `src/main/ipc/literature-handlers.ts`, types in `shared/types/ipc/LiteratureApi.ts`, schemas in `shared/validation/literature-schemas.ts`, preload `window.api.literature`. No answer contains a path, except the file dialog, which returns what the user just chose.
+
+| Channel | Type | Payload | Description |
+|---|---|---|---|
+| `literature:list` | invoke | _(none)_ | All works, newest first (`LiteratureListItem[]`) |
+| `literature:get` | invoke | `{ workId }` | `LiteratureListItem \| null` |
+| `literature:text` | invoke | `{ workId }` | Published text and table of contents (`LiteratureText`, `gen` 0 = none yet) or `null` |
+| `literature:showImportDialog` | invoke | _(none)_ | Chosen file paths |
+| `literature:import` | invoke | `{ filePaths }` (1–100) | `{ imported, failed }`, one German reason per rejected file |
+| `literature:update` | invoke | `{ workId, patch: { title?, author?, year? } }` | Title, author, year; an empty title falls back to the file name |
+| `literature:openOriginal` | invoke | `{ workId }` | Opens the stored copy; `not-found`, `file-missing` or `no-app` |
+| `literature:delete` | invoke | `{ workId }` | Removes the work and its copy |
+| `literature:retry` | invoke | `{ workId }` | Builds again what failed |
+| `literature:changed` | event | `{ deletedIds }` | After every change of a work |
+| `literature:progress` | event | `{ workId, phase, done, total }` | At most four per second |
 
 ### AI Access Log
 
@@ -322,7 +340,7 @@ Source: `src/main/ipc/system-handlers.ts`
 
 | Channel | Direction | Input Schema | Return Type | Description |
 |---|---|---|---|---|
-| `system:aboutInfo` | invoke | _(none)_ | `AboutInfo` | Gather system information: app version, Electron version, macOS version, chip name, total RAM, FileVault status, storage usage (models + sessions), data directory path |
+| `system:aboutInfo` | invoke | _(none)_ | `AboutInfo` | Gather system information: app version, Electron version, macOS version, chip name, total RAM, FileVault status, storage usage (models, sessions, originals of the Fachliteratur), data directory path |
 | `system:openInFinder` | invoke | `OpenInFinderSchema` — `{ path: string }` | `void` | Open a file or directory in Finder |
 | `system:uninstall` | invoke | _(none)_ | `boolean` | Show confirmation dialog, then delete all app data (`~/.therascript/`), settings, and quit. Returns `false` if user cancels. |
 
@@ -385,6 +403,15 @@ Source: `src/main/ipc/system-handlers.ts`
 | `search:retryModel` | search |
 | `recent:list` | recent |
 | `recent:touch` | recent |
+| `literature:list` | literature |
+| `literature:get` | literature |
+| `literature:text` | literature |
+| `literature:showImportDialog` | literature |
+| `literature:import` | literature |
+| `literature:update` | literature |
+| `literature:openOriginal` | literature |
+| `literature:delete` | literature |
+| `literature:retry` | literature |
 
 ### All send channels (renderer -> main, fire-and-forget)
 
@@ -406,6 +433,8 @@ Source: `src/main/ipc/system-handlers.ts`
 | `appUpdate:state` | app-update |
 | `sessions:changed` | session (ChangeEvents) |
 | `recent:changed` | recent (ChangeEvents) |
+| `literature:changed` | literature (ChangeEvents) |
+| `literature:progress` | literature |
 | `nav:command` | app menu |
 | `nav:openSettings` | app menu / tray |
 | `search:availabilityChanged` | search (ModelProvisioner, SearchWorker) |

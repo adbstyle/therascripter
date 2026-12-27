@@ -1,0 +1,25 @@
+# Fachliteratur
+
+Professional articles and books the user stores in a library of their own (Epic #193). A «work» is one stored file, a «part» one PDF page or one EPUB section. The text of a work is stored as published, without pseudonymisation. Currently only PDFs can be added.
+
+## Adding works
+
+On the page «Fachliteratur»: «Werk hinzufügen» (also in the sidebar) or dropping files onto the page. Each file is handled on its own, a rejected file does not stop the others and is listed with its reason. The format is detected from the content, not the extension. Rejected are, among others, password-protected, damaged and empty files and files over 500 MB. Duplicates are allowed.
+
+The app copies the file to `~/.therascript/literature/<work-id>/` under its own name, read-only; the file the user chose stays untouched. Title, author and year come from the metadata of the file; without a title the file name is used.
+
+## Processing
+
+The text is built page by page in a lane of its own (`LiteratureProcessor`), beside the task queue. It gives way to recordings and to every processing of sessions, never counts as work for updates, and continues after a restart where it stopped. The card and the page of the work show the state and the progress; what failed can be retried. Pages without a text layer stay without text, and a work that is only partly readable says so. The original can always be opened.
+
+## Reading and editing
+
+The page of a work shows its text, lets the user copy the whole text and open the original in the default program. Title, author and year can be edited; unsaved input is saved on quit.
+
+## Keeping and removing
+
+A work is kept until the user removes it or removes Therascript completely. The 24-hour period for original PDFs does not apply. «Werk entfernen» deletes the copy of the file, the text, title, author and year and the links of the work, also while it is being processed; the file the user added it from stays. Deleting a patient dossier, session or PDF document keeps linked works. «TheraScript vollständig entfernen» deletes the whole library.
+
+The public statements on this (Settings → Daten & Datenschutz, README, website, Datenschutzerklärung) are checked by `src/shared/__tests__/privacy-statements.test.ts`.
+
+Storage and deletion details: [storage.md](../architecture/storage.md#fachliteratur). Channels: [ipc-api.md](../architecture/ipc-api.md#literature-handlers-278).

@@ -192,6 +192,7 @@ export interface AboutInfo {
   fileVaultActive: boolean | null
   storageModelsBytes: number
   storageSessionsBytes: number
+  storageLiteratureBytes: number
   dataDir: string
 }
 

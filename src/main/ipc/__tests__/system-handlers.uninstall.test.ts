@@ -110,6 +110,7 @@ describe('system:uninstall — Suchdaten (#209 PC 3)', () => {
       'Alle Patientendossiers (Stammdaten, Diagnosen, Medikation, Notiz in den Stammdaten, Zuordnung der Sprecher sowie Personen mit ihrer Rolle)'
     )
     expect(options.detail).toContain('Suchindex und letzte Suchanfragen')
+    expect(options.detail).toContain('Fachliteratur (Originaldateien und Text)')
     expect(options.detail).toContain(
       'Alle Notizen, KI-Verbindungen mit Zugriffsprotokoll und die Einrichtung in KI-Anwendungen'
     )

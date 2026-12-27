@@ -111,6 +111,61 @@ describe('README und Startseite übernehmen die App-Aussagen wörtlich', () => {
   })
 })
 
+/** #278 PC 5: Fachliteratur bleibt, bis das Werk entfernt wird. */
+const literatureRetention = (subject: 'Sie' | 'die nutzende Person'): RegExp[] => {
+  const remove = subject === 'Sie' ? 'entfernen' : 'entfernt'
+  return [
+    new RegExp(
+      `Originaldatei und Text bleiben lokal gespeichert, bis ${subject} das Werk ${remove} oder TheraScript vollständig ${remove}\\.`
+    ),
+    /Der Text wird nicht pseudonymisiert\./,
+    /Die 24-Stunden-Frist für Original-PDFs gilt für Fachliteratur nicht\./,
+    /ein Patientendossier, eine Sitzung oder ein PDF-Dokument, bleibt verknüpfte Fachliteratur erhalten\./
+  ]
+}
+
+const RETENTION_SURFACES: [string, 'Sie' | 'die nutzende Person', () => string][] = [
+  [
+    'Daten & Datenschutz',
+    'Sie',
+    () =>
+      section(
+        'src/renderer/src/components/settings/DataPrivacySettings.tsx',
+        'title="Aufbewahren und Löschen"',
+        '</Disclosure>'
+      )
+  ],
+  ['README', 'Sie', () => section('README.md', '- **Aufbewahrung**', '\n## ')],
+  [
+    'Startseite',
+    'Sie',
+    () => section('website/index.html', '<h3>Aufbewahrt, bis Sie löschen</h3>', '</article>')
+  ],
+  [
+    'Datenschutzerklärung',
+    'die nutzende Person',
+    () =>
+      section(
+        'website/impressum.html',
+        'Wie lange die App Daten aufbewahrt',
+        '<strong>Suche:</strong>'
+      )
+  ]
+]
+
+describe.each(RETENTION_SURFACES)('Aufbewahrung Fachliteratur: %s', (_name, subject, surface) => {
+  it('sagt, wie lange Fachliteratur bleibt', () => {
+    for (const pattern of literatureRetention(subject)) expect(surface()).toMatch(pattern)
+  })
+})
+
+it.each([
+  'src/main/ipc/system-handlers.ts',
+  'src/renderer/src/components/settings/DataPrivacySettings.tsx'
+])('%s nennt die Fachliteratur beim vollständigen Entfernen', (path) => {
+  expect(read(path)).toContain('Fachliteratur (Originaldateien und Text)')
+})
+
 const markdownIn = (dir: string): string[] =>
   readdirSync(join(process.cwd(), dir))
     .filter((name) => name.endsWith('.md'))
