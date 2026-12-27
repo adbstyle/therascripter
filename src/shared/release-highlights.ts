@@ -39,7 +39,7 @@ export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
       {
         kind: 'feature',
         title: 'Claude mit Patientendossiers verbinden',
-        text: 'Verbinden Sie Claude Desktop oder Claude Code unter Einstellungen → KI-Verbindungen. Sie bestimmen für jedes Patientendossier, ob Claude lesen oder auch ändern darf. Was Claude liest, kann es an seinen Anbieter senden.'
+        text: 'Verbinden Sie Claude Desktop oder Claude Code unter Einstellungen → KI-Verbindungen. Sie bestimmen für jedes Patientendossier, ob Claude es pseudonymisiert lesen oder auch ändern darf. Diagnosen und Medikation liest es unverändert. Was Claude liest, kann es an seinen Anbieter senden.'
       },
       {
         kind: 'feature',
