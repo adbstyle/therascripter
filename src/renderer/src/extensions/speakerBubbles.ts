@@ -1,12 +1,12 @@
 import { Extension } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
 /**
  * Transkripte mit Sprechern als Gruppenchat: jeder Absatz ist eine Sprechblase,
- * die des Users rechts. Reine Decorations — das gespeicherte Dokument, die
+ * die des Users rechts. Nur Decorations und der Cursor (nie vor dem Namen) — das gespeicherte Dokument, die
  * Zwischenablage, der Autosave und die Suche merken davon nichts. Ein Absatz
  * ohne eigenen Sprecher (z. B. nach Enter) setzt den darüber fort, ohne Namen;
  * vor dem ersten Sprecher bleibt Text ohne Blase.
@@ -96,23 +96,16 @@ interface BubbleState {
   decorations: DecorationSet
 }
 
-// `spec` je Decoration, damit `map` eine verlorene meldet (onRemove)
-const SPEC = { speakerBubble: true }
-
 function decorate(doc: PMNode, bubbles: Bubble[], selfKeys: readonly string[]): DecorationSet {
   const decorations: Decoration[] = []
   for (const { from, to, speaker, heading, gaps } of bubbles) {
     const self = selfKeys.includes(speaker) ? ' speaker-bubble-self' : ''
-    decorations.push(Decoration.node(from, to, { class: `speaker-bubble${self}` }, SPEC))
+    decorations.push(Decoration.node(from, to, { class: `speaker-bubble${self}` }))
     if (heading) {
-      decorations.push(
-        Decoration.node(heading.from, heading.to, { class: 'speaker-heading' }, SPEC)
-      )
+      decorations.push(Decoration.node(heading.from, heading.to, { class: 'speaker-heading' }))
     }
     for (const gap of gaps) {
-      decorations.push(
-        Decoration.inline(gap.from, gap.to, { class: `speaker-gap-${gap.side}` }, SPEC)
-      )
+      decorations.push(Decoration.inline(gap.from, gap.to, { class: `speaker-gap-${gap.side}` }))
     }
   }
   return DecorationSet.create(doc, decorations)
@@ -125,6 +118,31 @@ function build(doc: PMNode, selfKeys: readonly string[]): BubbleState {
     signature: signatureOf(doc, bubbles),
     decorations: decorate(doc, bubbles, selfKeys)
   }
+}
+
+/**
+ * Wohin ein Cursor gehört, der in der Namenszeile vor dem Namen gelandet ist
+ * (Pfeiltasten, Klick): dort ist er unsichtbar, und Getipptes stünde vor dem
+ * Sprecher, der damit seine Zeile verlöre. Nach oben bzw. links geht es in den
+ * Absatz davor, sonst an den Anfang des Texts. `null`: Cursor steht richtig.
+ */
+function outsideHeadingRow(
+  state: EditorState,
+  previousHead: number,
+  byPointer: boolean
+): Selection | null {
+  const { selection, doc } = state
+  if (!(selection instanceof TextSelection) || !selection.empty) return null
+  const { $head } = selection
+  if ($head.depth !== 1 || $head.parent.type.name !== 'paragraph') return null
+  const bubble = paragraphBubble($head.parent, $head.before(), '')
+  if (!bubble?.heading || $head.pos > bubble.heading.from) return null
+  if (!byPointer && previousHead > $head.pos) {
+    const above = Selection.findFrom(doc.resolve($head.before()), -1, true)
+    if (above) return above
+  }
+  const gap = bubble.gaps.find(({ side }) => side === 'after')
+  return TextSelection.create(doc, gap?.to ?? bubble.heading.to)
 }
 
 export const speakerBubblesKey = new PluginKey<BubbleState>('speakerBubbles')
@@ -162,6 +180,14 @@ export function speakerBubblesPlugin(): Plugin<BubbleState> {
           decorations: decorate(tr.doc, bubbles, previous.selfKeys)
         }
       }
+    },
+    appendTransaction(transactions, oldState, state) {
+      // Nur reines Bewegen: Bearbeiten und Rückgängig setzen den Cursor selbst
+      if (transactions.some((tr) => tr.docChanged)) return null
+      if (!transactions.some((tr) => tr.selectionSet)) return null
+      const byPointer = transactions.some((tr) => tr.getMeta('pointer'))
+      const selection = outsideHeadingRow(state, oldState.selection.head, byPointer)
+      return selection && state.tr.setSelection(selection).scrollIntoView()
     },
     props: {
       decorations(state) {

@@ -223,19 +223,25 @@
 }
 
 /* ProseMirror setzt break-spaces: der Leerraum um den Namen ergäbe sonst eine
-   leere Zeile darüber bzw. einen Einzug darunter. Nicht per white-space
-   zusammenfallen lassen: Chromium löschte solchen Leerraum beim Bearbeiten
-   daneben mit, samt dem Sprecher davor. */
+   leere Zeile darüber bzw. einen Einzug darunter. Beide Stücke bleiben im
+   Textfluss und nur CSS hebt ihre Ausdehnung auf:
+   - nicht zusammenfallen lassen (white-space) und nicht aus dem Fluss nehmen
+     (position/float): sonst behandelt Chromium das Überschreiben einer Auswahl
+     mit dem Namen wie ein Zusammenführen von Blöcken, und die Platzhalter
+     dahinter werden zu Text (jsdom zeigt das nicht);
+   - nach dem Namen nie font-size 0: der Textcursor wäre unsichtbar. */
 .speaker-gap-before {
-  position: absolute;
-  width: 0;
-  overflow: hidden;
+  font-size: 0;
 }
 
-/* Steht vor dem Text auf dessen Zeile: ohne Breite, aber im Textfluss, sonst
-   liefen Entf, Pos1 und Ende daneben falsch */
+/* Die Zeile des Leerraums darüber: 16px x 1.625 */
+.speaker-gap-before ~ .speaker-heading {
+  margin-top: -26px;
+}
+
+/* Breite eines Leerzeichens in Inter */
 .speaker-gap-after {
-  font-size: 0;
+  margin-left: -0.28em;
 }
 
 /* Selection highlight in dark mode */

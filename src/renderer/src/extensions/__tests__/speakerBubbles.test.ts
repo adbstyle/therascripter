@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { TextSelection } from '@tiptap/pm/state'
 import { createTestEditor, type TestEditorHandle } from '../../../../test-support/createTestEditor'
 import { serializeClipboardText } from '../../utils/clipboardText'
 import { _resetViewModeStoreForTests } from '../../viewMode/viewModeStore'
@@ -163,6 +164,36 @@ describe('Sprechblasen im Transkript', () => {
     expect(bubble.heading).not.toBeNull()
     expect(bubble.gaps).toHaveLength(1)
     expect(bubble.gaps[0].to).toBe(bubble.heading!.from)
+  })
+
+  it.each([
+    // [Weg, von (Absatz, Stelle), nach, erwartet]
+    ['von oben (Pfeil ab)', [0, 'end'], [1, 2], [1, 4]],
+    ['auf der Namenszeile von unten (Pfeil auf)', [1, 8], [1, 2], [0, 'end']],
+    ['mit Pfeil links vor den Namen', [1, 3], [1, 2], [0, 'end']],
+    ['ganz oben von unten', [0, 8], [0, 2], [0, 4]]
+  ] as const)('lässt den Cursor nicht vor dem Namen: %s', (_name, from, to, expected) => {
+    const handle = open()
+    const position = ([index, offset]: readonly [number, number | 'end']): number =>
+      offset === 'end' ? endOf(handle, index) : at(handle, index, offset)
+    handle.setSelection(position(from), position(from))
+    handle.setSelection(position(to), position(to))
+    expect(handle.editor.state.selection.head).toBe(position(expected))
+  })
+
+  it('setzt den Cursor nach einem Klick vor den Namen an den Textanfang', () => {
+    const handle = open()
+    handle.setSelection(endOf(handle, 2), endOf(handle, 2))
+    const { state, view } = handle.editor
+    const click = TextSelection.create(state.doc, at(handle, 1, 2))
+    view.dispatch(state.tr.setSelection(click).setMeta('pointer', true))
+    expect(handle.editor.state.selection.head).toBe(at(handle, 1, 4))
+  })
+
+  it('lässt eine Auswahl, die vor dem Namen beginnt, stehen', () => {
+    const handle = open()
+    handle.setSelection(at(handle, 1, 2), at(handle, 1, 8))
+    expect(handle.editor.state.selection.from).toBe(at(handle, 1, 2))
   })
 
   it('ändert weder das Dokument noch meldet es eine Änderung', () => {

@@ -394,12 +394,11 @@ function Reader({
     }
     if (!text) {
       return (
-        <p
-          className={`${READING_COLUMN} py-6 text-sm text-text-tertiary`}
-          role={failed ? 'alert' : undefined}
-        >
-          {failed ? 'Der Text konnte nicht geladen werden.' : 'Wird geladen …'}
-        </p>
+        <div className={`${READING_COLUMN} py-6`}>
+          <p className="text-sm text-text-tertiary" role={failed ? 'alert' : undefined}>
+            {failed ? 'Der Text konnte nicht geladen werden.' : 'Wird geladen …'}
+          </p>
+        </div>
       )
     }
     return (
