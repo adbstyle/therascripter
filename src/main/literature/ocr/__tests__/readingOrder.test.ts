@@ -48,7 +48,7 @@ function shuffled<T>(items: T[], next: () => number): T[] {
   return result
 }
 
-/** What a recogniser with upright boxes reports for a page scanned askew. */
+/** What Vision reports for a page scanned askew: the same lines with tilted corners. */
 function askew(page: OcrPage, degrees: number): OcrPage {
   const { width, height } = page
   const cos = Math.cos((degrees * Math.PI) / 180)
@@ -60,25 +60,41 @@ function askew(page: OcrPage, degrees: number): OcrPage {
       1 - (height / 2 + dx * sin + dy * cos) / height
     ]
   }
-  const lines = page.lines.map((l) => {
-    const corners = [0, 1, 2, 3].map((i) => turn(l.quad[2 * i], l.quad[2 * i + 1]))
-    const xs = corners.map((c) => c[0])
-    const ys = corners.map((c) => c[1])
-    const [left, right] = [Math.min(...xs), Math.max(...xs)]
-    const [bottom, top] = [Math.min(...ys), Math.max(...ys)]
-    const middle = (l.quad[1] + l.quad[7]) / 2
-    return {
-      text: l.text,
-      quad: [left, top, right, top, right, bottom, left, bottom],
-      words: l.words.map(([a, b]): [number, number] => [turn(a, middle)[0], turn(b, middle)[0]])
-    }
-  })
+  const lines = page.lines.map((l) => ({
+    ...l,
+    quad: [0, 1, 2, 3].flatMap((i) => turn(l.quad[2 * i], l.quad[2 * i + 1]))
+  }))
   return { ...page, lines }
 }
 
 const ANGLES = [-3, -2, -1, 1, 2, 3]
 
+/**
+ * Vision output of four scanned pages: two columns straight, askew by 1 and by
+ * 3 degrees, and with a table across both. The lines stand in reading order;
+ * the placeholder text keeps length, line-end hyphen and lowercase start.
+ */
+const VISION_PAGES = JSON.parse(
+  readFileSync(join(process.cwd(), 'tests/fixtures/ocr-layout/vision-pages.json'), 'utf-8')
+) as (OcrPage & { name: string })[]
+
 describe('orderPage', () => {
+  it('has the four pages read by Vision', () => {
+    expect(VISION_PAGES.map((page) => page.name)).toEqual([
+      'gerade',
+      'schief1',
+      'schief3',
+      'tabelle'
+    ])
+  })
+
+  it.each(VISION_PAGES.map((page) => [page.name, page] as const))(
+    'reads the Vision page %s in exact order',
+    (_name, page) => {
+      expect(order(shuffled(page.lines, random(7)), page)).toEqual(texts(page.lines))
+    }
+  )
+
   it('has the seven measured pages', () => {
     expect(FIXTURES).toHaveLength(7)
   })
@@ -142,7 +158,7 @@ describe('orderPage', () => {
   })
 
   it.each(FIXTURES.flatMap((page) => ANGLES.map((angle) => [page.name, angle, page] as const)))(
-    'reads %s with upright boxes, askew by %s degrees, in consecutive ranks',
+    'reads %s, askew by %s degrees, in consecutive ranks',
     (_name, degrees, page) => {
       const ranks = orderPage(askew(page, degrees))
         .map((placed) => /^r(\d+)/.exec(placed.text))
@@ -190,6 +206,82 @@ describe('orderPage', () => {
     )
     const lines = [loose('viele', 'Erwachse-', 300), ...full, loose('konnten', 'gehen', 540)]
     expect(order(lines)).toEqual(['viele', 'Erwachse-', ...texts(full), 'konnten', 'gehen'])
+  })
+
+  it('reads a table whose cells stay within the columns in one piece', () => {
+    const above = [column('a', 6, 150, 300, 950), column('b', 6, 1050, 300, 1850)]
+    const table = Array.from({ length: 3 }, (_, i) =>
+      [150, 700, 1100, 1600].map((x) => line(`c${i} ${x}`, x, 700 + 60 * i, x + 200))
+    ).flat()
+    const below = [column('d', 6, 150, 920, 950), column('e', 6, 1050, 920, 1850)]
+    const lines = [...above.flat(), ...table, ...below.flat()]
+    expect(order(shuffled(lines, random(9)))).toEqual(texts(lines))
+  })
+
+  /** Columns of short entries side by side, as in an index, given column by column. */
+  function index(starts: number[], count: number, width: number): OcrLine[][] {
+    return starts.map((x, c) => column(`k${c}`, count, x, 300, x + width))
+  }
+
+  it.each([
+    ['a three-column index', [150, 750, 1350], 300],
+    ['a four-column page', [150, 600, 1050, 1500], 400]
+  ])('reads %s column by column', (_case, starts, width) => {
+    const title = line('A heading across all of the columns', 150, 150, 1700)
+    const lines = [title, ...index(starts, 20, width).flat()]
+    expect(order(shuffled(lines, random(11)))).toEqual(texts(lines))
+  })
+
+  it('takes short rows of three columns of running text for no table', () => {
+    const columnsOfText = [150, 750, 1350].map((x, c) =>
+      column(`k${c}`, 12, x, 300, x + 550).map((l, i) =>
+        i === 5 || i === 6 ? line(l.text, x, 300 + 60 * i, x + 200) : l
+      )
+    )
+    const lines = columnsOfText.flat()
+    expect(order(shuffled(lines, random(11)))).toEqual(texts(lines))
+  })
+
+  /** A table of four rows and three cells within the left column, from y = 900. */
+  const tableInColumn = Array.from({ length: 4 }, (_, i) =>
+    [150, 450, 750].map((x) => line(`t${i} ${x}`, x, 900 + 60 * i, x + 150))
+  ).flat()
+
+  it.each([
+    ['beside an empty area', [...column('r', 10, 1050, 300, 1850)], 1140],
+    ['below the end of the right column', [], 0]
+  ])('keeps a table within one column there %s', (_case, rightTop, rightBelow) => {
+    const left = [
+      ...column('a', 10, 150, 300, 950),
+      ...tableInColumn,
+      ...column('b', 10, 150, 1140, 950)
+    ]
+    const right = rightTop.length
+      ? [...rightTop, ...column('s', 10, 1050, rightBelow, 1850)]
+      : column('r', 10, 1050, 300, 1850)
+    const lines = [...left, ...right]
+    expect(order(shuffled(lines, random(13)))).toEqual(texts(lines))
+  })
+
+  it('keeps a table across both columns together when one label is long', () => {
+    const above = [column('a', 6, 150, 300, 950), column('b', 6, 1050, 300, 1850)]
+    const table = Array.from({ length: 4 }, (_, i) => [
+      line(`label ${i}`, 150, 700 + 60 * i, i === 2 ? 700 : 350),
+      line(`n${i}`, 1100, 700 + 60 * i, 1150),
+      line(`value ${i}`, 1600, 700 + 60 * i, 1750)
+    ]).flat()
+    const below = [column('c', 6, 150, 980, 950), column('d', 6, 1050, 980, 1850)]
+    const lines = [...above.flat(), ...table, ...below.flat()]
+    expect(order(shuffled(lines, random(9)))).toEqual(texts(lines))
+  })
+
+  it('keeps a table between full-width text row by row', () => {
+    const above = column('a', 6, 150, 300, 1850)
+    const table = Array.from({ length: 3 }, (_, i) =>
+      [150, 700, 1200, 1600].map((x) => line(`c${i} ${x}`, x, 700 + 60 * i, x + 200))
+    ).flat()
+    const lines = [...above, ...table, ...column('b', 6, 150, 920, 1850)]
+    expect(order(shuffled(lines, random(9)))).toEqual(texts(lines))
   })
 
   it('reads a short right column after the whole left one', () => {
