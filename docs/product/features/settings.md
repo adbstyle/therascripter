@@ -77,6 +77,7 @@ While an update needs attention (`updateNeedsAttention()` in `useAppUpdate.ts`: 
 | ready | «Update installieren», «Version X · startet neu» (models only: «Modell-Update · startet neu») | Installs |
 | ready, during a recording | «Update bereit», «Nach der Aufnahme möglich» | None |
 | install pending | «Update vorgemerkt», «Startet neu, sobald nichts mehr läuft» | None |
+| installation failed (ready, with a message) | «Installation nicht gelungen», «Ansehen» | Opens Settings → Updates, installs nothing |
 | installing | «Wird neu gestartet …» | None |
 | available or unsupported | «Update verfügbar», «Version X ansehen» (models only: «Modell-Update ansehen») | Opens Settings → Updates |
 

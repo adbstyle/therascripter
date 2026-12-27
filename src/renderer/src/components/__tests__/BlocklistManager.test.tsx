@@ -43,4 +43,16 @@ describe('BlocklistManager', () => {
     expect(window.api.blocklist.delete).toHaveBeenCalledWith('1')
     expect(await screen.findByText('0 Begriffe')).toBeInTheDocument()
   })
+
+  it('gibt nach Esc im Dialog den Fokus an den Knopf zurück', async () => {
+    const user = userEvent.setup()
+    render(<BlocklistManager />)
+    await screen.findByText('0 Begriffe')
+
+    const add = screen.getByRole('button', { name: 'Begriff hinzufügen' })
+    await user.click(add)
+    expect(screen.getByRole('textbox', { name: 'Begriff' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(add).toHaveFocus()
+  })
 })

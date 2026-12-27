@@ -38,7 +38,7 @@ const faqSection = (): string =>
 
 const SURFACES: [string, () => string][] = [
   [
-    'Über-Seite und Ersteinrichtung',
+    'Daten & Datenschutz und Ersteinrichtung',
     () => AI_DISCLOSURE.map(({ heading, text }) => `${heading} ${text}`).join(' ')
   ],
   ['README', readmeSection],
