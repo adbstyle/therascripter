@@ -6,6 +6,7 @@ import {
 } from '../db/repositories/RecentRepository'
 import { DossierRepository } from '../db/repositories/DossierRepository'
 import { SessionRepository } from '../db/repositories/SessionRepository'
+import { LiteratureRepository } from '../db/repositories/LiteratureRepository'
 import { NoteService } from './NoteService'
 import { notifyRecentChanged } from './ChangeEvents'
 import type { RecentEntry } from '../../shared/types/Recent'
@@ -26,6 +27,7 @@ export class RecentService {
   private dossiers: DossierRepository
   private sessions: SessionRepository
   private notes: NoteService
+  private literature: LiteratureRepository
   private getActiveSessionId: () => string | null
 
   constructor(db: Database.Database, deps: RecentServiceDeps = {}) {
@@ -33,6 +35,7 @@ export class RecentService {
     this.dossiers = new DossierRepository(db)
     this.sessions = new SessionRepository(db)
     this.notes = new NoteService(db)
+    this.literature = new LiteratureRepository(db)
     this.getActiveSessionId = deps.getActiveSessionId ?? ((): null => null)
   }
 
@@ -41,15 +44,26 @@ export class RecentService {
    * oder im Löschen —, passiert nichts: kein Verweis auf Gelöschtes.
    */
   touch(target: RecentTarget, now?: Date): void {
-    const exists =
-      target.kind === 'dossier'
-        ? this.dossiers.findRefById(target.id) !== null
-        : target.kind === 'note'
-          ? this.notes.get(target.id) !== null
-          : this.sessions.findById(target.id) !== null
-    if (!exists) return
+    if (!this.exists(target)) return
     this.recent.touch(target, now)
     notifyRecentChanged()
+  }
+
+  private exists(target: RecentTarget): boolean {
+    switch (target.kind) {
+      case 'dossier':
+        return this.dossiers.findRefById(target.id) !== null
+      case 'session':
+        return this.sessions.findById(target.id) !== null
+      case 'note':
+        return this.notes.get(target.id) !== null
+      case 'literature':
+        return this.literature.findRef(target.id) !== null
+      default: {
+        const unknown: never = target.kind
+        throw new Error(`Unknown recent kind: ${String(unknown)}`)
+      }
+    }
   }
 
   /**
@@ -71,6 +85,9 @@ export class RecentService {
       } else if (row.noteId) {
         const note = this.notes.listItem(row.noteId)
         if (note) entries.push({ kind: 'note', note })
+      } else if (row.workId) {
+        const work = this.literature.findRef(row.workId)
+        if (work) entries.push({ kind: 'literature', work })
       } else if (row.sessionId && row.sessionId !== active?.id) {
         const session = this.sessions.findById(row.sessionId)
         if (session) entries.push({ kind: 'session', session, recording: false })

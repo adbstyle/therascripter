@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { BookUser, FileText, Mic, NotebookPen } from 'lucide-react'
+import { BookOpen, BookUser, FileText, Mic, NotebookPen } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useNavigation } from '../../navigation/navigation'
@@ -62,6 +62,24 @@ function toItem(
       current: route.kind === 'note' && route.noteId === note.id,
       open: () => navigate({ kind: 'note', noteId: note.id })
     }
+  }
+  if (entry.kind === 'literature') {
+    const { work } = entry
+    return {
+      key: `literature:${work.id}`,
+      icon: BookOpen,
+      kindLabel: 'Fachliteratur',
+      label: work.title,
+      recording: false,
+      // Die Leseseite hat noch keine Route: bis dahin öffnet nichts ein Werk,
+      // es kann also auch keines in dieser Liste stehen
+      current: false,
+      open: () => {}
+    }
+  }
+  if (entry.kind !== 'session') {
+    const unknown: never = entry
+    throw new Error(`Unknown recent entry: ${JSON.stringify(unknown)}`)
   }
   const { session } = entry
   const title = sessionTitleIn(session, mode).trim()

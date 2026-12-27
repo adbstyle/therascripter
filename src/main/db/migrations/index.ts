@@ -28,6 +28,7 @@ import notes from './027-notes.sql?raw'
 import notePseudonymization from './028-note-pseudonymization.sql?raw'
 import noteTitle from './029-note-title.sql?raw'
 import noteProcessing from './030-note-processing.sql?raw'
+import literature from './031_literature.sql?raw'
 
 // REGEL für Table-Rebuild-Migrationen (CREATE new → DROP old → RENAME):
 // Der Migration-Runner läuft mit PRAGMA foreign_keys = ON. Ein
@@ -101,5 +102,6 @@ export const migrations: Migration[] = [
   { version: 27, sql: notes },
   { version: 28, sql: notePseudonymization },
   { version: 29, sql: noteTitle },
-  { version: 30, sql: noteProcessing }
+  { version: 30, sql: noteProcessing },
+  { version: 31, sql: literature }
 ]

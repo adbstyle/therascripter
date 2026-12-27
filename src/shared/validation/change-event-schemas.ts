@@ -25,6 +25,9 @@ export const DossiersChangedSchema = ChangedIdsSchema
 /** Push `notes:changed` (#265): gelöschte Notizen, sonst leer. */
 export const NotesChangedSchema = ChangedIdsSchema
 
+/** Push `literature:changed` (#278): removed works, else empty. */
+export const LiteratureChangedSchema = ChangedIdsSchema
+
 /** Push `recent:changed` (#213): «Zuletzt geöffnet» neu laden; `deletedIds` immer leer. */
 export const RecentChangedSchema = ChangedIdsSchema
 

@@ -3,21 +3,27 @@ import type Database from 'better-sqlite3'
 /** Höchstzahl «Zuletzt geöffnet» (#213 AK 1). */
 export const RECENT_LIMIT = 8
 
-export type RecentTarget = { kind: 'dossier' | 'session' | 'note'; id: string }
+export type RecentTarget = { kind: 'dossier' | 'session' | 'note' | 'literature'; id: string }
 
-const TARGET_COLUMN = { dossier: 'dossier_id', session: 'session_id', note: 'note_id' } as const
+const TARGET_COLUMN = {
+  dossier: 'dossier_id',
+  session: 'session_id',
+  note: 'note_id',
+  literature: 'work_id'
+} as const
 
 export interface RecentRow {
   dossierId: string | null
   sessionId: string | null
   noteId: string | null
+  workId: string | null
   openedAt: string
 }
 
 /**
- * «Zuletzt geöffnet» (#213), Tabelle `recent_items` (Migration 027). Jede
- * Zeile verweist auf genau ein Dossier, eine Sitzung oder eine Notiz, alle mit
- * `ON DELETE CASCADE`: das Löschen eines Dossiers oder einer Notiz bzw. die
+ * «Zuletzt geöffnet» (#213), Tabelle `recent_items` (Migration 031). Jede
+ * Zeile verweist auf genau ein Dossier, eine Sitzung, eine Notiz oder ein Werk,
+ * alle mit `ON DELETE CASCADE`: das Löschen eines Dossiers oder einer Notiz bzw. die
  * letzte Phase des Löschens einer Sitzung nimmt den Eintrag mit (PC 2). Sitzungen im Löschen
  * (`deleting_at`) liest `list` nie.
  */
@@ -61,10 +67,11 @@ export class RecentRepository {
   list(limit: number = RECENT_LIMIT): RecentRow[] {
     const rows = this.db
       .prepare(
-        `SELECT r.dossier_id, r.session_id, r.note_id, r.opened_at
+        `SELECT r.dossier_id, r.session_id, r.note_id, r.work_id, r.opened_at
          FROM recent_items r
          LEFT JOIN sessions s ON s.id = r.session_id
-         WHERE r.dossier_id IS NOT NULL OR r.note_id IS NOT NULL OR (s.id IS NOT NULL AND s.deleting_at IS NULL)
+         WHERE r.dossier_id IS NOT NULL OR r.note_id IS NOT NULL OR r.work_id IS NOT NULL
+            OR (s.id IS NOT NULL AND s.deleting_at IS NULL)
          ORDER BY r.opened_at DESC, r.id DESC
          LIMIT ?`
       )
@@ -72,12 +79,14 @@ export class RecentRepository {
       dossier_id: string | null
       session_id: string | null
       note_id: string | null
+      work_id: string | null
       opened_at: string
     }>
     return rows.map((r) => ({
       dossierId: r.dossier_id,
       sessionId: r.session_id,
       noteId: r.note_id,
+      workId: r.work_id,
       openedAt: r.opened_at
     }))
   }
