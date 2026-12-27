@@ -14,6 +14,9 @@ import type { TextItem, TextMarkedContent } from 'pdfjs-dist/types/src/display/a
  * nahe dran. -0.5 em lässt Abstand dazu und zu separat gesetzten Akzenten
  * über dem Grundbuchstaben; Tabellen-Rücksprünge liegen bei vielen em.
  */
+/** A PDF page with at most this many characters has no usable text layer. */
+export const TEXT_PAGE_THRESHOLD = 50
+
 const GAP_FORWARD = 0.102
 const GAP_BACKWARD = -0.5
 const BASELINE_SHIFT = 0.25

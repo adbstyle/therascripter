@@ -57,9 +57,13 @@ const SENTENCE_END = /[.!?…:]["'»«“”’)\]]*$/
 const LOWERCASE_START = /^\p{Ll}/u
 const HYPHENATED = /[a-zäöüß]-$/
 
+export function endsSentence(text: string): boolean {
+  return SENTENCE_END.test(text)
+}
+
 /** Whether `next` continues the paragraph `prev` across a page break. */
 export function continuesPrevious(prev: string, next: string): boolean {
-  return !SENTENCE_END.test(prev) && LOWERCASE_START.test(next)
+  return !endsSentence(prev) && LOWERCASE_START.test(next)
 }
 
 export interface LiteratureJoin {
