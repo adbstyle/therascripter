@@ -59,7 +59,7 @@ const FOLD_RANGE = 0.08
 const FOLD_STEPS = 80
 const FOLD_MAX_CROSSING = 0.05
 const FOLD_MIN_LINES = 3
-/** Distance, in line heights, that sets a running head or foot apart. */
+/** Distance, in line heights, that sets a running head, foot or table apart. */
 const EDGE_DISTANCE = 0.8
 const EDGE_MIN_ROWS = 4
 const COLUMN_MIN_LINES = 4
@@ -402,16 +402,23 @@ function columns(lines: Box[], depth: number): Box[] {
 
   // Rows with a crossing line cut the area into bands from top to bottom.
   const crossing = new Set(gutter.crossing)
+  const apart = EDGE_DISTANCE * medianHeight(lines)
   const result: Box[] = []
   let band: Box[] = []
   let block: Box[] = []
   // A table or figure across the columns that splits a word waits until the
-  // text below it has been read.
+  // text below it has been read. Unlike running text, it stands apart from the
+  // text above it.
   const endBand = (): void => {
     if (band.length === 0) return
     const text = columns(band, depth + 1)
     const before = result[result.length - 1]
-    if (before && block.length > 0 && breaksWord(before.text, text[0].text)) {
+    const interrupts =
+      before &&
+      block.length > 0 &&
+      breaksWord(before.text, text[0].text) &&
+      minOf(block, (l) => l.y0) - maxOf(result, (l) => l.y1) > apart
+    if (interrupts) {
       result.push(...text, ...block)
     } else {
       result.push(...block, ...text)

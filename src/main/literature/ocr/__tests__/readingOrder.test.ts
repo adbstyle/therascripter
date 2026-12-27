@@ -177,6 +177,21 @@ describe('orderPage', () => {
     expect(order([...above, ...table, ...below])).toEqual(texts([...above, ...table, ...below]))
   })
 
+  it('leaves two loosely set lines of one column in place when the text goes on', () => {
+    const loose = (start: string, end: string, y: number): OcrLine => ({
+      ...line(`${start} ${end}`, 150, y, 1850),
+      words: [
+        [150 / 2000, 900 / 2000],
+        [1000 / 2000, 1850 / 2000]
+      ]
+    })
+    const full = ['nen berichten davon', 'full two', 'full three'].map((text, i) =>
+      line(text, 150, 360 + 60 * i, 1850)
+    )
+    const lines = [loose('viele', 'Erwachse-', 300), ...full, loose('konnten', 'gehen', 540)]
+    expect(order(lines)).toEqual(['viele', 'Erwachse-', ...texts(full), 'konnten', 'gehen'])
+  })
+
   it('reads a short right column after the whole left one', () => {
     const left = column('left', 12, 150, 300, 950)
     const right = column('right', 3, 1050, 300, 1850)
