@@ -25,6 +25,7 @@ import { useNotePseudonymization } from '../hooks/useNotePseudonymization'
 import { noteDocChips, noteDocText } from '../../../shared/utils/noteDocument'
 import type { SessionFocus } from '../navigation/routes'
 import type { Note, SetNoteTitleResult } from '../../../shared/types/Note'
+import { MAX_STORED_TITLE_CHARS } from '../../../shared/validation/summary-schemas'
 
 interface NotePageProps {
   noteId: string
@@ -78,6 +79,8 @@ export default function NotePage({
 
   // Zwischen Speichern und Neuladen gilt der gespeicherte Titel
   const [savedTitle, setSavedTitle] = useState<(SetNoteTitleResult & { base: Note }) | null>(null)
+  // Nicht gespeicherter Titel: bleibt stehen, auch wenn die Notiz neu geladen wird
+  const [failedTitle, setFailedTitle] = useState<{ noteId: string; title: string } | null>(null)
   const [titleHit, setTitleHit] = useState(false)
   const loaded = note.data !== null
   useEffect(() => {
@@ -160,8 +163,10 @@ export default function NotePage({
       : 'Text als Datei kopieren'
   const detail = plain || pseudonymized ? ` ${copyDetail(viewMode)}` : ''
   // Eigener Titel wie bei Sitzungen; ohne ihn folgt die erste Zeile dem Text
-  const { title: userTitle, titleSnapshot } =
-    savedTitle && savedTitle.base === note.data ? savedTitle : note.data
+  const stored = savedTitle && savedTitle.base === note.data ? savedTitle : note.data
+  const unsavedTitle = failedTitle?.noteId === noteId ? failedTitle.title : null
+  const userTitle = unsavedTitle === null ? stored.title : unsavedTitle || null
+  const { titleSnapshot } = stored
   const derived = shownText.trim() ? noteHeadingAndExcerpt(shownText).heading : ''
   const plainTitle = userTitle
     ? resolvePlaceholders(userTitle, state.entityMap, titleSnapshot)
@@ -172,8 +177,15 @@ export default function NotePage({
     const base = note.data!
     // Sofort anzeigen; bis neu geladen ist, gilt nicht mehr der alte Stand
     setSavedTitle({ base, title: next || null, titleSnapshot })
-    const result = await window.api.notes.setTitle(noteId, next)
-    if (result) setSavedTitle({ base, ...result })
+    setFailedTitle(null)
+    try {
+      const result = await window.api.notes.setTitle(noteId, next)
+      if (result) setSavedTitle({ base, ...result })
+    } catch (err) {
+      setSavedTitle(null)
+      setFailedTitle({ noteId, title: next })
+      throw err
+    }
   }
   /** Start und Abbrechen: der Fokus bleibt auf dem Knopf. */
   function withFocus(action: () => void): void {
@@ -233,7 +245,7 @@ export default function NotePage({
     <div className="flex min-h-0 flex-1 flex-col">
       <ItemHeader
         titleProps={{
-          className: `min-w-[8rem] ${titleHit ? 'search-hit-field' : ''}`,
+          className: `min-w-[14rem] ${titleHit ? 'search-hit-field' : ''}`,
           'data-search-hit': titleHit ? 'true' : undefined
         }}
         title={
@@ -269,18 +281,17 @@ export default function NotePage({
               aria-disabled={busy || undefined}
               aria-label={startLabel}
               title={startLabel}
-              className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+              className={`${BUTTON} @max-[40rem]:w-9 @max-[40rem]:justify-center @max-[40rem]:px-0 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
             >
               <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              {/* Schmaler Kopf: ohne «Erneut», sonst passen die Knöpfe nicht in die Zeile */}
-              {hasChips ? (
-                <>
-                  <span className="@max-[36rem]:hidden">{startLabel}</span>
-                  <span className="hidden @max-[36rem]:inline">Pseudonymisieren</span>
-                </>
-              ) : (
-                startLabel
-              )}
+              {/* Schmaler Kopf: erst ohne «Erneut», dann nur das Symbol, damit dem
+                  Titel so viel Breite bleibt wie bei Sitzungen */}
+              {hasChips && <span className="@max-[44rem]:hidden">{startLabel}</span>}
+              <span
+                className={`@max-[40rem]:hidden ${hasChips ? 'hidden @max-[44rem]:inline' : ''}`}
+              >
+                Pseudonymisieren
+              </span>
             </button>
             <CopyButtons
               viewMode={viewMode}
@@ -364,6 +375,22 @@ export default function NotePage({
                   Geänderte Fassung übernehmen
                 </button>
               </div>
+            </div>
+          )}
+          {unsavedTitle !== null && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 px-6 pt-4">
+              <p className="text-sm text-error-text">
+                {unsavedTitle.length > MAX_STORED_TITLE_CHARS
+                  ? `Der Titel ist zu lang (höchstens ${MAX_STORED_TITLE_CHARS} Zeichen) und wurde nicht gespeichert.`
+                  : 'Der Titel konnte nicht gespeichert werden.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => void saveTitle(unsavedTitle).catch(() => {})}
+                className={LINK}
+              >
+                Erneut versuchen
+              </button>
             </div>
           )}
           {state.error && (

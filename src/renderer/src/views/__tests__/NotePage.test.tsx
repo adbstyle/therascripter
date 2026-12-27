@@ -339,6 +339,26 @@ describe('NotePage (#265)', () => {
     expect(window.api.notes.setTitle).toHaveBeenCalledWith('n1', 'Neu')
   })
 
+  it('behält einen nicht gespeicherten Titel, meldet ihn und versucht es erneut', async () => {
+    const { user } = renderNote(makeNote({ title: 'Alt' }))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await textField()
+    vi.mocked(window.api.notes.setTitle).mockRejectedValueOnce(new Error('db'))
+    const title = screen.getByRole('heading', { name: 'Titel bearbeiten' })
+    act(() => title.focus())
+    title.textContent = 'Wichtiger Titel'
+    act(() => title.blur())
+    expect(await screen.findByRole('alert')).toHaveTextContent('nicht gespeichert')
+    vi.mocked(window.api.notes.get).mockResolvedValue(makeNote({ title: 'Alt' }))
+    await act(async () => {
+      emitApiEvent(window.api, 'notes.onChanged', { deletedIds: [] })
+    })
+    expect(title).toHaveTextContent('Wichtiger Titel')
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(window.api.notes.setTitle).toHaveBeenLastCalledWith('n1', 'Wichtiger Titel')
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
   it('kopiert die Notiz als Datei in der gewählten Ansicht', async () => {
     const { user } = renderNote(chipNote())
     await textField()

@@ -40,16 +40,32 @@ export function EditableSessionTitle({
   // gate (focus check) to decide whether to overwrite.
   const ref = useRef<HTMLHeadingElement | null>(null)
   const originalRef = useRef(title)
+  // Zwischenstand, den ein Flush bei fokussiertem Feld gesichert hat
+  const flushedRef = useRef<string | null>(null)
 
   useEffect(() => {
-    const previous = originalRef.current
-    originalRef.current = title
     const el = ref.current
+    const focused = el !== null && document.activeElement === el
+    const flushed = flushedRef.current
+    // Das Echo des eigenen Flushs: das Feld wird gerade bearbeitet, Text,
+    // Cursor und Esc-Stand bleiben
+    if (
+      focused &&
+      flushed !== null &&
+      (title.trim() === flushed || (!flushed && title === (emptyTitle ?? '')))
+    ) {
+      return
+    }
+    const saved = flushed ?? originalRef.current.trim()
+    originalRef.current = title
     // Auch mit Fokus nachführen, solange nichts getippt ist: sonst schriebe
     // blosses Verlassen den alten Titel über eine fremde Änderung (#263)
-    if (el && (document.activeElement !== el || el.textContent?.trim() === previous.trim())) {
+    if (el && (!focused || el.textContent?.trim() === saved)) {
+      flushedRef.current = null
       el.textContent = title
     }
+    // Nur ein neuer Titel zählt; emptyTitle wird dabei bloss gelesen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title])
 
   // First-mount paint: ref is set after the empty render but before useEffect can
@@ -62,27 +78,40 @@ export function EditableSessionTitle({
     }
   }
 
-  const commit = (el: HTMLElement): Promise<void> => {
-    const next = (el.textContent ?? '').trim()
-    if (next === originalRef.current.trim()) return Promise.resolve()
-    originalRef.current = next
-    if (!next && emptyTitle) {
-      originalRef.current = emptyTitle
-      el.textContent = emptyTitle
-    }
-    return onCommit(next).then(
+  const save = (value: string): Promise<void> =>
+    onCommit(value).then(
       () => undefined,
       (err: unknown) => {
         console.error('Failed to save title edit', err)
       }
     )
+
+  const commit = (el: HTMLElement): Promise<void> => {
+    const next = (el.textContent ?? '').trim()
+    const flushed = flushedRef.current
+    flushedRef.current = null
+    const unchanged = next === (flushed ?? originalRef.current.trim())
+    // Esc nach einem Flush auf der abgeleiteten Zeile: sie wird nicht zum Titel
+    const restoresDerived =
+      flushed !== null && next === emptyTitle && originalRef.current === emptyTitle
+    originalRef.current = next
+    if (!next && emptyTitle) {
+      originalRef.current = emptyTitle
+      el.textContent = emptyTitle
+    }
+    return unchanged ? Promise.resolve() : save(restoresDerived ? '' : next)
   }
 
-  // Beenden der App, während das Feld den Fokus hat: kein Blur, also hier sichern
+  // Beenden der App, KI-Schreibzugriff u. a., während das Feld den Fokus hat:
+  // kein Blur, also hier sichern. Nur sichern, Feld und Esc-Stand nicht anfassen
   const flushRef = useRef<() => Promise<void>>(() => Promise.resolve())
   flushRef.current = () => {
     const el = ref.current
-    return el && document.activeElement === el ? commit(el) : Promise.resolve()
+    if (!el || document.activeElement !== el) return Promise.resolve()
+    const next = (el.textContent ?? '').trim()
+    if (next === (flushedRef.current ?? originalRef.current.trim())) return Promise.resolve()
+    flushedRef.current = next
+    return save(next)
   }
   useEffect(() => registerPendingEditsFlusher(() => flushRef.current()), [])
 
