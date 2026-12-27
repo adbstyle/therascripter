@@ -165,8 +165,9 @@ describe('LiteratureProcessor', () => {
     return processor
   }
 
+  // Das Lesen eines echten PDF dauert auf dem CI-Rechner länger als die übliche Sekunde
   const done = (id: string): Promise<void> =>
-    vi.waitFor(() => expect(repo.get(id)!.buildGen).toBeNull())
+    vi.waitFor(() => expect(repo.get(id)!.buildGen).toBeNull(), { timeout: 10_000 })
   const logged = (entry: string): Promise<void> => vi.waitFor(() => expect(log).toContain(entry))
   const texts = (id: string): string[] =>
     repo.partsOf(id, repo.get(id)!.textGen).map((part) => part.text)
