@@ -38,6 +38,7 @@ Migrations are numbered SQL files in `src/main/db/migrations/`. At startup, `ini
 | `029-note-title.sql` | 29 | Own title of notes (#265): `notes.title`, `title_entity_snapshot`. Only `ADD COLUMN` |
 | `030-note-processing.sql` | 30 | «Verarbeitung» of notes: `notes.processed_at`, `processed_with_models`. Only `ADD COLUMN` |
 | `031_literature.sql` | 31 | Fachliteratur (#278): `literature_works`, `literature_parts`, `literature_toc`, `literature_dossiers`, `literature_sessions`, view `literature_in_dossiers`; rebuilds `recent_items` with `work_id` (no table references it) |
+| `032_literature-search.sql` | 32 | Search in the Fachliteratur (#282): `literature_index`, `literature_index_text`, `literature_vectors` |
 
 **Table rebuilds and foreign keys.** `task_queue`, `session_dossiers`, `recent_items`, `search_index_state`, `search_chunks` and `session_therapists` reference `sessions` with `ON DELETE CASCADE`, `session_speakers` hangs on `session_dossiers`. `note_dossiers` references `dossiers` and `note_sources` references `sessions` the same way: a rebuild of either loses assignments or redaction sources of notes. `ai_accesses` hangs on `ai_connections`: a rebuild of that table deletes every access log. A rebuild of `sessions` (CREATE new → DROP old → RENAME) with foreign keys on deletes all tasks, all dossier and speaker assignments and all «recently opened» entries — `DROP TABLE` runs an implicit `DELETE FROM` whose cascade fires immediately. `PRAGMA defer_foreign_keys = ON` does **not** prevent this (it defers constraint *checks*, not `ON DELETE` *actions*; proven in `020-patient-dossiers.test.ts`). Only `PRAGMA foreign_keys = OFF` does, and it has no effect inside a transaction — the runner must be extended (FK off before the migration's transaction, `PRAGMA foreign_key_check`, FK on) before such a migration is written. See the rule comment in `src/main/db/migrations/index.ts`.
 
@@ -168,6 +169,16 @@ Feature description: [literature.md](../features/literature.md). Only `Literatur
 | `literature_toc` | Table of contents per generation |
 | `literature_dossiers`, `literature_sessions` | Links of a work to a dossier or an entry. Deleting either side removes the link only, never the work or the dossier or entry |
 | view `literature_in_dossiers` | The only definition of «belongs to the dossier»: linked directly or through an entry of the dossier; marked rows are left out |
+
+Search index (migration 032), apart from the index of sessions and notes and without FTS5:
+
+| Table | Content |
+|---|---|
+| `literature_index` | One row per work and published generation: `id` (AUTOINCREMENT, never reused), `gen`, `section_count`, `vec_model`, `vec_done`, `vec_attempts`, `vec_next_attempt_at`. Current while `gen = text_gen` and the work is not being deleted |
+| `literature_index_text` | `sections` (JSON, per section `[part, start, end]` per unit, UTF-16), `offsets` (byte start of each section) and `norm` (normalised text of all sections) |
+| `literature_vectors` | `ord`, `vec` (int8, 768 bytes; `NULL` after three failures) |
+
+All three leave by cascade with the work; `secure_delete` overwrites their pages.
 
 Every reader uses `gen = text_gen` and `deleting_at IS NULL`. The build writes `build_gen`, so the published text stays readable until the new one replaces it in one transaction.
 

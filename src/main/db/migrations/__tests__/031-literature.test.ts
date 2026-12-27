@@ -33,7 +33,10 @@ describe('Migration 031 — Fachliteratur', () => {
       INSERT INTO recent_items (dossier_id, opened_at) VALUES ('d1', '2026-01-02');
       INSERT INTO recent_items (note_id, opened_at) VALUES ('n1', '2026-01-03');
     `)
-    runMigrations(db)
+    runMigrations(
+      db,
+      migrations.filter((m) => m.version <= 31)
+    )
   }
 
   function addWork(id: string, extra = ''): void {
