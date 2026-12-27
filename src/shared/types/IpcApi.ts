@@ -1,3 +1,4 @@
+import type { PanelWidths } from '../constants/panel-widths'
 import type { WhatsNewApi } from './WhatsNew'
 import type { PendingEditsApi } from './ipc/PendingEditsApi'
 import type { Session, SessionType } from './Session'
@@ -310,6 +311,8 @@ export interface NavApi {
    * gelesen (wie `viewMode.initial`): kein Aufblitzen beim Start. Fallback true.
    */
   initialSidebarOpen: boolean
+  /** Gemerkte Breiten der Seitenleisten, ebenso synchron gelesen. */
+  initialPanelWidths: PanelWidths
   /** Epic #192 — Menü «Gehe zu» (Zurück/Vorwärts) und Seitenleiste ein-/ausblenden. */
   onCommand(callback: (command: NavCommand) => void): () => void
 }

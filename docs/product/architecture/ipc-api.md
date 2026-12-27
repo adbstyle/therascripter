@@ -328,7 +328,7 @@ Source: `src/main/ipc/settings-handlers.ts`
 | `settings:get` | invoke | `SettingsGetSchema` — `{ key: SettingsKey }` | `unknown` | Read a setting value from electron-store |
 | `settings:set` | invoke | `SettingsSetSchema` — `{ key: SettingsKey, value: unknown }` | `void` | Write a setting value. When `key` is `"theme"`, also syncs Electron's `nativeTheme.themeSource`. |
 
-`SettingsKey` is an enum: `activeModels | firstLaunchDone | consentReminderShown | modelsDownloaded | theme | sidePanelOpen | sidebarOpen` (`sidePanelOpen`: right side panel of the detail views shown, default `true`, #290; `sidebarOpen`: sidebar shown, default `true`, Epic #192).
+`SettingsKey` is an enum: `activeModels | firstLaunchDone | consentReminderShown | modelsDownloaded | theme | sidePanelOpen | sidebarOpen | sidebarWidth | sidePanelWidth` (`sidePanelOpen`: right side panel of the detail views shown, default `true`, #290; `sidebarOpen`: sidebar shown, default `true`, Epic #192; `sidebarWidth` / `sidePanelWidth`: dragged widths of the two side bars in pixels, limits and defaults in `shared/constants/panel-widths.ts`).
 
 #### View mode (Issue #203)
 
@@ -336,6 +336,7 @@ Source: `src/main/ipc/settings-handlers.ts`
 |---|---|---|---|---|
 | `viewMode:getSync` | sendSync | _(none)_ | `ViewMode` | Read by the preload **synchronously** before the renderer runs (`window.api.viewMode.initial`), so the first render already shows the saved view. Unknown/unreadable → `'pseudonymized'` |
 | `sidebarOpen:getSync` | sendSync | _(none)_ | `boolean` | Read by the preload synchronously (`window.api.nav.initialSidebarOpen`, Epic #192) so the sidebar never flashes at start. Anything but `false` → `true` |
+| `panelWidths:getSync` | sendSync | _(none)_ | `{ sidebar: number, sidePanel: number }` | Read by the preload synchronously (`window.api.nav.initialPanelWidths`) so the side bars start at their stored width. Each value is rounded and clamped, an unreadable one gives its default |
 | `viewMode:set` | invoke | `ViewModeSetSchema` — `{ mode: 'pseudonymized' \| 'plain' }` | `void` | Persist the chosen view (electron-store `viewMode`) |
 
 ### System Handlers

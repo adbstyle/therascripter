@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef } from 'react'
 import AppShell from '../AppShell'
@@ -8,6 +8,8 @@ import { createMockApi, emitApiEvent, IDLE_APP_UPDATE, makeSession } from '../..
 import { useRecordingState } from '../../../contexts/recording'
 import type { Route } from '../../../navigation/routes'
 import { _resetSettingsWindowForTests } from '../../../stores/settingsWindow'
+import { resetPanelWidths } from '../../../stores/panelWidths'
+import { PANEL_WIDTHS } from '../../../../../shared/constants/panel-widths'
 
 // Aufnahme steuerbar ohne getUserMedia/AudioWorklet: ein kleiner Store, den
 // startRecording/stopRecording umschalten. Pegel und Dauer bleiben ValueStores.
@@ -674,5 +676,223 @@ describe('AppShell — Zuletzt geöffnet (#213)', () => {
     await waitFor(() =>
       expect(window.api.recent.touch).toHaveBeenCalledWith({ kind: 'session', id: 's1' })
     )
+  })
+})
+
+describe('AppShell — Breite der Seitenleiste', () => {
+  const { min: MIN, default: DEFAULT, max: MAX } = PANEL_WIDTHS.sidebar
+  const handle = (): HTMLElement =>
+    screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })
+  const nav = (): HTMLElement => screen.getByRole('navigation', { name: 'Seitenleiste' })
+  const frame = (): HTMLElement => handle().parentElement!
+  const toggle = (): HTMLElement => screen.getByRole('button', { name: 'Seitenleiste' })
+  /** jsdom kennt kein PointerEvent: MouseEvent mit denselben Feldern reicht. */
+  const pointer = (type: string, clientX: number): void => {
+    fireEvent(handle(), new MouseEvent(type, { bubbles: true, cancelable: true, clientX }))
+  }
+  const drag = (from: number, to: number): void => {
+    pointer('pointerdown', from)
+    pointer('pointermove', to)
+    pointer('pointerup', to)
+  }
+  const key = (name: string, shiftKey = false): void => {
+    fireEvent.keyDown(handle(), { key: name, shiftKey })
+  }
+  const expectWidth = (width: number): void => {
+    expect(frame()).toHaveStyle({ width: `${width}px` })
+  }
+  const saved = (name = 'sidebarWidth'): unknown[] =>
+    vi.mocked(window.api.settings.set).mock.calls.filter(([k]) => k === name)
+  const expectCollapsed = (): void => {
+    expect(screen.queryByRole('navigation', { name: 'Seitenleiste' })).not.toBeInTheDocument()
+    expect(saved('sidebarOpen')).toEqual([['sidebarOpen', false]])
+  }
+  /** Zug von der Standardbreite auf die gewünschte Breite (ohne Loslassen). */
+  const pull = (wanted: number): void => pointer('pointermove', 500 + wanted - DEFAULT)
+
+  /** Rendert und lässt die ersten Ladevorgänge der Shell durchlaufen. */
+  const open = async (): Promise<void> => {
+    renderShell()
+    await act(async () => {})
+  }
+
+  beforeEach(() => resetPanelWidths())
+
+  it('zeigt die gemerkte Breite schon im ersten Bild', async () => {
+    window.api = createMockApi({
+      nav: { initialPanelWidths: { sidebar: MIN + 10, sidePanel: DEFAULT } }
+    })
+    await open()
+    expectWidth(MIN + 10)
+  })
+
+  it('wird nach rechts breiter, bleibt in den Grenzen und speichert einmal je Zug', async () => {
+    await open()
+    drag(500, 540)
+    expectWidth(DEFAULT + 40)
+    expect(saved()).toEqual([['sidebarWidth', DEFAULT + 40]])
+    drag(500, 3000)
+    expectWidth(MAX)
+    expect(handle()).toHaveStyle({ cursor: 'w-resize' })
+    drag(500, 500 - (MAX - MIN) - 50)
+    expectWidth(MIN)
+    expect(handle()).toHaveStyle({ cursor: 'e-resize' })
+    fireEvent.doubleClick(handle())
+    expectWidth(MIN)
+  })
+
+  it('klappt beim Ziehen unter die halbe Mindestbreite zu und wieder auf', async () => {
+    await open()
+    const element = handle()
+    pointer('pointerdown', 500)
+    pull(MIN / 2)
+    expectWidth(MIN)
+    pull(MIN / 2 - 1)
+    expect(frame()).toHaveStyle({ width: '0px' })
+    expect(nav()).toHaveAttribute('inert')
+    expect(handle()).toBe(element)
+    pull(MIN / 2)
+    expectWidth(MIN)
+    expect(nav()).not.toHaveAttribute('inert')
+    pointer('pointerup', 500)
+    expect(saved()).toEqual([['sidebarWidth', MIN]])
+    expect(saved('sidebarOpen')).toEqual([])
+  })
+
+  it('bleibt nach dem Loslassen zugeklappt und behält die Breite von vor dem Zug', async () => {
+    await open()
+    pointer('pointerdown', 500)
+    pull(MIN)
+    pull(0)
+    pointer('pointerup', 0)
+    expectCollapsed()
+    expect(saved()).toEqual([])
+    expect(document.body.style.cursor).toBe('')
+    fireEvent.click(toggle())
+    expectWidth(DEFAULT)
+  })
+
+  /** Klappt per Klick zu; die Uhr steht, damit die Klicksperre nicht in andere Tests reicht. */
+  const clickCollapse = async (): Promise<void> => {
+    await open()
+    vi.useFakeTimers()
+    drag(500, 503)
+  }
+  const expireClickGuard = (): void => {
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    vi.useRealTimers()
+  }
+
+  it('klappt bei einem Klick ohne Ziehen zu', async () => {
+    await clickCollapse()
+    expectCollapsed()
+    expect(saved()).toEqual([])
+    expireClickGuard()
+  })
+
+  it('verschluckt nach dem Zuklappen kurz die Klicks an derselben Stelle', async () => {
+    const card = document.body.appendChild(document.createElement('button'))
+    const types = ['pointerdown', 'mousedown', 'click', 'dblclick']
+    const reached: string[] = []
+    types.forEach((type) => card.addEventListener(type, () => reached.push(type)))
+    const clickAt = (clientX: number): boolean[] =>
+      types.map((type) =>
+        fireEvent(card, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }))
+      )
+    await clickCollapse()
+
+    expect(clickAt(506)).toEqual([false, false, false, false])
+    expect(reached).toEqual([])
+    clickAt(520)
+    expect(reached).toEqual(types)
+    expireClickGuard()
+    reached.length = 0
+    clickAt(503)
+    expect(reached).toEqual(types)
+    card.remove()
+  })
+
+  it('bricht den Zug mit Esc ab, ohne zu speichern oder zuzuklappen', async () => {
+    await open()
+    const onKey = vi.fn()
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
+    for (const wanted of [DEFAULT + 60, 0]) {
+      pointer('pointerdown', 500)
+      pull(wanted)
+      expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false)
+      expectWidth(DEFAULT)
+      expect(nav()).not.toHaveAttribute('inert')
+      expect(document.body.style.cursor).toBe('')
+      expect(document.body.style.userSelect).toBe('')
+      pull(wanted)
+      pointer('pointerup', 500)
+      expectWidth(DEFAULT)
+    }
+    // Auch ein Zug ohne Bewegung klappt nach Esc nicht zu
+    pointer('pointerdown', 500)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    pointer('pointerup', 500)
+    expect(nav()).toBeInTheDocument()
+    expect(onKey).not.toHaveBeenCalled()
+    expect(saved()).toEqual([])
+    expect(saved('sidebarOpen')).toEqual([])
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onKey).toHaveBeenCalledTimes(2)
+    window.removeEventListener('keydown', onKey)
+    document.removeEventListener('keydown', onKey, true)
+  })
+
+  it('verschiebt mit den Tasten in Schritten', async () => {
+    await open()
+    key('ArrowRight')
+    expectWidth(DEFAULT + 8)
+    key('ArrowRight', true)
+    expectWidth(DEFAULT + 40)
+    key('ArrowLeft')
+    expectWidth(DEFAULT + 32)
+    key('End')
+    expectWidth(MAX)
+    key('Home')
+    expectWidth(MIN)
+    expect(saved().at(-1)).toEqual(['sidebarWidth', MIN])
+  })
+
+  it.each(['Enter', ' '])(
+    'klappt mit «%s» zu und fokussiert den Knopf der Titelleiste',
+    async (name) => {
+      await open()
+      handle().focus()
+      key(name)
+      expectCollapsed()
+      expect(document.activeElement).toBe(toggle())
+    }
+  )
+
+  it('stellt Zeiger und Textauswahl wieder her, wenn die Leiste beim Ziehen verschwindet', async () => {
+    await open()
+    pointer('pointerdown', 500)
+    pointer('pointermove', 520)
+    act(() => emitApiEvent(window.api, 'nav.onCommand', 'toggleSidebar'))
+    expect(document.body.style.cursor).toBe('')
+    expect(document.body.style.userSelect).toBe('')
+    expect(saved()).toEqual([['sidebarWidth', DEFAULT + 20]])
+  })
+
+  it('begrenzt im schmalen Fenster nur die Anzeige', async () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ width: MIN + 330 + 5 } as DOMRect)
+    window.api = createMockApi({
+      nav: { initialPanelWidths: { sidebar: MAX, sidePanel: DEFAULT } }
+    })
+    await open()
+    expectWidth(MIN + 5)
+    drag(500, 600)
+    expect(saved()).toEqual([])
+    rect.mockRestore()
   })
 })

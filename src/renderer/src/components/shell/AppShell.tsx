@@ -28,6 +28,13 @@ export default function AppShell(): React.JSX.Element {
   const { isRecording, isStarting, microphone } = useRecordingState()
   const toolHealth = useToolHealth()
   const { sidebarOpen, toggleSidebar } = useSidebarOpen()
+  const collapseSidebar = (viaKeyboard: boolean): void => {
+    // Mit dem Griff verschwände der Fokus; er geht an den Knopf der Titelleiste
+    if (viaKeyboard) {
+      document.querySelector<HTMLElement>('button[aria-label="Seitenleiste"]')?.focus()
+    }
+    toggleSidebar()
+  }
   // «Zuletzt geöffnet» (#213) — auch bei ausgeblendeter Seitenleiste
   useRememberOpenedRoute()
   // Anfrage einer KI-Anwendung (#260)
@@ -63,7 +70,7 @@ export default function AppShell(): React.JSX.Element {
     <div className="flex h-screen flex-col bg-surface-0">
       <TitleBar sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} />
       <div className="flex min-h-0 flex-1">
-        {sidebarOpen && <Sidebar />}
+        {sidebarOpen && <Sidebar onCollapse={collapseSidebar} />}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Von macOS blockierte Werkzeuge (Issue #168) — nie während einer Aufnahme */}
           {toolsHintShown && toolHealth.state && (

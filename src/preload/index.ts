@@ -26,6 +26,7 @@ import { SummaryChangedSchema } from '../shared/validation/summary-schemas'
 import { ToolHealthStateSchema } from '../shared/validation/tool-health-schemas'
 import { normalizeViewMode, type ViewMode } from '../shared/types/ViewMode'
 import { NavCommandSchema, SessionsChangedSchema } from '../shared/validation/change-event-schemas'
+import { normalizePanelWidth, type PanelWidths } from '../shared/constants/panel-widths'
 import { searchApi } from './api/search'
 import { recentApi } from './api/recent'
 
@@ -55,6 +56,20 @@ function readInitialSidebarOpen(): boolean {
     return ipcRenderer.sendSync('sidebarOpen:getSync') !== false
   } catch {
     return true
+  }
+}
+
+/** Gemerkte Breiten der Seitenleisten, ebenfalls vor dem ersten Render. */
+function readInitialPanelWidths(): PanelWidths {
+  let saved: Partial<PanelWidths> | undefined
+  try {
+    saved = ipcRenderer.sendSync('panelWidths:getSync')
+  } catch {
+    saved = undefined
+  }
+  return {
+    sidebar: normalizePanelWidth('sidebar', saved?.sidebar),
+    sidePanel: normalizePanelWidth('sidePanel', saved?.sidePanel)
   }
 }
 
@@ -300,6 +315,7 @@ const api: IpcApi = {
   },
   nav: {
     initialSidebarOpen: readInitialSidebarOpen(),
+    initialPanelWidths: readInitialPanelWidths(),
     onOpenSettings: (callback) => {
       const handler = (): void => callback()
       ipcRenderer.on('nav:openSettings', handler)

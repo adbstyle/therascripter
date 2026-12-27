@@ -5,6 +5,7 @@ import {
   isAsrSwitchSource
 } from '../../shared/constants/asr-default'
 import type { ThemePreference, ViewMode } from '../../shared/types'
+import { PANEL_WIDTHS } from '../../shared/constants/panel-widths'
 import type { InstalledModelVersion } from '../../shared/types/ModelUpdate'
 import type { PersistedUpdate } from './AppUpdateService'
 import type { WhatsNewRecord } from './WhatsNewService'
@@ -48,6 +49,9 @@ export interface AppSettings {
   sidePanelOpen: boolean
   /** Epic #192 — Seitenleiste der App eingeblendet (nicht schutzbedürftig). */
   sidebarOpen: boolean
+  /** Gezogene Breiten der Seitenleisten in Pixeln (`shared/constants/panel-widths.ts`). */
+  sidebarWidth: number
+  sidePanelWidth: number
   /** Issue #203 — zuletzt gewählte Ansicht, gilt für alle Sitzungen. */
   viewMode: ViewMode
   installedModelVersions: Record<string, InstalledModelVersion>
@@ -105,6 +109,8 @@ const defaults: AppSettings = {
   theme: 'system',
   sidePanelOpen: true,
   sidebarOpen: true,
+  sidebarWidth: PANEL_WIDTHS.sidebar.default,
+  sidePanelWidth: PANEL_WIDTHS.sidePanel.default,
   viewMode: 'pseudonymized',
   installedModelVersions: {},
   autoUpdate: true,

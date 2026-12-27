@@ -5,7 +5,8 @@ vi.mock('electron', () => ({
   nativeTheme: { themeSource: 'system' }
 }))
 
-import { readSidebarOpen, readViewMode, writeViewMode } from '../settings-handlers'
+import { readPanelWidths, readSidebarOpen, readViewMode, writeViewMode } from '../settings-handlers'
+import { PANEL_WIDTH_SANITY_MAX, PANEL_WIDTHS } from '../../../shared/constants/panel-widths'
 
 describe('view mode settings (#203)', () => {
   it('returns the saved view', () => {
@@ -51,5 +52,25 @@ describe('sidebar state (Epic #192)', () => {
         throw new Error('settings.json korrupt')
       })
     ).toBe(true)
+  })
+})
+
+describe('panel widths', () => {
+  const { sidebar, sidePanel } = PANEL_WIDTHS
+
+  it('returns the saved widths, clamped to the limits', () => {
+    expect(readPanelWidths((p) => (p === 'sidebar' ? sidebar.min + 1 : 1e6))).toEqual({
+      sidebar: sidebar.min + 1,
+      sidePanel: PANEL_WIDTH_SANITY_MAX
+    })
+  })
+
+  it('falls back to the default for each unreadable value on its own', () => {
+    expect(
+      readPanelWidths((p) => {
+        if (p === 'sidebar') throw new Error('settings.json korrupt')
+        return sidePanel.min
+      })
+    ).toEqual({ sidebar: sidebar.default, sidePanel: sidePanel.min })
   })
 })

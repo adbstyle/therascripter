@@ -1,3 +1,4 @@
+import { PANEL_WIDTHS } from '../../../../../shared/constants/panel-widths'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -135,7 +136,7 @@ describe('ReviewSidePanel', () => {
 
     const inner = container.querySelector('[inert]')
     expect(inner).not.toBeNull()
-    expect(inner).toHaveClass('w-[340px]')
+    expect(inner).toHaveStyle({ width: `${PANEL_WIDTHS.sidePanel.default}px` })
   })
 
   it('does NOT mark the inner container inert when isOpen is true', () => {
