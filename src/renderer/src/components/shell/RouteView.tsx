@@ -74,6 +74,7 @@ export default function RouteView(): React.JSX.Element {
           key={route.workId}
           workId={route.workId}
           focus={route.focus}
+          tab={route.tab}
           onFocusConsumed={focusConsumed}
         />
       )

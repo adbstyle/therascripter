@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SessionCard } from '../../SessionCard'
 import { DeleteSessionDialog } from '../../DeleteSessionDialog'
+import { PanelTabs } from '../../review/PanelTabs'
 import { DossierLiterature } from '../../dossier/DossierLiterature'
 import { EntryLiterature } from '../EntryLiterature'
 import { WorkLinksPanel } from '../WorkLinksPanel'
@@ -247,5 +248,36 @@ describe('Löschdialoge (#279 PC 1)', () => {
 
     expect(kept(0)).not.toContain('Verknüpfte Fachliteratur')
     expect(kept(2)).toContain('Verknüpfte Fachliteratur')
+  })
+})
+
+describe('Auswahl in der Seitenleiste', () => {
+  it('verknüpft bei einem Klick auf den Titel und bleibt offen', async () => {
+    setApi({
+      literature: {
+        list: vi.fn().mockResolvedValue([makeWork()]),
+        listForSession: vi.fn().mockResolvedValue([])
+      }
+    })
+    const user = userEvent.setup()
+    renderWithProviders(
+      <PanelTabs
+        idPrefix="side"
+        tabs={[
+          {
+            id: 'literature',
+            label: 'Literatur',
+            content: <EntryLiterature sessionId="s1" sessionLabel="Erstgespräch" />
+          }
+        ]}
+      />
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Literatur verknüpfen' }))
+    const picker = await screen.findByRole('dialog')
+    await user.click(await within(picker).findByText('Grundlagen der Gesprächsführung'))
+
+    expect(window.api.literature.link).toHaveBeenCalledWith('w1', { kind: 'session', id: 's1' })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

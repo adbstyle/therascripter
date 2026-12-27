@@ -36,8 +36,11 @@ export type Route =
   | { kind: 'note'; noteId: string; focus?: SessionFocus }
   /** Übersicht der Fachliteratur (#278). */
   | { kind: 'literature' }
-  /** Leseseite eines Werks; `focus`: Fundstelle der Suche (#282). */
-  | { kind: 'literatureWork'; workId: string; focus?: LiteratureFocus }
+  /**
+   * Leseseite eines Werks; `focus`: Fundstelle der Suche (#282), `tab`: Tab der
+   * Seitenleiste beim Öffnen (#279). Beides gilt einmal.
+   */
+  | { kind: 'literatureWork'; workId: string; focus?: LiteratureFocus; tab?: 'links' }
   /**
    * Suche in einem Werk, ohne `workId` in der ganzen Bibliothek (#282).
    * `fromWorkId`: the library search was reached from this work and can go back.

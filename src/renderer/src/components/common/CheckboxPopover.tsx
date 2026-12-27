@@ -218,6 +218,9 @@ export function CheckboxPopover({
       ref={popoverRef}
       role="dialog"
       aria-labelledby={headingId}
+      // Ein Klick auf den Text einer Zeile lässt den Fokus in der Auswahl; sonst
+      // nähme ihn ein fokussierbarer Vorfahr, und der Aufrufer schlösse sie
+      tabIndex={-1}
       onKeyDown={onKeyDown}
       data-placement={placement.side}
       style={{
@@ -226,7 +229,7 @@ export function CheckboxPopover({
         maxWidth: placement.maxWidth,
         visibility: ready ? undefined : 'hidden'
       }}
-      className={`pointer-events-auto absolute z-30 flex w-[min(380px,calc(100vw-2rem))] flex-col gap-1 rounded-lg border border-border bg-surface-0 p-2 text-left shadow-lg ${
+      className={`pointer-events-auto absolute z-30 focus:outline-none flex w-[min(380px,calc(100vw-2rem))] flex-col gap-1 rounded-lg border border-border bg-surface-0 p-2 text-left shadow-lg ${
         placement.side === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'
       }`}
     >

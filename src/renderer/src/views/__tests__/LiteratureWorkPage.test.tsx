@@ -344,3 +344,34 @@ describe('LiteratureWorkPage: Sprung zur Fundstelle (#282)', () => {
     expect(consumed).toHaveBeenCalled()
   })
 })
+
+describe('LiteratureWorkPage: Verknüpfungen (#279)', () => {
+  it.each(['sessions.onChanged', 'dossiers.onChanged'] as const)(
+    'lädt das Werk neu bei %s',
+    async (event) => {
+      setup()
+      await reader()
+      const before = vi.mocked(window.api.literature.get).mock.calls.length
+
+      act(() => emitApiEvent(window.api, event, { deletedIds: [] }))
+
+      await waitFor(() =>
+        expect(vi.mocked(window.api.literature.get).mock.calls.length).toBeGreaterThan(before)
+      )
+    }
+  )
+
+  it('öffnet mit tab «links» die Verknüpfungen, auch bei ausgeblendeter Leiste', async () => {
+    window.api = createMockApi({
+      settings: { get: vi.fn().mockResolvedValue(false) },
+      literature: { get: vi.fn().mockResolvedValue(makeWork()) }
+    })
+    renderWithProviders(<LiteratureWorkPage workId="w1" tab="links" />)
+
+    expect(await screen.findByRole('tab', { name: 'Verknüpfungen' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(window.api.settings.set).not.toHaveBeenCalled()
+  })
+})

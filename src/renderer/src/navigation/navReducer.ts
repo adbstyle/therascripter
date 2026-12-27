@@ -102,11 +102,13 @@ export function navReducer(state: NavState, action: NavAction): NavState {
       if (
         state.current.id !== action.entryId ||
         (route.kind !== 'session' && route.kind !== 'note' && route.kind !== 'literatureWork') ||
-        !route.focus
+        !(route.focus || (route.kind === 'literatureWork' && route.tab))
       ) {
         return state
       }
-      const { focus: _consumed, ...rest } = route
+      const rest = { ...route }
+      delete rest.focus
+      if (rest.kind === 'literatureWork') delete rest.tab
       return { ...state, current: { ...state.current, route: rest } }
     }
     case 'setSessionDossier': {

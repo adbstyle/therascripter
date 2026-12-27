@@ -21,13 +21,16 @@ export function useSidePanel() {
   const [stored, setStored] = useState<boolean | null>(null)
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [overlay, setOverlay] = useState(false)
+  // Für diese Ansicht gezeigt, ohne die gemerkte Wahl zu ändern
+  const [revealed, setRevealed] = useState(false)
+  const revealBeforeMeasureRef = useRef(false)
   // Callback-Ref: die Zeile steht erst nach dem Laden im DOM
   const [row, rowRef] = useState<HTMLDivElement | null>(null)
   const overlayRef = useRef(false)
   const focusAfterPanelRef = useRef<'panel' | 'toggle' | null>(null)
   const toggleRef = useRef<HTMLButtonElement | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
-  const panelShown = overlay ? overlayOpen : stored === true
+  const panelShown = overlay ? overlayOpen : revealed || stored === true
 
   useEffect(() => {
     let cancelled = false
@@ -48,9 +51,15 @@ export function useSidePanel() {
       focusAfterPanelRef.current = next ? 'panel' : 'toggle'
     } else {
       setStored(next)
+      setRevealed(false)
       void window.api.settings.set('sidePanelOpen', next)
     }
   }, [overlay, panelShown])
+  const revealPanel = useCallback(() => {
+    revealBeforeMeasureRef.current = true
+    setRevealed(true)
+    setOverlayOpen(true)
+  }, [])
   const closeOverlay = useCallback(() => {
     focusAfterPanelRef.current = 'toggle'
     setOverlayOpen(false)
@@ -70,7 +79,8 @@ export function useSidePanel() {
             ? false
             : overlayRef.current
       // Wird die Spalte zu schmal, erscheint die Leiste erst wieder auf Wunsch
-      if (next && !overlayRef.current) setOverlayOpen(false)
+      if (next && !overlayRef.current) setOverlayOpen(revealBeforeMeasureRef.current)
+      revealBeforeMeasureRef.current = false
       overlayRef.current = next
       setOverlay(next)
     })
@@ -91,6 +101,7 @@ export function useSidePanel() {
     overlay,
     overlayRef,
     togglePanel,
+    revealPanel,
     closeOverlay,
     hideOverlay,
     rowRef,

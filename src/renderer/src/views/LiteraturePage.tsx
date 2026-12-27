@@ -52,7 +52,8 @@ export default function LiteraturePage(): React.JSX.Element {
   }, [works])
 
   const openWork = useCallback(
-    (workId: string) => navigate({ kind: 'literatureWork', workId }, { anchorId: workId }),
+    (workId: string, tab?: 'links') =>
+      navigate({ kind: 'literatureWork', workId, tab }, { anchorId: workId }),
     [navigate]
   )
 

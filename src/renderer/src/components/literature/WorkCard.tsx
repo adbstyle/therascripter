@@ -12,7 +12,7 @@ interface WorkCardProps {
   work: LiteratureListItem
   /** Beginn des aktuellen Tags (ms), siehe SessionCard. */
   today?: number
-  onOpen: (workId: string) => void
+  onOpen: (workId: string, tab?: 'links') => void
   /** Ohne: kein Papierkorb. */
   onRemove?: (workId: string) => void
 }
@@ -39,7 +39,7 @@ export const WorkCard = memo(function WorkCard({
       status={<WorkStatus item={work} />}
       dossiers={
         work.dossiers.length + work.entries.length > 0 ? (
-          <WorkLinkChips work={work} onMore={() => onOpen(work.id)} />
+          <WorkLinkChips work={work} onMore={() => onOpen(work.id, 'links')} />
         ) : undefined
       }
       data-anchor-id={work.id}

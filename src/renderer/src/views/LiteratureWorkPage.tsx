@@ -64,18 +64,30 @@ const OPEN_ERRORS = {
 export default function LiteratureWorkPage({
   workId,
   focus,
+  tab,
   onFocusConsumed
-}: { workId: string } & JumpProps): React.JSX.Element {
+}: { workId: string; tab?: 'links' } & JumpProps): React.JSX.Element {
   const { navigate } = useNavigation()
   const work = useLiveQuery<LiteratureListItem | null>(
     () => window.api.literature.get(workId),
-    [(cb) => window.api.literature.onChanged(() => cb())],
+    [
+      (cb) => window.api.literature.onChanged(() => cb()),
+      // Status, Titel und Dossiernamen der Verknüpfungen
+      (cb) => window.api.sessions.onChanged(() => cb()),
+      (cb) => window.api.dossiers.onChanged(() => cb())
+    ],
     null
   )
 
   if (work.data) {
     return (
-      <Reader key={work.data.id} work={work.data} focus={focus} onFocusConsumed={onFocusConsumed} />
+      <Reader
+        key={work.data.id}
+        work={work.data}
+        focus={focus}
+        initialTab={tab}
+        onFocusConsumed={onFocusConsumed}
+      />
     )
   }
 
@@ -102,19 +114,36 @@ export default function LiteratureWorkPage({
 function Reader({
   work,
   focus,
+  initialTab,
   onFocusConsumed
-}: { work: LiteratureListItem } & JumpProps): React.JSX.Element {
+}: { work: LiteratureListItem; initialTab?: 'links' } & JumpProps): React.JSX.Element {
   const { entryId, back, navigate } = useNavigation()
   const toast = useToast()
   const [removing, setRemoving] = useState(false)
   const [focusAuthor, setFocusAuthor] = useState(false)
   const authorRef = useRef<HTMLInputElement>(null)
-  const [tab, setTab] = useState<'details' | 'links'>('details')
+  const [tab, setTab] = useState<'details' | 'links'>(initialTab ?? 'details')
   const [linksOpen, setLinksOpen] = useState(false)
   const scroller = useRef<HTMLDivElement | null>(null)
   const restoration = useOwnScrollRestoration()
-  const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
-    useSidePanel()
+  const {
+    panelShown,
+    overlay,
+    togglePanel,
+    revealPanel,
+    closeOverlay,
+    rowRef,
+    toggleRef,
+    panelRef
+  } = useSidePanel()
+  // «+n» einer Karte (#279): Leiste zeigen; die Vorgabe gilt einmal, wie `focus`
+  const revealLinks = useRef(initialTab === 'links')
+  useEffect(() => {
+    if (!revealLinks.current) return
+    revealLinks.current = false
+    revealPanel()
+    onFocusConsumed?.()
+  }, [revealPanel, onFocusConsumed])
   const meta = useWorkMetaAutosave(work)
   // #290 PC 5 — Ungespeichertes bleibt auch bei ausgeblendeter Leiste sichtbar
   const unsaved = meta.failed || meta.yearError !== null

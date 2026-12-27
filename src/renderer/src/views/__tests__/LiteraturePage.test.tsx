@@ -135,7 +135,7 @@ describe('LiteraturePage', () => {
     expect(document.body.innerHTML).not.toContain('Klarname')
 
     await userEvent.click(within(links).getByRole('button', { name: '1 weitere Verknüpfung' }))
-    expect(route()).toEqual({ kind: 'literatureWork', workId: 'w1' })
+    expect(route()).toEqual({ kind: 'literatureWork', workId: 'w1', tab: 'links' })
   })
 
   it('nimmt abgelegte Dateien jeder Art an und nennt den Grund pro Datei', async () => {
