@@ -1,23 +1,17 @@
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
-import type { KeyboardEvent } from 'react'
-import { RotateCw, Search } from 'lucide-react'
+import { useCallback, useId, useMemo } from 'react'
+import { ScopedSearchPage } from '../components/search/ScopedSearchPage'
 import { useNavigation } from '../navigation/navigation'
-import { useScrollRestoration } from '../navigation/useScrollRestoration'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { isSemanticUnavailable, useSearch } from '../hooks/useSearch'
 import { useSpeakerNames } from '../hooks/useSpeakerNames'
-import { semanticNotice } from '../utils/searchNotice'
 import { dossierLabel, pluralize } from '../utils/dossierFormat'
 import { useAmbiguousDossierNames } from '../stores/dossierNames'
 import { SearchResultsList } from '../components/search/SearchResultsList'
-import { SemanticNoticeBox } from '../components/search/SemanticNoticeBox'
 import { ResultsHead } from '../components/search/ResultsHead'
 import { isReordered } from '../stores/searchSession'
 import { useViewMode } from '../viewMode/useViewMode'
 import {
   documentRoute,
-  moveActive,
-  optionId,
   resultOptions,
   resultSessionIds,
   type SearchOption
@@ -52,26 +46,14 @@ export default function DossierSearchPage({
     [(cb) => window.api.dossiers.onChanged(() => cb())],
     null
   )
-  const inputRef = useRef<HTMLInputElement>(null)
   const plain = useViewMode() === 'plain'
   const listId = `dossier-search-${useId().replace(/:/g, '')}`
-  useScrollRestoration(true)
-
-  useEffect(() => {
-    // Ohne gemerkte Anfrage gleich ins Feld; beim Zurückkehren bleibt die Stelle
-    if (state.submitted === null) inputRef.current?.focus()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   const options = useMemo(
     () => resultOptions(state.result, { includeDossiers: false }),
     [state.result]
   )
   const sessionIds = useMemo(() => resultSessionIds(state.result), [state.result])
   const speakerNames = useSpeakerNames(sessionIds, dossierId)
-  const activeIndex =
-    state.activeKey === null ? -1 : options.findIndex((o) => o.key === state.activeKey)
-
   const openOption = useCallback(
     (option: SearchOption) => {
       search.update({ activeKey: option.key, interacted: true })
@@ -82,32 +64,12 @@ export default function DossierSearchPage({
     [navigate, search, dossierId]
   )
 
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      search.update({
-        activeKey: moveActive(options, state.activeKey, event.key === 'ArrowDown' ? 1 : -1),
-        interacted: true
-      })
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      const active = activeIndex >= 0 ? options[activeIndex] : null
-      if (active) openOption(active)
-      else search.searchNow()
-    } else if (event.key === 'Escape' && state.activeKey !== null) {
-      event.preventDefault()
-      search.update({ activeKey: null })
-    }
-  }
-
   const name = dossier.data ? dossierLabel(dossier.data, ambiguous) : null
   const result = state.result
   const docCount = result?.results.length ?? 0
   const searched = state.submitted !== null && result !== null
   const semanticPending = state.semantic === 'pending'
   const noHits = searched && docCount === 0 && !semanticPending
-  const notice = semanticNotice(search.availability, state.semantic)
-
   const announcement = !searched
     ? ''
     : noHits
@@ -115,30 +77,17 @@ export default function DossierSearchPage({
       : `${pluralize(docCount, 'Eintrag', 'Einträge')}${semanticPending ? ', Treffer nach Bedeutung werden gesucht' : ''}`
 
   return (
-    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4 px-6 pb-6 pt-5">
-      <div className="flex flex-col gap-2">
-        <label className="flex items-center gap-2.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
-          <Search className="h-5 w-5 shrink-0 text-text-tertiary" strokeWidth={1.75} aria-hidden />
-          <span className="sr-only">
-            {name ? `Suchanfrage im Patientendossier ${name}` : 'Suchanfrage im Patientendossier'}
-          </span>
-          <input
-            ref={inputRef}
-            type="search"
-            role="combobox"
-            aria-expanded={options.length > 0}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={activeIndex >= 0 ? optionId(listId, activeIndex) : undefined}
-            value={state.query}
-            maxLength={200}
-            onChange={(e) => search.setQuery(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Wonach suchen Sie? Ein Thema, ein Begriff oder ein Name"
-            className="min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-tertiary"
-          />
-        </label>
-        {/* Bereich bei jeder Suche erkennbar (AK 2) */}
+    <ScopedSearchPage
+      search={search}
+      options={options}
+      listId={listId}
+      onOpen={openOption}
+      inputLabel={
+        name ? `Suchanfrage im Patientendossier ${name}` : 'Suchanfrage im Patientendossier'
+      }
+      placeholder="Wonach suchen Sie? Ein Thema, ein Begriff oder ein Name"
+      // Bereich bei jeder Suche erkennbar (AK 2)
+      scopeLine={
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
           <span>Suche im Patientendossier</span>
           <button
@@ -157,46 +106,16 @@ export default function DossierSearchPage({
               : 'Ausschnitte im Klartext'}
           </span>
         </p>
-      </div>
-
-      {notice && (
-        <SemanticNoticeBox
-          notice={notice}
-          onRetryModel={() => void search.retryModel()}
-          onRetrySemantic={search.retrySemantic}
-          canRetrySemantic={state.submitted !== null}
-        />
-      )}
-
-      <div role="status" aria-live="polite" className="sr-only">
-        {announcement}
-      </div>
-
-      {!searched && !state.failed && (
+      }
+      announcement={announcement}
+      idle={
         <p className="text-sm leading-relaxed text-text-secondary">
           Die Suche findet Stellen nach ihrer Bedeutung, nach genauen Begriffen und nach den
           Klarnamen erwähnter Personen — nur in den Sitzungen, PDF-Dokumenten und Notizen dieses
           Patientendossiers.
         </p>
-      )}
-
-      {state.failed && state.submitted !== null && (
-        <div role="alert" className="rounded-lg border border-border px-4 py-5">
-          <p className="text-sm font-semibold text-text-primary">Die Suche ist fehlgeschlagen.</p>
-          <p className="mt-1 text-sm text-text-secondary">
-            Die Anfrage «{state.submitted}» liess sich gerade nicht ausführen.
-          </p>
-          <button
-            type="button"
-            onClick={() => search.searchNow(state.submitted ?? state.query)}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-0 px-2.5 py-1 text-xs text-text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <RotateCw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-            Erneut versuchen
-          </button>
-        </div>
-      )}
-
+      }
+    >
       {noHits && (
         <div className="rounded-lg border border-border px-4 py-5">
           <p className="text-sm font-semibold text-text-primary">
@@ -236,6 +155,6 @@ export default function DossierSearchPage({
           ) : null
         }
       />
-    </div>
+    </ScopedSearchPage>
   )
 }
