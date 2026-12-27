@@ -36,6 +36,14 @@ describe('isWholeWord', () => {
     expect(isWholeWord('Hallo, Müller!', 7, 13)).toBe(true)
   })
 
+  it.each(['«Reto»', '„Reto“', '“Reto”', '‘Reto’', 'Reto’s', 'Reto…', '*Reto*', '•Reto'])(
+    'finds the word in %s',
+    (text) => {
+      const start = text.indexOf('Reto')
+      expect(isWholeWord(text, start, start + 4)).toBe(true)
+    }
+  )
+
   it('rejects partial match inside a word', () => {
     expect(isWholeWord('Müllerstrasse', 0, 6)).toBe(false)
   })

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { TriangleAlert, X } from 'lucide-react'
 
 interface ConsentBannerProps {
   /**
@@ -33,13 +34,14 @@ export function ConsentBanner({ onDismiss }: ConsentBannerProps): React.JSX.Elem
   return (
     <div className="rounded-lg border border-warning-border bg-warning-bg px-4 py-3">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 text-lg text-warning" aria-hidden="true">
-          &#9888;
-        </span>
+        <TriangleAlert
+          className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+          strokeWidth={2}
+          aria-hidden
+        />
         <div className="flex-1">
           <p className="text-sm text-warning-text">
-            Bitte stellen Sie sicher, dass die aufgenommene Person der Aufnahme zugestimmt hat (StGB
-            Art. 179bis).
+            Hat die aufgenommene Person der Aufnahme zugestimmt? (StGB&nbsp;Art.&nbsp;179bis)
           </p>
           <label className="mt-2 flex items-center gap-2">
             <input
@@ -52,11 +54,12 @@ export function ConsentBanner({ onDismiss }: ConsentBannerProps): React.JSX.Elem
           </label>
         </div>
         <button
+          type="button"
           onClick={dismiss}
           className="titlebar-no-drag rounded p-1 text-warning-text-secondary transition-colors hover:text-warning-text"
           aria-label="Hinweis schliessen"
         >
-          &#10005;
+          <X className="h-4 w-4" aria-hidden />
         </button>
       </div>
     </div>

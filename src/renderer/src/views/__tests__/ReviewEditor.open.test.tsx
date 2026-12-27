@@ -10,6 +10,14 @@ import type { ReviewData } from '../../../../shared/types'
  * review:save markiert die Sitzung als «für die Suche neu aufzubereiten».
  */
 
+// jsdom kennt kein Layout; ProseMirror fragt beim Scrollen zur Auswahl danach
+for (const prototype of [Text.prototype, Range.prototype]) {
+  Object.assign(prototype, {
+    getClientRects: () => [],
+    getBoundingClientRect: () => new DOMRect()
+  })
+}
+
 function reviewData(): ReviewData {
   return {
     document: {
@@ -264,6 +272,15 @@ function type(text: string): void {
     pm.editor.commands.insertContent(text)
   })
 }
+
+describe('Review-Editor: Kopfbereich', () => {
+  it('zeigt Datum und Uhrzeit der Aufnahme, nicht anklickbar', async () => {
+    await openEditor()
+    const date = document.querySelector('time[datetime="2026-11-10T09:00:00.000Z"]')!
+    expect(date.textContent).toMatch(/^10\.11\.2026, \d\d:00$/)
+    expect(date.closest('button')).toBeNull()
+  })
+})
 
 describe('Review-Editor: Übersicht nach dem Öffnen', () => {
   it('listet den Namen aus dem Text, ohne zu speichern', async () => {

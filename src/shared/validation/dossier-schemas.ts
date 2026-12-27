@@ -17,8 +17,13 @@ import {
 // ein Wert, der hier passt, passt deshalb auch in die Datenbank.
 
 export const MAX_DOSSIER_NAME_LENGTH = 100
-export const MAX_DOSSIER_EXTERNAL_ID_LENGTH = 50
 export const MAX_DOSSIER_FREE_TEXT_LENGTH = 20_000
+/**
+ * Speichergrenze der Notiz (CHECK aus Migration 023): beim Übernehmen einer
+ * früher vom USER vergebenen ID darf sie über die Eingabegrenze wachsen
+ * (#260 PC 4) und muss danach weiter bearbeitbar sein.
+ */
+export const MAX_DOSSIER_NOTE_LENGTH = 20_100
 
 export const DossierIdSchema = z.string().min(1).max(64)
 
@@ -34,15 +39,6 @@ export const DossierNameSchema = z
   .refine((s) => !isBlankDossierText(s), { message: 'Name darf nicht leer sein' })
 
 /**
- * Patientendossier-ID; leer bzw. nur Leerraum/unsichtbare Zeichen wird als
- * «keine ID» gespeichert. Steuerzeichen sind nie erlaubt.
- */
-export const DossierExternalIdSchema = z
-  .string()
-  .max(MAX_DOSSIER_EXTERNAL_ID_LENGTH)
-  .refine((s) => !hasControlChars(s), { message: 'Dossier-ID enthält Steuerzeichen' })
-
-/**
  * Vollständiges, gültiges Kalenderdatum, das nicht nach dem heutigen Tag
  * (lokale Zeit) liegt (#204 AK 8). «Heute» wird bei jeder Prüfung neu bestimmt.
  */
@@ -55,16 +51,18 @@ export const PastOrTodayIsoDateSchema = z
   })
 
 /** Mehrzeiliger Freitext: Zeilenumbruch (LF, CR) und Tab erlaubt, andere Steuerzeichen nicht. */
-export const DossierFreeTextSchema = z
-  .string()
-  .max(MAX_DOSSIER_FREE_TEXT_LENGTH)
-  .refine((s) => !hasControlCharsExceptLineBreaks(s), { message: 'Text enthält Steuerzeichen' })
+function freeText(maxLength: number) {
+  return z
+    .string()
+    .max(maxLength)
+    .refine((s) => !hasControlCharsExceptLineBreaks(s), { message: 'Text enthält Steuerzeichen' })
+}
+export const DossierFreeTextSchema = freeText(MAX_DOSSIER_FREE_TEXT_LENGTH)
 
 export const DossierCreateSchema = z
   .object({
     firstName: DossierNameSchema,
     lastName: DossierNameSchema,
-    externalId: DossierExternalIdSchema.nullable().optional(),
     birthDate: PastOrTodayIsoDateSchema.nullable().optional(),
     confirmDuplicate: z.boolean().optional()
   })
@@ -74,11 +72,10 @@ export const DossierPatchSchema = z
   .object({
     firstName: DossierNameSchema.optional(),
     lastName: DossierNameSchema.optional(),
-    externalId: DossierExternalIdSchema.nullable().optional(),
     birthDate: PastOrTodayIsoDateSchema.nullable().optional(),
     diagnoses: DossierFreeTextSchema.optional(),
     medication: DossierFreeTextSchema.optional(),
-    note: DossierFreeTextSchema.optional()
+    note: freeText(MAX_DOSSIER_NOTE_LENGTH).optional()
   })
   .strict()
   .refine((patch) => Object.values(patch).some((v) => v !== undefined), {

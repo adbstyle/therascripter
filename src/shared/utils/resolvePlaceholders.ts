@@ -45,7 +45,7 @@ export function uniqueOriginalsByToken(
   return result
 }
 
-function tokensOf(text: string): Set<string> {
+export function tokensOf(text: string): Set<string> {
   return new Set(text.match(TOKEN_PATTERN) ?? [])
 }
 

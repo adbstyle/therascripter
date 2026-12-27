@@ -15,6 +15,9 @@ import {
 // Re-export shared utilities for existing consumers
 export { normalizeUmlaut, isWholeWord }
 
+/** Regex hits that win over shorter NER or Sperrliste hits inside them */
+const WHOLE_IDENTIFIERS = new Set(['EMAIL', 'TELEFON', 'AHV', 'VERSICHERUNG', 'STRASSE'])
+
 /** Map flair NER type to Therascript placeholder type */
 function mapNerType(nerType: string): PlaceholderType | null {
   switch (nerType) {
@@ -32,29 +35,47 @@ function mapNerType(nerType: string): PlaceholderType | null {
   }
 }
 
-/** Check if a new span [start, end) overlaps with any existing entity in the same segment */
-function overlapsWithExisting(
-  entities: MergedEntity[],
-  segmentIndex: number,
-  start: number,
-  end: number
-): boolean {
-  return entities.some(
-    (e) => e.segmentIndex === segmentIndex && e.charStart < end && e.charEnd > start
+/**
+ * Sperrliste gegen kürzere Funde: der längere geschützte Begriff gewinnt, damit
+ * kein Rest davon stehen bleibt. Deckt ein Fund den Begriff schon ab, bleibt er.
+ * Überschneiden sie sich nur, entsteht ein Bereich über beide, mit dem Typ des längsten.
+ */
+function addBlocklistHit(merged: MergedEntity[], hit: MergedEntity, segmentText: string): void {
+  const overlapping = merged.filter(
+    (e) =>
+      e.segmentIndex === hit.segmentIndex && e.charStart < hit.charEnd && e.charEnd > hit.charStart
   )
+  if (overlapping.some((e) => e.charStart <= hit.charStart && e.charEnd >= hit.charEnd)) return
+  const all = [hit, ...overlapping]
+  const charStart = Math.min(...all.map((e) => e.charStart))
+  const charEnd = Math.max(...all.map((e) => e.charEnd))
+  const longest = all.reduce((a, b) => (b.charEnd - b.charStart > a.charEnd - a.charStart ? b : a))
+  for (const other of overlapping) merged.splice(merged.indexOf(other), 1)
+  merged.push({
+    ...hit,
+    type: longest.type,
+    text: segmentText.slice(charStart, charEnd),
+    charStart,
+    charEnd
+  })
 }
 
 /**
  * Merge NER, Regex, and Blocklist entities with priority: NER > Blocklist > Regex.
  * - ORG entities from NER are ignored (Decision #5/#158)
  * - Whole-word boundary check applied to all
- * - Overlapping entities are skipped (first-come wins by priority)
+ * - Overlapping entities are skipped (first-come wins by priority), except that
+ *   a longer Sperrliste term, e-mail address, phone number etc. replaces or
+ *   extends the shorter hits
+ * - `partialWords: 'expand'` widens a NER hit inside a word to the whole word
+ *   instead of dropping it (notes: a dropped name would reach the AI application)
  */
 export function mergeEntities(
   nerEntities: NerEntity[],
   regexEntities: RegexEntity[],
   blocklistEntries: BlocklistEntry[],
-  segments: TranscriptSegment[]
+  segments: TranscriptSegment[],
+  partialWords: 'drop' | 'expand' = 'drop'
 ): MergedEntity[] {
   const merged: MergedEntity[] = []
 
@@ -66,15 +87,21 @@ export function mergeEntities(
     const segText = segments[entity.segmentIndex]?.text
     if (!segText) continue
 
-    if (!isWholeWord(segText, entity.charStart, entity.charEnd)) continue
+    let { charStart, charEnd, text } = entity
+    if (!isWholeWord(segText, charStart, charEnd)) {
+      if (partialWords === 'drop') continue
+      while (charStart > 0 && !isWholeWord(segText, charStart, segText.length)) charStart--
+      while (charEnd < segText.length && !isWholeWord(segText, 0, charEnd)) charEnd++
+      text = segText.slice(charStart, charEnd)
+    }
 
     merged.push({
-      text: entity.text,
+      text,
       type: placeholderType,
       source: 'ner',
       segmentIndex: entity.segmentIndex,
-      charStart: entity.charStart,
-      charEnd: entity.charEnd
+      charStart,
+      charEnd
     })
   }
 
@@ -96,18 +123,16 @@ export function mergeEntities(
         const origStart = toOriginal[idx]
         const origEnd = toOriginal[idx + normalizedTerm.length]
 
-        if (
-          isWholeWord(text, origStart, origEnd) &&
-          !overlapsWithExisting(merged, i, origStart, origEnd)
-        ) {
-          merged.push({
+        if (isWholeWord(text, origStart, origEnd)) {
+          const hit: MergedEntity = {
             text: text.substring(origStart, origEnd),
             type: entry.placeholderType,
             source: 'blocklist',
             segmentIndex: i,
             charStart: origStart,
             charEnd: origEnd
-          })
+          }
+          addBlocklistHit(merged, hit, text)
         }
 
         searchStart = idx + 1
@@ -115,19 +140,32 @@ export function mergeEntities(
     }
   }
 
-  // 3. Regex entities (lowest priority)
+  // 3. Regex entities (lowest priority, except that contact identifiers are never cut apart)
   for (const entity of regexEntities) {
-    if (overlapsWithExisting(merged, entity.segmentIndex, entity.charStart, entity.charEnd)) {
-      continue
+    let { charStart, charEnd, text } = entity
+    const hits = merged.filter(
+      (e) =>
+        e.segmentIndex === entity.segmentIndex && e.charStart < charEnd && e.charEnd > charStart
+    )
+    if (hits.length > 0) {
+      if (!WHOLE_IDENTIFIERS.has(entity.regexType)) continue
+      if (hits.some((e) => e.charStart <= charStart && e.charEnd >= charEnd)) continue
+      const enclosed = hits.every((e) => e.charStart >= charStart && e.charEnd <= charEnd)
+      // An address sticking out on one side of a hit: replace both as one
+      if (!enclosed && entity.regexType !== 'EMAIL') continue
+      charStart = Math.min(charStart, ...hits.map((e) => e.charStart))
+      charEnd = Math.max(charEnd, ...hits.map((e) => e.charEnd))
+      text = segments[entity.segmentIndex].text.slice(charStart, charEnd)
+      for (const hit of hits) merged.splice(merged.indexOf(hit), 1)
     }
 
     merged.push({
-      text: entity.text,
+      text,
       type: mapRegexTypeToPlaceholder(entity.regexType),
       source: 'ner', // Regex is also automatic detection
       segmentIndex: entity.segmentIndex,
-      charStart: entity.charStart,
-      charEnd: entity.charEnd
+      charStart,
+      charEnd
     })
   }
 

@@ -238,6 +238,19 @@ if [ ! -x "$ROOT_DIR/resources/crispasr/bin/crispasr" ] || [ ! -f "$CRISPASR_INF
   exit 1
 fi
 
+# Hilfsprogramm der KI-Verbindungen (scripts/setup-mcp.sh): nicht eingecheckt,
+# und electron-builder übergeht einen fehlenden Ordner wortlos. «Neuer als das
+# Programm» heisst: seit dem letzten Bau geändert.
+MCP_DIR="$ROOT_DIR/resources/mcp"
+MCP_SRC="$ROOT_DIR/swift_cli/therascript_mcp"
+if [ ! -x "$MCP_DIR/therascript-mcp" ] \
+  || ! cmp -s "$MCP_DIR/tools.json" "$ROOT_DIR/src/shared/ai/tools.json" \
+  || [ -n "$(find "$MCP_SRC/Package.swift" "$MCP_SRC/Sources" -newer "$MCP_DIR/therascript-mcp")" ]; then
+  echo "❌ Hilfsprogramm der KI-Verbindungen fehlt oder ist veraltet: $MCP_DIR"
+  echo "   Neu bauen: scripts/setup-mcp.sh"
+  exit 1
+fi
+
 if [ ! -f "$INSTALL_GUIDE_FILE" ]; then
   echo "❌ Installationsanleitung fehlt: $INSTALL_GUIDE_FILE"
   exit 1

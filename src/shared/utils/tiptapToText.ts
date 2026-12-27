@@ -10,7 +10,8 @@
  * never throws; missing text counts as '', chips without type/number and
  * meta nodes without label/formatted are dropped, `content` that is not an
  * array counts as empty, unknown nodes contribute the text of their children
- * (nested blocks keep their paragraphs; a hardBreak has none and vanishes).
+ * (nested blocks keep their paragraphs; a hardBreak vanishes unless the
+ * `hardBreak` option says what it becomes).
  */
 import type { PlaceholderType } from '../types'
 import type { SpeakerNames } from '../types/Speakers'
@@ -38,6 +39,8 @@ export interface TipTapTextOptions {
   chips?: 'token' | 'original'
   /** Names of assigned speakers (#257); the others keep their stored label. */
   speakerNames?: SpeakerNames
+  /** What a hardBreak becomes; default '' (the surrounding words run together). */
+  hardBreak?: string
 }
 
 interface JsonNode {
@@ -91,6 +94,9 @@ function walk(value: unknown, into: string[], options: TipTapTextOptions): void 
       return
     case 'timestamp':
       if (options.includeTimestamps && attrs.formatted != null) into.push(`[${attrs.formatted}]`)
+      return
+    case 'hardBreak':
+      into.push(options.hardBreak ?? '')
       return
     case 'paragraph':
       into.push(tiptapParagraphToText(node, options))

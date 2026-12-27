@@ -20,21 +20,16 @@ describe('DossierCreateSchema', () => {
     const parsed = DossierCreateSchema.safeParse({
       firstName: 'Anna',
       lastName: 'Meier',
-      externalId: 'PD-1188',
       birthDate: '1978-02-03',
       confirmDuplicate: true
     })
     expect(parsed.success).toBe(true)
   })
 
-  it('accepts null for external id and birth date', () => {
+  it('accepts null for the birth date', () => {
     expect(
-      DossierCreateSchema.safeParse({
-        firstName: 'Anna',
-        lastName: 'Meier',
-        externalId: null,
-        birthDate: null
-      }).success
+      DossierCreateSchema.safeParse({ firstName: 'Anna', lastName: 'Meier', birthDate: null })
+        .success
     ).toBe(true)
   })
 
@@ -51,16 +46,14 @@ describe('DossierCreateSchema', () => {
     expect(DossierCreateSchema.safeParse({ firstName: name, lastName: 'Meier' }).success).toBe(
       false
     )
-    expect(
-      DossierCreateSchema.safeParse({ firstName: 'A', lastName: 'M', externalId: 'x'.repeat(51) })
-        .success
-    ).toBe(false)
   })
 
   it('rejects unknown keys (strict)', () => {
-    expect(
-      DossierCreateSchema.safeParse({ firstName: 'A', lastName: 'M', diagnoses: 'x' }).success
-    ).toBe(false)
+    for (const extra of [{ diagnoses: 'x' }, { externalId: 'PD-1' }, { publicId: 'K7QF-2M9X' }]) {
+      expect(
+        DossierCreateSchema.safeParse({ firstName: 'A', lastName: 'M', ...extra }).success
+      ).toBe(false)
+    }
   })
 })
 
@@ -96,8 +89,23 @@ describe('DossierUpdateSchema', () => {
         .success
     ).toBe(true)
     expect(
-      DossierUpdateSchema.safeParse({ dossierId: 'd1', patch: { externalId: null } }).success
+      DossierUpdateSchema.safeParse({ dossierId: 'd1', patch: { birthDate: null } }).success
     ).toBe(true)
+  })
+
+  it('never changes the dossier id, and no user id exists (#260 PC 3/4)', () => {
+    for (const patch of [{ publicId: 'K7QF-2M9X' }, { externalId: 'PD-1' }]) {
+      expect(DossierUpdateSchema.safeParse({ dossierId: 'd1', patch }).success).toBe(false)
+    }
+  })
+
+  it('lets only the note exceed the input limit, for a migrated id (#260 PC 4)', () => {
+    const parse = (patch: Record<string, string>): boolean =>
+      DossierUpdateSchema.safeParse({ dossierId: 'd1', patch }).success
+    expect(parse({ note: 'x'.repeat(20_100) })).toBe(true)
+    expect(parse({ note: 'x'.repeat(20_101) })).toBe(false)
+    expect(parse({ diagnoses: 'x'.repeat(20_001) })).toBe(false)
+    expect(parse({ medication: 'x'.repeat(20_001) })).toBe(false)
   })
 
   it('rejects an empty patch', () => {
@@ -155,15 +163,11 @@ describe('id, delete and event schemas', () => {
 
 // Review #217: NUL und andere Steuerzeichen, unsichtbare Zeichen
 describe('control and invisible characters', () => {
-  it('rejects control characters in names and dossier id, including line breaks', () => {
+  it('rejects control characters in names, including line breaks', () => {
     for (const c of ['\u0000', '\u0001', '\n', '\t', '\u001F', '\u007F']) {
       expect(DossierCreateSchema.safeParse({ firstName: `An${c}na`, lastName: 'M' }).success).toBe(
         false
       )
-      expect(
-        DossierCreateSchema.safeParse({ firstName: 'A', lastName: 'M', externalId: `PD${c}1` })
-          .success
-      ).toBe(false)
       expect(
         DossierUpdateSchema.safeParse({ dossierId: 'd1', patch: { lastName: `M${c}` } }).success
       ).toBe(false)

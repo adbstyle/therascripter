@@ -61,7 +61,7 @@ export type NavAction =
   | { type: 'consumeAnchor'; entryId: number }
   /** Wieder zu öffnendes Overlay verwerfen, sobald es geöffnet ist (einmal pro Rückkehr). */
   | { type: 'consumeOverlay'; entryId: number }
-  /** Fundstelle einer Sitzung verwerfen, sobald der Editor sie aufgelöst hat (einmal melden). */
+  /** Fundstelle einer Sitzung bzw. Notiz verwerfen, sobald sie aufgelöst ist (einmal melden). */
   | { type: 'consumeFocus'; entryId: number }
   /** Sicht der offenen Sitzung auf ein anderes Patientendossier umschalten. */
   | { type: 'setSessionDossier'; entryId: number; dossierId: string }
@@ -99,7 +99,11 @@ export function navReducer(state: NavState, action: NavAction): NavState {
     }
     case 'consumeFocus': {
       const route = state.current.route
-      if (state.current.id !== action.entryId || route.kind !== 'session' || !route.focus) {
+      if (
+        state.current.id !== action.entryId ||
+        (route.kind !== 'session' && route.kind !== 'note') ||
+        !route.focus
+      ) {
         return state
       }
       const { focus: _consumed, ...rest } = route

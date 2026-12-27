@@ -40,6 +40,8 @@ import {
   FEATURES_EXPRESSION,
   SEED_DOCUMENT_DATE,
   SEED_DOSSIER,
+  SEED_EXTERNAL_ID,
+  SEED_NOTE,
   SEED_RECENT_QUERY,
   buildDossierSeedExpectations,
   supportsDossierSeed
@@ -360,6 +362,15 @@ async function seedDossierData(page, { audioId, pdfId }) {
   const created = await page.eval(`window.api.dossiers.create(${json(SEED_DOSSIER)})`)
   if (!created?.ok) throw new Error(`Seed: Dossier nicht angelegt — ${json(created)}`)
   const dossierId = created.dossier.id
+  // Eine Vorversion mit eigener Dossier-ID liefert das Feld mit (#260 PC 4)
+  const patches = [{ note: SEED_NOTE }]
+  if ('externalId' in created.dossier) patches.push({ externalId: SEED_EXTERNAL_ID })
+  for (const patch of patches) {
+    const updated = await page.eval(
+      `window.api.dossiers.update(${json(dossierId)}, ${json(patch)})`
+    )
+    if (!updated?.ok) throw new Error(`Seed: Dossier nicht ergänzt — ${json(updated)}`)
+  }
   for (const id of [audioId, pdfId]) {
     const assigned = await page.eval(`window.api.dossiers.assign(${json(id)}, ${json(dossierId)})`)
     if (!assigned?.ok) throw new Error(`Seed: Zuordnung ${id} gescheitert — ${json(assigned)}`)

@@ -118,7 +118,7 @@ describe('SessionDashboard', () => {
     render(<SessionDashboard />)
 
     await waitFor(() => {
-      expect(screen.getByText('Keine Transkriptionen')).toBeInTheDocument()
+      expect(screen.getByText('Noch keine Einträge')).toBeInTheDocument()
     })
   })
 
@@ -154,9 +154,9 @@ describe('SessionDashboard', () => {
       expect(screen.getByText('My Session')).toBeInTheDocument()
     })
 
-    await user.click(screen.getByLabelText('Transkription löschen'))
+    await user.click(screen.getByLabelText('Eintrag löschen'))
 
-    expect(screen.getByText('Transkription löschen')).toBeInTheDocument()
+    expect(screen.getByText('Eintrag löschen')).toBeInTheDocument()
   })
 
   // Issue #202, AK 3: the list names what exists for this session
@@ -178,7 +178,7 @@ describe('SessionDashboard', () => {
     await waitFor(() => {
       expect(screen.getByText('Meine Sitzung')).toBeInTheDocument()
     })
-    await user.click(screen.getByLabelText('Transkription löschen'))
+    await user.click(screen.getByLabelText('Eintrag löschen'))
 
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('«Meine Sitzung» und alle zugehörigen Daten')
@@ -197,7 +197,7 @@ describe('SessionDashboard', () => {
   it('lädt nach sessions:changed neu, ohne Refresh-Trigger von aussen', async () => {
     mockSessions.list.mockResolvedValue([])
     render(<SessionDashboard />)
-    await screen.findByText('Keine Transkriptionen')
+    await screen.findByText('Noch keine Einträge')
 
     mockSessions.list.mockResolvedValue([makeSession({ id: '1', title: 'Neue Sitzung' })])
     act(() => emitApiEvent(window.api, 'sessions.onChanged', { deletedIds: [] }))
@@ -222,7 +222,7 @@ describe('SessionDashboard', () => {
     })
     await act(async () => resolveFirst([]))
 
-    await screen.findByText('Keine Transkriptionen')
+    await screen.findByText('Noch keine Einträge')
     expect(mockSessions.list.mock.calls.length).toBe(callsAfterMount + 1)
   })
 
@@ -230,7 +230,7 @@ describe('SessionDashboard', () => {
     mockSessions.list.mockResolvedValue([])
     window.api.import.getPathForFile = vi.fn((file: File) => `/tmp/${file.name}`)
     render(<SessionDashboard />)
-    const empty = await screen.findByText('Keine Transkriptionen')
+    const empty = await screen.findByText('Noch keine Einträge')
 
     const files = [
       new File(['%PDF'], 'bericht.pdf', { type: 'application/pdf' }),
@@ -247,7 +247,7 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
     id: 'd1',
     firstName: 'Lukas',
     lastName: 'Hofer',
-    externalId: 'PD-1188',
+    publicId: 'K7QF-2M9X',
     birthDate: '1978-02-03'
   }
 
@@ -299,18 +299,18 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
         list: vi.fn().mockResolvedValue([
           {
             ...makeSession({ id: 'a', title: 'Paargespräch' }),
-            dossiers: [hofer, { ...hofer, id: 'd2', firstName: 'Maria', externalId: null }]
+            dossiers: [hofer, { ...hofer, id: 'd2', firstName: 'Maria', publicId: 'B4RT-7HWD' }]
           }
         ])
       }
     })
     render(<SessionDashboard />)
     await screen.findByText('Paargespräch')
-    await user.click(screen.getByRole('button', { name: 'Transkription löschen' }))
-    const dialog = screen.getByRole('dialog', { name: 'Transkription löschen' })
+    await user.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
+    const dialog = screen.getByRole('dialog', { name: 'Eintrag löschen' })
     expect(within(dialog).getByText('Verschwindet aus den Patientendossiers:')).toBeInTheDocument()
-    expect(within(dialog).getByText('Hofer, Lukas (PD-1188 · 03.02.1978)')).toBeInTheDocument()
-    expect(within(dialog).getByText('Hofer, Maria (03.02.1978)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Hofer, Lukas (03.02.1978 · K7QF-2M9X)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Hofer, Maria (03.02.1978 · B4RT-7HWD)')).toBeInTheDocument()
   })
 
   it('uses the singular for exactly one dossier', async () => {
@@ -324,7 +324,7 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
     })
     render(<SessionDashboard />)
     await screen.findByText('Einzeln')
-    await user.click(screen.getByRole('button', { name: 'Transkription löschen' }))
+    await user.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
     expect(screen.getByText('Verschwindet aus dem Patientendossier:')).toBeInTheDocument()
     expect(screen.queryByText('Verschwindet aus den Patientendossiers:')).not.toBeInTheDocument()
   })
@@ -340,7 +340,7 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
     })
     render(<SessionDashboard />)
     await screen.findByText('Allein')
-    await user.click(screen.getByRole('button', { name: 'Transkription löschen' }))
+    await user.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
     expect(screen.queryByText('Verschwindet aus den Patientendossiers:')).not.toBeInTheDocument()
   })
 

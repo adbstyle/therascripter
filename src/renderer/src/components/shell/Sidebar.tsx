@@ -1,4 +1,4 @@
-import { BookUser, FileUp, Files, Mic, Plus, Search } from 'lucide-react'
+import { BookUser, FileText, Files, Mic, NotebookPen, Plus, Search } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useNavigation } from '../../navigation/navigation'
 import { useRecordingState } from '../../contexts/recording'
@@ -10,14 +10,15 @@ import { openSearchModal } from '../../stores/searchSession'
 /**
  * Seitenleiste der App (Epic #192, ersetzt die frühere untere Leiste).
  * Reihenfolge wie im abgenommenen Prototyp: Suchen ⌘K (#209) —
- * Transkriptionen mit PDF-Import und Aufnahme — Alle Patientendossiers mit
+ * Einträge mit PDF-Import und Aufnahme — Alle Patientendossiers mit
  * «Neues Patientendossier» (#204) — Zuletzt geöffnet (#213) — unten
  * Einstellungen, Update, Feedback.
  */
 export default function Sidebar(): React.JSX.Element {
   const { route, navigate } = useNavigation()
   const { isRecording } = useRecordingState()
-  const { startRecording, importPdfs, isImporting, openNewDossier } = useWorkspaceActions()
+  const { startRecording, importPdfs, createNote, isImporting, openNewDossier } =
+    useWorkspaceActions()
   const sessionsActive = route.kind === 'sessions'
   // Die Dossier-Seite gehört zum Bereich «Alle Patientendossiers»
   const dossiersActive =
@@ -43,12 +44,17 @@ export default function Sidebar(): React.JSX.Element {
       </button>
       <SidebarRow
         icon={Files}
-        label="Transkriptionen"
+        label="Einträge"
         active={sessionsActive}
         onClick={() => navigate({ kind: 'sessions' })}
       >
         <SidebarIconButton
-          icon={FileUp}
+          icon={NotebookPen}
+          label="Neue Notiz"
+          onClick={() => void createNote()}
+        />
+        <SidebarIconButton
+          icon={FileText}
           label="PDF importieren"
           disabled={isImporting}
           onClick={() => void importPdfs()}

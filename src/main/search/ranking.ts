@@ -19,6 +19,11 @@ import { SEARCH_MAX_HITS_PER_DOCUMENT } from '../../shared/search-config'
  *    das einzige Mass.
  * 4. Dann das neuere Datum, zuletzt die ID (stabile Reihenfolge).
  *
+ * Notizen (#265, negative Abschnitts-IDs) haben keinen mit FTS5 vergleichbaren
+ * bm25. Ohne Kosinus wechseln sie sich deshalb mit den Sitzungen ab: beste
+ * Sitzung, beste Notiz, zweite Sitzung, … — sonst fielen sie hinter alle
+ * Sitzungen und über die Obergrenze hinaus. Ohne Notizen ändert das nichts.
+ *
  * Gruppierung (#209 AK 7): jedes Dokument einmal, mit bis zu
  * SEARCH_MAX_HITS_PER_DOCUMENT Fundstellen; ein Abschnitt, dessen Absätze sich
  * mit denen einer passenderen Fundstelle überschneiden (die wiederholte Unit),
@@ -191,7 +196,33 @@ export function rankDocuments(
       hits: pickHits(chunks, maxHits)
     })
   }
-  return documents.sort(compareDocuments)
+  return interleaveNotes(documents.sort(compareDocuments))
+}
+
+export function isNoteDocument(doc: RankedDocument): boolean {
+  return doc.hits[0].primary.chunkId < 0
+}
+
+/** Erwartet nach compareDocuments sortierte Dokumente. */
+function interleaveNotes(sorted: RankedDocument[]): RankedDocument[] {
+  const places = new Map<RankedDocument, number>()
+  const counts = new Map<string, number>()
+  for (const doc of sorted) {
+    if (doc.maxCosine !== null) continue
+    const note = isNoteDocument(doc)
+    const key = `${doc.hasExact}:${note}`
+    const rank = counts.get(key) ?? 0
+    counts.set(key, rank + 1)
+    places.set(doc, 2 * rank + Number(note))
+  }
+  return [...sorted].sort((a, b) => {
+    const placeA = places.get(a)
+    const placeB = places.get(b)
+    if (placeA === undefined || placeB === undefined || a.hasExact !== b.hasExact) {
+      return compareDocuments(a, b)
+    }
+    return placeA - placeB
+  })
 }
 
 /**

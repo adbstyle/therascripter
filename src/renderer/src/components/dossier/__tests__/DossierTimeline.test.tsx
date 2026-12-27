@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { DossierTimeline } from '../DossierTimeline'
-import { TimelineEntryCard } from '../TimelineEntryCard'
+import { SessionCard } from '../../SessionCard'
 import { createMockApi, emitApiEvent } from '../../../test/mockApi'
 import {
   makeDossierListItem,
@@ -66,6 +66,7 @@ function renderTimeline(
     startRecording: vi.fn().mockResolvedValue(undefined),
     importPdfs: vi.fn().mockResolvedValue(undefined),
     isImporting: false,
+    createNote: vi.fn(),
     openNewDossier: vi.fn(),
     ...options.workspace
   }
@@ -100,19 +101,21 @@ afterEach(() => {
 describe('DossierTimeline (#205)', () => {
   it('explains recording, import and assigning when the dossier is empty (AK 17, #206)', async () => {
     const { user } = renderTimeline([], { probe: true })
-    expect(await screen.findByText('Noch keine Sitzungen oder PDF-Dokumente')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Noch keine Sitzungen, PDF-Dokumente oder Notizen')
+    ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Starten Sie oben eine Aufnahme oder importieren Sie ein PDF – oder ziehen Sie ein PDF hierher. Bestehende Transkriptionen ordnen Sie in der Liste «Transkriptionen» über «Dossier zuordnen» zu.'
+        'Starten Sie oben eine Aufnahme oder importieren Sie ein PDF – oder ziehen Sie ein PDF hierher. Bestehende Einträge ordnen Sie in der Liste «Einträge» über «Dossier zuordnen» zu.'
       )
     ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Zu den Transkriptionen' }))
+    await user.click(screen.getByRole('button', { name: 'Zu den Einträgen' }))
     expect(screen.getByTestId('route')).toHaveTextContent('sessions')
   })
 
   it('imports PDFs dropped onto the timeline into this dossier (#206)', async () => {
     const { workspace } = renderTimeline([])
-    await screen.findByText('Noch keine Sitzungen oder PDF-Dokumente')
+    await screen.findByText('Noch keine Sitzungen, PDF-Dokumente oder Notizen')
     window.api.import.getPathForFile = vi.fn((file: File) => `/tmp/${file.name}`)
     const section = screen.getByRole('region', { name: 'Verlauf' })
     const files = [
@@ -200,6 +203,7 @@ describe('DossierTimeline (#205)', () => {
                   startRecording: vi.fn(),
                   importPdfs: vi.fn(),
                   isImporting: false,
+                  createNote: vi.fn(),
                   openNewDossier: vi.fn()
                 }}
               >
@@ -246,7 +250,9 @@ describe('DossierTimeline (#205)', () => {
     )
     expect(screen.getByText('Paargespräch')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Fertig' }))
-    expect(await screen.findByText('Noch keine Sitzungen oder PDF-Dokumente')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Noch keine Sitzungen, PDF-Dokumente oder Notizen')
+    ).toBeInTheDocument()
   })
 
   it('opens a processed entry and finds the place again after closing (AK 15/16)', async () => {
@@ -303,6 +309,14 @@ describe('DossierTimeline (#205)', () => {
   // Prozess; die absolute Grenze fängt nur grobe Rückschritte (auf dem
   // Entwicklungs-Mac ~0.3 s für 300 Einträge). AK 25 selbst (< 1 s auf einem
   // 8-GB-Mac) ist nur in der laufenden App messbar.
+  it('deletes an entry of the timeline through the existing dialog', async () => {
+    const { user } = renderTimeline([makeTimelineEntry({ id: 'e1', title: 'Weg damit' })])
+    await user.click(await screen.findByRole('button', { name: 'Eintrag löschen' }))
+    const dialog = screen.getByRole('dialog', { name: 'Eintrag löschen' })
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }))
+    expect(window.api.sessions.delete).toHaveBeenCalledWith('e1')
+  })
+
   it('renders 300 entries in well under a second (AK 25)', async () => {
     const makeEntries = (count: number): TimelineEntry[] =>
       Array.from({ length: count }, (_, i) => {
@@ -339,12 +353,19 @@ describe('DossierTimeline (#205)', () => {
   }, 60_000)
 })
 
-describe('TimelineEntryCard (#205 AK 10–15)', () => {
+describe('Eintrag im Verlauf (#205 AK 10–15)', () => {
   function renderCard(entry: TimelineEntry, onOpen = vi.fn(), onRetry?: () => void) {
     window.api = createMockApi()
     render(
       <ToastProvider>
-        <TimelineEntryCard entry={entry} dossierId="d1" onOpen={onOpen} onRetry={onRetry} />
+        <SessionCard
+          session={entry}
+          variant="timeline"
+          currentDossierId="d1"
+          onDelete={vi.fn()}
+          onClick={entry.status === 'review' ? onOpen : undefined}
+          onRetry={onRetry}
+        />
       </ToastProvider>
     )
     return { onOpen, user: userEvent.setup() }
@@ -376,9 +397,23 @@ describe('TimelineEntryCard (#205 AK 10–15)', () => {
     ).toBeInTheDocument()
   })
 
-  it('marks a processed entry without summary (AK 11)', () => {
+  it('leaves out the text line without summary', () => {
     renderCard(makeTimelineEntry({ summary: null, summaryPlain: null }))
-    expect(screen.getByText('Keine Zusammenfassung')).toBeInTheDocument()
+    expect(screen.queryByText('Keine Zusammenfassung')).not.toBeInTheDocument()
+  })
+
+  it('shows the import time with its day and the document date in the footer', () => {
+    renderCard(
+      makeTimelineEntry({
+        type: 'pdf',
+        createdAt: new Date(new Date().getFullYear(), 0, 5, 15, 40).toISOString(),
+        documentDate: '2020-11-02'
+      })
+    )
+    expect(screen.getByText('05.01., 15:40')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Dokumentdatum 02.11.2020 ändern' })
+    ).toBeInTheDocument()
   })
 
   it('shows processing, waiting and failed entries without opening them (AK 12/15)', async () => {

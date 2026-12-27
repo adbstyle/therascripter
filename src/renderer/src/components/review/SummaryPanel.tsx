@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, FocusEvent } from 'react'
 import type { EntityMap, PlaceholderSnapshot } from '../../../../shared/types'
 import { resolvePlaceholders } from '../../../../shared/utils/resolvePlaceholders'
@@ -22,6 +22,9 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
   const [missing, setMissing] = useState<'tool-blocked' | 'running' | null>(null)
   const [refetchCounter, setRefetchCounter] = useState(0)
   const originalRef = useRef<string>('')
+  const editableRef = useRef<HTMLParagraphElement | null>(null)
+  /** Während einer Bearbeitung kam eine fremde Fassung, die verworfen wurde (#263). */
+  const staleRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
@@ -30,6 +33,16 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
       .then((record) => {
         if (cancelled) return
         if (record && record.text && record.text.length > 0) {
+          const el = editableRef.current
+          // Ein angefangener Entwurf bleibt stehen und gewinnt beim Verlassen
+          if (
+            el &&
+            document.activeElement === el &&
+            el.textContent?.trim() !== originalRef.current.trim()
+          ) {
+            staleRef.current = true
+            return
+          }
           setText(record.text)
           setSnapshot(record.textSnapshot ?? null)
           originalRef.current = record.text
@@ -70,6 +83,12 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
     })
   }, [sessionId])
 
+  // Ein Abbrechen mit Esc ersetzt den Textknoten, den React kennt
+  useLayoutEffect(() => {
+    const el = editableRef.current
+    if (el && text !== null && el.textContent !== text) el.textContent = text
+  }, [text])
+
   if (text === null) {
     if (missing === null) return null
     const regenerate = (): void => {
@@ -109,9 +128,9 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
     )
   }
 
-  const commit = (el: HTMLElement): void => {
+  const commit = (el: HTMLElement): boolean => {
     const next = (el.textContent ?? '').trim()
-    if (next === originalRef.current) return
+    if (next === originalRef.current) return false
     originalRef.current = next
     // Keeps the Klartext rendering (and a remount after a view switch) current
     setText(next)
@@ -121,9 +140,14 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
       .catch((err) => {
         console.error('Failed to save summary edit', err)
       })
+    return true
   }
 
-  const onBlur = (e: FocusEvent<HTMLParagraphElement>): void => commit(e.currentTarget)
+  const onBlur = (e: FocusEvent<HTMLParagraphElement>): void => {
+    // Nichts gespeichert: jetzt die fremde Fassung holen
+    if (!commit(e.currentTarget) && staleRef.current) setRefetchCounter((c) => c + 1)
+    staleRef.current = false
+  }
   const onKeyDown = (e: KeyboardEvent<HTMLParagraphElement>): void => {
     if (e.key === 'Escape') {
       e.currentTarget.textContent = originalRef.current
@@ -155,6 +179,7 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
     <section>
       <p
         key="editable"
+        ref={editableRef}
         className="rounded-sm font-semibold text-text-primary outline-none focus:ring-1 focus:ring-primary"
         style={textStyle}
         contentEditable

@@ -1,4 +1,5 @@
-import { createContext, useContext, useLayoutEffect, useRef } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
+import type { UIEvent } from 'react'
 
 /**
  * Der einzige Scroll-Container der Shell (`PageScroll`) teilt hierüber mit,
@@ -54,6 +55,32 @@ export function useScrollRestoration(ready: boolean): void {
       once: true
     })
   }, [info, ready])
+}
+
+/**
+ * Für eine Seite, die nicht in `PageScroll`, sondern in einem eigenen Bereich
+ * scrollt (Notiz): merkt und stellt dessen Position je Verlaufseintrag her.
+ * Die Rückgabe gehört an diesen Bereich; er wird mit seinem Inhalt gemountet.
+ */
+export function useOwnScrollRestoration(): {
+  ref: (element: HTMLElement | null) => void
+  onScroll: (event: UIEvent<HTMLElement>) => void
+} {
+  const info = useContext(PageScrollContext)
+  const [element, setElement] = useState<HTMLElement | null>(null)
+  const done = useRef(false)
+
+  useLayoutEffect(() => {
+    if (!info || !element || done.current) return
+    done.current = true
+    const saved = info.positions.get(info.entryId)
+    if (saved !== undefined) element.scrollTop = saved
+  }, [info, element])
+
+  return {
+    ref: setElement,
+    onScroll: (event) => info?.positions.set(info.entryId, event.currentTarget.scrollTop)
+  }
 }
 
 /** Entfernt gemerkte Positionen von Einträgen, die nicht mehr im Verlauf sind. */

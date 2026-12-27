@@ -97,7 +97,6 @@ describe('dossier:exportMarkdownFile', () => {
     const created = dossiers.create({
       firstName: 'Ruth',
       lastName: 'Gerber',
-      externalId: 'P-17',
       birthDate: '1984-03-09'
     })
     if (!created.ok) throw new Error(created.reason)
@@ -124,7 +123,8 @@ describe('dossier:exportMarkdownFile', () => {
       '## Sitzung vom 20.11.2026'
     ])
     expect(markdown).toContain('[PERSON 1] schläft besser.')
-    for (const secret of ['Ruth', 'Gerber', 'P-17', '1984', 'Hausarzt']) {
+    const { publicId } = dossiers.get(dossierId)!
+    for (const secret of ['Ruth', 'Gerber', publicId, '1984', 'Hausarzt']) {
       expect(markdown).not.toContain(secret)
     }
     expect(board.clear).toHaveBeenCalledTimes(1)

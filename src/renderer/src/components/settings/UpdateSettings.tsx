@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Download, Loader2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Download, Loader2, TriangleAlert } from 'lucide-react'
 import Toggle from '../Toggle'
 import { useAppUpdate } from '../../hooks/useAppUpdate'
 import { updateTitle } from '../../../../shared/utils/updateTitle'
@@ -53,7 +53,12 @@ export default function UpdateSettings(): React.JSX.Element {
             während einer Aufnahme oder Verarbeitung.
           </p>
         ) : (
-          <p className="rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-sm text-warning-text">
+          <p className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-sm text-warning-text">
+            <TriangleAlert
+              className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
             Updates werden nur angezeigt. Fehlerbehebungen und verbesserte Modelle kommen erst an,
             wenn Sie sie hier selbst herunterladen und installieren. Ein Update lässt sich
             verschieben, aber nicht überspringen.
@@ -71,7 +76,7 @@ export default function UpdateSettings(): React.JSX.Element {
           (state.checkFailed ? (
             <p className="flex items-start gap-2 text-sm text-text-secondary">
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-warning-text"
+                className="mt-0.5 h-4 w-4 shrink-0 text-warning"
                 strokeWidth={2}
                 aria-hidden="true"
               />
@@ -182,7 +187,11 @@ export default function UpdateSettings(): React.JSX.Element {
             role="status"
             className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-sm text-warning-text"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <TriangleAlert
+              className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
             {state.message}
           </p>
         )}

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
+  buildNoteMarkdown,
   buildSessionMarkdown,
+  noteMarkdownFileName,
   sessionMarkdownFileName,
   type MarkdownDossier,
   type SessionMarkdownInput
@@ -14,7 +16,7 @@ import type { MergedEntity } from '../../types/NerTypes'
 const RUTH: MarkdownDossier = {
   firstName: 'Ruth',
   lastName: 'Gerber',
-  externalId: 'P-17',
+  publicId: 'M8PQ-6RST',
   birthDate: '1984-03-09',
   diagnoses: 'F41.1 Generalisierte Angststörung',
   medication: 'Sertralin 50 mg',
@@ -24,7 +26,7 @@ const RUTH: MarkdownDossier = {
 const MAX: MarkdownDossier = {
   firstName: 'Max',
   lastName: 'Gerber',
-  externalId: null,
+  publicId: 'G7BC-3DFH',
   birthDate: null,
   diagnoses: '',
   medication: '',
@@ -94,7 +96,7 @@ describe('buildSessionMarkdown', () => {
 
   it('pseudonymized view: only diagnoses and medication, never name, id, birth date or note', () => {
     const md = buildSessionMarkdown(input())
-    for (const secret of ['Ruth Gerber', 'P-17', '09.03.1984', '1984-03-09', 'Hausarzt']) {
+    for (const secret of ['Ruth Gerber', 'M8PQ-6RST', '09.03.1984', '1984-03-09', 'Hausarzt']) {
       expect(md).not.toContain(secret)
     }
     expect(md).not.toContain('Ruth')
@@ -104,7 +106,7 @@ describe('buildSessionMarkdown', () => {
     const md = buildSessionMarkdown(input({ viewMode: 'plain', summary: 'Ruth berichtet.' }))
     expect(md).toContain('# Sitzung vom 12.12.2026\n\nAnsicht: Klartext\n')
     expect(md).toContain('## Patientendossier: Ruth Gerber')
-    expect(md).toContain('**Patientendossier-ID:**\nP-17')
+    expect(md).toContain('**Dossier-ID:**\nM8PQ-6RST')
     expect(md).toContain('**Geburtsdatum:**\n09.03.1984')
     expect(md).toContain('**Notiz:**\nZuweisung durch Hausarzt')
     expect(md).toContain('[Person A]: Wie geht es Ihnen, Ruth?')
@@ -119,7 +121,7 @@ describe('buildSessionMarkdown', () => {
   it('names each dossier in the Klartext view', () => {
     const md = buildSessionMarkdown(input({ viewMode: 'plain', dossiers: [RUTH, MAX] }))
     expect(md).toContain('## Patientendossier: Ruth Gerber')
-    expect(md).toContain('## Patientendossier: Max Gerber\n\nKeine weiteren Angaben erfasst.')
+    expect(md).toContain('## Patientendossier: Max Gerber\n\n**Dossier-ID:**\nG7BC-3DFH')
   })
 
   it('omits the dossier section without assignment and the summary when there is none', () => {
@@ -226,5 +228,31 @@ describe('sessionMarkdownFileName', () => {
     expect(
       sessionMarkdownFileName({ sessionType: 'pdf', createdAt, documentDate: '2025-03-04' })
     ).toBe('Dokument 04.03.2025.md')
+  })
+})
+
+describe('buildNoteMarkdown', () => {
+  const input = {
+    createdAt: new Date(2026, 11, 26, 21, 57).toISOString(),
+    viewMode: 'pseudonymized' as const,
+    pseudonymized: false,
+    text: 'Gespräch mit Ruth\nZweite Zeile',
+    dossiers: [RUTH]
+  }
+
+  it('never calls unprocessed text pseudonymized and omits identifying master data', () => {
+    const markdown = buildNoteMarkdown(input)
+    expect(markdown).toContain('# Notiz vom 26.12.2026')
+    expect(markdown).not.toContain('pseudonymisiert')
+    expect(markdown).not.toContain('Gerber')
+    expect(markdown).toContain('## Notiz\n\nGespräch mit Ruth\nZweite Zeile\n')
+    expect(buildNoteMarkdown({ ...input, pseudonymized: true })).toContain(
+      'Ansicht: pseudonymisiert'
+    )
+    expect(buildNoteMarkdown({ ...input, viewMode: 'plain' })).toContain('Ansicht: Klartext')
+  })
+
+  it('names the file by local time', () => {
+    expect(noteMarkdownFileName(input.createdAt)).toBe('Notiz 26.12.2026 21.57.md')
   })
 })

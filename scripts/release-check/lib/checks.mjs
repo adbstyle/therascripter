@@ -15,6 +15,7 @@ import {
   waitUntilProcessed
 } from './app-actions.mjs'
 import {
+  DOSSIER_PUBLIC_ID_PATTERN,
   EXACT_PROBES,
   FEATURES_EXPRESSION,
   SEMANTIC_PROBE,
@@ -229,10 +230,13 @@ function searchModelDir() {
 async function checkDossierLifecycle(page, sessionId, record, log) {
   const name = 'Neues Dossier: anlegen, zuordnen, Verlauf, mit exklusiver Sitzung löschen'
   log('Dossier anlegen, zuordnen, löschen …')
-  const input = lifecycleDossier(Date.now().toString(36))
+  const input = lifecycleDossier()
   const created = await page.eval(`window.api.dossiers.create(${json(input)})`)
   if (!created?.ok) return record(name, `Anlegen gescheitert: ${json(created)}`)
   const dossierId = created.dossier.id
+  if (!DOSSIER_PUBLIC_ID_PATTERN.test(created.dossier.publicId ?? '')) {
+    return record(name, `Ohne gültige Dossier-ID angelegt: ${json(created.dossier.publicId)}`)
+  }
 
   const assigned = await page.eval(
     `window.api.dossiers.assign(${json(sessionId)}, ${json(dossierId)})`
@@ -304,7 +308,7 @@ export async function checkSeededRun({ appPath, logFile, expectations, fixtures,
   const app = await launchInstance({ appPath, home: SEED_HOME, logFile, label: 'Start mit Seed' })
   const { page } = app
   try {
-    // ── AK 2: bedienbare Transkriptionsliste mit allen Sitzungen ────────────
+    // ── AK 2: bedienbare Eintragsliste mit allen Sitzungen ────────────
     try {
       const status = await page.eval('window.api.modelDownload.status()')
       if (!status.modelsReady)
@@ -314,24 +318,24 @@ export async function checkSeededRun({ appPath, logFile, expectations, fixtures,
       const shown = await waitFor(
         () =>
           page.eval(`(() => {
-            const title = [...document.querySelectorAll('main h1, main h2')].some((h) => h.textContent === 'Transkriptionen')
+            const title = [...document.querySelectorAll('main h1, main h2')].some((h) => h.textContent === 'Einträge')
             const ids = [...document.querySelectorAll('[data-session-id]')].map((e) => e.dataset.sessionId)
             return title && ids.length >= ${expectedIds.length} ? ids : null
           })()`),
         {
-          what: 'Transkriptionsliste mit allen Seed-Sitzungen',
+          what: 'Eintragsliste mit allen Seed-Sitzungen',
           timeoutMs: 60_000,
           intervalMs: 1000
         }
       )
       const missing = expectedIds.filter((id) => !shown.includes(id))
       record(
-        'Transkriptionsliste zeigt alle Sitzungen der Vorversion',
+        'Eintragsliste zeigt alle Sitzungen der Vorversion',
         missing.length ? `Fehlt in der Liste: ${missing.join(', ')}` : null,
         `${shown.length} Sitzungen`
       )
     } catch (err) {
-      record('Transkriptionsliste zeigt alle Sitzungen der Vorversion', err.message)
+      record('Eintragsliste zeigt alle Sitzungen der Vorversion', err.message)
     }
 
     // ── AK 3: Inhalte erhalten ─────────────────────────────────────────────

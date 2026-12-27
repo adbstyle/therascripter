@@ -19,10 +19,10 @@ function startOfWeek(date: Date): Date {
   return d
 }
 
-export function groupSessionsByTime(
-  sessions: Session[],
+export function groupSessionsByTime<T extends Pick<Session, 'createdAt'>>(
+  sessions: T[],
   now: Date = new Date()
-): Map<TimeGroup, Session[]> {
+): Map<TimeGroup, T[]> {
   const today = startOfDay(now)
   const yesterday = new Date(today)
   yesterday.setDate(yesterday.getDate() - 1)
@@ -30,7 +30,7 @@ export function groupSessionsByTime(
   const lastWeekStart = new Date(thisWeekStart)
   lastWeekStart.setDate(lastWeekStart.getDate() - 7)
 
-  const groups = new Map<TimeGroup, Session[]>()
+  const groups = new Map<TimeGroup, T[]>()
 
   for (const session of sessions) {
     const created = new Date(session.createdAt)

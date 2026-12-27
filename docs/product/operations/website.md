@@ -46,7 +46,7 @@ Patientendaten gehören nie in ein Bild, auch nicht zu Testzwecken.
 | --- | --- | --- |
 | `editor-{light,dark}.webp` | Hero: Editor mit Chips, Zusammenfassung und Seitenleiste | `capture.mjs stills` |
 | `sprecher-{light,dark}.webp` | Transkript mit drei Gesprächsbeteiligten | `capture.mjs stills` |
-| `sitzungen-{light,dark}.webp` | Übersicht «Transkriptionen» mit Dossier-Plaketten | `capture.mjs stills` |
+| `sitzungen-{light,dark}.webp` | Übersicht «Einträge» mit Dossier-Plaketten | `capture.mjs stills` |
 | `dossiers-{light,dark}.webp` | Übersicht «Patientendossiers»; zeigt Seitenleiste, «Zuletzt geöffnet» und Zurück/Vorwärts | `capture.mjs stills` |
 | `dossier-{light,dark}.webp` | Patientendossier mit Zeitleiste und Stammdaten | `capture.mjs stills` |
 | `suche-{light,dark}.webp` | Suchfenster: Dossier-Treffer und Fundstellen zu «Brunner» | `capture.mjs stills` |
@@ -119,6 +119,10 @@ scripts/website/build-gifs.sh /tmp/cap
 
 ## Inhalte pflegen
 
+- Aussagen zu KI-Anwendungen und zum Schutz der Daten stehen auf fünf Flächen (README,
+  Startseite `#faq-ki`, `impressum.html#ki-verbindungen`, Über-Seite, Ersteinrichtung);
+  `privacy-statements.test.ts` prüft sie. Keine Aussage darf eine Übermittlung ausnahmslos
+  ausschliessen.
 - Jede Funktionsaussage muss auf die veröffentlichte App zutreffen. Bei UI-Änderungen
   Bilder neu aufnehmen.
 - Die Grösse des Suchmodells («rund 0.43 GB») steht zweimal in `website/index.html` und kommt aus

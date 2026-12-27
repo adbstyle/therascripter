@@ -29,8 +29,13 @@ vi.mock('electron', () => ({
 import { initDatabase, getDatabase, closeDatabase } from '../../db/connection'
 import { SessionService } from '../SessionService'
 import { DossierService } from '../DossierService'
+import { DossierRepository } from '../../db/repositories/DossierRepository'
 import { SessionDossierService } from '../SessionDossierService'
 import { RecentService } from '../RecentService'
+import { NoteRepository } from '../../db/repositories/NoteRepository'
+import { NoteService } from '../NoteService'
+import { NotePseudonymizationService } from '../NotePseudonymizationService'
+import { TaskQueueService } from '../TaskQueueService'
 import { TaskRepository } from '../../db/repositories/TaskRepository'
 import { SearchRecentRepository } from '../../db/repositories/SearchRecentRepository'
 import {
@@ -239,7 +244,7 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
   function hits(query: string): string[] {
     return new SearchService(getDatabase())
       .query({ requestId: 1, query, scope: { kind: 'all' } })
-      .results.map((r) => r.sessionId)
+      .results.map((r) => r.id)
   }
 
   /** Inhalt in der Datei UND eine jüngere Fassung im WAL — der schwere Fall. */
@@ -336,15 +341,15 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
     const dm = {
       firstName: 'Kxqvan',
       lastName: 'Zxqbert',
-      externalId: 'PD-QX81',
+      // Eigene ID aus einer älteren App-Version; sie landet in der Notiz (#260 PC 4)
+      previousId: 'PD-QX81',
       diagnoses: 'Dqxzdiag',
       medication: 'Mqxzmedi',
       note: 'Nqxznotiz'
     }
     const target = dossiers.create({
       firstName: dm.firstName,
-      lastName: dm.lastName,
-      externalId: dm.externalId
+      lastName: dm.lastName
     })
     const other = dossiers.create({ firstName: 'Andere', lastName: 'Person' })
     if (!target.ok || !other.ok) throw new Error('create')
@@ -354,6 +359,17 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
       medication: `Medikation ${dm.medication}`,
       note: `Notiz ${dm.note}`
     })
+    db.prepare('UPDATE dossiers SET external_id = ?, external_id_norm = ? WHERE id = ?').run(
+      dm.previousId,
+      'pd-qx81',
+      dossierId
+    )
+    new DossierRepository(db).repairPublicIds()
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    // Die normalisierte Form der alten ID steht schon vor dem Löschen nirgends mehr
+    expect(bytesContaining(dbPath, ['pd-qx81'])).toEqual([])
+    // Die Dossier-ID selbst bleibt als vergeben gespeichert; die Anfrage nach ihr nicht
+    const typedId = dossiers.get(dossierId)!.publicId.toLowerCase()
     const audio = markersFor('c')
     const pdf = markersFor('d')
     const shared = markersFor('e')
@@ -366,7 +382,7 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
     new RecentService(db).touch({ kind: 'dossier', id: dossierId })
     const recent = new SearchRecentRepository(db)
     recent.remember('Kxqvan Schlaf')
-    recent.remember('pd-qx81')
+    recent.remember(typedId)
     recent.remember('Zxqbert')
     recent.remember('Velofahrt')
     splitAcrossDbAndWal(audioId)
@@ -374,7 +390,7 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
       ...Object.values(dm),
       'kxqvan',
       'zxqbert',
-      'pd-qx81',
+      typedId,
       'Kxqvan Schlaf',
       dossierId
     ]
@@ -413,5 +429,102 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
         '1913-07-29'
       ])
     ).toEqual([])
+  })
+
+  it('Notizen (#265): keine Spur nach dem Löschen; das Löschen eines Eintrags lässt sie stehen', () => {
+    const db = getDatabase()
+    const dossiers = new DossierService(db)
+    const notes = new NoteRepository(db)
+    const service = new NoteService(db)
+    const created = dossiers.create({ firstName: 'Notiz', lastName: 'Ziel' })
+    if (!created.ok) throw new Error('create')
+    const sessions = new SessionService(db)
+    const first = sessions.createSession('S', 'pdf').id
+    const markers = ['Qxzjnote1', 'Qxzjnote2', 'Qxzjnote3']
+    notes.insert('a', markers[0], [created.dossier.id])
+    notes.insert('b', markers[1], [], [first])
+    notes.insert('c', markers[2], [created.dossier.id])
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    expect(bytesContaining(dbPath, markers)).not.toEqual([])
+
+    service.delete('a')
+    expect(bytesContaining(dbPath, [markers[0]])).toEqual([])
+
+    expect(sessions.deleteSession(first)).toBe(true)
+    expect(service.get('b')!.text).toBe(markers[1])
+
+    const { fingerprint } = dossiers.deletePreview(created.dossier.id)!
+    expect(dossiers.deleteDossier(created.dossier.id, fingerprint)).toMatchObject({ ok: true })
+    expect(bytesContaining(dbPath, [markers[2]])).toEqual([])
+  })
+
+  it('Notizen (#265): Originale der Platzhalter und die Datei für die Erkennung verschwinden', async () => {
+    const db = getDatabase()
+    const notes = new NoteRepository(db)
+    const service = new NoteService(db)
+    const [kept, dropped, gone] = ['Qxzjchipa', 'Qxzjchipb', 'Qxzjchipc']
+    const inputs: string[] = []
+    const queue = new TaskQueueService(db)
+    const pseudonymizer = new NotePseudonymizationService(db, {
+      queue,
+      capture: () => ({
+        capturedAt: '',
+        asr: null,
+        diarization: null,
+        ner: null,
+        summarization: null
+      }),
+      dataDir: () => dataDir,
+      flush: async () => undefined,
+      send: () => undefined,
+      detect: async ({ transcriptPath, segments }) => {
+        inputs.push(readFileSync(transcriptPath, 'utf-8'))
+        return segments.flatMap((segment, segmentIndex) =>
+          [kept, dropped, gone].flatMap((name) => {
+            const charStart = segment.text.indexOf(name)
+            if (charStart < 0) return []
+            const charEnd = charStart + name.length
+            return [
+              { text: name, type: 'PERSON', source: 'ner', segmentIndex, charStart, charEnd }
+            ] as const
+          })
+        )
+      }
+    })
+    queue.start()
+    const run = async (id: string): Promise<void> => {
+      expect(pseudonymizer.start(id)).toEqual({ ok: true })
+      await vi.waitFor(() => expect(pseudonymizer.state(id).state).toBe('done'))
+    }
+    notes.insert('a', `${kept}\n${dropped}`, [])
+    notes.insert('b', gone, [])
+    await run('a')
+    await run('b')
+    expect(inputs.join()).toContain(gone)
+    expect(readdirSync(join(dataDir, 'transcripts'))).toEqual([])
+
+    // Überschrieben: die Zeile mit ihrem Platzhalter verschwindet
+    service.save({ id: 'a', text: kept, baseRev: service.get('a')!.rev })
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    expect(bytesContaining(dbPath, [dropped, normalizeSearchText(dropped)])).toEqual([])
+    expect(bytesContaining(dbPath, [kept])).not.toEqual([])
+
+    // Zurückgenommen und dann überschrieben
+    const chipless = {
+      type: 'doc' as const,
+      content: [{ type: 'paragraph' as const, content: [{ type: 'text' as const, text: kept }] }]
+    }
+    service.save({ id: 'a', document: chipless, entityMap: {}, baseRev: service.get('a')!.rev })
+    expect(service.get('a')).toMatchObject({ document: null, entityMap: null })
+    service.save({ id: 'a', text: 'leer', baseRev: service.get('a')!.rev })
+    service.delete('b')
+    expect(
+      bytesContaining(
+        dbPath,
+        [kept, dropped, gone].flatMap((name) => [name, normalizeSearchText(name)])
+      )
+    ).toEqual([])
+    pseudonymizer.dispose()
+    queue.stop()
   })
 })

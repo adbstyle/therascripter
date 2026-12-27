@@ -23,7 +23,7 @@ import { exportMarkdownFileToClipboard } from '../review-handlers'
 /** Sitzungen, die einem Dossier d1 zugeordnet sind; nichts wurde gelöscht. */
 const assignments = {
   listForSession: vi.fn(() => [
-    { id: 'd1', firstName: 'Ruth', lastName: 'Gerber', externalId: null, birthDate: null }
+    { id: 'd1', firstName: 'Ruth', lastName: 'Gerber', publicId: 'K7QF-2M9X', birthDate: null }
   ]),
   exportSourcesExist: vi.fn(() => true)
 }
@@ -121,7 +121,7 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
         {
           fileName,
           markdown: 'x'.repeat(200_000),
-          sources: { sessionIds: [sessionId], dossierIds: [] }
+          sources: { sessionIds: [sessionId], dossierIds: [], noteIds: [] }
         },
         exportDir,
         board(),
@@ -157,7 +157,7 @@ describe('exportMarkdownFileToClipboard (#246)', () => {
         {
           fileName: `${'a'.repeat(300)}.md`,
           markdown: 'x',
-          sources: { sessionIds: ['s1'], dossierIds: [] }
+          sources: { sessionIds: ['s1'], dossierIds: [], noteIds: [] }
         },
         exportDir,
         b,

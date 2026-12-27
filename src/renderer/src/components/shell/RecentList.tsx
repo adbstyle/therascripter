@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { BookUser, FileText, Mic } from 'lucide-react'
+import { BookUser, FileText, Mic, NotebookPen } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useNavigation } from '../../navigation/navigation'
@@ -7,6 +7,7 @@ import { useViewMode } from '../../viewMode/useViewMode'
 import { sessionTitleIn } from '../../viewMode/sessionText'
 import { dossierLabel } from '../../utils/dossierFormat'
 import { useAmbiguousDossierNames } from '../../stores/dossierNames'
+import { formatSwissDate } from '../../../../shared/utils/calendar-date'
 import type { Route } from '../../navigation/routes'
 import type { RecentEntry } from '../../../../shared/types/Recent'
 import type { ViewMode } from '../../../../shared/types/ViewMode'
@@ -44,6 +45,24 @@ function toItem(
       open: () => navigate({ kind: 'dossier', dossierId: dossier.id })
     }
   }
+  if (entry.kind === 'note') {
+    const { note } = entry
+    return {
+      key: `note:${note.id}`,
+      icon: NotebookPen,
+      kindLabel: 'Notiz',
+      // Ungeprüft kann die erste Zeile Klarnamen enthalten: dann nur das Datum
+      label:
+        mode === 'plain'
+          ? note.heading
+          : note.unchecked && !note.titled
+            ? `Notiz vom ${formatSwissDate(note.sortDay)}`
+            : note.headingPseudo,
+      recording: false,
+      current: route.kind === 'note' && route.noteId === note.id,
+      open: () => navigate({ kind: 'note', noteId: note.id })
+    }
+  }
   const { session } = entry
   const title = sessionTitleIn(session, mode).trim()
   const isPdf = session.type === 'pdf'
@@ -51,7 +70,7 @@ function toItem(
     key: `session:${session.id}`,
     icon: isPdf ? FileText : Mic,
     kindLabel: isPdf ? 'PDF-Dokument' : 'Sitzung',
-    label: title.length > 0 ? title : 'Unbenannte Transkription',
+    label: title.length > 0 ? title : 'Unbenannter Eintrag',
     recording: entry.recording,
     current: route.kind === 'session' && route.sessionId === session.id,
     // Nur Fertiges öffnet den Editor; alles andere zeigt die Sitzungsliste
@@ -65,7 +84,7 @@ function toItem(
 
 /**
  * «Zuletzt geöffnet» in der Seitenleiste (#213): höchstens acht Dossiers,
- * Sitzungen und PDF-Dokumente gemischt, das zuletzt geöffnete zuerst, eine
+ * Sitzungen, PDF-Dokumente und Notizen gemischt, das zuletzt geöffnete zuerst, eine
  * laufende Aufnahme vor allen anderen (Reihenfolge aus dem Main-Prozess).
  * Lädt bei jeder Änderung nach, die Titel, Namen, Zustand oder Liste
  * betrifft; gelöschte Einträge verschwinden so sofort (PC 2).
@@ -82,7 +101,8 @@ export default function RecentList(): React.JSX.Element {
     [
       (cb) => window.api.recent.onChanged(() => cb()),
       (cb) => window.api.sessions.onChanged(() => cb()),
-      (cb) => window.api.dossiers.onChanged(() => cb())
+      (cb) => window.api.dossiers.onChanged(() => cb()),
+      (cb) => window.api.notes.onChanged(() => cb())
     ],
     []
   )
@@ -100,7 +120,7 @@ export default function RecentList(): React.JSX.Element {
       {items.length === 0 ? (
         !recent.loading && (
           <p className="px-2.5 py-1 text-xs leading-[17px] text-text-secondary">
-            Geöffnete Dossiers und Transkriptionen erscheinen hier.
+            Geöffnete Dossiers und Einträge erscheinen hier.
           </p>
         )
       ) : (

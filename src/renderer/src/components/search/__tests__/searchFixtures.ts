@@ -11,7 +11,7 @@ export const DOSSIER_HOFER_LUKAS: SearchDossierResult = {
   id: 'd-lukas',
   firstName: 'Lukas',
   lastName: 'Hofer',
-  externalId: 'PD-1188',
+  publicId: 'K7QF-2M9X',
   birthDate: '1978-02-03',
   entryCount: 6
 }
@@ -20,7 +20,7 @@ export const DOSSIER_HOFER_LUKAS_2: SearchDossierResult = {
   id: 'd-lukas-2',
   firstName: 'Lukas',
   lastName: 'Hofer',
-  externalId: 'PD-2001',
+  publicId: 'F5GH-2JZM',
   birthDate: '1990-07-12',
   entryCount: 1
 }
@@ -68,11 +68,12 @@ export function doc(
   overrides: Partial<SearchDocumentResult> = {}
 ): SearchDocumentResult {
   return {
-    sessionId,
+    id: sessionId,
     type: 'audio',
     title: `[PERSON 1] Sitzung ${sessionId}`,
     titlePlain: `Lukas Hofer Sitzung ${sessionId}`,
     sortDay: '2026-11-06',
+    createdAt: '2026-11-06T14:40:00.000Z',
     dossiers: [DOSSIER_HOFER_LUKAS],
     hits: [exactHit()],
     ...overrides

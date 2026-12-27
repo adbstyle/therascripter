@@ -1,4 +1,5 @@
 import { homedir } from 'os'
+import { escapeRegExp } from '../../shared/utils/escapeRegExp'
 
 /**
  * Fehlermeldungen für Sitzungskarten (Sichtprüfung): Meldungen aus den
@@ -31,10 +32,6 @@ const GENERIC_PATH = new RegExp(
   `(^|[\\s(«‹"'\`=\\[])((?:~|/)[^${STOP}]*/[^${STOP}]*?)([.,;:!?]*)(?=$|[\\s)»›"'\`\\]])`,
   'g'
 )
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
 
 function defaultRoots(): string[] {
   try {

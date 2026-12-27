@@ -1,4 +1,4 @@
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { type Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
 import { formatPlaceholderToken } from '../../../shared/utils/formatPlaceholderToken'
@@ -16,7 +16,18 @@ import {
 const CHIP = 'placeholderChip'
 
 /** Identity and `original` of each copied chip, in document order. */
-type CopyRecord = Array<{ key: string; original: string }>
+type CopyRecord = Array<{ key: string; original: string; textOnly?: boolean }>
+
+const chipClipboardKey = new PluginKey('chipClipboard')
+
+/**
+ * Call before the editor state is replaced to drop the undo history: the last
+ * copy survives it, but its ids may meanwhile denote someone else, so its chips
+ * are pasted as their clear text, neither as chips nor as tokens.
+ */
+export function keepCopyAsText(state: EditorState): void {
+  chipClipboardKey.get(state)?.spec.keepCopyAsText()
+}
 
 function chipKey(chip: PMNode): string {
   const { entityId, type, number, source } = chip.attrs as TipTapPlaceholderChipAttrs
@@ -52,14 +63,16 @@ function restorePastedChips(slice: Slice, record: CopyRecord | null): Slice {
     chips.every((chip, i) => chipKey(chip) === record[i].key)
 
   let index = 0
-  const content = mapNodes(slice.content, CHIP, (chip) =>
-    fromLastCopy
-      ? chip.type.create({ ...chip.attrs, original: record[index++].original }, null, chip.marks)
-      : chip.type.schema.text(
-          formatPlaceholderToken(chip.attrs as TipTapPlaceholderChipAttrs),
-          chip.marks
-        )
-  )
+  const content = mapNodes(slice.content, CHIP, (chip) => {
+    const copied = fromLastCopy ? record[index++] : null
+    if (copied && !copied.textOnly) {
+      return chip.type.create({ ...chip.attrs, original: copied.original }, null, chip.marks)
+    }
+    return chip.type.schema.text(
+      copied?.original || formatPlaceholderToken(chip.attrs as TipTapPlaceholderChipAttrs),
+      chip.marks
+    )
+  })
   return new Slice(content, slice.openStart, slice.openEnd)
 }
 
@@ -92,6 +105,8 @@ export function chipClipboardPlugin(): Plugin {
   let dragStarting = false
   // Known from the HTML flavor even when the text flavor is pasted (Shift+Cmd+V)
   let pastingOwnCopy = false
+  // The next destroy of the view is a history reset, not the end of the editor
+  let keeping = false
 
   const remember = (view: EditorView): boolean => {
     const { selection } = view.state
@@ -106,7 +121,11 @@ export function chipClipboardPlugin(): Plugin {
   }
 
   return new Plugin({
-    key: new PluginKey('chipClipboard'),
+    key: chipClipboardKey,
+    keepCopyAsText: () => {
+      keeping = true
+      lastCopy = lastCopy?.map((chip) => ({ ...chip, textOnly: true })) ?? null
+    },
     props: {
       handleDOMEvents: {
         copy: remember,
@@ -147,6 +166,10 @@ export function chipClipboardPlugin(): Plugin {
     // and speakers copied before count as foreign.
     view: () => ({
       destroy: () => {
+        if (keeping) {
+          keeping = false
+          return
+        }
         lastCopy = null
         origin = crypto.randomUUID()
       }

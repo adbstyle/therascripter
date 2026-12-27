@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mergeEntities, normalizeUmlaut, isWholeWord } from '../entity-merger'
+import { runRegexEngine } from '../regex-patterns'
 import type { TranscriptSegment } from '../../../shared/types'
 import type { NerEntity, RegexEntity, BlocklistEntry } from '../../../shared/types/NerTypes'
 
@@ -194,5 +195,111 @@ describe('mergeEntities', () => {
     expect(result[0].text).toBe('Peter')
     expect(result[1].text).toBe('Bern')
     expect(result[2].text).toBe('Anna')
+  })
+})
+
+describe('mergeEntities: der längere Sperrlisten-Begriff gewinnt', () => {
+  const run = (text: string, found: string, term: string): string[] => {
+    const charStart = text.indexOf(found)
+    const hit: NerEntity = {
+      text: found,
+      type: 'PER',
+      segmentIndex: 0,
+      charStart,
+      charEnd: charStart + found.length,
+      confidence: 0.9
+    }
+    const entry: BlocklistEntry = { id: '1', term, placeholderType: 'ORGANISATION', createdAt: '' }
+    return mergeEntities([hit], [], [entry], [seg(text)]).map((e) => `${e.type}:${e.text}`)
+  }
+
+  it.each([
+    ['Anna Tobler kam', 'Anna', 'Anna Tobler'],
+    ['Praxis Sonnenberg ruft an', 'Sonnenberg', 'Praxis Sonnenberg'],
+    ['Haus zur Linde ruft an', 'Linde', 'Haus zur Linde']
+  ])('ersetzt den kürzeren Fund in «%s»', (text, found, term) => {
+    expect(run(text, found, term)).toEqual([`ORGANISATION:${term}`])
+  })
+
+  it('erweitert bei teilweiser Überschneidung auf beide', () => {
+    expect(run('Frau Anna Tobler kam', 'Frau Anna', 'Anna Tobler')).toEqual([
+      'ORGANISATION:Frau Anna Tobler'
+    ])
+  })
+})
+
+describe('mergeEntities mit Funden mitten im Wort', () => {
+  const hit: NerEntity = {
+    text: 'Meier',
+    type: 'PER',
+    segmentIndex: 0,
+    charStart: 5,
+    charEnd: 10,
+    confidence: 0.9
+  }
+
+  it('verwirft sie bei Sitzungen und dehnt sie bei Notizen auf das Wort aus', () => {
+    const segments = [seg('Frau MeierHuber kam')]
+    expect(mergeEntities([hit], [], [], segments)).toEqual([])
+    expect(mergeEntities([hit], [], [], segments, 'expand')).toEqual([
+      expect.objectContaining({ text: 'MeierHuber', charStart: 5, charEnd: 15 })
+    ])
+  })
+})
+
+describe('mergeEntities und E-Mail-Adressen', () => {
+  const term: BlocklistEntry = {
+    id: '1',
+    term: 'Müller',
+    placeholderType: 'PERSON',
+    createdAt: ''
+  }
+  const merge = (text: string, ner: NerEntity[] = []): string[] => {
+    const segments = [seg(text)]
+    return mergeEntities(ner, runRegexEngine(segments), [term], segments).map(
+      (e) => `${e.type}:${e.text}`
+    )
+  }
+
+  it.each([
+    'anna.mueller@praxis.ch',
+    'anna.müller@praxis.ch',
+    'anna-mueller@praxis.ch',
+    'anna_mueller@praxis.ch',
+    'mueller_anna@praxis-mueller.ch',
+    '0791234567.mueller@praxis.ch',
+    '0791234567@mueller.ch'
+  ])('ersetzt %s ganz', (address) => {
+    expect(merge(`Mail an ${address} senden`)).toEqual([`KONTAKT:${address}`])
+  })
+
+  it('ersetzt auch einen NER-Fund in der Adresse mit der ganzen Adresse', () => {
+    const text = 'anna.mueller@praxis.ch'
+    const hit: NerEntity = {
+      text: 'praxis',
+      type: 'LOC',
+      segmentIndex: 0,
+      charStart: 13,
+      charEnd: 19,
+      confidence: 0.9
+    }
+    expect(merge(text, [hit])).toEqual([`KONTAKT:${text}`])
+  })
+
+  it('fasst einen überstehenden Fund mit der Adresse zusammen', () => {
+    const hit: NerEntity = {
+      text: 'Frau anna',
+      type: 'PER',
+      segmentIndex: 0,
+      charStart: 0,
+      charEnd: 9,
+      confidence: 0.9
+    }
+    expect(merge('Frau anna @ anna@x.ch', [])).toEqual(['KONTAKT:anna@x.ch'])
+    expect(merge('Frau anna@x.ch', [hit])).toEqual(['KONTAKT:Frau anna@x.ch'])
+  })
+
+  it.each(['Müller-Huber', 'Müller_Akte'])('findet den Begriff weiter in %s', (word) => {
+    expect(merge(`Siehe ${word} hier`)).toEqual(['PERSON:Müller'])
   })
 })

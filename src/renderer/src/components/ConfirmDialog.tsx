@@ -41,8 +41,10 @@ export function ConfirmDialog({
 
   return (
     <DialogShell ariaLabel={title} onDismiss={onCancel}>
-      <h3 className="mb-2 text-base font-semibold text-text-primary">{title}</h3>
-      <p className="mb-4 text-sm text-text-secondary">{message}</p>
+      <h3 className="mb-2 text-base font-semibold text-text-primary [overflow-wrap:anywhere]">
+        {title}
+      </h3>
+      <p className="mb-4 text-sm text-text-secondary [overflow-wrap:anywhere]">{message}</p>
 
       {allSections.map((section) => (
         <div key={section.heading} className="mb-4">

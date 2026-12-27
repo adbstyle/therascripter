@@ -3,6 +3,8 @@ import { formatHms, formatSilenceWithShare } from '../../utils/formatAudioStats'
 import type { AudioStats, ModelSnapshot, ProcessedModelsSnapshot } from '../../../../shared/types'
 
 interface Props {
+  /** Hinweis ohne jede Angabe; Standard ist der Text für ältere Sitzungen. */
+  emptyHint?: string
   data: ProcessedModelsSnapshot | null
   reviewAt: string | null
   audioStats: AudioStats | null
@@ -44,11 +46,16 @@ function formatProcessedAt(iso: string | null): string | null {
  * Legacy sessions (processed_with_models == null) render the neutral
  * hint instead of model rows.
  */
-export function ProvenancePanel({ data, reviewAt, audioStats }: Props): React.JSX.Element {
+export function ProvenancePanel({
+  data,
+  reviewAt,
+  audioStats,
+  emptyHint = LEGACY_HINT
+}: Props): React.JSX.Element {
   const processedAt = formatProcessedAt(reviewAt)
 
   if (data === null && audioStats === null) {
-    return <p className="px-4 py-3 text-sm text-text-tertiary">{LEGACY_HINT}</p>
+    return <p className="px-4 py-3 text-sm text-text-tertiary">{emptyHint}</p>
   }
 
   return (

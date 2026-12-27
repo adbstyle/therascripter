@@ -7,7 +7,7 @@ function item(id: string, firstName: string, lastName: string): DossierListItem 
     id,
     firstName,
     lastName,
-    externalId: null,
+    publicId: 'K7QF-2M9X',
     birthDate: null,
     entryCount: 0,
     lastEntryDay: null,

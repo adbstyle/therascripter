@@ -90,16 +90,21 @@ export interface SearchHit {
   fromEarlierVersion?: boolean
 }
 
-/** Eine Sitzung bzw. ein PDF-Dokument mit Treffern (#209 AK 7, AK 9). */
+/** Eine Sitzung, ein PDF-Dokument oder eine Notiz mit Treffern (#209 AK 7, AK 9). */
 export interface SearchDocumentResult {
-  sessionId: string
-  type: SessionType
-  /** Titel, wie gespeichert (pseudonymisiert, sofern er Platzhalter trägt). */
+  /** ID der Sitzung bzw. der Notiz (`type`). */
+  id: string
+  type: SessionType | 'note'
+  /** Titel, wie gespeichert (pseudonymisiert, sofern er Platzhalter trägt); Notiz: erste Zeile. */
   title: string
   /** Titel im Klartext — der Renderer wählt nach der Ansicht. */
   titlePlain: string
-  /** Tag im Verlauf (`YYYY-MM-DD`): Dokumentdatum bei PDFs, sonst Aufnahmetag. */
+  /** Tag im Verlauf (`YYYY-MM-DD`): Dokumentdatum bei PDFs, sonst Tag des Anlegens. */
   sortDay: string
+  /** Zeitpunkt der Aufnahme, des Imports bzw. des Erstellens. */
+  createdAt: string
+  /** Vom USER festgelegtes Dokumentdatum (nur PDF-Dokumente). */
+  documentDate?: string | null
   dossiers: DossierRef[]
   /** Bis zu SEARCH_MAX_HITS_PER_DOCUMENT Fundstellen, die passendste zuerst. */
   hits: SearchHit[]

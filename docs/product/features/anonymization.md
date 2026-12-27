@@ -4,7 +4,7 @@
 
 Therascript anonymizes transcripts and imported PDFs using a three-layer hybrid pipeline: flair NER (neural named entity recognition for German), regex pattern matching, and the user-managed Sperrliste (blocklist). Identified entities are replaced with numbered, type-specific placeholders such as `[PERSON 1]` or `[ORT 2]`. The result is a TipTap JSON document where each placeholder is an atomic `placeholderChip` node that the therapist can review, undo, or augment in the Review Editor.
 
-All anonymization runs locally on-device. No data leaves the machine.
+All anonymization runs locally on-device. What a connected AI application can read afterwards: [ai-connections.md](ai-connections.md).
 
 ## Entity Types
 

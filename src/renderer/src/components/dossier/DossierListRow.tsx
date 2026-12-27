@@ -16,7 +16,7 @@ interface DossierListRowProps {
 }
 
 /**
- * Zeile der Übersicht: «Nachname, Vorname», «ID · Geburtsdatum» zur
+ * Zeile der Übersicht: «Nachname, Vorname», «Geburtsdatum · Dossier-ID» zur
  * Unterscheidung gleichnamiger Personen, Anzahl Einträge, Tag des jüngsten
  * Eintrags. Feste Spalten (keine `auto`-Spalte): jede Zeile ist ein eigenes
  * Grid, nur so stehen Zahlen und Daten aller Zeilen untereinander.

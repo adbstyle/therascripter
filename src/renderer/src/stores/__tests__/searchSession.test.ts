@@ -6,7 +6,7 @@ import {
   isLatestSearchRequest,
   mergeSemanticResult,
   purgeDeletedDossiers,
-  purgeDeletedSessions,
+  purgeDeletedDocuments,
   updateSearchEntry
 } from '../searchSession'
 import {
@@ -33,15 +33,15 @@ describe('searchSession', () => {
     const next = answer(1, { results: [doc('s3'), doc('s2'), doc('s1')], truncated: true })
     expect(mergeSemanticResult(shown, next, false)).toBe(next)
     const kept = mergeSemanticResult(shown, next, true)
-    expect(kept.results.map((r) => r.sessionId)).toEqual(['s1', 's2', 's3'])
+    expect(kept.results.map((r) => r.id)).toEqual(['s1', 's2', 's3'])
     expect(kept.truncated).toBe(true)
   })
 
   it('entfernt gelöschte Sitzungen aus allen Suchen', () => {
     updateSearchEntry('all', { result: answer(1, { results: [doc('s1'), doc('s2')] }) })
     updateSearchEntry('dossier:d1', { result: answer(2, { results: [doc('s1')] }) })
-    purgeDeletedSessions(['s1'])
-    expect(getSearchEntry('all').result!.results.map((r) => r.sessionId)).toEqual(['s2'])
+    purgeDeletedDocuments(['s1'])
+    expect(getSearchEntry('all').result!.results.map((r) => r.id)).toEqual(['s2'])
     expect(getSearchEntry('dossier:d1').result!.results).toEqual([])
   })
 
@@ -73,11 +73,15 @@ describe('searchSession', () => {
     })
     updateSearchEntry('dossier:x', { result: null, submitted: null })
     updateSearchEntry('dossier:andere', { query: 'hofer schlaf', submitted: 'hofer schlaf' })
-    updateSearchEntry('dossier:dritte', { query: 'pd-1188', submitted: 'pd-1188' })
+    updateSearchEntry('dossier:dritte', { query: 'k7qf-2m9x', submitted: 'k7qf-2m9x' })
+    updateSearchEntry('dossier:ohne-strich', { submitted: 'Akte K7QF2M9X' })
+    updateSearchEntry('dossier:leerzeichen', { submitted: 'k7qf 2m9x' })
     updateSearchEntry('dossier:vierte', { query: 'Schlaf', submitted: 'Schlaf' })
     purgeDeletedDossiers([DOSSIER_HOFER_LUKAS.id])
     expect(getSearchEntry('dossier:andere').submitted).toBeNull()
     expect(getSearchEntry('dossier:dritte').submitted).toBeNull()
+    expect(getSearchEntry('dossier:ohne-strich').submitted).toBeNull()
+    expect(getSearchEntry('dossier:leerzeichen').submitted).toBeNull()
     expect(getSearchEntry('dossier:vierte').submitted).toBe('Schlaf')
   })
 

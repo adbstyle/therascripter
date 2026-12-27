@@ -9,7 +9,7 @@ import type { MarkdownDossier } from '../sessionMarkdown'
 const RUTH: MarkdownDossier = {
   firstName: 'Ruth',
   lastName: 'Gerber',
-  externalId: 'P-17',
+  publicId: 'M8PQ-6RST',
   birthDate: '1984-03-09',
   diagnoses: 'F41.1 Generalisierte Angststörung',
   medication: 'Sertralin 50 mg',
@@ -91,7 +91,7 @@ Schlafprobleme seit Montag.
   it('plain: name, all master data and originals', () => {
     const md = buildDossierMarkdown({ dossier: RUTH, viewMode: 'plain', entries: ENTRIES })
     expect(md).toContain('# Patientendossier: Ruth Gerber\n\nAnsicht: Klartext')
-    expect(md).toContain('**Patientendossier-ID:**\nP-17')
+    expect(md).toContain('**Dossier-ID:**\nM8PQ-6RST')
     expect(md).toContain('**Geburtsdatum:**\n09.03.1984')
     expect(md).toContain('**Notiz:**\nZuweisung durch Hausarzt')
     expect(md).toContain('Grüezi Ruth.')

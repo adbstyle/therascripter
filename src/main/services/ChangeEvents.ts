@@ -14,7 +14,7 @@ import type { ExportSources } from './MarkdownExport'
  * MAX_CHANGED_IDS IDs gehen in Teilen hinaus (Schema-Grenze).
  */
 
-type Channel = 'sessions:changed' | 'dossiers:changed' | 'recent:changed'
+type Channel = 'sessions:changed' | 'dossiers:changed' | 'notes:changed' | 'recent:changed'
 type Sender = (channel: Channel, data: { deletedIds: string[] }) => void
 
 /** Ohne Fenster (Start, Tests ohne Electron) wird still nichts gesendet. */
@@ -79,6 +79,7 @@ export function notifySessionsChanged(deletedIds: readonly string[] = []): void 
 type DeletionListener = (deletedIds: readonly string[]) => void
 const deletionListeners = new Set<DeletionListener>()
 const dossierDeletionListeners = new Set<DeletionListener>()
+const noteDeletionListeners = new Set<DeletionListener>()
 type OutdatedListener = (kind: keyof ExportSources, ids: readonly string[]) => void
 const outdatedListeners = new Set<OutdatedListener>()
 
@@ -102,6 +103,12 @@ function informListeners<A extends unknown[]>(
 export function onSessionsDeleted(listener: (deletedIds: readonly string[]) => void): () => void {
   deletionListeners.add(listener)
   return () => deletionListeners.delete(listener)
+}
+
+/** Main-seitig, synchron: gelöschte Notizen (Vektorspeicher der Suche, #265). */
+export function onNotesDeleted(listener: DeletionListener): () => void {
+  noteDeletionListeners.add(listener)
+  return () => noteDeletionListeners.delete(listener)
 }
 
 /** Main-seitig, synchron: gelöschte Patientendossiers (kopierte Datei, #247). */
@@ -129,6 +136,12 @@ export function notifyExportOutdated(kind: keyof ExportSources, ids: readonly st
 export function notifyDossiersChanged(deletedIds: readonly string[] = []): void {
   if (deletedIds.length > 0) informListeners(dossierDeletionListeners, deletedIds)
   enqueue('dossiers:changed', deletedIds)
+}
+
+/** Notizen haben sich geändert (#265); `deletedIds` nennt gelöschte. */
+export function notifyNotesChanged(deletedIds: readonly string[] = []): void {
+  if (deletedIds.length > 0) informListeners(noteDeletionListeners, deletedIds)
+  enqueue('notes:changed', deletedIds)
 }
 
 /** «Zuletzt geöffnet» hat sich geändert (#213): geöffnet oder Aufnahme gestartet. */

@@ -1,5 +1,6 @@
 import { readFile } from 'fs/promises'
 import type Database from 'better-sqlite3'
+import { NoteRepository } from '../db/repositories/NoteRepository'
 import { SessionDossierRepository } from '../db/repositories/SessionDossierRepository'
 import { SessionRepository } from '../db/repositories/SessionRepository'
 import { walCheckpointTruncate } from '../db/maintenance'
@@ -131,7 +132,11 @@ export class SessionDossierService {
    * solange es Sitzung und Dossier gibt.
    */
   unassign(sessionId: string, dossierId: string): DossierAssignmentResult {
-    const removed = this.assignments.unassign(sessionId, dossierId)
+    const removed = this.db.transaction(() => {
+      // Notizen des Dossiers schwärzen weiter mit diesem Eintrag (#265)
+      new NoteRepository(this.db).keepSessionAsSource(sessionId, dossierId)
+      return this.assignments.unassign(sessionId, dossierId)
+    })()
     if (removed) {
       try {
         if (!walCheckpointTruncate(this.db)) {

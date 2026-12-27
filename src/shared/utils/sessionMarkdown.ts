@@ -18,7 +18,7 @@ import { tiptapToText } from './tiptapToText'
 
 export type MarkdownDossier = Pick<
   Dossier,
-  'firstName' | 'lastName' | 'externalId' | 'birthDate' | 'diagnoses' | 'medication' | 'note'
+  'firstName' | 'lastName' | 'publicId' | 'birthDate' | 'diagnoses' | 'medication' | 'note'
 >
 
 export interface SessionMarkdownInput {
@@ -52,7 +52,7 @@ function dossierHeading(dossier: MarkdownDossier, index: number, count: number, 
 export function masterDataBody(dossier: MarkdownDossier, plain: boolean): string {
   const fields = plain
     ? [
-        field('Patientendossier-ID', dossier.externalId),
+        field('Dossier-ID', dossier.publicId),
         field('Geburtsdatum', dossier.birthDate ? formatSwissDate(dossier.birthDate) : null),
         field('Diagnosen', dossier.diagnoses),
         field('Medikation', dossier.medication),
@@ -129,9 +129,46 @@ export function sessionMarkdownFileName(session: {
   if (session.sessionType === 'pdf' && session.documentDate) {
     return `Dokument ${formatSwissDate(session.documentDate)}.md`
   }
-  const at = new Date(session.createdAt)
+  const kind = session.sessionType === 'pdf' ? 'Dokument' : 'Sitzung'
+  return timedFileName(kind, session.createdAt)
+}
+
+function timedFileName(kind: string, createdAt: string): string {
+  const at = new Date(createdAt)
   const pad = (value: number): string => String(value).padStart(2, '0')
   const time = `${pad(at.getHours())}.${pad(at.getMinutes())}`
-  const kind = session.sessionType === 'pdf' ? 'Dokument' : 'Sitzung'
   return `${kind} ${formatSwissDate(localTodayIso(at))} ${time}.md`
+}
+
+export interface NoteMarkdownInput {
+  createdAt: string
+  viewMode: ViewMode
+  /** Seit dem letzten Lauf unverändert und mit Platzhaltern. */
+  pseudonymized: boolean
+  /** Text der Notiz in der gewählten Ansicht. */
+  text: string
+  dossiers: MarkdownDossier[]
+}
+
+/**
+ * Eine Notiz als Markdown-Datei, mit denselben Stammdaten wie eine Sitzung.
+ * «pseudonymisiert» steht nur dort, wo es stimmt.
+ */
+export function buildNoteMarkdown(input: NoteMarkdownInput): string {
+  const plain = input.viewMode === 'plain'
+  const sections = [`# Notiz vom ${formatSwissDate(localTodayIso(new Date(input.createdAt)))}`]
+  if (plain || input.pseudonymized) sections.push(`Ansicht: ${viewModeLabel(input.viewMode)}`)
+  input.dossiers.forEach((dossier, index) => {
+    const heading = dossierHeading(dossier, index, input.dossiers.length, plain)
+    sections.push(`${heading}\n\n${masterDataBody(dossier, plain)}`)
+  })
+  sections.push('## Notiz')
+  const text = input.text.trim()
+  if (text) sections.push(text)
+  return `${sections.join('\n\n')}\n`
+}
+
+/** «Notiz TT.MM.JJJJ HH.MM.md» — nie aus dem Text. */
+export function noteMarkdownFileName(createdAt: string): string {
+  return timedFileName('Notiz', createdAt)
 }

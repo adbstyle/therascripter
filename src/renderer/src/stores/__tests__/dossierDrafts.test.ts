@@ -18,7 +18,7 @@ function makeDossier(over: Partial<Dossier> = {}): Dossier {
     id: 'd1',
     firstName: 'Lukas',
     lastName: 'Hofer',
-    externalId: 'PD-1188',
+    publicId: 'K7QF-2M9X',
     birthDate: '1978-02-03',
     diagnoses: '',
     medication: '',
@@ -151,35 +151,22 @@ describe('dossierDrafts — Autosave (#204 AK 10/11)', () => {
     expect(editor.getState().errors.birthDate).toMatch(/^Bitte ein Datum ab 1900 eingeben\./)
   })
 
-  it('zeigt eine vergebene Dossier-ID am Feld, behält die Eingabe und sendet sie nicht erneut (AK 5/11)', async () => {
-    const update = vi
-      .fn<UpdateDossier>()
-      .mockResolvedValueOnce({ ok: false, reason: 'external-id-taken', ownerName: 'Meier, Anna' })
-      .mockResolvedValue(ok())
+  it('eine übernommene Notiz darf über der Eingabegrenze gespeichert werden (#260 PC 4)', async () => {
+    const update = vi.fn<UpdateDossier>().mockResolvedValue(ok())
     const editor = acquireDossierEditor(makeDossier(), update)
-    editor.change('externalId', 'PD-0412')
-    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
-    await settle()
-    let state = editor.getState()
-    expect(state.values.externalId).toBe('PD-0412')
-    expect(state.errors.externalId).toBe(
-      'Die Dossier-ID «PD-0412» trägt bereits das Patientendossier «Meier, Anna». Diese Änderung ist noch nicht gespeichert.'
-    )
-    expect(state.status).toBe('error')
-
-    // Ein anderes Feld speichert trotzdem; die abgelehnte ID geht nicht nochmals raus
-    editor.change('note', 'x')
+    const long = 'x'.repeat(20_100)
+    editor.change('note', long)
     await editor.flush()
-    expect(update).toHaveBeenCalledTimes(2)
-    expect(update).toHaveBeenLastCalledWith('d1', { note: 'x' })
-    state = editor.getState()
-    expect(state.errors.externalId).toBeDefined()
-
-    editor.change('externalId', 'PD-0413')
+    expect(update).toHaveBeenCalledWith('d1', { note: long })
+    editor.change('note', `${long}y`)
     await editor.flush()
-    expect(update).toHaveBeenLastCalledWith('d1', { externalId: 'PD-0413' })
-    expect(editor.getState().errors.externalId).toBeUndefined()
-    expect(editor.getState().status).toBe('saved')
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(editor.getState().errors.note).toMatch(/höchstens 20100 Zeichen/)
+    // Die anderen Freitexte behalten ihre Grenze
+    editor.change('diagnoses', 'x'.repeat(20_001))
+    await editor.flush()
+    expect(editor.getState().errors.diagnoses).toMatch(/höchstens 20000 Zeichen/)
+    expect(update).toHaveBeenCalledTimes(1)
   })
 
   it('behält bei einem technischen Fehler die Eingabe und speichert über «Erneut versuchen» (AK 11)', async () => {
@@ -224,7 +211,7 @@ describe('dossierDrafts — Autosave (#204 AK 10/11)', () => {
       id: 'd2',
       firstName: 'Anna',
       lastName: 'Meier',
-      externalId: 'PD-0412',
+      publicId: 'B4RT-7HWD',
       birthDate: null
     }
     const update = vi.fn<UpdateDossier>().mockResolvedValue({
@@ -270,25 +257,6 @@ describe('dossierDrafts — Autosave (#204 AK 10/11)', () => {
     expect(state.errors.firstName).toMatch(/Vorname darf nicht leer sein/)
     expect(state.values.diagnoses).toBe('F32.1')
     expect(state.values.note).toBe('gespeichert')
-  })
-
-  it('zeigt eine abgelehnte ID nach Tippen und Löschen wieder als nicht gespeichert (Review #219)', async () => {
-    const update = vi
-      .fn<UpdateDossier>()
-      .mockResolvedValue({ ok: false, reason: 'external-id-taken', ownerName: 'Meier, Anna' })
-    const editor = acquireDossierEditor(makeDossier(), update)
-    editor.change('externalId', 'PD-2')
-    await editor.flush()
-    expect(editor.getState().status).toBe('error')
-    editor.change('externalId', 'PD-23')
-    expect(editor.getState().errors.externalId).toBeUndefined()
-    editor.change('externalId', 'PD-2')
-    // Sofort wieder sichtbar, nicht erst nach der Pause
-    expect(editor.getState().errors.externalId).toMatch(/«PD-2».*Meier, Anna/)
-    await editor.flush()
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(editor.getState().errors.externalId).toMatch(/noch nicht gespeichert/)
-    expect(editor.getState().status).toBe('error')
   })
 })
 

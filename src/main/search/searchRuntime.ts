@@ -4,9 +4,11 @@ import { app } from 'electron'
 import { SearchWorker, type SearchWorkerDeps, type ToolCheckOutcome } from './SearchWorker'
 import { VectorStore } from './VectorStore'
 import { resolveSearchModel } from './searchModel'
+import { NoteVectorStore } from './NoteVectorStore'
+import { onNoteIndexed } from './noteIndex'
 import { resolvePythonSidecar } from '../ml/resolve-python'
 import { getToolHealthService } from '../services/ToolHealthService'
-import { onSessionsDeleted } from '../services/ChangeEvents'
+import { onNotesDeleted, onSessionsDeleted } from '../services/ChangeEvents'
 import type { VectorPhaseDeps } from './SearchIndexService'
 import type { SemanticSearchDeps } from './SearchService'
 import type { SearchProcessState, SemanticAvailability } from '../../shared/types/Search'
@@ -37,6 +39,7 @@ async function checkPythonBlocked(): Promise<ToolCheckOutcome> {
 export interface SearchRuntime {
   worker: SearchWorker
   store: VectorStore
+  noteStore: VectorStore
   /** Für SearchService. */
   semanticDeps: SemanticSearchDeps
   /** Für SearchIndexService. */
@@ -69,13 +72,16 @@ export function createSearchRuntime(
     ...options.workerOverrides
   })
   const store = new VectorStore(db)
+  const noteStore = new NoteVectorStore(db)
   const unsubscribers: Array<() => void> = []
   if (options.onStateChange) unsubscribers.push(worker.onStateChange(options.onStateChange))
   // Arbeitsspeicher frei mit dem Suchprozess (#209 AK 17) — ausser beim
   // Neustart wegen Speicherwachstum, dort folgt der nächste Start sofort
   unsubscribers.push(
     worker.onStopped((reason) => {
-      if (reason !== 'memory') store.release()
+      if (reason === 'memory') return
+      store.release()
+      noteStore.release()
     })
   )
   // Gelöschte bzw. zum Löschen markierte Sitzungen sofort aus dem Speicher
@@ -84,14 +90,22 @@ export function createSearchRuntime(
       for (const id of ids) store.removeSession(id)
     })
   )
+  unsubscribers.push(
+    onNotesDeleted((ids) => {
+      for (const id of ids) noteStore.removeSession(id)
+    })
+  )
+  unsubscribers.push(onNoteIndexed((id) => noteStore.refreshSession(id)))
   return {
     worker,
     store,
+    noteStore,
     semanticDeps: {
       embedQuery: (text) => worker.embedQuery(text),
       getState: () => worker.getState(),
       getUserReason: () => worker.getUserReason(),
       store,
+      noteStore,
       resolveModel
     },
     vectorPhaseDeps: {
@@ -170,7 +184,10 @@ export async function warmupSearch(rt: SearchRuntime): Promise<SearchProcessStat
   const reason = rt.worker.getUserReason()
   // Auch nach einem Fehler (nach der Pause) einen Neustart versuchen
   if (reason !== 'processing' && reason !== 'model-missing' && model) {
-    const loading = rt.store.load(model.modelId).catch((error) => {
+    const loading = Promise.all([
+      rt.store.load(model.modelId),
+      rt.noteStore.load(model.modelId)
+    ]).catch((error) => {
       console.error('[Search] Vektoren nicht geladen:', error)
     })
     try {

@@ -6,6 +6,7 @@ import {
 } from '../db/repositories/RecentRepository'
 import { DossierRepository } from '../db/repositories/DossierRepository'
 import { SessionRepository } from '../db/repositories/SessionRepository'
+import { NoteService } from './NoteService'
 import { notifyRecentChanged } from './ChangeEvents'
 import type { RecentEntry } from '../../shared/types/Recent'
 
@@ -24,12 +25,14 @@ export class RecentService {
   private recent: RecentRepository
   private dossiers: DossierRepository
   private sessions: SessionRepository
+  private notes: NoteService
   private getActiveSessionId: () => string | null
 
   constructor(db: Database.Database, deps: RecentServiceDeps = {}) {
     this.recent = new RecentRepository(db)
     this.dossiers = new DossierRepository(db)
     this.sessions = new SessionRepository(db)
+    this.notes = new NoteService(db)
     this.getActiveSessionId = deps.getActiveSessionId ?? ((): null => null)
   }
 
@@ -41,7 +44,9 @@ export class RecentService {
     const exists =
       target.kind === 'dossier'
         ? this.dossiers.findRefById(target.id) !== null
-        : this.sessions.findById(target.id) !== null
+        : target.kind === 'note'
+          ? this.notes.get(target.id) !== null
+          : this.sessions.findById(target.id) !== null
     if (!exists) return
     this.recent.touch(target, now)
     notifyRecentChanged()
@@ -63,6 +68,9 @@ export class RecentService {
       if (row.dossierId) {
         const dossier = this.dossiers.findRefById(row.dossierId)
         if (dossier) entries.push({ kind: 'dossier', dossier })
+      } else if (row.noteId) {
+        const note = this.notes.listItem(row.noteId)
+        if (note) entries.push({ kind: 'note', note })
       } else if (row.sessionId && row.sessionId !== active?.id) {
         const session = this.sessions.findById(row.sessionId)
         if (session) entries.push({ kind: 'session', session, recording: false })

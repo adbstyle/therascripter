@@ -4,6 +4,7 @@ import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { normalizeSearchText } from '../utils/search-normalize'
 import { SEARCH_MODEL_DIR_NAME } from '../model-catalog'
+import { DOSSIER_PUBLIC_ID_PATTERN } from '../utils/dossier-id'
 
 // Release-Prüfung, Epic #192 (scripts/release-check/lib/dossier-search.mjs):
 // die reinen Teile — Seed-Erwartungen, Vergleich, Auswertung der Suche und des
@@ -21,6 +22,7 @@ beforeAll(async () => {
   m = await import(/* @vite-ignore */ url)
 })
 
+// Dossier einer Vorversion, die noch eine eigene Dossier-ID kennt
 const DOSSIER = {
   id: 'd-1',
   firstName: 'Daniel',
@@ -29,9 +31,18 @@ const DOSSIER = {
   birthDate: '1981-06-14',
   diagnoses: '',
   medication: '',
-  note: '',
+  note: 'Notiz aus dem Seed.',
   createdAt: '2026-11-01T10:00:00.000Z',
   updatedAt: '2026-11-01T10:00:01.000Z'
+}
+
+const { externalId: _externalId, ...DOSSIER_WITHOUT_ID } = DOSSIER
+
+/** Dasselbe Dossier, wie die neue Version es zeigt (#260 PC 4). */
+const MIGRATED = {
+  ...DOSSIER_WITHOUT_ID,
+  publicId: 'K7QF-2M9X',
+  note: 'Notiz aus dem Seed.\n\nBisherige Dossier-ID: RC-SEED-001'
 }
 
 function rawSeed(overrides: Record<string, unknown> = {}): any {
@@ -104,6 +115,8 @@ describe('Seed: Erwartungen für künftige Releases', () => {
   it.each([
     ['Dossier fehlt', { dossier: null }, /Dossier wurde nicht angelegt/],
     ['falsche Angabe', { dossier: { ...DOSSIER, birthDate: null } }, /birthDate/],
+    ['eigene ID nicht angelegt', { dossier: { ...DOSSIER, externalId: null } }, /externalId/],
+    ['Notiz fehlt', { dossier: { ...DOSSIER, note: '' } }, /note/],
     [
       'Zuordnung fehlt',
       {
@@ -127,7 +140,7 @@ describe('Seed: Erwartungen für künftige Releases', () => {
 
 describe('Prüfung: Dossier-Teil des Seeds erhalten', () => {
   const actualFrom = (raw: any): any => ({
-    dossier: raw.dossier,
+    dossier: MIGRATED,
     assignments: raw.assignments,
     documentDates: raw.documentDates,
     recentQueries: raw.recentQueries,
@@ -149,13 +162,38 @@ describe('Prüfung: Dossier-Teil des Seeds erhalten', () => {
     expect(results.filter((r: any) => r.error)).toEqual([])
   })
 
+  it('Vorversion mit Dossier-ID: sie muss unverändert bleiben', () => {
+    const current = { ...DOSSIER_WITHOUT_ID, publicId: 'K7QF-2M9X' }
+    const expected = m.buildDossierSeedExpectations(rawSeed({ dossier: current }))
+    const same = { ...actualFrom(rawSeed()), dossier: current }
+    expect(m.compareDossierSeed(expected, same).filter((r: any) => r.error)).toEqual([])
+    const other = { ...same, dossier: { ...current, publicId: 'BBBB-2222' } }
+    expect(m.compareDossierSeed(expected, other)[0].error).toMatch(/publicId/)
+  })
+
+  it('das Muster der Dossier-ID entspricht dem der App', () => {
+    expect(m.DOSSIER_PUBLIC_ID_PATTERN.source).toBe(DOSSIER_PUBLIC_ID_PATTERN.source)
+  })
+
   it.each([
     ['Dossier fehlt', (a: any) => (a.dossier = null), 'Patientendossier', /Dossier fehlt/],
     [
       'Angabe geändert',
-      (a: any) => (a.dossier = { ...a.dossier, externalId: 'X' }),
+      (a: any) => (a.dossier = { ...a.dossier, birthDate: null }),
       'Patientendossier',
-      /externalId/
+      /birthDate/
+    ],
+    [
+      'bisherige ID fehlt in der Notiz',
+      (a: any) => (a.dossier = { ...a.dossier, note: 'Notiz aus dem Seed.' }),
+      'Patientendossier',
+      /note/
+    ],
+    [
+      'keine Dossier-ID vergeben',
+      (a: any) => (a.dossier = { ...a.dossier, publicId: '' }),
+      'Patientendossier',
+      /publicId/
     ],
     ['Zuordnung weg', (a: any) => a.assignments.pop(), 'Zuordnungen', /s-pdf\|d-1/],
     [

@@ -36,13 +36,17 @@ The selected option is highlighted with a primary-colored border and background.
 
 Renders `ModelsSettings.tsx`: one section per model group with a card per model (install, activate, delete, download progress), the search model card (`SearchModelCard.tsx`) and, above them, the `ReconcileEventsBanner` for model changes the app made on its own — among them the `default-changed` notice after the one-time switch to Cohere Transcribe 2. Required models cannot be deleted. A model the app loads in the background (`backgroundDownload`) has no download button; its card shows the loader's state instead. Details: [model-management.md](model-management.md) «Settings → Models».
 
+### KI-Verbindungen
+
+Renders `components/ai/AiSettings.tsx`: setup, open requests, connections with rights and access log. See [ai-connections.md](ai-connections.md).
+
 ### Über (About)
 
 Renders the `<AboutPage />` component. Sections displayed top to bottom:
 
 1. **App logo and version** — `Therascript v{version}` with "Open Source (MIT-Lizenz)" subtitle.
 2. **App update check** — "Nach Updates suchen" button triggers `checkNow()` from `useAppUpdate`. While checking, button text changes to "Prüfe...". If an update is available, a "Neue Version verfügbar — herunterladen" link appears that calls `openReleasePage()` (opens GitHub Releases in browser). If up-to-date, shows "Therascript ist aktuell".
-3. **Local processing and internet note** — session contents never leave the Mac; the app connects only for model downloads and the version check (Cloudflare R2: IP address, time, requested file). Same core statement as the website FAQ «Wann verbindet sich TheraScript mit dem Internet?», the privacy statement (`website/impressum.html#app-datenschutz`), README and `FirstLaunchScreen` (Issue #162) — keep them in sync.
+3. **Local processing and internet note** — processing runs on the Mac and the app never sends content on its own, plus the card «KI-Anwendungen und Schutz Ihrer Daten» from `shared/ai/disclosure.ts` (see [ai-connections.md](ai-connections.md)); the app itself connects only for model downloads and the version check (Cloudflare R2: IP address, time, requested file). Same core statement as the website FAQ «Wann verbindet sich TheraScript mit dem Internet?», the privacy statement (`website/impressum.html#app-datenschutz`), README and `FirstLaunchScreen` (Issue #162) — keep them in sync.
 4. **Source code** — "Auf GitHub ansehen" button opens the GitHub repository.
 5. **App data directory** — Shows `~/.therascript` path with an "Öffnen" button that reveals it in Finder via `window.api.system.openInFinder()`.
 6. **Storage usage** — Displays "App + Modelle" and "Sitzungsdaten" sizes formatted via `formatBytes()`.

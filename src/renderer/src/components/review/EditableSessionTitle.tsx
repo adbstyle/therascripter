@@ -1,9 +1,8 @@
 import { useRef, useEffect } from 'react'
 import type { KeyboardEvent, FocusEvent } from 'react'
-import type { SummaryRecord } from '../../../../shared/types/IpcApi'
+import { registerPendingEditsFlusher } from '../../services/pendingEdits'
 
 interface Props {
-  sessionId: string
   title: string
   /**
    * Issue #203 — set in the Klartext view: shown instead of the editable
@@ -11,17 +10,22 @@ interface Props {
    */
   readOnlyText?: string | null
   fallback: string
-  /** `record` carries the title's new token snapshot (#203). */
-  onSaved?: (next: string, record: SummaryRecord | null) => void
+  /** Saves the edited title (empty string: cleared). */
+  onCommit: (next: string) => Promise<unknown>
+  /**
+   * Shown again as content when the user clears the field (a note falls back
+   * to its first line).
+   */
+  emptyTitle?: string
   className?: string
 }
 
 export function EditableSessionTitle({
-  sessionId,
   title,
   readOnlyText,
   fallback,
-  onSaved,
+  onCommit,
+  emptyTitle,
   className
 }: Props): React.JSX.Element {
   // The DOM text content is always the actual title (empty string if user cleared it).
@@ -36,12 +40,32 @@ export function EditableSessionTitle({
   // gate (focus check) to decide whether to overwrite.
   const ref = useRef<HTMLHeadingElement | null>(null)
   const originalRef = useRef(title)
+  // Zwischenstand, den ein Flush bei fokussiertem Feld gesichert hat
+  const flushedRef = useRef<string | null>(null)
 
   useEffect(() => {
-    originalRef.current = title
-    if (ref.current && document.activeElement !== ref.current) {
-      ref.current.textContent = title
+    const el = ref.current
+    const focused = el !== null && document.activeElement === el
+    const flushed = flushedRef.current
+    // Das Echo des eigenen Flushs: das Feld wird gerade bearbeitet, Text,
+    // Cursor und Esc-Stand bleiben
+    if (
+      focused &&
+      flushed !== null &&
+      (title.trim() === flushed || (!flushed && title === (emptyTitle ?? '')))
+    ) {
+      return
     }
+    const saved = flushed ?? originalRef.current.trim()
+    originalRef.current = title
+    // Auch mit Fokus nachführen, solange nichts getippt ist: sonst schriebe
+    // blosses Verlassen den alten Titel über eine fremde Änderung (#263)
+    if (el && (!focused || el.textContent?.trim() === saved)) {
+      flushedRef.current = null
+      el.textContent = title
+    }
+    // Nur ein neuer Titel zählt; emptyTitle wird dabei bloss gelesen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title])
 
   // First-mount paint: ref is set after the empty render but before useEffect can
@@ -54,17 +78,42 @@ export function EditableSessionTitle({
     }
   }
 
-  const commit = (el: HTMLElement): void => {
-    const next = (el.textContent ?? '').trim()
-    if (next === originalRef.current) return
-    originalRef.current = next
-    window.api.summary
-      .updateTitle(sessionId, next)
-      .then((record) => onSaved?.(next, record ?? null))
-      .catch((err) => {
+  const save = (value: string): Promise<void> =>
+    onCommit(value).then(
+      () => undefined,
+      (err: unknown) => {
         console.error('Failed to save title edit', err)
-      })
+      }
+    )
+
+  const commit = (el: HTMLElement): Promise<void> => {
+    const next = (el.textContent ?? '').trim()
+    const flushed = flushedRef.current
+    flushedRef.current = null
+    const unchanged = next === (flushed ?? originalRef.current.trim())
+    // Esc nach einem Flush auf der abgeleiteten Zeile: sie wird nicht zum Titel
+    const restoresDerived =
+      flushed !== null && next === emptyTitle && originalRef.current === emptyTitle
+    originalRef.current = next
+    if (!next && emptyTitle) {
+      originalRef.current = emptyTitle
+      el.textContent = emptyTitle
+    }
+    return unchanged ? Promise.resolve() : save(restoresDerived ? '' : next)
   }
+
+  // Beenden der App, KI-Schreibzugriff u. a., während das Feld den Fokus hat:
+  // kein Blur, also hier sichern. Nur sichern, Feld und Esc-Stand nicht anfassen
+  const flushRef = useRef<() => Promise<void>>(() => Promise.resolve())
+  flushRef.current = () => {
+    const el = ref.current
+    if (!el || document.activeElement !== el) return Promise.resolve()
+    const next = (el.textContent ?? '').trim()
+    if (next === (flushedRef.current ?? originalRef.current.trim())) return Promise.resolve()
+    flushedRef.current = next
+    return save(next)
+  }
+  useEffect(() => registerPendingEditsFlusher(() => flushRef.current()), [])
 
   const onBlur = (e: FocusEvent<HTMLHeadingElement>): void => {
     // Focused state had `overflow-x: auto` (so the user could edit past the
@@ -75,7 +124,7 @@ export function EditableSessionTitle({
     // ellipsis on the right, looking like a rendering bug. Resetting here
     // restores the expected "start of title + …" view.
     e.currentTarget.scrollLeft = 0
-    commit(e.currentTarget)
+    void commit(e.currentTarget)
   }
   const onKeyDown = (e: KeyboardEvent<HTMLHeadingElement>): void => {
     if (e.key === 'Escape') {
@@ -96,7 +145,7 @@ export function EditableSessionTitle({
     return (
       <h2
         key="read-only"
-        className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border border-transparent px-4 py-[7px] leading-5 ${className ?? ''}`}
+        className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border-x border-y-8 border-transparent px-2 leading-5 ${className ?? ''}`}
         title={empty ? undefined : readOnlyText}
       >
         {empty ? <span className="text-text-tertiary">{fallback}</span> : readOnlyText}
@@ -111,14 +160,15 @@ export function EditableSessionTitle({
       // Standard inline-edit-title pattern (Linear/Notion/Figma):
       // - Filled (default): looks like a plain bold heading. Wraps to at most
       //   two lines (line-clamp-2, ellipsis after that) so a narrow editor
-      //   column does not cut the title after a few words; the transparent
-      //   border reserves space so focus does not shift the layout.
+      //   column does not cut the title after a few words.
+      // - The vertical space is a transparent border, not padding: the clamp
+      //   clips at the padding box, so a third line would show in padding.
       // - Focused: the clamp is lifted so the user edits the whole title; the
-      //   border becomes primary (the only other visual change).
+      //   frame (an outline, the border is 8px high) becomes primary.
       // The contentEditable element shows a text caret on hover by
       // default — that is the discoverability hint, no extra hover chrome
       // needed.
-      className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border border-transparent px-4 py-[7px] leading-5 outline-none transition-colors focus:line-clamp-none focus:border-primary ${className ?? ''}`}
+      className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border-x border-y-8 border-transparent px-2 leading-5 outline-none transition-colors focus:line-clamp-none focus:outline-1 focus:-outline-offset-1 focus:outline-primary focus:outline-solid ${className ?? ''}`}
       contentEditable
       suppressContentEditableWarning
       onBlur={onBlur}

@@ -93,7 +93,7 @@ function makeApi(initial: ViewMode) {
           id: 'd1',
           firstName: 'Ruth',
           lastName: 'Gerber',
-          externalId: 'P-17',
+          publicId: 'M8PQ-6RST',
           birthDate: '1984-03-09'
         }
       ]),
@@ -101,7 +101,7 @@ function makeApi(initial: ViewMode) {
         id: 'd1',
         firstName: 'Ruth',
         lastName: 'Gerber',
-        externalId: 'P-17',
+        publicId: 'M8PQ-6RST',
         birthDate: '1984-03-09',
         diagnoses: 'F41.1',
         medication: 'Sertralin 50 mg',
@@ -174,7 +174,7 @@ describe('ReviewEditor — Sitzung als Markdown-Datei (#246)', () => {
     expect(markdown).toContain('**Medikation:**\nSertralin 50 mg')
     expect(markdown).toContain('## Zusammenfassung\n\n[PERSON 1] aus [ORT 1] erzählt.')
     expect(markdown).toContain('[Person A]: Hallo [PERSON 1] aus [ORT 1] und [PERSON 2].')
-    for (const secret of ['Ruth', 'Gerber', 'P-17', '1984', 'Hausarzt', 'Bern']) {
+    for (const secret of ['Ruth', 'Gerber', 'M8PQ-6RST', '1984', 'Hausarzt', 'Bern']) {
       expect(markdown).not.toContain(secret)
     }
     expect(api.review.exportClipboard).not.toHaveBeenCalled()

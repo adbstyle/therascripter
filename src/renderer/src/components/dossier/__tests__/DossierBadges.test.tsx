@@ -13,21 +13,21 @@ const MEIER_A = makeDossierListItem({
   id: 'd2',
   firstName: 'Anna',
   lastName: 'Meier',
-  externalId: 'PD-0412',
+  publicId: 'B4RT-7HWD',
   birthDate: '1969-06-11'
 })
 const MEIER_B = makeDossierListItem({
   id: 'd3',
   firstName: 'Anna',
   lastName: 'Meier',
-  externalId: 'PD-1201',
+  publicId: 'C3NV-8KPS',
   birthDate: '1994-12-02'
 })
 const MEISSER = makeDossierListItem({
   id: 'd4',
   firstName: 'Jonas',
   lastName: 'Meisser',
-  externalId: null,
+  publicId: 'G7BC-3DFH',
   birthDate: null
 })
 
@@ -36,7 +36,7 @@ function ref(item: DossierListItem): DossierRef {
     id: item.id,
     firstName: item.firstName,
     lastName: item.lastName,
-    externalId: item.externalId,
+    publicId: item.publicId,
     birthDate: item.birthDate
   })
 }
@@ -83,15 +83,15 @@ describe('DossierBadges (#205 AK 5)', () => {
     expect(screen.getByText('Hofer, Lukas')).toBeInTheDocument()
     expect(
       screen.getByRole('button', {
-        name: 'Zugeordnet: Meier, Anna (PD-0412 · 11.06.1969) – Zuordnungen bearbeiten'
+        name: 'Zugeordnet: Meier, Anna (11.06.1969 · B4RT-7HWD) – Zuordnungen bearbeiten'
       })
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Dossier zuordnen' })).not.toBeInTheDocument()
   })
 
-  it('shows ID or birth date on badges of same-named dossiers (Sichtprüfung)', async () => {
+  it('shows the birth date on badges of same-named dossiers (Sichtprüfung)', async () => {
     setup({ assigned: [ref(MEIER_A), ref(HOFER)] })
-    expect(await screen.findByText('Meier, Anna (PD-0412)')).toBeInTheDocument()
+    expect(await screen.findByText('Meier, Anna (11.06.1969)')).toBeInTheDocument()
     expect(screen.getByText('Hofer, Lukas')).toBeInTheDocument()
   })
 
@@ -110,7 +110,7 @@ describe('DossierBadges (#205 AK 5)', () => {
     const { user } = setup({ variant: 'editor', assigned: [ref(HOFER)], onOpenDossier })
     await user.click(
       screen.getByRole('button', {
-        name: 'Patientendossier Hofer, Lukas (PD-1188 · 03.02.1978) öffnen'
+        name: 'Patientendossier Hofer, Lukas (03.02.1978 · K7QF-2M9X) öffnen'
       })
     )
     expect(onOpenDossier).toHaveBeenCalledWith('d1')
@@ -134,17 +134,17 @@ describe('AssignDossiersPopover (#205 AK 1–3, 24)', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('labels each checkbox with name, ID and birth date for same names', async () => {
+  it('labels each checkbox with name, birth date and dossier ID', async () => {
     const { user } = setup()
     await user.click(screen.getByRole('button', { name: 'Dossier zuordnen' }))
     expect(
-      await screen.findByRole('checkbox', { name: 'Meier, Anna (PD-0412 · 11.06.1969)' })
+      await screen.findByRole('checkbox', { name: 'Meier, Anna (11.06.1969 · B4RT-7HWD)' })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('checkbox', { name: 'Meier, Anna (PD-1201 · 02.12.1994)' })
+      screen.getByRole('checkbox', { name: 'Meier, Anna (02.12.1994 · C3NV-8KPS)' })
     ).toBeInTheDocument()
-    // Ohne ID und Geburtsdatum nur der Name
-    expect(screen.getByRole('checkbox', { name: 'Meisser, Jonas' })).toBeInTheDocument()
+    // Ohne Geburtsdatum nur die Dossier-ID
+    expect(screen.getByRole('checkbox', { name: 'Meisser, Jonas (G7BC-3DFH)' })).toBeInTheDocument()
   })
 
   it('announces assigned, unassigned and failures in a live region', async () => {
@@ -160,9 +160,9 @@ describe('AssignDossiersPopover (#205 AK 1–3, 24)', () => {
     await waitFor(() => expect(live).toHaveTextContent('«Hofer, Lukas» zugeordnet.'))
     await user.click(screen.getByRole('checkbox', { name: /Meisser/ }))
     await waitFor(() => expect(live).toHaveTextContent('Zuordnung zu «Meisser, Jonas» gelöst.'))
-    await user.click(screen.getByRole('checkbox', { name: /PD-0412/ }))
+    await user.click(screen.getByRole('checkbox', { name: /B4RT-7HWD/ }))
     await waitFor(() =>
-      expect(live).toHaveTextContent('«Meier, Anna (PD-0412)» konnte nicht zugeordnet werden.')
+      expect(live).toHaveTextContent('«Meier, Anna (11.06.1969)» konnte nicht zugeordnet werden.')
     )
   })
 

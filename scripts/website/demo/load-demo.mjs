@@ -128,7 +128,6 @@ for (const d of dossiers) {
     `window.api.dossiers.create(${JSON.stringify({
       firstName: d.firstName,
       lastName: d.lastName,
-      externalId: d.externalId,
       birthDate: d.birthDate
     })})`
   )

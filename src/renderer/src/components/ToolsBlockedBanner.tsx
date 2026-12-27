@@ -38,7 +38,11 @@ export default function ToolsBlockedBanner({
     <div role="status" className="border-b border-warning-border bg-warning-bg px-6 py-3">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-2 text-sm text-warning-text">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <ShieldAlert
+            className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
           <div className="space-y-1">
             <p className="font-semibold">
               macOS blockiert Teile von Therascript. Betroffen: {features}.
@@ -46,7 +50,7 @@ export default function ToolsBlockedBanner({
             <p>
               So beheben Sie es: Laden Sie Therascript neu von der Website, ersetzen Sie die App im
               Ordner «Programme» und bestätigen Sie unter Systemeinstellungen → Datenschutz &amp;
-              Sicherheit «Dennoch öffnen». Ihre Transkriptionen bleiben erhalten.
+              Sicherheit «Dennoch öffnen». Ihre Einträge bleiben erhalten.
             </p>
           </div>
         </div>

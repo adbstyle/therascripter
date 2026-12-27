@@ -110,8 +110,8 @@ describe('search in a dossier == filtered overall search (random)', () => {
           query,
           scope: { kind: 'dossier', dossierId: d }
         })
-        const expected = all.results.filter((x) => dossiers[d].has(x.sessionId))
-        expect(inDossier.results.map((x) => x.sessionId)).toEqual(expected.map((x) => x.sessionId))
+        const expected = all.results.filter((x) => dossiers[d].has(x.id))
+        expect(inDossier.results.map((x) => x.id)).toEqual(expected.map((x) => x.id))
         expect(inDossier.results.map((x) => x.hits)).toEqual(expected.map((x) => x.hits))
         compared += expected.length
       }

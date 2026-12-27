@@ -36,6 +36,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 import threading
@@ -611,6 +612,38 @@ def _timed_load(Classifier, source, label):
     return tagger
 
 
+# Unsichtbare Zeichen (wie INVISIBLE_CHARS in aiRedaction.ts, dazu U+FE0F). Sie
+# zerteilten Namen, und flair entfernt einige selbst: ohne Rückrechnung
+# verschöben sich alle folgenden Fundstellen.
+_REMOVED_CHARS = re.compile(
+    "[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufe0f]"
+)
+_LINE_SEPARATORS = re.compile("[\u2028\u2029]")
+
+
+def detection_text(text: str) -> str:
+    """`text` ohne unsichtbare Zeichen, die einen Namen für die Erkennung zerteilen.
+
+    Zeilentrenner werden zu Leerschlägen; flair würde sie sonst entfernen.
+    """
+    return _LINE_SEPARATORS.sub(" ", _REMOVED_CHARS.sub("", text))
+
+
+def utf16_offset(text: str, offset: int) -> int:
+    """Stelle in Codepoints (Python) als Stelle in UTF-16-Einheiten (JavaScript)."""
+    return offset + sum(1 for char in text[:offset] if char > "\uffff")
+
+
+def entity_position(text: str, entity_text: str, start: int, end: int) -> dict:
+    """Wortlaut und Stelle eines Funds; `start`/`end` zählen in `detection_text(text)`."""
+    positions = [i for i, char in enumerate(text) if not _REMOVED_CHARS.match(char)]
+    return {
+        "text": entity_text,
+        "charStart": utf16_offset(text, positions[start]),
+        "charEnd": utf16_offset(text, positions[end - 1] + 1),
+    }
+
+
 def run_ner(model_dir: str, segments: list) -> list:
     """Import flair, load the model and tag all segments. Returns entities."""
     # Import flair (heavy import, ~3-5s)
@@ -738,7 +771,7 @@ def run_ner(model_dir: str, segments: list) -> list:
             Wird nach einem abgebrochenen Forward-Pass erneut gerufen: der
             Abbruch kann halb-annotierte Objekte hinterlassen.
             """
-            fresh = [Sentence(text) for text, _ in indexed_texts]
+            fresh = [Sentence(detection_text(text)) for text, _ in indexed_texts]
             Sentence.set_context_for_sentences(fresh)
             return fresh
 
@@ -832,11 +865,14 @@ def run_ner(model_dir: str, segments: list) -> list:
                     for entity in sentences[i].get_spans("ner"):
                         all_entities.append(
                             {
-                                "text": entity.text,
+                                **entity_position(
+                                    indexed_texts[i][0],
+                                    entity.text,
+                                    entity.start_position,
+                                    entity.end_position,
+                                ),
                                 "type": entity.get_label("ner").value,
                                 "segmentIndex": idx,
-                                "charStart": entity.start_position,
-                                "charEnd": entity.end_position,
                                 "confidence": round(entity.get_label("ner").score, 4),
                             }
                         )

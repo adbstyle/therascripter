@@ -63,17 +63,14 @@ Marks a point in time within the audio transcript, anchoring text to the origina
 
 ## Editor Header
 
-The header bar contains:
+Sessions, PDF documents and notes share one header (`components/review/ItemHeader.tsx`), full width, with no close button (back: ‹, ⌘[ or Esc). Notes: [notes.md](notes.md).
 
-- **Back button** ("Zurück"): Returns to the session dashboard. Triggers a session list refresh.
-- **Session icon**: Microphone for audio sessions, document icon for PDF sessions.
-- **Session title**: Displayed as a heading.
-- **Copy button** (icon only, "Pseudonymisiert kopieren" / "Klartext kopieren" as accessible name and tooltip): Exports the document in the chosen view to the system clipboard (see Clipboard Export below). Both copy buttons take the warning colors of the view toggle in the Klartext view.
-- **«Sprechernamen aus: …»** (only with speakers and several dossiers): switches the dossier whose view names the speakers (see [Speakers](#speakers-257)).
-- **Copy-as-file button** (icon only, "Pseudonymisiert als Datei kopieren" / "Klartext als Datei kopieren", #246): Puts the session as a Markdown file on the clipboard (see Markdown File Export below).
-- **Three-dot menu** ("Weitere Optionen"): A dropdown with two actions:
-  - **Umbenennen** (Rename): Opens a rename dialog to change the session title.
-  - **Löschen** (Delete): Opens a destructive confirmation dialog. Deleting removes the audio file, original text, anonymized text, and placeholder mapping. On confirmation, navigates back to the dashboard.
+- **Row 1:** kind icon (microphone, document), title (editable, starts at 56 px like row 2), then the buttons:
+  - **Copy** («Pseudonymisiert kopieren» / «Klartext kopieren»): see Clipboard Export. Both copy buttons take the warning colors of the view toggle in the Klartext view.
+  - **Copy as file** («Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren», #246): see Markdown File Export.
+  - **Delete** («Eintrag löschen»): confirmation dialog, then back.
+  - **«Übersicht ein-/ausblenden»**: the right panel; laid over the text when the column is narrow.
+- **Row 2:** date (recordings: date and time, not clickable; PDFs: document date, click to change), dossiers, «+ Zuordnen» and «Sprechernamen aus: …» (only with speakers and several dossiers, see [Speakers](#speakers-257)).
 
 ## Context Menu
 
@@ -145,7 +142,7 @@ Issue #246: the copy-as-file button puts the session on the clipboard as a `.md`
 - **Content** (`buildSessionMarkdown`, `shared/utils/sessionMarkdown.ts`, pure, unit-tested): `# Sitzung vom TT.MM.JJJJ` (PDFs: «Dokument vom», document date), a line «Ansicht: …», one `## Patientendossier` section per assigned dossier, `## Zusammenfassung` (omitted when there is none) and `## Transkript` — paragraphs with speakers (`[Klient:in 1]:`, unassigned `[Person A]:`) but **without timestamps**, through the one walker `tiptapToText`. With several dossiers and an assigned speaker, a line under the heading refers to the dossier the names come from («Sprechernamen aus der Sicht von «Patientendossier 1».», in Klartext with its name; omitted without transcript text). Everything is in the chosen view, read at click time (summary resolved like on screen, `resolvePlaceholders`). The session title is in neither view part of the file: it can hold clear names even when pseudonymized (typed by the user, or the file name of a PDF without a summary).
 - **Master data:** dossier fields are never pseudonymized. In the pseudonymized view only Diagnosen and Medikation go into the file and the dossiers are numbered («Patientendossier 1/2»). The roles of assigned speakers appear in both views, custom ones included. In Klartext every filled field (ID, birth date, diagnoses, medication, note) under the dossier's name.
 - **File name:** kind and local time, «Sitzung 22.12.2026 14.30.md» or «Dokument 22.12.2026 14.30.md» (`sessionMarkdownFileName`; a PDF with a document date: «Dokument 04.03.2025.md»). Never the title, in neither view: it can hold clear names, and a file name is visible without opening the file.
-- **Main process** (`review:exportMarkdownFile`, `exportMarkdownFileToClipboard` in `ipc/review-handlers.ts`, file and clipboard in `services/MarkdownExport.ts`, shared with the dossier export #247): validates the name (`ReviewExportMarkdownFileSchema`, a plain `.md` name of at most 255 UTF-8 bytes), empties `~/.therascript/export/`, writes the file (mode 0600) into a new randomly named subfolder — the neutral file names repeat, and an old reference must point to nothing, never to another patient's file —, then `clipboard.clear()` + `writeBuffer('public.file-url', <file URL>)`. No text flavor on purpose: a target that pastes text would otherwise get the text instead of the file (or both). Only the latest export exists; it is removed on the next export, on app start, when its session or one of the patient dossiers named in it is deleted (`onSessionsDeleted`, `onDossiersDeleted`), when something in it was removed or replaced — role of a person, person, assignment of a speaker, dossier of the session (`onExportOutdated`, #257; additions do not count) — and with the uninstall (a deletion or such a change during the export makes it fail; a failed export leaves no file; the folder is under `~/.therascript`, excluded from Spotlight).
+- **Main process** (`review:exportMarkdownFile`, `exportMarkdownFileToClipboard` in `ipc/review-handlers.ts`, file and clipboard in `services/MarkdownExport.ts`, shared with the dossier export #247): validates the name (`ReviewExportMarkdownFileSchema`, a plain `.md` name of at most 255 UTF-8 bytes), empties `~/.therascript/export/`, writes the file (mode 0600) into a new randomly named subfolder — the neutral file names repeat, and an old reference must point to nothing, never to another patient's file —, then `clipboard.clear()` + `writeBuffer('public.file-url', <file URL>)`. No text flavor on purpose: a target that pastes text would otherwise get the text instead of the file (or both). Only the latest export exists; it is removed on the next export (of any session, dossier or note), on app start, when its session or one of the patient dossiers named in it is deleted (`onSessionsDeleted`, `onDossiersDeleted`), when something in it was removed or replaced — role of a person, person, assignment of a speaker, dossier of the session (`onExportOutdated`, #257; additions do not count) — and with the uninstall (a deletion or such a change during the export makes it fail; a failed export leaves no file; the folder is under `~/.therascript`, excluded from Spotlight).
 - Chromium receives the file through `clipboardData.files` (name, type `text/markdown`, content); verified with a sandboxed BrowserWindow. Finder pastes a copy.
 
 Toasts: «Datei in Zwischenablage kopiert» / «Kopieren fehlgeschlagen».
@@ -183,6 +180,10 @@ Blocklist quick-add operations receive special undo/redo handling: when chips fr
 ## Auto-Save
 
 The editor auto-saves to disk 2 seconds after the last edit (debounced via `useAutoSave`). The save writes the TipTap JSON document to the filesystem and updates the entity map in SQLite. The footer status bar shows the current save state: "Speichern..." while saving, or "Gespeichert vor Xs" / "Gespeichert gerade eben" after completion.
+
+## Changes from outside the editor (#263)
+
+A connected AI application can change the open entry. The editor reloads it on `summary:changed`: title and summary are refreshed, and the transcript is applied as a difference (`utils/applyExternalDocument.ts`), so cursor and undo history stay and ⌘Z only undoes your own input. Nothing is saved again. Unsaved input wins: the transcript is then not reloaded and your version is saved; a title or summary you are editing stays until you leave the field.
 
 ## Navigation
 

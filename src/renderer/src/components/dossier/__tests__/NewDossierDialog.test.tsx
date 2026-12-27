@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NewDossierDialog } from '../NewDossierDialog'
 import { createMockApi } from '../../../test/mockApi'
@@ -30,12 +30,12 @@ describe('NewDossierDialog (#204 AK 1–8)', () => {
     expect(vorname()).toHaveFocus()
     await user.type(vorname(), 'Lukas')
     await user.type(nachname(), 'Hofer')
-    await user.type(screen.getByLabelText('Dossier-ID'), 'PD-1188')
+    // Die Dossier-ID vergibt das SYSTEM (#260 PC 3)
+    expect(screen.queryByLabelText('Dossier-ID')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Geburtsdatum'), '3.2.1978{Enter}')
     expect(create).toHaveBeenCalledWith({
       firstName: 'Lukas',
       lastName: 'Hofer',
-      externalId: 'PD-1188',
       birthDate: '1978-02-03',
       confirmDuplicate: false
     })
@@ -69,26 +69,6 @@ describe('NewDossierDialog (#204 AK 1–8)', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
-  it('nennt den Besitzer einer vergebenen Dossier-ID (AK 5)', async () => {
-    const create = vi
-      .fn()
-      .mockResolvedValue({ ok: false, reason: 'external-id-taken', ownerName: 'Meier, Anna' })
-    const { user, onCreated } = setup(create)
-    await user.type(vorname(), 'Lukas')
-    await user.type(nachname(), 'Hofer')
-    await user.type(screen.getByLabelText('Dossier-ID'), 'pd-0412')
-    await user.click(screen.getByRole('button', { name: 'Anlegen' }))
-    const idField = screen.getByLabelText('Dossier-ID')
-    // Die Antwort von create kommt asynchron
-    await waitFor(() =>
-      expect(idField).toHaveAccessibleDescription(
-        'Die Dossier-ID «pd-0412» trägt bereits das Patientendossier «Meier, Anna».'
-      )
-    )
-    expect(idField).toHaveValue('pd-0412')
-    expect(onCreated).not.toHaveBeenCalled()
-  })
-
   it('weist auf gleiche Namen hin und legt mit «Trotzdem anlegen» an (AK 6)', async () => {
     const dossier = makeDossier({ firstName: 'Anna', lastName: 'Meier' })
     const create = vi
@@ -101,7 +81,7 @@ describe('NewDossierDialog (#204 AK 1–8)', () => {
             id: 'd2',
             firstName: 'Anna',
             lastName: 'Meier',
-            externalId: 'PD-0412',
+            publicId: 'B4RT-7HWD',
             birthDate: '1969-06-11'
           }
         ]
@@ -113,7 +93,7 @@ describe('NewDossierDialog (#204 AK 1–8)', () => {
     await user.click(screen.getByRole('button', { name: 'Anlegen' }))
     expect(
       await screen.findByText(
-        'Es gibt bereits ein Patientendossier mit diesem Namen (PD-0412 · 11.06.1969). Sie können trotzdem ein weiteres anlegen.'
+        'Es gibt bereits ein Patientendossier mit diesem Namen (11.06.1969 · B4RT-7HWD). Sie können trotzdem ein weiteres anlegen.'
       )
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Trotzdem anlegen' }))
@@ -126,7 +106,7 @@ describe('NewDossierDialog (#204 AK 1–8)', () => {
       ok: false,
       reason: 'duplicate-name',
       duplicates: [
-        { id: 'd2', firstName: 'Anna', lastName: 'Meier', externalId: null, birthDate: null }
+        { id: 'd2', firstName: 'Anna', lastName: 'Meier', publicId: 'B4RT-7HWD', birthDate: null }
       ]
     })
     const { user } = setup(create)

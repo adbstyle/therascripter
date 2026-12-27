@@ -140,10 +140,33 @@ describe('runQuitCleanup', () => {
     ])
   })
 
+  it('schliesst den Socket für KI-Anwendungen direkt nach dem Speichern (#260)', async () => {
+    const order: string[] = []
+    const step = (name: string) => (): void => {
+      order.push(name)
+    }
+    await runQuitCleanup({
+      flushRendererEdits: async () => order.push('flush'),
+      stopAiGateway: step('ai'),
+      cleanupRecording: step('recording'),
+      stopSearchIndex: step('search'),
+      stopModelProvisioners: step('provisioner'),
+      stopSourceFileCleanup: step('cleanup'),
+      shutdownTaskQueue: async () => {},
+      destroyTray: step('tray'),
+      closeDatabase: step('db')
+    })
+    expect(order.slice(0, 3)).toEqual(['flush', 'ai', 'recording'])
+    expect(order.at(-1)).toBe('db')
+  })
+
   it('schliesst die Datenbank auch, wenn das Speichern im Renderer scheitert', async () => {
     const closeDatabase = vi.fn()
     await runQuitCleanup({
       flushRendererEdits: () => Promise.reject(new Error('kaputt')),
+      stopAiGateway: () => {
+        throw new Error('nicht initialisiert')
+      },
       cleanupRecording: () => {
         throw new Error('nicht initialisiert')
       },

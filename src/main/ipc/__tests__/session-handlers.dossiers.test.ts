@@ -58,8 +58,8 @@ describe('session IPC handlers (#205)', () => {
     insertSession('b', 'pdf', '2026-11-11T09:00:00.000Z')
     db.prepare(
       `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
-         external_id, external_id_norm, birth_date, created_at, updated_at)
-       VALUES ('d1', 'Lukas', 'Hofer', 'lukas', 'hofer', 'PD-1188', 'pd-1188', '1978-02-03', 'x', 'x')`
+         public_id, birth_date, created_at, updated_at)
+       VALUES ('d1', 'Lukas', 'Hofer', 'lukas', 'hofer', 'K7QF-2M9X', '1978-02-03', 'x', 'x')`
     ).run()
     db.prepare(
       "INSERT INTO session_dossiers (session_id, dossier_id, assigned_at) VALUES ('a', 'd1', 'x')"
@@ -75,7 +75,7 @@ describe('session IPC handlers (#205)', () => {
             id: 'd1',
             firstName: 'Lukas',
             lastName: 'Hofer',
-            externalId: 'PD-1188',
+            publicId: 'K7QF-2M9X',
             birthDate: '1978-02-03'
           }
         ]

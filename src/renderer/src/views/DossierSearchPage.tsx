@@ -15,10 +15,11 @@ import { ResultsHead } from '../components/search/ResultsHead'
 import { isReordered } from '../stores/searchSession'
 import { useViewMode } from '../viewMode/useViewMode'
 import {
-  hitRouteFocus,
+  documentRoute,
   moveActive,
   optionId,
   resultOptions,
+  resultSessionIds,
   type SearchOption
 } from '../components/search/searchOptions'
 import type { Dossier } from '../../../shared/types/Dossier'
@@ -66,10 +67,7 @@ export default function DossierSearchPage({
     () => resultOptions(state.result, { includeDossiers: false }),
     [state.result]
   )
-  const sessionIds = useMemo(
-    () => state.result?.results.map((doc) => doc.sessionId) ?? [],
-    [state.result]
-  )
+  const sessionIds = useMemo(() => resultSessionIds(state.result), [state.result])
   const speakerNames = useSpeakerNames(sessionIds, dossierId)
   const activeIndex =
     state.activeKey === null ? -1 : options.findIndex((o) => o.key === state.activeKey)
@@ -77,22 +75,9 @@ export default function DossierSearchPage({
   const openOption = useCallback(
     (option: SearchOption) => {
       search.update({ activeKey: option.key, interacted: true })
-      if (option.kind === 'document') {
-        navigate(
-          { kind: 'session', sessionId: option.doc.sessionId, dossierId },
-          { anchorId: option.key }
-        )
-      } else if (option.kind === 'hit') {
-        navigate(
-          {
-            kind: 'session',
-            sessionId: option.doc.sessionId,
-            dossierId,
-            focus: hitRouteFocus(option.hit)
-          },
-          { anchorId: option.key }
-        )
-      }
+      if (option.kind !== 'document' && option.kind !== 'hit') return
+      const hit = option.kind === 'hit' ? option.hit : undefined
+      navigate(documentRoute(option.doc, hit, dossierId), { anchorId: option.key })
     },
     [navigate, search, dossierId]
   )
@@ -127,7 +112,7 @@ export default function DossierSearchPage({
     ? ''
     : noHits
       ? `Keine Treffer für «${state.submitted}»`
-      : `${pluralize(docCount, 'Dokument', 'Dokumente')}${semanticPending ? ', Treffer nach Bedeutung werden gesucht' : ''}`
+      : `${pluralize(docCount, 'Eintrag', 'Einträge')}${semanticPending ? ', Treffer nach Bedeutung werden gesucht' : ''}`
 
   return (
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4 px-6 pb-6 pt-5">
@@ -168,7 +153,7 @@ export default function DossierSearchPage({
               (noch keine Treffer) nur der Hinweis zu den Ausschnitten */}
           <span>
             {searched && (docCount > 0 || !semanticPending)
-              ? `${pluralize(docCount, 'Dokument', 'Dokumente')} · Ausschnitte im Klartext`
+              ? `${pluralize(docCount, 'Eintrag', 'Einträge')} · Ausschnitte im Klartext`
               : 'Ausschnitte im Klartext'}
           </span>
         </p>
@@ -190,7 +175,7 @@ export default function DossierSearchPage({
       {!searched && !state.failed && (
         <p className="text-sm leading-relaxed text-text-secondary">
           Die Suche findet Stellen nach ihrer Bedeutung, nach genauen Begriffen und nach den
-          Klarnamen erwähnter Personen — nur in den Sitzungen und PDF-Dokumenten dieses
+          Klarnamen erwähnter Personen — nur in den Sitzungen, PDF-Dokumenten und Notizen dieses
           Patientendossiers.
         </p>
       )}

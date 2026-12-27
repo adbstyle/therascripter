@@ -234,7 +234,7 @@ async function runPipeline(label: string): Promise<PipelineResult> {
           return `${field}/${kind}/${f.paraFrom ?? '-'}-${f.paraTo ?? '-'}`
         }
         const got = result.results.map(
-          (d) => `${d.sessionId}:${d.hits.map((h) => shape(h.field, h.kind, h.focus)).join(',')}`
+          (d) => `${d.id}:${d.hits.map((h) => shape(h.field, h.kind, h.focus)).join(',')}`
         )
         const want = productionDocuments(run, q, threshold).map(
           (d) =>

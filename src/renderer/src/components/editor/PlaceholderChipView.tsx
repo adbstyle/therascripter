@@ -16,7 +16,12 @@ type TooltipPos = {
   placement: 'top' | 'bottom'
 }
 
-export function PlaceholderChipView({ node, selected }: NodeViewProps): React.JSX.Element {
+export function PlaceholderChipView({
+  node,
+  selected,
+  editor,
+  getPos
+}: NodeViewProps): React.JSX.Element {
   const chipRef = useRef<HTMLSpanElement>(null)
   const [tooltipPos, setTooltipPos] = useState<TooltipPos | null>(null)
   const [menuAnchor, setMenuAnchor] = useState<{
@@ -95,9 +100,26 @@ export function PlaceholderChipView({ node, selected }: NodeViewProps): React.JS
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         openMenu()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && actions) {
+        // Der Editor sieht Tasten eines fokussierten Chips nicht; der Browser
+        // löschte sonst nur diesen einen samt seinem Original
+        e.preventDefault()
+        e.stopPropagation()
+        const { selection } = editor.state
+        const pos = getPos()
+        const onlyThisChip =
+          selection.from === pos && selection.to === selection.from + node.nodeSize
+        if (selection.empty || onlyThisChip) {
+          actions.onUndo(entityId)
+        } else {
+          // Die Taste gilt der Auswahl: der Editor löscht sie, ohne Namen zurückzuholen
+          const { view } = editor
+          view.focus()
+          view.someProp('handleKeyDown', (handle) => handle(view, e.nativeEvent))
+        }
       }
     },
-    [openMenu]
+    [openMenu, actions, entityId, editor, getPos, node]
   )
 
   // Chips no longer expose a right-click menu — actions are exclusively

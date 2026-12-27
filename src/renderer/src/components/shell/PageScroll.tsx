@@ -16,6 +16,8 @@ interface PageScrollProps {
  * je Verlaufseintrag, damit ‹ und Esc an dieselbe Stelle zurückführen.
  * Seiten mit eigenem Scrollbereich (Editor) füllen ihn über die
  * `min-h-0`-Flex-Kette und scrollen intern.
+ * `relative`: absolut positionierte Inhalte (auch `sr-only`) ohne näheren
+ * Bezug scrollen mit der Seite statt das Fenster zu verlängern.
  */
 export function PageScroll({
   entryId,
@@ -39,7 +41,7 @@ export function PageScroll({
         ref={setElement}
         data-testid="page-scroll"
         onScroll={(e) => positions.set(entryId, e.currentTarget.scrollTop)}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
       >
         {children}
       </main>

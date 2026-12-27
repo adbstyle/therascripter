@@ -15,11 +15,12 @@ export function normalizeUmlaut(text: string): string {
 /**
  * Check if a match at [start, end) falls on word boundaries.
  * Prevents "Müller" from matching inside "Müllerstrasse".
+ * Every character that is no letter or digit is a boundary, e.g. « » „ “ ’ …
  */
 export function isWholeWord(text: string, start: number, end: number): boolean {
-  const wordBoundary = /[\s.,;:!?()[\]{}"'/\-—–\n\r\t]/
-  const before = start === 0 || wordBoundary.test(text[start - 1])
-  const after = end >= text.length || wordBoundary.test(text[end])
+  const wordCharacter = /[\p{L}\p{M}\p{N}]/u
+  const before = start === 0 || !wordCharacter.test(text[start - 1])
+  const after = end >= text.length || !wordCharacter.test(text[end])
   return before && after
 }
 

@@ -12,9 +12,9 @@ import {
   isBlankDossierText
 } from '../../../shared/utils/dossier-normalize'
 import {
-  MAX_DOSSIER_EXTERNAL_ID_LENGTH,
   MAX_DOSSIER_FREE_TEXT_LENGTH,
-  MAX_DOSSIER_NAME_LENGTH
+  MAX_DOSSIER_NAME_LENGTH,
+  MAX_DOSSIER_NOTE_LENGTH
 } from '../../../shared/validation/dossier-schemas'
 import { registerPendingEditsFlusher } from '../services/pendingEdits'
 import type {
@@ -36,8 +36,7 @@ import type {
  *   nacheinander — höchstens eine Anfrage ist unterwegs.
  * - Ungültige Felder werden nicht gesendet und tragen eine Meldung; gültige
  *   Felder speichern trotzdem.
- * - Abgelehnte (Dossier-ID vergeben) oder gescheiterte Änderungen bleiben als
- *   Eingabe stehen.
+ * - Gescheiterte Änderungen bleiben als Eingabe stehen.
  * - Der Editor überlebt das Verlassen der Seite, solange etwas nicht
  *   gespeichert ist: wer zurückkommt, findet Eingabe und Meldung wieder.
  */
@@ -45,7 +44,6 @@ import type {
 export type DossierField =
   | 'firstName'
   | 'lastName'
-  | 'externalId'
   | 'birthDate'
   | 'diagnoses'
   | 'medication'
@@ -54,7 +52,6 @@ export type DossierField =
 export const DOSSIER_FIELDS: readonly DossierField[] = [
   'firstName',
   'lastName',
-  'externalId',
   'birthDate',
   'diagnoses',
   'medication',
@@ -68,7 +65,7 @@ export type DossierSaveStatus = 'saved' | 'saving' | 'error'
 
 export interface DossierEditorState {
   values: DossierFieldValues
-  /** Meldung am Feld: ungültige Eingabe oder vom Main-Prozess abgelehnt. */
+  /** Meldung am Feld bei ungültiger Eingabe. */
   errors: Partial<Record<DossierField, string>>
   /** Technischer Fehler beim Speichern (Eingaben bleiben erhalten). */
   technicalError: string | null
@@ -104,17 +101,16 @@ export const DOSSIER_GONE_ERROR =
 const FIELD_LABELS: Record<DossierField, string> = {
   firstName: 'Der Vorname',
   lastName: 'Der Nachname',
-  externalId: 'Die Dossier-ID',
   birthDate: 'Das Geburtsdatum',
   diagnoses: 'Die Diagnosen',
   medication: 'Die Medikation',
   note: 'Die Notiz'
 }
 
+/** Eingabegrenze der Felder (`maxLength`). */
 const MAX_LENGTH: Record<DossierField, number> = {
   firstName: MAX_DOSSIER_NAME_LENGTH,
   lastName: MAX_DOSSIER_NAME_LENGTH,
-  externalId: MAX_DOSSIER_EXTERNAL_ID_LENGTH,
   birthDate: 10,
   diagnoses: MAX_DOSSIER_FREE_TEXT_LENGTH,
   medication: MAX_DOSSIER_FREE_TEXT_LENGTH,
@@ -125,14 +121,13 @@ export function dossierMaxLength(field: DossierField): number {
   return MAX_LENGTH[field]
 }
 
+/** Die Notiz darf beim Speichern länger sein: eine übernommene ID hängt darunter (#260 PC 4). */
+function saveLimit(field: DossierField): number {
+  return field === 'note' ? MAX_DOSSIER_NOTE_LENGTH : MAX_LENGTH[field]
+}
+
 export const BIRTH_DATE_ERROR =
   'Geburtsdatum bitte als vollständiges Datum TT.MM.JJJJ angeben, nicht in der Zukunft.'
-
-export function externalIdTakenMessage(externalId: string, ownerName: string): string {
-  return ownerName
-    ? `Die Dossier-ID «${externalId.trim()}» trägt bereits das Patientendossier «${ownerName}».`
-    : `Die Dossier-ID «${externalId.trim()}» trägt bereits ein anderes Patientendossier.`
-}
 
 type Validation = { ok: true; patch: DossierPatch } | { ok: false; message: string }
 
@@ -142,8 +137,9 @@ type Validation = { ok: true; patch: DossierPatch } | { ok: false; message: stri
  */
 export function validateDossierField(field: DossierField, value: string): Validation {
   const label = FIELD_LABELS[field]
-  if (value.length > MAX_LENGTH[field]) {
-    return { ok: false, message: `${label} ist zu lang (höchstens ${MAX_LENGTH[field]} Zeichen).` }
+  const limit = saveLimit(field)
+  if (value.length > limit) {
+    return { ok: false, message: `${label} ist zu lang (höchstens ${limit} Zeichen).` }
   }
   switch (field) {
     case 'firstName':
@@ -153,11 +149,6 @@ export function validateDossierField(field: DossierField, value: string): Valida
         return { ok: false, message: `${label} enthält unzulässige Zeichen.` }
       }
       return { ok: true, patch: { [field]: value } }
-    case 'externalId':
-      if (hasControlChars(value)) {
-        return { ok: false, message: `${label} enthält unzulässige Zeichen.` }
-      }
-      return { ok: true, patch: { externalId: isBlankDossierText(value) ? null : value } }
     case 'birthDate': {
       if (value.trim() === '') return { ok: true, patch: { birthDate: null } }
       const iso = parseSwissDate(value)
@@ -181,7 +172,6 @@ export function dossierToValues(dossier: Dossier): DossierFieldValues {
   return {
     firstName: dossier.firstName,
     lastName: dossier.lastName,
-    externalId: dossier.externalId ?? '',
     birthDate: dossier.birthDate ? formatSwissDate(dossier.birthDate) : '',
     diagnoses: dossier.diagnoses,
     medication: dossier.medication,
@@ -205,8 +195,6 @@ function createEditor(dossier: Dossier, update: UpdateDossier): EditorInternals 
   /** Zuletzt erfolgreich gespeicherter Formularwert pro Feld. */
   const saved: DossierFieldValues = { ...values }
   const errors: Partial<Record<DossierField, string>> = {}
-  /** Wert, den der Main-Prozess abgelehnt hat — nicht erneut senden, bis er sich ändert. */
-  const rejected: Partial<Record<DossierField, { value: string; message: string }>> = {}
   const failed = new Set<DossierField>()
   const timers = new Map<DossierField, ReturnType<typeof setTimeout>>()
   const queue: DossierField[] = []
@@ -257,7 +245,6 @@ function createEditor(dossier: Dossier, update: UpdateDossier): EditorInternals 
     const value = values[field]
     if (value === saved[field]) {
       delete errors[field]
-      delete rejected[field]
       return
     }
     const check = validateDossierField(field, value)
@@ -265,14 +252,6 @@ function createEditor(dossier: Dossier, update: UpdateDossier): EditorInternals 
       errors[field] = `${check.message} ${NOT_SAVED}`
       return
     }
-    // Derselbe abgelehnte Wert (z. B. nach Tippen und Löschen eines Zeichens):
-    // nicht erneut senden, aber die Ablehnung wieder anzeigen
-    const known = rejected[field]
-    if (known && known.value === value) {
-      errors[field] = known.message
-      return
-    }
-
     let result: UpdateDossierResult
     try {
       result = await update(dossierId, check.patch)
@@ -286,14 +265,9 @@ function createEditor(dossier: Dossier, update: UpdateDossier): EditorInternals 
     if (result.ok) {
       saved[field] = value
       failed.delete(field)
-      delete rejected[field]
       if (failed.size === 0 && technicalError === TECHNICAL_SAVE_ERROR) technicalError = null
       if (values[field] === value) delete errors[field]
       if (field === 'firstName' || field === 'lastName') duplicates = result.duplicates
-    } else if (result.reason === 'external-id-taken') {
-      const message = `${externalIdTakenMessage(value, result.ownerName)} ${NOT_SAVED}`
-      rejected[field] = { value, message }
-      if (values[field] === value) errors[field] = message
     } else {
       failed.add(field)
       technicalError = DOSSIER_GONE_ERROR
@@ -346,10 +320,7 @@ function createEditor(dossier: Dossier, update: UpdateDossier): EditorInternals 
       values[field] = value
       // Eine Meldung verschwindet, sobald die Eingabe wieder stimmt; eine
       // neue erscheint erst nach der Tipp-Pause (beim Speicherversuch).
-      const known = rejected[field]
-      if (known && known.value === value) {
-        errors[field] = known.message
-      } else if (errors[field] && validateDossierField(field, value).ok) {
+      if (errors[field] && validateDossierField(field, value).ok) {
         delete errors[field]
       }
       clearTimer(field)

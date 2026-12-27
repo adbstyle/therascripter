@@ -1,6 +1,10 @@
 import type Database from 'better-sqlite3'
+import { randomInt } from 'crypto'
+import { generateDossierPublicId } from '../../../shared/utils/dossier-id'
 import type { Dossier, DossierListItem, DossierRef } from '../../../shared/types/Dossier'
 import type { SessionStatus, SessionType } from '../../../shared/types'
+import { MAX_DOSSIER_NOTE_LENGTH } from '../../../shared/validation/dossier-schemas'
+import { SearchRecentRepository } from './SearchRecentRepository'
 
 interface DossierRow {
   id: string
@@ -8,8 +12,7 @@ interface DossierRow {
   last_name: string
   first_name_norm: string
   last_name_norm: string
-  external_id: string | null
-  external_id_norm: string | null
+  public_id: string
   birth_date: string | null
   diagnoses: string
   medication: string
@@ -20,7 +23,7 @@ interface DossierRow {
 
 type DossierRefRow = Pick<
   DossierRow,
-  'id' | 'first_name' | 'last_name' | 'external_id' | 'birth_date'
+  'id' | 'first_name' | 'last_name' | 'public_id' | 'birth_date'
 >
 
 interface DossierListRow extends DossierRefRow {
@@ -40,8 +43,7 @@ export interface DossierRecord {
   lastName: string
   firstNameNorm: string
   lastNameNorm: string
-  externalId: string | null
-  externalIdNorm: string | null
+  publicId: string
   birthDate: string | null
   diagnoses: string
   medication: string
@@ -52,14 +54,12 @@ export interface DossierRecord {
   roleSalt: string
 }
 
-/** Spalten-Patch; Namen und Dossier-ID immer zusammen mit ihrem Norm-Wert. */
+/** Spalten-Patch; Namen immer zusammen mit ihrem Norm-Wert. Die Dossier-ID ändert sich nie. */
 export interface DossierRecordPatch {
   firstName?: string
   firstNameNorm?: string
   lastName?: string
   lastNameNorm?: string
-  externalId?: string | null
-  externalIdNorm?: string | null
   birthDate?: string | null
   diagnoses?: string
   medication?: string
@@ -84,8 +84,6 @@ const COLUMN_OF: Record<keyof DossierRecordPatch, string> = {
   firstNameNorm: 'first_name_norm',
   lastName: 'last_name',
   lastNameNorm: 'last_name_norm',
-  externalId: 'external_id',
-  externalIdNorm: 'external_id_norm',
   birthDate: 'birth_date',
   diagnoses: 'diagnoses',
   medication: 'medication',
@@ -97,7 +95,7 @@ function rowToDossier(row: DossierRow): Dossier {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    externalId: row.external_id,
+    publicId: row.public_id,
     birthDate: row.birth_date,
     diagnoses: row.diagnoses,
     medication: row.medication,
@@ -112,13 +110,17 @@ function rowToRef(row: DossierRefRow): DossierRef {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    externalId: row.external_id,
+    publicId: row.public_id,
     birthDate: row.birth_date
   }
 }
 
-const REF_COLUMNS = 'd.id, d.first_name, d.last_name, d.external_id, d.birth_date'
+const REF_COLUMNS = 'd.id, d.first_name, d.last_name, d.public_id, d.birth_date'
 const NAME_ORDER = 'd.last_name_norm, d.first_name_norm, d.id'
+
+/** Notiz mit der früher vom USER vergebenen ID darunter — Wortlaut wie Migration 023. */
+const NOTE_WITH_PREVIOUS_ID = `CASE WHEN note = '' THEN 'Bisherige Dossier-ID: ' || external_id
+  ELSE note || char(10) || char(10) || 'Bisherige Dossier-ID: ' || external_id END`
 
 export class DossierRepository {
   constructor(private db: Database.Database) {}
@@ -127,9 +129,9 @@ export class DossierRepository {
     this.db
       .prepare(
         `INSERT INTO dossiers (id, first_name, last_name, first_name_norm, last_name_norm,
-           external_id, external_id_norm, birth_date, diagnoses, medication, note,
+           public_id, birth_date, diagnoses, medication, note,
            created_at, updated_at, role_salt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.id,
@@ -137,8 +139,7 @@ export class DossierRepository {
         record.lastName,
         record.firstNameNorm,
         record.lastNameNorm,
-        record.externalId,
-        record.externalIdNorm,
+        record.publicId,
         record.birthDate,
         record.diagnoses,
         record.medication,
@@ -148,6 +149,53 @@ export class DossierRepository {
         record.roleSalt
       )
     return this.findById(record.id)!
+  }
+
+  /**
+   * Neue Dossier-ID (#260 PC 3). Sie ist damit für immer vergeben, auch nach dem
+   * Löschen des Dossiers. In derselben Transaktion verwenden, die sie speichert.
+   */
+  issuePublicId(randomIndex: (max: number) => number = (max) => randomInt(max)): string {
+    const insert = this.db.prepare(
+      'INSERT OR IGNORE INTO issued_dossier_ids (public_id) VALUES (?)'
+    )
+    for (;;) {
+      const publicId = generateDossierPublicId(randomIndex)
+      if (insert.run(publicId).changes > 0) return publicId
+    }
+  }
+
+  /**
+   * Beim Start: Dossiers ohne Dossier-ID bekommen eine (Bestand nach Migration
+   * 023 bzw. von einer älteren App-Version angelegt), eine dort erfasste eigene
+   * ID wandert in die Notiz (#260 PC 4). Fehlt nichts, wird nichts geschrieben.
+   * Passt die ID nicht mehr in die Notiz, bleibt sie in ihrer Spalte.
+   * Letzte Suchanfragen mit einer übernommenen ID gehen wie in Migration 023.
+   */
+  repairPublicIds(): void {
+    this.db.transaction(() => {
+      const moved = this.db
+        .prepare(
+          `SELECT external_id FROM dossiers
+           WHERE external_id IS NOT NULL AND length(${NOTE_WITH_PREVIOUS_ID}) <= ?`
+        )
+        .pluck()
+        .all(MAX_DOSSIER_NOTE_LENGTH) as string[]
+      new SearchRecentRepository(this.db).forgetContaining([], moved)
+      this.db
+        .prepare(
+          `UPDATE dossiers SET note = ${NOTE_WITH_PREVIOUS_ID},
+             external_id = NULL, external_id_norm = NULL
+           WHERE external_id IS NOT NULL AND length(${NOTE_WITH_PREVIOUS_ID}) <= ?`
+        )
+        .run(MAX_DOSSIER_NOTE_LENGTH)
+      const missing = this.db
+        .prepare(`SELECT id FROM dossiers WHERE public_id = ''`)
+        .pluck()
+        .all() as string[]
+      const set = this.db.prepare('UPDATE dossiers SET public_id = ? WHERE id = ?')
+      for (const id of missing) set.run(this.issuePublicId(), id)
+    })()
   }
 
   findById(id: string): Dossier | null {
@@ -186,16 +234,6 @@ export class DossierRepository {
     return this.db.prepare('DELETE FROM dossiers WHERE id = ?').run(id).changes > 0
   }
 
-  findByExternalIdNorm(externalIdNorm: string, excludeId?: string): DossierRef | null {
-    const row = this.db
-      .prepare(
-        `SELECT ${REF_COLUMNS} FROM dossiers d
-         WHERE d.external_id_norm = ? AND d.id IS NOT ?`
-      )
-      .get(externalIdNorm, excludeId ?? null) as DossierRefRow | undefined
-    return row ? rowToRef(row) : null
-  }
-
   findSameName(firstNameNorm: string, lastNameNorm: string, excludeId?: string): DossierRef[] {
     const rows = this.db
       .prepare(
@@ -210,20 +248,27 @@ export class DossierRepository {
   /**
    * Übersicht (#204 AK 12/15): alphabetisch nach Nachname, dann Vorname (ä wie
    * ae, konsistent zur Gleichheitsregel), mit Anzahl und Tag des jüngsten
-   * Eintrags. Sitzungen im Löschen (deleting_at) zählen nicht. Der Tag eines
+   * Eintrags. Notizen zählen mit (#265), Sitzungen im Löschen (deleting_at) nicht. Der Tag eines
    * PDFs ist sein Dokumentdatum, sonst der lokale Tag des Imports.
    */
   listSummaries(): DossierListItem[] {
     const rows = this.db
       .prepare(
         `SELECT ${REF_COLUMNS}, d.created_at,
-                COUNT(s.id) AS entry_count,
-                MAX(CASE WHEN s.type = 'pdf'
-                         THEN COALESCE(s.document_date, date(s.created_at, 'localtime'))
-                         ELSE date(s.created_at, 'localtime') END) AS last_entry_day
+                COUNT(e.day) AS entry_count,
+                MAX(e.day) AS last_entry_day
          FROM dossiers d
-         LEFT JOIN session_dossiers sd ON sd.dossier_id = d.id
-         LEFT JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
+         LEFT JOIN (
+           SELECT sd.dossier_id,
+                  CASE WHEN s.type = 'pdf'
+                       THEN COALESCE(s.document_date, date(s.created_at, 'localtime'))
+                       ELSE date(s.created_at, 'localtime') END AS day
+           FROM session_dossiers sd
+           JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
+           UNION ALL
+           SELECT nd.dossier_id, date(n.created_at, 'localtime')
+           FROM note_dossiers nd JOIN notes n ON n.id = nd.note_id
+         ) e ON e.dossier_id = d.id
          GROUP BY d.id
          ORDER BY ${NAME_ORDER}`
       )
@@ -255,18 +300,23 @@ export class DossierRepository {
   }
 
   /** Andere Dossiers, mit denen dieses Dossier Sitzungen teilt. */
-  findDossiersSharingSessions(dossierId: string): DossierRef[] {
+  findDossiersSharingEntries(dossierId: string): DossierRef[] {
     const rows = this.db
       .prepare(
-        `SELECT DISTINCT ${REF_COLUMNS}, d.last_name_norm, d.first_name_norm
-         FROM session_dossiers sd
-         JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
-         JOIN session_dossiers o ON o.session_id = sd.session_id AND o.dossier_id <> sd.dossier_id
-         JOIN dossiers d ON d.id = o.dossier_id
-         WHERE sd.dossier_id = ?
+        `SELECT ${REF_COLUMNS} FROM dossiers d
+         WHERE d.id <> @dossierId AND d.id IN (
+           SELECT o.dossier_id
+           FROM session_dossiers sd
+           JOIN sessions s ON s.id = sd.session_id AND s.deleting_at IS NULL
+           JOIN session_dossiers o ON o.session_id = sd.session_id
+           WHERE sd.dossier_id = @dossierId
+           UNION
+           SELECT o.dossier_id
+           FROM note_dossiers nd JOIN note_dossiers o ON o.note_id = nd.note_id
+           WHERE nd.dossier_id = @dossierId)
          ORDER BY ${NAME_ORDER}`
       )
-      .all(dossierId) as DossierRefRow[]
+      .all({ dossierId }) as DossierRefRow[]
     return rows.map(rowToRef)
   }
 }

@@ -109,7 +109,7 @@ export function Toast({ toast, onDismiss }: ToastProps): React.JSX.Element {
         ) : (
           <span aria-hidden="true">&#10007;</span>
         )}
-        <span className="flex-1">{toast.message}</span>
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{toast.message}</span>
         {actionable && (
           <button
             type="button"

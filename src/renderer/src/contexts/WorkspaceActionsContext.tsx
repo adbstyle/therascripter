@@ -113,6 +113,25 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
     [toast, nameOf]
   )
 
+  const creatingNote = useRef(false)
+  const createNote = useCallback(
+    async ({ dossierId }: { dossierId?: string } = {}) => {
+      if (creatingNote.current) return
+      creatingNote.current = true
+      try {
+        const note = await window.api.notes.create(dossierId ? { dossierId } : {})
+        if (note) navigate({ kind: 'note', noteId: note.id })
+        else toast.error('Die Notiz konnte nicht angelegt werden.')
+      } catch (error) {
+        console.error('[Notiz] Anlegen fehlgeschlagen:', error)
+        toast.error('Die Notiz konnte nicht angelegt werden.')
+      } finally {
+        creatingNote.current = false
+      }
+    },
+    [navigate, toast]
+  )
+
   const openNewDossier = useCallback(() => setNewDossierOpen(true), [])
   const closeNewDossier = useCallback(() => setNewDossierOpen(false), [])
   const dossierCreated = useCallback(
@@ -125,8 +144,8 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
   )
 
   const value = useMemo<WorkspaceActions>(
-    () => ({ startRecording, importPdfs, isImporting, openNewDossier }),
-    [startRecording, importPdfs, isImporting, openNewDossier]
+    () => ({ startRecording, importPdfs, createNote, isImporting, openNewDossier }),
+    [startRecording, importPdfs, createNote, isImporting, openNewDossier]
   )
 
   return (

@@ -19,6 +19,8 @@ export interface WorkspaceActions {
   startRecording: (options?: StartRecordingOptions) => Promise<void>
   /** Importiert PDFs; ohne Pfade öffnet sich die Dateiauswahl. */
   importPdfs: (filePaths?: string[], options?: ImportPdfOptions) => Promise<void>
+  /** Legt eine leere Notiz an und öffnet sie (#265 AK 1). */
+  createNote: (options?: { dossierId?: string }) => Promise<void>
   /** Gemeinsam für Knopf, Seitenleiste und Ziehen und Ablegen. */
   isImporting: boolean
   /** Öffnet «Neues Patientendossier»; danach führt die App zum neuen Dossier (#204). */

@@ -6,7 +6,9 @@
 #      (nur System-Bibliotheken, arm64, minos 14.0, BUILD_INFO gleich Pin)
 #   2. Python-Sidecar geprunt (kein __pycache__/torch-include/pip) und ohne
 #      absolute LC_LOAD-Refs auf /opt/homebrew oder /Users
-#   3. vision-ocr ohne /opt/homebrew-Refs
+#   3. vision-ocr ohne /opt/homebrew-Refs; therascript-mcp (KI-Verbindungen)
+#      nur System-Bibliotheken, arm64, feste Kennung, gehärtete Laufzeit,
+#      tools.json gleich src/shared/ai/tools.json
 #   4. LC_RPATH-Einträge nur @loader_path/@executable_path-relativ
 #   5. app.asar (falls gepackt): keine Secret-/Ballast-Leaks, Runtime-Deps
 #      vorhanden, Resolve-Gate via verify-asar-resolves.mjs
@@ -114,6 +116,7 @@ if [ -n "$APP_PATH" ]; then
   SIDECAR="$RES/ml_sidecar/standalone"
   SIDECAR_SCRIPTS="$RES/ml_sidecar"
   VISION_OCR="$RES/bin/vision-ocr"
+  MCP_DIR="$RES/mcp"
   ASAR="$RES/app.asar"
   echo "Prüfe gepackte App: $APP_PATH"
 else
@@ -126,6 +129,7 @@ else
   SIDECAR="$REPO_ROOT/python_sidecar/standalone"
   SIDECAR_SCRIPTS="$REPO_ROOT/python_sidecar"
   VISION_OCR="$REPO_ROOT/resources/bin/vision-ocr"
+  MCP_DIR="$REPO_ROOT/resources/mcp"
   ASAR="$REPO_ROOT/dist/mac-arm64/Therascript.app/Contents/Resources/app.asar"
 fi
 
@@ -295,6 +299,57 @@ if [ -f "$VISION_OCR" ]; then
   check_rpaths_relative  'vision-ocr rpaths' "$VISION_OCR"
 else
   missing_bundle 'vision-ocr' "$VISION_OCR"
+fi
+
+echo ""
+echo "=== mcp helper ==="
+# Hilfsprogramm der KI-Verbindungen (scripts/setup-mcp.sh). KI-Anwendungen
+# starten es selbst; Kennung und gehärtete Laufzeit gehören zur Prüfung, mit
+# der die App es wiedererkennt.
+MCP_BIN="$MCP_DIR/therascript-mcp"
+if [ -f "$MCP_BIN" ]; then
+  if [ ! -x "$MCP_BIN" ]; then
+    echo "FAIL [mcp]: nicht ausführbar: $MCP_BIN" >&2
+    FAIL=1
+  fi
+
+  check_file_present 'mcp tools.json' "$MCP_DIR/tools.json"
+  if [ -f "$MCP_DIR/tools.json" ] \
+    && ! cmp -s "$MCP_DIR/tools.json" "$REPO_ROOT/src/shared/ai/tools.json"; then
+    echo "FAIL [mcp]: tools.json weicht von src/shared/ai/tools.json ab — scripts/setup-mcp.sh neu laufen lassen" >&2
+    FAIL=1
+  fi
+
+  foreign=$(otool -L "$MCP_BIN" 2>/dev/null | tail -n +2 | awk '{ print $1 }' \
+    | grep -vE '^(/System/Library/|/usr/lib/)' || true)
+  if [ -n "$foreign" ]; then
+    echo "FAIL [mcp]: lädt Bibliotheken ausserhalb von macOS:" >&2
+    echo "$foreign" >&2
+    FAIL=1
+  else
+    echo "ok   [mcp]: nur System-Bibliotheken"
+  fi
+  check_rpaths_relative 'mcp rpaths' "$MCP_BIN"
+
+  mcp_archs=$(lipo -archs "$MCP_BIN" 2>/dev/null || true)
+  if [ "$mcp_archs" != 'arm64' ]; then
+    echo "FAIL [mcp]: Architektur '$mcp_archs' (erwartet arm64)" >&2
+    FAIL=1
+  else
+    echo "ok   [mcp]: arm64"
+  fi
+
+  mcp_sig=$(codesign -d --verbose=2 "$MCP_BIN" 2>&1 || true)
+  if ! codesign --verify --strict "$MCP_BIN" 2>/dev/null \
+    || ! grep -qx 'Identifier=therascript-mcp' <<<"$mcp_sig" \
+    || ! grep -q 'flags=.*runtime' <<<"$mcp_sig"; then
+    echo "FAIL [mcp]: Signatur ungültig, falsche Kennung oder ohne gehärtete Laufzeit" >&2
+    FAIL=1
+  else
+    echo "ok   [mcp]: Kennung therascript-mcp, gehärtete Laufzeit"
+  fi
+else
+  missing_bundle 'mcp' "$MCP_BIN"
 fi
 
 echo ""

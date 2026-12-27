@@ -15,6 +15,7 @@ export type FileClipboard = Pick<Clipboard, 'clear' | 'writeBuffer'>
 export interface ExportSources {
   sessionIds: readonly string[]
   dossierIds: readonly string[]
+  noteIds: readonly string[]
 }
 
 export interface MarkdownExport {
@@ -34,10 +35,11 @@ let queue: Promise<unknown> = Promise.resolve()
 
 /**
  * Legt eine Markdown-Datei in die Zwischenablage (#246 Sitzung, #247
- * Patientendossier), wie Finder ⌘C eine Datei kopiert. Der Export-Ordner hält
+ * Patientendossier, Notiz), wie Finder ⌘C eine Datei kopiert. Der Export-Ordner hält
  * nur die letzte Datei: er wird vor jedem Export geleert, beim Start und wenn
- * eine Sitzung oder ein Patientendossier aus der Datei gelöscht oder eine Rolle
- * bzw. Zuordnung darin entfernt oder ersetzt wird. Er liegt unter
+ * eine Sitzung, ein Patientendossier oder eine Notiz aus der Datei gelöscht
+ * oder etwas darin (Rolle, Zuordnung, Text einer Notiz durch Pseudonymisierung oder
+ * KI-Anwendung) entfernt oder ersetzt wird. Er liegt unter
  * ~/.therascript (von Spotlight ausgeschlossen, mit der App deinstalliert). In
  * die Zwischenablage kommt nur die Datei-URL (`public.file-url`) — Chromium
  * (Claude) und Finder lesen sie, eine Textfassung gibt es bewusst nicht

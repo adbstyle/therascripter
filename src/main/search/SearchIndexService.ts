@@ -7,6 +7,13 @@ import {
 import { walCheckpointTruncate } from '../db/maintenance'
 import { buildSearchSections, sectionEmbeddingText, type SearchSection } from './chunker'
 import { quantizeVector, vectorToBlob } from './VectorStore'
+import {
+  findNotesToIndex,
+  findPendingNoteVectors,
+  indexNote,
+  recordNoteVectorFailure,
+  writeNoteVectors
+} from './noteIndex'
 import { SearchWorkerUnavailableError } from './SearchWorker'
 import type { SearchModelInfo } from './searchModel'
 import {
@@ -98,6 +105,8 @@ export interface VectorPhaseDeps {
 }
 
 export type VectorSessionOutcome = 'complete' | 'failed' | 'aborted' | 'superseded'
+
+type PendingNoteBatch = NonNullable<ReturnType<typeof findPendingNoteVectors>>
 
 export interface TextPhaseResult {
   /** Sitzungen mit neuer Textgeneration. */
@@ -345,10 +354,16 @@ export class SearchIndexService {
           model.modelId,
           new Date(this.now()).toISOString()
         )
-        if (!session) break
+        const notes = session ? null : this.findNoteBatch(model)
+        if (!session && !notes) break
         if (!active) {
           active = true
           this.vectors!.onActiveChange?.(true)
+        }
+        // Notizen erst, wenn keine Sitzung wartet; nach jedem Batch neu prüfen
+        if (!session) {
+          if ((await this.vectorizeNotes(notes!, model, cancelled)) === 'aborted') break
+          continue
         }
         const outcome = await this.vectorizeSession(session, model, cancelled)
         if (outcome === 'aborted') break
@@ -422,6 +437,49 @@ export class SearchIndexService {
     return 'complete'
   }
 
+  private findNoteBatch(model: SearchModelInfo): PendingNoteBatch | null {
+    return findPendingNoteVectors(
+      this.db,
+      model.modelId,
+      new Date(this.now()).toISOString(),
+      new Date(this.now() - SEARCH_QUIET_WINDOW_MS).toISOString(),
+      SEARCH_VECTOR_BATCH
+    )
+  }
+
+  private async vectorizeNotes(
+    batch: PendingNoteBatch,
+    model: SearchModelInfo,
+    cancelled: () => boolean
+  ): Promise<VectorSessionOutcome> {
+    let vectors: Float32Array[]
+    try {
+      vectors = await this.vectors!.embedDocuments(
+        batch.chunks.map((c) => sectionEmbeddingText({ text: c.text }))
+      )
+    } catch (error) {
+      if (cancelled()) return 'aborted'
+      const unavailable = error instanceof SearchWorkerUnavailableError
+      if (unavailable && error.kind !== 'request') return 'aborted'
+      const delay =
+        SEARCH_VECTOR_BACKOFF_MS[Math.min(batch.attempts, SEARCH_VECTOR_BACKOFF_MS.length - 1)]
+      console.error(`[Search] Vektoren der Notiz ${batch.noteId} fehlgeschlagen`)
+      recordNoteVectorFailure(this.db, batch.noteId, new Date(this.now() + delay).toISOString())
+      return unavailable ? 'aborted' : 'failed'
+    }
+    if (this.halted || cancelled()) return 'aborted'
+    writeNoteVectors(
+      this.db,
+      batch.noteId,
+      model.modelId,
+      batch.chunks.map((chunk, k) => {
+        const { q, scale } = quantizeVector(vectors[k])
+        return { id: chunk.id, vec: vectorToBlob(q), scale }
+      })
+    )
+    return 'complete'
+  }
+
   private recordVectorFailure(sessionId: string, attempts: number, error: unknown): void {
     const message = error instanceof Error ? error.message : String(error)
     const delay = SEARCH_VECTOR_BACKOFF_MS[Math.min(attempts, SEARCH_VECTOR_BACKOFF_MS.length - 1)]
@@ -480,7 +538,8 @@ export class SearchIndexService {
       this.staleSessions.size > 0 ||
       this.docChecks === null ||
       this.docChecks.length > 0 ||
-      this.repository.hasPendingText(new Date(this.now() - SEARCH_QUIET_WINDOW_MS).toISOString())
+      this.repository.hasPendingText(new Date(this.now() - SEARCH_QUIET_WINDOW_MS).toISOString()) ||
+      findNotesToIndex(this.db, 1).length > 0
     )
   }
 
@@ -616,7 +675,15 @@ export class SearchIndexService {
       if (this.indexSession(session)) indexed++
       done++
     }
-    return { indexed, more: pending.length > done }
+    // Notizen ohne Abschnitte (Bestand aus der Migration); sonst entstehen sie beim Speichern
+    const notes = findNotesToIndex(this.db, limit + 1)
+    let notesDone = 0
+    for (const id of notes.slice(0, limit)) {
+      if (done + notesDone > 0 && !left()) break
+      indexNote(this.db, id)
+      notesDone++
+    }
+    return { indexed, more: pending.length > done || notes.length > notesDone }
   }
 
   private indexSession(session: PendingTextSession): boolean {

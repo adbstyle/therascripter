@@ -132,7 +132,7 @@ export class VectorStore {
   private modelId: string | null = null
 
   constructor(
-    private readonly db: Database.Database | null,
+    protected readonly db: Database.Database | null,
     readonly dim = 768
   ) {}
 
@@ -188,14 +188,7 @@ export class VectorStore {
       this.loaded = true
       return
     }
-    const ids = this.db
-      .prepare(
-        `SELECT st.session_id FROM search_index_state st
-         JOIN sessions s ON s.id = st.session_id
-         WHERE st.vec_gen IS NOT NULL AND st.model_id = ? AND ${SEARCH_VISIBLE_SESSION}`
-      )
-      .pluck()
-      .all(this.modelId) as string[]
+    const ids = this.documentIds(this.modelId!)
     let sliceStart = performance.now()
     for (const id of ids) {
       if (this.epoch !== epoch) return
@@ -207,6 +200,17 @@ export class VectorStore {
       }
     }
     if (this.epoch === epoch) this.loaded = true
+  }
+
+  /** IDs aller Dokumente mit Vektoren dieses Modells. */
+  protected documentIds(modelId: string): string[] {
+    return this.db!.prepare(
+      `SELECT st.session_id FROM search_index_state st
+       JOIN sessions s ON s.id = st.session_id
+       WHERE st.vec_gen IS NOT NULL AND st.model_id = ? AND ${SEARCH_VISIBLE_SESSION}`
+    )
+      .pluck()
+      .all(modelId) as string[]
   }
 
   /** Speicher freigeben (Leerlauf des Suchprozesses, Beginn einer Verarbeitung). */
@@ -234,33 +238,30 @@ export class VectorStore {
 
   private readSession(sessionId: string): void {
     if (!this.db || this.modelId === null) return
-    const rows = this.db
-      .prepare(
-        `SELECT c.id, c.field, c.ord, c.para_from, c.para_to, c.vec
-         FROM search_chunks c
-         JOIN search_index_state st ON st.session_id = c.session_id AND st.vec_gen = c.gen
-         JOIN sessions s ON s.id = c.session_id
-         WHERE c.session_id = ? AND st.model_id = ? AND c.vec IS NOT NULL
-           AND c.${SEMANTIC_FIELD_FILTER}
-           AND ${SEARCH_VISIBLE_SESSION}
-         ORDER BY c.id`
-      )
-      .all(sessionId, this.modelId) as DbRow[]
-    if (rows.length === 0) {
-      this.sessions.delete(sessionId)
-      return
-    }
-    this.putSession(
-      sessionId,
-      rows.map((r) => ({
-        chunkId: r.id,
-        field: r.field,
-        ord: r.ord,
-        paraFrom: r.para_from,
-        paraTo: r.para_to,
-        vec: new Int8Array(r.vec.buffer, r.vec.byteOffset, r.vec.byteLength)
-      }))
-    )
+    // Leer (keine Vektoren, nicht mehr sichtbar) = entfernen
+    this.putSession(sessionId, this.readRows(sessionId, this.modelId))
+  }
+
+  /** Vektoren eines Dokuments aus der Datenbank. */
+  protected readRows(sessionId: string, modelId: string): VectorRow[] {
+    const rows = this.db!.prepare(
+      `SELECT c.id, c.field, c.ord, c.para_from, c.para_to, c.vec
+       FROM search_chunks c
+       JOIN search_index_state st ON st.session_id = c.session_id AND st.vec_gen = c.gen
+       JOIN sessions s ON s.id = c.session_id
+       WHERE c.session_id = ? AND st.model_id = ? AND c.vec IS NOT NULL
+         AND c.${SEMANTIC_FIELD_FILTER}
+         AND ${SEARCH_VISIBLE_SESSION}
+       ORDER BY c.id`
+    ).all(sessionId, modelId) as DbRow[]
+    return rows.map((r) => ({
+      chunkId: r.id,
+      field: r.field,
+      ord: r.ord,
+      paraFrom: r.para_from,
+      paraTo: r.para_to,
+      vec: new Int8Array(r.vec.buffer, r.vec.byteOffset, r.vec.byteLength)
+    }))
   }
 
   /** Vektoren einer Sitzung setzen (Laden, Tests). Leere Liste = entfernen. */

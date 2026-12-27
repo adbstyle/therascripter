@@ -97,6 +97,10 @@ function makeApi(initial: ViewMode) {
     speakers: {
       view: vi.fn().mockResolvedValue({ dossierId: null, dossierCount: 0, speakers: {} })
     },
+    notes: {
+      countFromSession: vi.fn().mockResolvedValue(0),
+      onChanged: vi.fn().mockReturnValue(() => {})
+    },
     sessions: {
       onChanged: vi.fn(() => () => {}),
       delete: vi.fn(),
@@ -236,7 +240,7 @@ describe('ReviewEditor — delete dialog in the chosen view (#203 AK 12)', () =>
     ['pseudonymized' as const, '«Gespräch mit [PERSON 1]»']
   ])('%s', async (mode, expected) => {
     await openEditor(mode)
-    fireEvent.click(screen.getByRole('button', { name: 'Transkription löschen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(expected)
   })

@@ -4,7 +4,7 @@ import {
   closeSearchModal,
   openSearchModal,
   purgeDeletedDossiers,
-  purgeDeletedSessions,
+  purgeDeletedDocuments,
   searchModalOpen
 } from '../../stores/searchSession'
 import { SearchModal } from './SearchModal'
@@ -42,7 +42,11 @@ export function SearchHost(): React.JSX.Element | null {
   }, [reopenOverlay, entryId, consumeOverlay])
 
   useEffect(
-    () => window.api.sessions.onChanged(({ deletedIds }) => purgeDeletedSessions(deletedIds)),
+    () => window.api.sessions.onChanged(({ deletedIds }) => purgeDeletedDocuments(deletedIds)),
+    []
+  )
+  useEffect(
+    () => window.api.notes.onChanged(({ deletedIds }) => purgeDeletedDocuments(deletedIds)),
     []
   )
   useEffect(
