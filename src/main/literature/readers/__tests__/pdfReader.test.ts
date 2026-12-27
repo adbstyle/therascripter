@@ -94,6 +94,5 @@ describe('pdfReader', () => {
 
   it('is the reader for PDF', () => {
     expect(getReader('pdf')).toBe(pdfReader)
-    expect(getReader('epub')).toBeNull()
   })
 })

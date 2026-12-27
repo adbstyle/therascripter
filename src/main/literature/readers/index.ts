@@ -1,14 +1,14 @@
 import type { LiteratureFormat } from '../../../shared/types/Literature'
+import { epubReader } from './epub/epubReader'
 import { pdfReader } from './pdfReader'
 import type { LiteratureReader } from './types'
 
-/** null = the format cannot be read yet. */
-export function getReader(format: LiteratureFormat): LiteratureReader | null {
+export function getReader(format: LiteratureFormat): LiteratureReader {
   switch (format) {
     case 'pdf':
       return pdfReader
     case 'epub':
-      return null
+      return epubReader
     default: {
       const unknown: never = format
       throw new Error(`Unknown format: ${String(unknown)}`)

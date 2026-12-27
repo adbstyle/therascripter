@@ -26,6 +26,7 @@ import { literatureFilePath } from '../literatureFiles'
 import { getReader } from '../readers'
 import { pdfReader } from '../readers/pdfReader'
 import type { LiteratureReader } from '../readers/types'
+import { epub } from '../readers/epub/__tests__/epubFixtures'
 import { makePdf, type PdfOptions } from './pdfFixtures'
 
 const PDF = (options?: PdfOptions): Buffer =>
@@ -177,6 +178,16 @@ describe('LiteratureImport', () => {
     expect(staging()).toEqual([])
     expect(workDirectories()).toHaveLength(1)
     expect(repository.ids()).toHaveLength(1)
+  })
+
+  it('takes an EPUB, recognised by its content', async () => {
+    const path = source('Buch.dat', epub({ metadata: '<dc:title>Ein E-Book</dc:title>' }))
+
+    const result = await importer().import([path])
+
+    expect(result.failed).toEqual([])
+    const work = repository.get(result.imported[0].id)!
+    expect(work).toMatchObject({ format: 'epub', fileName: 'Buch.dat.epub', title: 'Ein E-Book' })
   })
 
   it('rejects a file above the size limit', async () => {
