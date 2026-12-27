@@ -16,6 +16,10 @@ The text is built page by page in a lane of its own (`LiteratureProcessor`), bes
 
 The page of a work shows its text, lets the user copy the whole text and open the original in the default program. Title, author and year can be edited; unsaved input is saved on quit.
 
+## Linking
+
+A work can be linked to patient dossiers, sessions and PDF documents, in every processing state. A dossier holds the works linked to it directly and those linked to one of its entries (view `literature_in_dossiers`). A link changes neither text nor exports. Removing a link, an entry or a dossier keeps the work.
+
 ## Keeping and removing
 
 A work is kept until the user removes it or removes Therascript completely. The 24-hour period for original PDFs does not apply. «Werk entfernen» deletes the copy of the file, the text, title, author and year and the links of the work, also while it is being processed; the file the user added it from stays. Deleting a patient dossier, session or PDF document keeps linked works. «TheraScript vollständig entfernen» deletes the whole library.

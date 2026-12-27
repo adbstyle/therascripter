@@ -21,6 +21,7 @@ import type { LiteratureImportResult } from '../../../shared/types/Literature'
 import { initDatabase, getDatabase, closeDatabase } from '../../db/connection'
 import { initLiteratureRuntime } from '../../literature/literatureRuntime'
 import { makePdf } from '../../literature/__tests__/pdfFixtures'
+import { DossierService } from '../../services/DossierService'
 import { registerLiteratureHandlers } from '../literature-handlers'
 
 describe('literature:* handlers (#278)', () => {
@@ -74,6 +75,18 @@ describe('literature:* handlers (#278)', () => {
       ok: true,
       item: { author: 'Muster' }
     })
+    const created = new DossierService(getDatabase()).create({
+      firstName: 'Test',
+      lastName: 'Muster',
+      confirmDuplicate: true
+    })
+    const target = { kind: 'dossier', id: created.ok ? created.dossier.id : '' }
+    expect(await call('literature:link', { workId, target })).toEqual({ ok: true })
+    expect(await call('literature:listForDossier', { dossierId: target.id })).toMatchObject([
+      { id: workId, direct: true }
+    ])
+    expect(await call('literature:listForSession', { sessionId: 'none' })).toEqual([])
+    expect(await call('literature:unlink', { workId, target })).toEqual({ ok: true })
     expect(await call('literature:openOriginal', { workId })).toEqual({ ok: true })
     expect(await call('literature:retry', { workId })).toEqual({ ok: true })
     expect(await call('literature:delete', { workId })).toEqual({ ok: true })

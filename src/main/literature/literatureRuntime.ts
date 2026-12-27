@@ -8,6 +8,7 @@ import { sweepOrphanedLiterature } from '../services/StartupCleanupService'
 import { sendToRenderer } from '../utils/ipc-helpers'
 import { getLiteratureDir } from './literatureFiles'
 import { LiteratureImport } from './LiteratureImport'
+import { LiteratureLinkService } from './LiteratureLinkService'
 import { LiteratureProcessor } from './LiteratureProcessor'
 import { LiteratureService } from './LiteratureService'
 import { getReader } from './readers'
@@ -20,6 +21,7 @@ const STOP_TIMEOUT_MS = 2_000
 /** One service, import and processing lane per app (Epic #193). */
 export interface LiteratureRuntime {
   service: LiteratureService
+  links: LiteratureLinkService
   importer: LiteratureImport
   processor: LiteratureProcessor
   /** Aborts import and processing; resolves when both ended, at the latest after the timeout. */
@@ -94,6 +96,7 @@ export function initLiteratureRuntime(
 
   runtime = {
     service,
+    links: new LiteratureLinkService(db),
     importer,
     processor,
     stop: async (timeoutMs = STOP_TIMEOUT_MS) => {

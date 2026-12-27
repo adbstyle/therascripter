@@ -270,6 +270,9 @@ Source: `src/main/ipc/literature-handlers.ts`, types in `shared/types/ipc/Litera
 | `literature:openOriginal` | invoke | `{ workId }` | Opens the stored copy; `not-found`, `file-missing` or `no-app` |
 | `literature:delete` | invoke | `{ workId }` | Removes the work and its copy |
 | `literature:retry` | invoke | `{ workId }` | Builds again what failed |
+| `literature:link`, `literature:unlink` | invoke | `{ workId, target: { kind: 'dossier' \| 'session', id } }` | Idempotent, in every processing state; `not-found` for an unknown or deleting work or target. `session` covers sessions and PDF documents |
+| `literature:listForDossier` | invoke | `{ dossierId }` | Works of the dossier, linked directly or through its entries, each once (`DossierLiteratureItem[]` with `direct` and `via`) |
+| `literature:listForSession` | invoke | `{ sessionId }` | Works linked to a session or PDF document |
 | `literature:changed` | event | `{ deletedIds }` | After every change of a work |
 | `literature:progress` | event | `{ workId, phase, done, total }` | At most four per second |
 
@@ -412,6 +415,10 @@ Source: `src/main/ipc/system-handlers.ts`
 | `literature:openOriginal` | literature |
 | `literature:delete` | literature |
 | `literature:retry` | literature |
+| `literature:link` | literature |
+| `literature:unlink` | literature |
+| `literature:listForDossier` | literature |
+| `literature:listForSession` | literature |
 
 ### All send channels (renderer -> main, fire-and-forget)
 

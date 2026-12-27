@@ -33,7 +33,7 @@ const NAME_ORDER = 'd.last_name_norm, d.first_name_norm, d.id'
  * des Zeitstempels. `created_at` ist UTC; `localtime` rechnet in der
  * Zeitzone des Macs, inklusive Sommer- und Winterzeit.
  */
-const SORT_DAY = `CASE WHEN s.type = 'pdf'
+export const SORT_DAY = `CASE WHEN s.type = 'pdf'
                        THEN COALESCE(s.document_date, date(s.created_at, 'localtime'))
                        ELSE date(s.created_at, 'localtime') END`
 
@@ -109,9 +109,9 @@ export class SessionDossierRepository {
    * Verlauf eines Patientendossiers (#205 AK 6/8/9): jüngster Tag zuerst; am
    * selben Tag Sitzungen vor PDF-Dokumenten, darin der jüngste Zeitstempel
    * (Aufnahme bzw. Import) zuerst; die ID macht die Reihenfolge eindeutig.
-   * Die Dossier-Plaketten ergänzt der Aufrufer (listForSessions).
+   * Dossier-Plaketten und Fachliteratur ergänzt der Aufrufer.
    */
-  timeline(dossierId: string): Omit<TimelineEntry, 'dossiers'>[] {
+  timeline(dossierId: string): Omit<TimelineEntry, 'dossiers' | 'literature'>[] {
     const rows = this.db
       .prepare(
         `SELECT ${SESSION_LIST_COLUMNS}, ${SORT_DAY} AS sort_day

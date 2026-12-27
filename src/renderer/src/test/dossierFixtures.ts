@@ -47,6 +47,7 @@ export function makeDeletePreview(
     shared: { sessions: 0, pdfs: 0, notes: 0, otherDossiers: [] },
     search: { exclusiveSearchable: 0, recentQueries: 0 },
     people: { others: 0, assignedSessions: 0 },
+    literatureCount: 0,
     blockedByRecording: false,
     fingerprint: 'fp-1',
     ...overrides
@@ -86,6 +87,7 @@ export function makeTimelineEntry(overrides: Partial<TimelineEntry> = {}): Timel
     summaryPlain: 'Klient berichtet über Schlafprobleme.',
     documentDate: null,
     dossiers: [makeDossierRef()],
+    literature: [],
     sortDay: '2026-11-10',
     ...overrides
   }

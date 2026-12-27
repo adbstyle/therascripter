@@ -1,11 +1,15 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { LITERATURE_FORMATS } from '../../shared/literature-config'
 import {
+  LiteratureForDossierSchema,
+  LiteratureForSessionSchema,
   LiteratureIdSchema,
   LiteratureImportSchema,
+  LiteratureLinkSchema,
   LiteratureUpdateSchema
 } from '../../shared/validation/literature-schemas'
 import type { LiteratureImport } from '../literature/LiteratureImport'
+import type { LiteratureLinkService } from '../literature/LiteratureLinkService'
 import type { LiteratureService } from '../literature/LiteratureService'
 import { validateIpc } from '../utils/ipc-helpers'
 
@@ -15,12 +19,25 @@ import { validateIpc } from '../utils/ipc-helpers'
 export interface LiteratureHandlerDeps {
   service: Pick<
     LiteratureService,
-    'list' | 'get' | 'text' | 'update' | 'openOriginal' | 'delete' | 'retry'
+    | 'list'
+    | 'get'
+    | 'text'
+    | 'update'
+    | 'openOriginal'
+    | 'delete'
+    | 'retry'
+    | 'listForDossier'
+    | 'listForSession'
   >
+  links: Pick<LiteratureLinkService, 'link' | 'unlink'>
   importer: Pick<LiteratureImport, 'import'>
 }
 
-export function registerLiteratureHandlers({ service, importer }: LiteratureHandlerDeps): void {
+export function registerLiteratureHandlers({
+  service,
+  links,
+  importer
+}: LiteratureHandlerDeps): void {
   const workId = (args: unknown, channel: string): string =>
     validateIpc(LiteratureIdSchema, args, channel).workId
 
@@ -56,5 +73,23 @@ export function registerLiteratureHandlers({ service, importer }: LiteratureHand
   )
   ipcMain.handle('literature:retry', (_event, args: unknown) =>
     service.retry(workId(args, 'literature:retry'))
+  )
+  ipcMain.handle('literature:link', (_event, args: unknown) => {
+    const { workId, target } = validateIpc(LiteratureLinkSchema, args, 'literature:link')
+    return links.link(workId, target)
+  })
+  ipcMain.handle('literature:unlink', (_event, args: unknown) => {
+    const { workId, target } = validateIpc(LiteratureLinkSchema, args, 'literature:unlink')
+    return links.unlink(workId, target)
+  })
+  ipcMain.handle('literature:listForDossier', (_event, args: unknown) =>
+    service.listForDossier(
+      validateIpc(LiteratureForDossierSchema, args, 'literature:listForDossier').dossierId
+    )
+  )
+  ipcMain.handle('literature:listForSession', (_event, args: unknown) =>
+    service.listForSession(
+      validateIpc(LiteratureForSessionSchema, args, 'literature:listForSession').sessionId
+    )
   )
 }

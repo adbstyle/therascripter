@@ -385,8 +385,8 @@ export class SessionRepository {
    * yet: the paths stay (the next start needs them), title, summary, entity
    * map (originals of every placeholder) and error message go immediately —
    * as do the document date, the dossier assignments (#205 PC 5/6) with their
-   * speaker assignments, the speakers that are the user, and the «recently
-   * opened» entry (#213 PC 2).
+   * speaker assignments, the speakers that are the user, the links to works
+   * (#279) and the «recently opened» entry (#213 PC 2).
    */
   scrubMarkedContent(id: string): void {
     const marked = this.db
@@ -402,6 +402,7 @@ export class SessionRepository {
       // session_speakers geht per Cascade mit
       this.db.prepare('DELETE FROM session_dossiers WHERE session_id = ?').run(id)
       this.db.prepare('DELETE FROM session_therapists WHERE session_id = ?').run(id)
+      this.db.prepare('DELETE FROM literature_sessions WHERE session_id = ?').run(id)
       // «Zuletzt geöffnet» (#213 PC 2): kein Verweis bleibt, bis die Zeile geht
       this.db.prepare('DELETE FROM recent_items WHERE session_id = ?').run(id)
     }

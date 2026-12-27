@@ -1,7 +1,10 @@
 import type Database from 'better-sqlite3'
 import { existsSync, rmSync } from 'fs'
 import { dirname, join, resolve } from 'path'
+import type { DossierRef } from '../../shared/types/Dossier'
 import type {
+  DossierLiteratureItem,
+  LiteratureLinkedEntry,
   LiteratureListItem,
   LiteratureMetaPatch,
   LiteratureText
@@ -13,11 +16,13 @@ import type {
 } from '../../shared/types/ipc/LiteratureApi'
 import { literatureReadability } from '../../shared/utils/literatureText'
 import { checkpointAfterDelete } from '../db/maintenance'
+import { LiteratureLinkRepository } from '../db/repositories/LiteratureLinkRepository'
 import { LiteratureRepository, type LiteratureWork } from '../db/repositories/LiteratureRepository'
 import {
   notifyLiteratureChanged,
   notifyLiteratureMetaChanged,
-  notifyRecentChanged
+  notifyRecentChanged,
+  notifySessionsChanged
 } from '../services/ChangeEvents'
 import { literatureFilePath } from './literatureFiles'
 import type { LiteratureProcessor } from './LiteratureProcessor'
@@ -34,24 +39,56 @@ export interface LiteratureServiceDeps {
 
 const NOT_FOUND = { ok: false, reason: 'not-found' } as const
 
+interface WorkLinks {
+  dossiers: Map<string, DossierRef[]>
+  entries: Map<string, LiteratureLinkedEntry[]>
+}
+
 /** Reading, editing, opening, retrying and removing works (Epic #193). */
 export class LiteratureService {
   private repository: LiteratureRepository
+  private links: LiteratureLinkRepository
 
   constructor(
     private db: Database.Database,
     private deps: LiteratureServiceDeps
   ) {
     this.repository = new LiteratureRepository(db)
+    this.links = new LiteratureLinkRepository(db)
   }
 
   list(): LiteratureListItem[] {
-    return this.repository.list().map((work) => this.toItem(work))
+    return this.toItems(this.repository.list())
   }
 
   get(id: string): LiteratureListItem | null {
     const work = this.repository.get(id)
-    return work && this.toItem(work)
+    return work && this.toItems([work])[0]
+  }
+
+  /** Works that belong to a dossier, each once with where it comes from. */
+  listForDossier(dossierId: string): DossierLiteratureItem[] {
+    const sources = new Map<string, Set<string | null>>()
+    for (const { workId, sessionId } of this.links.inDossier(dossierId)) {
+      sources.set(workId, (sources.get(workId) ?? new Set()).add(sessionId))
+    }
+    return this.toItems(this.repository.list().filter((work) => sources.has(work.id))).map(
+      (item) => {
+        const from = sources.get(item.id)!
+        return {
+          ...item,
+          direct: from.has(null),
+          via: item.entries.filter((entry) => from.has(entry.id))
+        }
+      }
+    )
+  }
+
+  /** Works linked to a Sitzung or PDF-Dokument. */
+  listForSession(sessionId: string): LiteratureListItem[] {
+    const refs = this.links.refsForSessions([sessionId]).get(sessionId) ?? []
+    const ids = new Set(refs.map((ref) => ref.id))
+    return this.toItems(this.repository.list().filter((work) => ids.has(work.id)))
   }
 
   text(id: string): LiteratureText | null {
@@ -83,6 +120,8 @@ export class LiteratureService {
     notifyLiteratureChanged()
     notifyLiteratureMetaChanged(id)
     notifyRecentChanged()
+    // Cards of linked entries show the title
+    if (this.links.hasEntries(id)) notifySessionsChanged()
     const item = this.get(id)
     return item ? { ok: true, item } : NOT_FOUND
   }
@@ -102,8 +141,10 @@ export class LiteratureService {
    * removed now is completed at the next start.
    */
   delete(id: string): LiteratureActionResult {
+    const onCards = this.links.hasEntries(id)
     if (!this.repository.markDeleting(id)) return NOT_FOUND
     this.deps.processor.abortWork(id)
+    if (onCards) notifySessionsChanged()
     notifyLiteratureChanged([id])
     notifyRecentChanged()
     this.finishDeletion(id)
@@ -147,7 +188,17 @@ export class LiteratureService {
     return done
   }
 
-  private toItem(work: LiteratureWork): LiteratureListItem {
+  /** The links of all works in two queries, however many works there are. */
+  private toItems(works: LiteratureWork[]): LiteratureListItem[] {
+    const ids = works.map((work) => work.id)
+    const links: WorkLinks = {
+      dossiers: this.links.dossiersForWorks(ids),
+      entries: this.links.entriesForWorks(ids)
+    }
+    return works.map((work) => this.toItem(work, links))
+  }
+
+  private toItem(work: LiteratureWork, links: WorkLinks): LiteratureListItem {
     const { id, title, author, year, format, createdAt } = work
     const { textGen, partCount, textlessCount, failedCount, wordCount } = work
     return {
@@ -164,8 +215,8 @@ export class LiteratureService {
       textlessCount,
       failedCount,
       wordCount,
-      dossiers: [],
-      entries: []
+      dossiers: links.dossiers.get(id) ?? [],
+      entries: links.entries.get(id) ?? []
     }
   }
 }

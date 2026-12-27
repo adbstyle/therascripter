@@ -17,7 +17,8 @@ vi.mock('../ChangeEvents', () => ({
   notifyDossiersChanged: () => {
     events.dossiers++
   },
-  notifyExportOutdated: () => {}
+  notifyExportOutdated: () => {},
+  notifyLiteratureChanged: () => {}
 }))
 
 const checkpoint = vi.hoisted(() => ({ calls: 0 }))

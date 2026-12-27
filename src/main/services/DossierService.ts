@@ -7,10 +7,16 @@ import {
 } from '../db/repositories/DossierRepository'
 import { DossierPeopleRepository } from '../db/repositories/DossierPeopleRepository'
 import { walCheckpointTruncate } from '../db/maintenance'
+import { LiteratureLinkRepository } from '../db/repositories/LiteratureLinkRepository'
 import { NoteRepository } from '../db/repositories/NoteRepository'
 import { SearchRecentRepository } from '../db/repositories/SearchRecentRepository'
 import { SessionService } from './SessionService'
-import { notifyDossiersChanged, notifyNotesChanged, notifySessionsChanged } from './ChangeEvents'
+import {
+  notifyDossiersChanged,
+  notifyNotesChanged,
+  notifySessionsChanged,
+  notifyLiteratureChanged
+} from './ChangeEvents'
 import {
   cleanDossierText,
   hasControlChars,
@@ -275,6 +281,7 @@ export class DossierService {
     notifySessionsChanged(phase1.exclusiveIds)
     notifyNotesChanged(phase1.noteIds)
     notifyDossiersChanged([id])
+    notifyLiteratureChanged()
     return { ok: true, deletedSessionIds: phase1.exclusiveIds, incomplete }
   }
 
@@ -313,6 +320,7 @@ export class DossierService {
           )
         },
         people: this.people.deletionCounts(id),
+        literatureCount: new LiteratureLinkRepository(this.db).countInDossier(id),
         blockedByRecording: activeSessionId !== null && exclusiveIds.includes(activeSessionId),
         fingerprint: fingerprintOf([
           exclusiveIds,

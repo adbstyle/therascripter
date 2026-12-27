@@ -268,6 +268,10 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       openOriginal: vi.fn().mockResolvedValue({ ok: true }),
       delete: vi.fn().mockResolvedValue({ ok: true }),
       retry: vi.fn().mockResolvedValue({ ok: true }),
+      link: vi.fn().mockResolvedValue({ ok: true }),
+      unlink: vi.fn().mockResolvedValue({ ok: true }),
+      listForDossier: vi.fn().mockResolvedValue([]),
+      listForSession: vi.fn().mockResolvedValue([]),
       onChanged: on('literature.onChanged'),
       onProgress: on('literature.onProgress')
     },

@@ -25,6 +25,10 @@ export const literatureApi: LiteratureApi = {
   openOriginal: (workId) => ipcRenderer.invoke('literature:openOriginal', { workId }),
   delete: (workId) => ipcRenderer.invoke('literature:delete', { workId }),
   retry: (workId) => ipcRenderer.invoke('literature:retry', { workId }),
+  link: (workId, target) => ipcRenderer.invoke('literature:link', { workId, target }),
+  unlink: (workId, target) => ipcRenderer.invoke('literature:unlink', { workId, target }),
+  listForDossier: (dossierId) => ipcRenderer.invoke('literature:listForDossier', { dossierId }),
+  listForSession: (sessionId) => ipcRenderer.invoke('literature:listForSession', { sessionId }),
   onChanged: (callback) => onLiteratureChanged(callback),
   onProgress: (callback) => onLiteratureProgress(callback)
 }

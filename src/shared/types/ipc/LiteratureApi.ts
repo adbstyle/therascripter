@@ -1,5 +1,7 @@
 import type {
+  DossierLiteratureItem,
   LiteratureImportResult,
+  LiteratureLinkTarget,
   LiteratureListItem,
   LiteratureMetaPatch,
   LiteratureProgress,
@@ -36,6 +38,12 @@ export interface LiteratureApi {
   delete(workId: string): Promise<LiteratureActionResult>
   /** Builds again what failed. */
   retry(workId: string): Promise<LiteratureActionResult>
+  /** Idempotent. */
+  link(workId: string, target: LiteratureLinkTarget): Promise<LiteratureActionResult>
+  unlink(workId: string, target: LiteratureLinkTarget): Promise<LiteratureActionResult>
+  /** Works of the dossier, linked directly or through its entries. */
+  listForDossier(dossierId: string): Promise<DossierLiteratureItem[]>
+  listForSession(sessionId: string): Promise<LiteratureListItem[]>
   onChanged(callback: (data: LiteratureChangedData) => void): () => void
   onProgress(callback: (progress: LiteratureProgress) => void): () => void
 }

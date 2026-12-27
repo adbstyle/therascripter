@@ -23,6 +23,7 @@ vi.mock('../ChangeEvents', () => ({
   notifySessionsChanged: vi.fn(),
   notifyDossiersChanged: vi.fn(),
   notifyNotesChanged: vi.fn(),
+  notifyLiteratureChanged: vi.fn(),
   notifyRecentChanged: () => {
     recentEvents.count++
   }
