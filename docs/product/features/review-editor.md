@@ -46,7 +46,7 @@ Marks the beginning of a speaker turn in audio transcripts, produced by the diar
 | `speaker` | string | `'A'`        | Internal speaker identifier (A, B, C, ...) |
 | `label`   | string | `'Person A'` | Stored label, shown while the speaker is not assigned; never a resolved name |
 
-**Rendering:** The `SpeakerLabelView` component shows the name of the assigned person, otherwise the label, as a button that opens the choice of people (see [Speakers](#speakers-257)). The node is non-editable (`contentEditable={false}`) and not selectable on its own (`selectable: false`).
+**Rendering:** The `SpeakerLabelView` component shows the name of the assigned person, otherwise the label, as a button that opens the choice of people (see [Speakers](#speakers-257)); in the transcript it is the name line of a bubble (see [Reading column and speaker bubbles](#reading-column-and-speaker-bubbles)). The node is non-editable (`contentEditable={false}`) and not selectable on its own (`selectable: false`).
 
 ### timestamp
 
@@ -71,6 +71,15 @@ Sessions, PDF documents and notes share one header (`components/review/ItemHeade
   - **Delete** («Eintrag löschen»): confirmation dialog, then back.
   - **«Übersicht ein-/ausblenden»**: the right side panel; laid over the content when the window is narrow.
 - **Row 2:** date (recordings: date and time, not clickable; PDFs: document date, click to change), dossiers, «+ Zuordnen» and «Sprechernamen aus: …» (only with speakers and several dossiers, see [Speakers](#speakers-257)).
+
+## Reading column and speaker bubbles
+
+- **Column:** summary and transcript (PDF text too) run in one centred column of at most 70 characters (`constants/readingColumn.ts`), in 16px with line height 1.625. Item header and footer keep the full width. Note text and literature use the same column.
+- **Bubbles:** in a transcript with speaker labels every paragraph is a chat bubble (`extensions/speakerBubbles.ts`), at most 86 % of the column wide (94 % if the column is narrower than 32rem). The name stands on its own line at the top and still opens the choice of people. Speakers assigned to the user («Therapeut:in 1 (Ich)») are on the right with a grey background, all others on the left with a border. No avatars.
+- **Which speaker:** the first label of the paragraph; without one, the last label above it, so Enter gives a follow-up bubble without a name. Text before the first label, PDF documents and notes stay plain.
+- **Display only:** decorations and CSS. The stored document, clipboard, autosave and search are not affected; a change of assignment only moves the bubbles (`setSpeakerBubbles`, a meta-only transaction, sent again after every load).
+- **Whitespace around the name** (`speaker-gap-before`, `speaker-gap-after`): ProseMirror keeps spaces (`break-spaces`), so they are taken out of the layout without collapsing them. Do not use `white-space: normal` here: Chromium then deletes the collapsed spaces together with the speaker label next to them on a single Backspace. An `inline-block` breaks Home and End. jsdom shows neither; check changes in a real Chromium.
+- **Keyboard:** the caret at the start of a bubble's text stands right after the name; Backspace there deletes the speaker label, and the paragraph continues the bubble above (⌘Z restores it).
 
 ## Context Menu
 
