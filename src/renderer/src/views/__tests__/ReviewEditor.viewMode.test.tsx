@@ -223,12 +223,15 @@ describe('ReviewEditor — pseudonymized view (#203)', () => {
 
     act(() => setViewMode('plain'))
     expect(editorElement()).toHaveAttribute('contenteditable', 'false')
+    expect(document.querySelector('p.speaker-bubble')).not.toBeNull()
     expect(editorElement().textContent).toContain('Hallo Ruth Gerber aus Bern')
     expect(screen.getByRole('button', { name: 'Klartext kopieren' })).toBeInTheDocument()
 
     act(() => setViewMode('pseudonymized'))
     expect(editorElement()).toHaveAttribute('contenteditable', 'true')
     expect(screen.getAllByRole('button', { name: /Aktionen verfügbar/ })).toHaveLength(3)
+
+    expect(document.querySelector('p.speaker-bubble')).not.toBeNull()
 
     await settleAutosave()
     expect(api.review.save.mock.calls.length).toBe(savesBefore)

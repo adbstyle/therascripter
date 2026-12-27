@@ -31,8 +31,11 @@ export function SpeakerLabelView({ node, editor, getPos }: NodeViewProps): React
 
   if (!actions) {
     return (
-      <NodeViewWrapper as="span" className="-ml-[0.27em] inline">
-        <span className="inline cursor-default text-sm text-text-tertiary" contentEditable={false}>
+      <NodeViewWrapper as="span" className="inline">
+        <span
+          className="inline cursor-default text-sm font-semibold text-text-primary"
+          contentEditable={false}
+        >
           {label}
         </span>
       </NodeViewWrapper>
@@ -51,9 +54,9 @@ export function SpeakerLabelView({ node, editor, getPos }: NodeViewProps): React
   }
 
   return (
-    <NodeViewWrapper as="span" className="-ml-[0.27em] inline">
+    <NodeViewWrapper as="span" className="inline">
       <span
-        className="inline cursor-pointer rounded text-sm text-text-tertiary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+        className="inline cursor-pointer rounded text-sm font-semibold text-text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
         contentEditable={false}
         tabIndex={0}
         role="button"

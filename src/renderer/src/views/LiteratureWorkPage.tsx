@@ -45,12 +45,12 @@ import type {
   LiteratureListItem,
   LiteratureTocEntry
 } from '../../../shared/types/Literature'
+import { READING_COLUMN } from '../constants/readingColumn'
 
 const BUTTON =
   'flex h-9 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 const LINK =
   'text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
-const COLUMN = 'mx-auto w-full max-w-[70ch] px-6'
 
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '])
 
@@ -367,7 +367,7 @@ function Reader({
     // D14 — behaltener kurzer Text wird auch bei «nicht lesbar» gezeigt
     if (work.textGen === 0 || (work.readability === 'none' && ready && text && !hasText)) {
       return (
-        <div className={`${COLUMN} flex flex-col items-start gap-3 py-6`}>
+        <div className={`${READING_COLUMN} flex flex-col items-start gap-3 py-6`}>
           {work.readability === 'none' && ready ? (
             <p className="text-sm text-text-primary">Dieses Werk enthält keinen lesbaren Text.</p>
           ) : (
@@ -394,12 +394,11 @@ function Reader({
     }
     if (!text) {
       return (
-        <p
-          className={`${COLUMN} py-6 text-sm text-text-tertiary`}
-          role={failed ? 'alert' : undefined}
-        >
-          {failed ? 'Der Text konnte nicht geladen werden.' : 'Wird geladen …'}
-        </p>
+        <div className={`${READING_COLUMN} py-6`}>
+          <p className="text-sm text-text-tertiary" role={failed ? 'alert' : undefined}>
+            {failed ? 'Der Text konnte nicht geladen werden.' : 'Wird geladen …'}
+          </p>
+        </div>
       )
     }
     return (
@@ -422,7 +421,7 @@ function Reader({
         tabIndex={0}
         className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[quiet-focus]:focus-visible:ring-0"
       >
-        <div className={`${COLUMN} py-6`}>
+        <div className={`${READING_COLUMN} py-6`}>
           {!ready ? (
             <div className="mb-4 flex flex-col items-start gap-3">
               <WorkStatus item={work} className="w-full" />

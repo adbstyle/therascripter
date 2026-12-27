@@ -168,20 +168,90 @@
 /* TipTap editor body styles */
 .ProseMirror {
   color: var(--color-text-primary);
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: 16px;
+  line-height: 1.625;
 }
 
 .ProseMirror p {
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: 16px;
+  line-height: 1.625;
   margin-block: 0.75rem;
 }
 
 /* Notiz: ein Absatz ist eine Zeile (#265) */
 .ProseMirror.note-editor p {
   margin-block: 0;
-  min-height: 1.7em;
+  min-height: 1.625em;
+}
+
+/* Transkript mit Sprechern als Gruppenchat (extensions/speakerBubbles.ts): die
+   Blasen des Users rechts. Muss vor den Regeln der Fundstelle stehen, die
+   den Hintergrund übersteuern. */
+.transcript-editor {
+  container-type: inline-size;
+}
+
+.ProseMirror p.speaker-bubble {
+  position: relative;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 86%;
+  margin: 0 0 14px;
+  padding: 8px 14px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px 18px 18px 18px;
+}
+
+.ProseMirror p.speaker-bubble-self {
+  margin-left: auto;
+  background: var(--color-surface-2);
+  border-color: transparent;
+  border-radius: 18px 4px 18px 18px;
+  /* Der graue Chip hätte sonst die Farbe der Blase */
+  --color-chip-sonstiges-bg: var(--color-surface-3);
+}
+
+@container (width < 32rem) {
+  .ProseMirror p.speaker-bubble {
+    max-width: 94%;
+  }
+}
+
+.speaker-heading {
+  display: block;
+  line-height: 20px;
+}
+
+/* Die Namenszeile neben dem Namen gehört zum Text: ohne dies schluckt der nicht
+   bearbeitbare Knoten Klick und Ziehen über die ganze Zeilenbreite */
+.speaker-heading {
+  pointer-events: none;
+}
+
+.speaker-heading [data-node-view-wrapper] > span {
+  pointer-events: auto;
+}
+
+/* ProseMirror setzt break-spaces: der Leerraum um den Namen ergäbe sonst eine
+   leere Zeile darüber bzw. einen Einzug darunter. Beide Stücke bleiben im
+   Textfluss und nur CSS hebt ihre Ausdehnung auf:
+   - nicht zusammenfallen lassen (white-space) und nicht aus dem Fluss nehmen
+     (position/float): sonst behandelt Chromium das Überschreiben einer Auswahl
+     mit dem Namen wie ein Zusammenführen von Blöcken, und die Platzhalter
+     dahinter werden zu Text (jsdom zeigt das nicht);
+   - nach dem Namen nie font-size 0: der Textcursor wäre unsichtbar. */
+.speaker-gap-before {
+  font-size: 0;
+}
+
+/* Die Zeile des Leerraums darüber: 16px x 1.625 */
+.speaker-gap-before ~ .speaker-heading {
+  margin-top: -26px;
+}
+
+/* Ungefähr die Breite eines Leerzeichens in der Systemschrift (SF Pro) */
+.speaker-gap-after {
+  margin-left: -0.27em;
 }
 
 /* Selection highlight in dark mode */
@@ -236,6 +306,10 @@
    pseudonymisierten Ansicht wird so kein Klarname sichtbar. */
 .ProseMirror p.search-hit-paragraph {
   background: var(--color-primary-light);
+}
+
+/* Eine Sprechblase behält ihre eigene Form */
+.ProseMirror p.search-hit-paragraph:not(.speaker-bubble) {
   border-radius: 6px;
   margin-inline: -10px;
   padding: 6px 10px;

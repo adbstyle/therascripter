@@ -18,6 +18,7 @@ import { getViewMode } from '../viewMode/viewModeStore'
 import { buildNoteMarkdown, noteMarkdownFileName } from '../../../shared/utils/sessionMarkdown'
 import { DossierBadges } from '../components/dossier/DossierBadges'
 import { DeleteNoteDialog } from '../components/note/DeleteNoteDialog'
+import { READING_COLUMN } from '../constants/readingColumn'
 import { NoteEditorField, type NoteEditorHandle } from '../components/note/NoteEditorField'
 import { NotePseudonymizationStatus } from '../components/note/NotePseudonymizationStatus'
 import { useNotePseudonymization } from '../hooks/useNotePseudonymization'
@@ -354,53 +355,59 @@ export default function NotePage({
 
           <div {...textScroll} data-testid="note-scroll" className="min-h-0 flex-1 overflow-y-auto">
             {state.conflict && (
-              <div
-                role="alert"
-                className="mx-6 mt-4 flex flex-col items-start gap-2 rounded-lg border border-border-strong bg-surface-1 px-4 py-3"
-              >
-                <p className="text-sm text-text-primary">
-                  Diese Notiz wurde inzwischen von einer KI-Anwendung geändert.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => resolveConflict(editor.keepMine)}
-                    className={BUTTON}
-                  >
-                    Meine Fassung behalten
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => resolveConflict(editor.takeTheirs)}
-                    className={BUTTON}
-                  >
-                    Geänderte Fassung übernehmen
-                  </button>
+              <div className={`${READING_COLUMN} pt-4`}>
+                <div
+                  role="alert"
+                  className="flex flex-col items-start gap-2 rounded-lg border border-border-strong bg-surface-1 px-4 py-3"
+                >
+                  <p className="text-sm text-text-primary">
+                    Diese Notiz wurde inzwischen von einer KI-Anwendung geändert.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => resolveConflict(editor.keepMine)}
+                      className={BUTTON}
+                    >
+                      Meine Fassung behalten
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resolveConflict(editor.takeTheirs)}
+                      className={BUTTON}
+                    >
+                      Geänderte Fassung übernehmen
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
             {unsavedTitle !== null && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 px-6 pt-4">
-                <p className="text-sm text-error-text">
-                  {unsavedTitle.length > MAX_STORED_TITLE_CHARS
-                    ? `Der Titel ist zu lang (höchstens ${MAX_STORED_TITLE_CHARS} Zeichen) und wurde nicht gespeichert.`
-                    : 'Der Titel konnte nicht gespeichert werden.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void saveTitle(unsavedTitle).catch(() => {})}
-                  className={LINK}
-                >
-                  Erneut versuchen
-                </button>
+              <div className={`${READING_COLUMN} pt-4`}>
+                <div role="alert" className="flex flex-wrap items-center gap-3">
+                  <p className="text-sm text-error-text">
+                    {unsavedTitle.length > MAX_STORED_TITLE_CHARS
+                      ? `Der Titel ist zu lang (höchstens ${MAX_STORED_TITLE_CHARS} Zeichen) und wurde nicht gespeichert.`
+                      : 'Der Titel konnte nicht gespeichert werden.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void saveTitle(unsavedTitle).catch(() => {})}
+                    className={LINK}
+                  >
+                    Erneut versuchen
+                  </button>
+                </div>
               </div>
             )}
             {state.error && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 px-6 pt-4">
-                <p className="text-sm text-error-text">{state.error}</p>
-                <button type="button" onClick={editor.retry} className={LINK}>
-                  Erneut versuchen
-                </button>
+              <div className={`${READING_COLUMN} pt-4`}>
+                <div role="alert" className="flex flex-wrap items-center gap-3">
+                  <p className="text-sm text-error-text">{state.error}</p>
+                  <button type="button" onClick={editor.retry} className={LINK}>
+                    Erneut versuchen
+                  </button>
+                </div>
               </div>
             )}
             <NoteEditorField

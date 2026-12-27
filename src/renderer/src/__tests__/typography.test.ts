@@ -4,8 +4,8 @@ import { join, relative } from 'path'
 import ts from 'typescript'
 
 // Der Renderer kennt vier Schriftgrössen (text-xs, -sm, -base, -xl) und zwei
-// Stärken (font-normal, font-semibold). Der Editor und die Zusammenfassung
-// rechnen mit 14px.
+// Stärken (font-normal, font-semibold). Der Editor rechnet in main.css mit 16px
+// (text-base); Stilangaben zur Schriftgrösse gibt es in Komponenten keine.
 const root = join(__dirname, '..')
 
 const FORBIDDEN_CLASSES = [
@@ -45,7 +45,7 @@ function violationsInSource(name: string, source: string): string[] {
     if (ts.isPropertyAssignment(node) || ts.isJsxAttribute(node)) {
       const key = node.name.getText(file).replace(/['"]/g, '')
       const value = node.initializer?.getText(file) ?? ''
-      if ((key === 'fontSize' && !/^['"]14px['"]$/.test(value)) || key === 'fontWeight') {
+      if (key === 'fontSize' || key === 'fontWeight') {
         report(node.getStart(file), `${key}: ${value}`)
       }
     }
@@ -60,7 +60,8 @@ function violationsInCss(name: string, css: string): string[] {
   return code.split('\n').flatMap((line, i) =>
     [...line.matchAll(/(?<![\w-])(font-size|font-weight|font)\s*:\s*([^;}]+)/g)]
       .filter(([, property, value]) => {
-        if (property === 'font-size') return value.trim() !== '14px'
+        // 0 ist keine Grösse: es nimmt nur Leerraum die Breite (.speaker-gap-after)
+        if (property === 'font-size') return !['16px', '0'].includes(value.trim())
         if (property === 'font-weight') return !['400', '600'].includes(value.trim())
         return value.trim() !== 'inherit'
       })
@@ -76,7 +77,7 @@ describe('Typografie: vier Grössen, zwei Stärken', () => {
     expect(violations).toEqual([])
   })
 
-  it('setzt in main.css nur 14px und die Stärken 400 und 600', () => {
+  it('setzt in main.css nur 16px und die Stärken 400 und 600', () => {
     const css = readFileSync(join(root, 'assets', 'main.css'), 'utf-8')
     expect(violationsInCss('assets/main.css', css)).toEqual([])
   })
@@ -86,12 +87,13 @@ describe('Typografie: vier Grössen, zwei Stärken', () => {
       '// text-lg font-bold',
       'export const a = <p className="md:text-lg">font-medium</p>',
       'export const b = `text-sm ${x} text-[13px]`',
-      "export const c = { fontSize: '14px' }",
+      "export const c = { fontSize: '16px' }",
       'export const d = { fontSize: 12 }'
     ].join('\n')
     expect(violationsInSource('x.tsx', source)).toEqual([
       'x.tsx:2 text-lg',
       'x.tsx:3 text-[13px]',
+      "x.tsx:4 fontSize: '16px'",
       'x.tsx:5 fontSize: 12'
     ])
     expect(violationsInCss('x.css', '/* font-weight: 500 */\n.a { font-weight: 500; }')).toEqual([

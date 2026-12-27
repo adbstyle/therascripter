@@ -382,15 +382,16 @@ describe('ReviewEditor — Auswahl am Namen im Text (#257)', () => {
     view.posAtCoords = () => ({ pos: 1, inside: 1 })
     await user.click(within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0])
     await picker('A')
-    const caretBehindLabel = (): void => {
+    // Hinter dem Leerzeichen nach dem Namen: Getipptes klebt sonst am Namen
+    const caretAtTextStart = (): void => {
       const { selection } = view.state
       expect(selection).toBeInstanceOf(TextSelection)
-      expect([selection.from, selection.to]).toEqual([2, 2])
+      expect([selection.from, selection.to]).toEqual([3, 3])
     }
-    caretBehindLabel()
+    caretAtTextStart()
     await close(user)
     expect(screen.queryByRole('dialog')).toBeNull()
-    caretBehindLabel()
+    caretAtTextStart()
   })
 
   it('macht den Namen auch auf anderem Weg nicht auswählbar', async () => {
@@ -689,6 +690,34 @@ describe('ReviewEditor — Zuordnen lässt das Dokument unberührt (#257)', () =
     ).toBeInTheDocument()
     expect(vi.mocked(window.api.speakers.view).mock.calls.length).toBeGreaterThan(before)
     expect(namesInText()[0]).toBe('Person A')
+  })
+})
+
+describe('ReviewEditor — Sprechblasen', () => {
+  const sides = () =>
+    [...transcriptElement().querySelectorAll(':scope > p.speaker-bubble')].map((p) =>
+      p.classList.contains('speaker-bubble-self') ? 'right' : 'left'
+    )
+
+  it('stellt den User nach dem Laden rechts', async () => {
+    await openEditor({ speakers: { d1: { A: SELF, B: assigned(CLIENT) } } })
+    expect(sides()).toEqual(['right', 'left', 'right'])
+  })
+
+  it('wechselt die Seite beim Zuordnen und Tauschen, ohne zu speichern', async () => {
+    const { user } = await openEditor()
+    expect(sides()).toEqual(['left', 'left', 'left'])
+
+    await openTab(user)
+    await choose(user, 'B', /^Therapeut:in 1/)
+    await waitFor(() => expect(sides()).toEqual(['left', 'right', 'left']))
+
+    await choose(user, 'A', 'Klient:in 1')
+    await user.click(screen.getByRole('button', { name: /Tauschen/ }))
+    await waitFor(() => expect(sides()).toEqual(['right', 'left', 'right']))
+
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(window.api.review.save).not.toHaveBeenCalled()
   })
 })
 
