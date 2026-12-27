@@ -219,7 +219,7 @@ function UpdateParts({ state }: { state: AppUpdateState }): React.JSX.Element | 
         />
       ))}
       {state.sizeBytes !== null && (
-        <li className="flex justify-between gap-4 border-t border-border pt-1 font-medium text-text-primary">
+        <li className="flex justify-between gap-4 border-t border-border pt-1 font-semibold text-text-primary">
           <span>Gesamt</span>
           <span className="tabular-nums">{formatBytes(state.sizeBytes)}</span>
         </li>

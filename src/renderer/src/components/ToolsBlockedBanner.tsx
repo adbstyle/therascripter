@@ -32,7 +32,7 @@ export default function ToolsBlockedBanner({
   }
 
   const secondaryButton =
-    'titlebar-no-drag rounded-md px-3 py-1.5 text-xs font-semibold text-warning-text-secondary transition-colors hover:text-warning-text disabled:opacity-50'
+    'titlebar-no-drag rounded-md px-3 py-1.5 text-xs text-warning-text-secondary transition-colors hover:text-warning-text disabled:opacity-50'
 
   return (
     <div role="status" className="border-b border-warning-border bg-warning-bg px-6 py-3">

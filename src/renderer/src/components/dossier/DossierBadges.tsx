@@ -30,7 +30,7 @@ interface DossierBadgesProps {
 }
 
 const CHIP =
-  'pointer-events-auto inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-px text-[11px] font-medium leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  'pointer-events-auto inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-px text-xs leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 const SOLID_CHIP = `${CHIP} border-border bg-surface-0 text-text-secondary hover:border-border-strong hover:text-text-primary`
 const DASHED_CHIP = `${CHIP} border-dashed border-border-strong bg-transparent text-text-secondary hover:text-text-primary`
 

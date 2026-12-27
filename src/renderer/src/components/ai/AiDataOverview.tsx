@@ -10,7 +10,7 @@ export function AiDataOverview(): React.JSX.Element {
       <p className="text-sm text-text-secondary">{T.intro}</p>
       {AI_DATA.map(({ area, condition, items }) => (
         <table key={area} className="w-full table-fixed text-left text-sm">
-          <caption className="pb-1 text-left font-medium text-text-primary">
+          <caption className="pb-1 text-left font-semibold text-text-primary">
             {area}
             {condition && (
               <span className="block pt-1 font-normal text-text-secondary">{condition}</span>
@@ -18,13 +18,13 @@ export function AiDataOverview(): React.JSX.Element {
           </caption>
           <thead>
             <tr className="border-b border-border text-xs text-text-secondary">
-              <th scope="col" className="w-1/2 py-1 pr-3 font-medium">
+              <th scope="col" className="w-1/2 py-1 pr-3 font-semibold">
                 {T.columns.data}
               </th>
-              <th scope="col" className="w-1/4 py-1 pr-3 font-medium">
+              <th scope="col" className="w-1/4 py-1 pr-3 font-semibold">
                 {T.columns.read}
               </th>
-              <th scope="col" className="w-1/4 py-1 font-medium">
+              <th scope="col" className="w-1/4 py-1 font-semibold">
                 {T.columns.write}
               </th>
             </tr>

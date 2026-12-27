@@ -135,7 +135,7 @@ export default function DossierSearchPage({
             onChange={(e) => search.setQuery(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Wonach suchen Sie? Ein Thema, ein Begriff oder ein Name"
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-text-primary outline-none placeholder:text-text-tertiary"
+            className="min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-tertiary"
           />
         </label>
         {/* Bereich bei jeder Suche erkennbar (AK 2) */}
@@ -144,7 +144,7 @@ export default function DossierSearchPage({
           <button
             type="button"
             onClick={() => navigate({ kind: 'dossier', dossierId })}
-            className="rounded-full bg-primary-light px-2 py-0.5 font-medium text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-full bg-primary-light px-2 py-0.5 text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {name ?? '…'}
           </button>
@@ -189,7 +189,7 @@ export default function DossierSearchPage({
           <button
             type="button"
             onClick={() => search.searchNow(state.submitted ?? state.query)}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-0 px-2.5 py-1 text-xs font-medium text-text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-0 px-2.5 py-1 text-xs text-text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <RotateCw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             Erneut versuchen

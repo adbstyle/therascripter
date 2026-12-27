@@ -237,7 +237,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
             maxLength={200}
             onChange={(e) => search.setQuery(e.target.value)}
             placeholder="Patientendossiers, Sitzungen, PDF-Dokumente und Notizen durchsuchen"
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-text-primary outline-none placeholder:text-text-tertiary [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-tertiary [&::-webkit-search-cancel-button]:hidden"
           />
           {/* Bereich dauerhaft sichtbar, auch nach dem Tippen (#211 AK 2); der
               zugängliche Name des Felds nennt ihn schon («In allen Inhalten
@@ -245,13 +245,13 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
           <span
             aria-hidden="true"
             data-testid="search-scope"
-            className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+            className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-text-secondary"
           >
             Alle Inhalte
           </span>
           <kbd
             aria-hidden="true"
-            className="rounded border border-border px-1.5 py-0.5 font-sans text-[11px] text-text-tertiary"
+            className="rounded border border-border px-1.5 py-0.5 font-sans text-xs text-text-tertiary"
           >
             esc
           </kbd>
@@ -303,7 +303,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
                 <button
                   type="button"
                   onClick={() => search.searchNow(state.submitted ?? state.query)}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-0 px-2.5 py-1 text-xs font-medium text-text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-0 px-2.5 py-1 text-xs text-text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <RotateCw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                   Erneut versuchen
@@ -333,7 +333,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
           }
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-[11px] text-text-tertiary">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-text-tertiary">
           <span>Dossiers über Name oder ID · Ausschnitte im Klartext</span>
           <span>↑↓ wählen · ↵ öffnen · ⌘K und esc schliessen</span>
         </div>
@@ -363,7 +363,7 @@ function IdleHeader({
       <button
         type="button"
         onClick={onClear}
-        className="rounded px-1.5 py-0.5 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="rounded px-1.5 py-0.5 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         Verlauf löschen
       </button>

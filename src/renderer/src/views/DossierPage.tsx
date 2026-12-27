@@ -70,7 +70,7 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
         <button
           type="button"
           onClick={() => navigate({ kind: 'dossiers' })}
-          className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Zu allen Patientendossiers
         </button>

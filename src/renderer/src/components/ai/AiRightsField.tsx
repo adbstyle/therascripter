@@ -33,7 +33,7 @@ export function AiRightsField({
         </p>
         <button
           type="button"
-          className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-lg border border-border px-4 py-2 text-sm text-text-secondary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           onClick={onReload}
         >
           {AI_PAGE_TEXTS.retry}

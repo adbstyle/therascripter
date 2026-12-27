@@ -48,7 +48,7 @@ export default function SidebarUpdateCard(): React.JSX.Element | null {
     >
       <RefreshCw className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
       <span className="block min-w-0">
-        <span className="block text-[13px] font-semibold leading-[18px] text-text-primary">
+        <span className="block text-sm font-semibold leading-[18px] text-text-primary">
           {card.title}
         </span>{' '}
         {card.text && (

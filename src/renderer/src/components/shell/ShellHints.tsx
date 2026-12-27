@@ -7,7 +7,7 @@ export function UpdateChip({ hint }: { hint: string }): React.JSX.Element {
     <button
       type="button"
       onClick={() => openSettings('updates')}
-      className="titlebar-no-drag flex h-[30px] items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-primary transition-colors hover:bg-primary-light/30 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="titlebar-no-drag flex h-[30px] items-center gap-2 rounded-md px-2 text-left text-xs text-primary transition-colors hover:bg-primary-light/30 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span aria-hidden className="ml-1 h-1.5 w-1.5 rounded-full bg-primary" />
       <span>{hint}</span>

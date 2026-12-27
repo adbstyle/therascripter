@@ -32,7 +32,7 @@ export function SettingsRecordingPill({
       type="button"
       onClick={openRecording}
       aria-label="Zur laufenden Aufnahme"
-      className="flex h-[30px] shrink-0 items-center gap-2 rounded-full border border-error-border bg-error-bg px-3 text-sm font-medium text-error-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex h-[30px] shrink-0 items-center gap-2 rounded-full border border-error-border bg-error-bg px-3 text-sm text-error-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-recording" />
       <span>

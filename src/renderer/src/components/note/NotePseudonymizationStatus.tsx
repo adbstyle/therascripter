@@ -11,7 +11,7 @@ interface Props {
 }
 
 const LINK =
-  'text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  'text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
 function doneText({ count = 0, added = 0 }: NotePseudonymizeState): string {
   if (count === 0) return 'Keine Namen oder Angaben gefunden. Bitte prüfen Sie den Text selbst.'

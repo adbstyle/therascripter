@@ -65,14 +65,14 @@ export function WhatsNewDialog({ ready }: { ready: boolean }): React.JSX.Element
   const title = `Neu in Version ${release.version}`
   return (
     <DialogShell ariaLabel={title} onDismiss={close}>
-      <h2 className="mb-4 text-lg font-semibold text-text-primary">{title}</h2>
+      <h2 className="mb-4 text-base font-semibold text-text-primary">{title}</h2>
       <div className="max-h-[60vh] overflow-y-auto">
         <HighlightList entries={release.entries} />
       </div>
       <div className="mt-6 flex items-center justify-end gap-3">
         <button
           type="button"
-          className="rounded-lg px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-2"
+          className="rounded-lg px-3 py-2 text-sm text-text-secondary hover:bg-surface-2"
           onClick={() => {
             close()
             openSettings('neuerungen')

@@ -49,7 +49,7 @@ export function BlocklistDialog({
         <div className="mb-4">
           <label
             htmlFor="blocklist-term"
-            className="mb-1 block text-sm font-medium text-text-secondary"
+            className="mb-1 block text-sm font-semibold text-text-secondary"
           >
             Begriff
           </label>
@@ -66,7 +66,7 @@ export function BlocklistDialog({
         </div>
 
         <div className="mb-6">
-          <label className="mb-1 block text-sm font-medium text-text-secondary">
+          <label className="mb-1 block text-sm font-semibold text-text-secondary">
             Platzhaltertyp
           </label>
           <PlaceholderTypeDropdown value={type} onChange={setType} />
@@ -75,14 +75,14 @@ export function BlocklistDialog({
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            className="rounded-lg px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-2"
+            className="rounded-lg px-4 py-2 text-sm text-text-secondary hover:bg-surface-2"
             onClick={onCancel}
           >
             Abbrechen
           </button>
           <button
             type="submit"
-            className="rounded-lg bg-primary-solid px-4 py-2 text-sm font-medium text-white hover:bg-primary-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-primary-solid px-4 py-2 text-sm font-semibold text-white hover:bg-primary-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
             disabled={!isValid}
           >
             {mode === 'add' ? 'Hinzufügen' : 'Speichern'}

@@ -335,7 +335,7 @@ function EntryFooter({
         {doc.dossiers.map((d) => (
           <span
             key={d.id}
-            className="rounded-full border border-border px-2 py-px text-[11px] font-medium leading-4 text-text-secondary"
+            className="rounded-full border border-border px-2 py-px text-xs leading-4 text-text-secondary"
           >
             {dossierLabel(d, ambiguous)}
           </span>
@@ -426,7 +426,7 @@ function OptionContent({
             strokeWidth={1.75}
             aria-hidden
           />
-          <span className="truncate font-medium text-text-primary">
+          <span className="truncate font-semibold text-text-primary">
             {dossierListName(option.dossier)}
           </span>
           {identification && (

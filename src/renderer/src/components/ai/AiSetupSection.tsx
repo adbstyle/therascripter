@@ -145,7 +145,7 @@ export function AiSetupSection({
       </h3>
       <ol className="text-sm text-text-secondary">
         <Step number={1} className="space-y-2">
-          <p className="font-medium text-text-primary">{T.setUpTitle}</p>
+          <p className="font-semibold text-text-primary">{T.setUpTitle}</p>
           <p>{T.setUpText}</p>
           {!overview.canSetUp && (
             <p
@@ -172,7 +172,7 @@ export function AiSetupSection({
                 className="flex items-center justify-between gap-4 px-3 py-2"
               >
                 <div className="min-w-0">
-                  <p className="font-medium text-text-primary">{AI_CLIENTS[app.client].label}</p>
+                  <p className="font-semibold text-text-primary">{AI_CLIENTS[app.client].label}</p>
                   <p
                     className={`break-words text-xs ${
                       app.state === 'unreadable' ? 'text-error-text' : 'text-text-secondary'
@@ -192,15 +192,15 @@ export function AiSetupSection({
           </ul>
         </Step>
         <Step number={2} className="space-y-1">
-          <p className="font-medium text-text-primary">{T.restartTitle}</p>
+          <p className="font-semibold text-text-primary">{T.restartTitle}</p>
           <p>{T.restartText}</p>
         </Step>
         <Step number={3} className="space-y-2">
-          <p className="font-medium text-text-primary">{T.sentenceTitle}</p>
+          <p className="font-semibold text-text-primary">{T.sentenceTitle}</p>
           <CopySentence />
         </Step>
         <Step number={4} className="space-y-1">
-          <p className="font-medium text-text-primary">{T.rightsTitle}</p>
+          <p className="font-semibold text-text-primary">{T.rightsTitle}</p>
           <p>{T.rightsText}</p>
         </Step>
       </ol>
@@ -237,7 +237,7 @@ function Step({
     <li className="flex items-start gap-4 border-b border-border py-3.5">
       <span
         aria-hidden
-        className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 px-1.5 text-[11px] font-medium text-text-secondary"
+        className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 px-1.5 text-xs text-text-secondary"
       >
         {number}
       </span>
