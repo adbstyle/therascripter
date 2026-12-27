@@ -48,9 +48,13 @@ function sliceRanges(text: string): Array<[number, number]> {
   return ranges
 }
 
-export function literatureUnits(part: { ord: number; text: string }): SearchUnit[] {
-  const units: SearchUnit[] = []
+/** The units of a part, one slice per step. */
+export function* literatureUnitSlices(part: {
+  ord: number
+  text: string
+}): Generator<SearchUnit[], void, void> {
   for (const [from, to] of sliceRanges(part.text)) {
+    const units: SearchUnit[] = []
     const slice = flatten(part.text.slice(from, to))
     for (const [s, e] of splitTurn(slice)) {
       const text = slice.slice(s, e)
@@ -63,8 +67,12 @@ export function literatureUnits(part: { ord: number; text: string }): SearchUnit
         speaker: 'Bericht'
       })
     }
+    yield units
   }
-  return units
+}
+
+export function literatureUnits(part: { ord: number; text: string }): SearchUnit[] {
+  return [...literatureUnitSlices(part)].flat()
 }
 
 export interface LiteratureChunk {

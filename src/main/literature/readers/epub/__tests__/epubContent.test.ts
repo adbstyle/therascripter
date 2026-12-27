@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { cleanLiteratureText } from '../../../../../shared/utils/literatureText'
-import { readContent } from '../epubContent'
+import { readContent, textBudget } from '../epubContent'
 import { decodeText } from '../epubXml'
 
 const body = (markup: string): string =>
@@ -84,5 +84,25 @@ describe('readContent', () => {
     ]
   ])('reads %s', async (_, data) => {
     await expect(readContent(decodeText(data))).resolves.toMatchObject({ blocks: ['Grüsse'] })
+  })
+})
+
+describe('text budget', () => {
+  it.each([
+    ['characters', { chars: 7, blocks: 100 }],
+    ['paragraphs', { chars: 100, blocks: 3 }]
+  ])('is shared by the documents and limits the %s', async (_, budget) => {
+    const document = body('<p>ab</p><p>cd</p>')
+
+    await expect(readContent(document, undefined, budget)).resolves.toMatchObject({
+      blocks: ['ab', 'cd']
+    })
+    await expect(readContent(document, undefined, budget)).rejects.toMatchObject({
+      code: 'damaged'
+    })
+  })
+
+  it('allows 20 million characters in 200 000 paragraphs', () => {
+    expect(textBudget()).toEqual({ chars: 20_000_000, blocks: 200_000 })
   })
 })

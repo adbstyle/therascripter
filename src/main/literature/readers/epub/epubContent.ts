@@ -1,5 +1,7 @@
 import { cleanLiteratureText } from '../../../../shared/utils/literatureText'
+import { LiteratureFileError } from '../types'
 import { parseXhtml } from './epubXml'
+import { MAX_BLOCKS, MAX_TEXT_CHARS } from './limits'
 
 /** The text of one content document, as paragraphs. */
 
@@ -10,6 +12,16 @@ export interface EpubContent {
   anchors: Map<string, number>
   hasImage: boolean
 }
+
+/** What may still be extracted, shared by the documents it is passed to. */
+export interface TextBudget {
+  chars: number
+  blocks: number
+}
+
+export const textBudget = (): TextBudget => ({ chars: MAX_TEXT_CHARS, blocks: MAX_BLOCKS })
+
+export const isExhausted = ({ chars, blocks }: TextBudget): boolean => chars < 0 || blocks < 0
 
 /** A new paragraph begins and ends with these elements. */
 const BLOCKS = new Set(
@@ -44,7 +56,12 @@ function isSkipped(name: string, attributes: Record<string, string>): boolean {
 export const oneLineText = (raw: string): string =>
   cleanLiteratureText(raw.replace(/[\s\u0085]+/g, ' '))
 
-export async function readContent(xhtml: string, signal?: AbortSignal): Promise<EpubContent> {
+/** Throws `damaged` when the document has more text than `budget` still allows. */
+export async function readContent(
+  xhtml: string,
+  signal?: AbortSignal,
+  budget: TextBudget = textBudget()
+): Promise<EpubContent> {
   const blocks: string[] = []
   const anchors = new Map<string, number>()
   let hasImage = false
@@ -56,8 +73,12 @@ export async function readContent(xhtml: string, signal?: AbortSignal): Promise<
   const flush = (): void => {
     if (buffer.length === 0) return
     const block = oneLineText(buffer.join(''))
-    if (block !== '') blocks.push(block)
     buffer = []
+    if (block === '') return
+    budget.chars -= block.length
+    budget.blocks--
+    if (isExhausted(budget)) throw new LiteratureFileError('damaged')
+    blocks.push(block)
   }
 
   await parseXhtml(

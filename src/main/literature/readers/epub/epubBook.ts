@@ -1,5 +1,6 @@
 import { LiteratureFileError } from '../types'
 import { openArchive, type EpubArchive } from './epubArchive'
+import { isExhausted, readContent, textBudget } from './epubContent'
 import { readContainer, readPackage, type EpubPackage } from './epubPackage'
 import { isProtected, looksLikeMarkup, unreadableContent } from './epubProtection'
 import { decodeText } from './epubXml'
@@ -47,17 +48,25 @@ export async function openBook(path: string, signal: AbortSignal): Promise<EpubB
 }
 
 /**
- * Reads every document once, so that a broken file is reported when it is
- * added and not later. Throws `LiteratureFileError`.
+ * Reads every document once, so that a broken file or one with too much text is
+ * reported when it is added and not later. Throws `LiteratureFileError`.
  */
 export async function checkDocuments(book: EpubBook, signal: AbortSignal): Promise<void> {
   let markup = false
+  const budget = textBudget()
   for (const path of book.package.spine) {
     signal.throwIfAborted()
     const entry = book.archive.find(path)
     if (!entry) continue
     const data = await book.archive.read(entry, MAX_DOCUMENT_BYTES)
-    markup ||= looksLikeMarkup(data)
+    if (!looksLikeMarkup(data)) continue
+    markup = true
+    try {
+      await readContent(decodeText(data), signal, budget)
+    } catch (error) {
+      // A single broken document is a missing part later, not a refused book
+      if (signal.aborted || isExhausted(budget)) throw error
+    }
   }
   if (!markup) throw unreadableContent(book.archive)
 }

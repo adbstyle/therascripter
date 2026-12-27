@@ -29,7 +29,7 @@ EPUB 2 and 3 are read with `readers/epub/`. A part is one document of the readin
 - **Left out** of the text: the table of contents page, printed page numbers, hidden elements, scripts, ruby readings and the alternative texts of images.
 - **Parts without text:** a part with pictures only makes the work partly readable, except before the first part with text (cover, title page).
 - **Table of contents:** from the navigation document, otherwise from the NCX, shown in the first tab «Inhalt» of the side panel (`WorkTocPanel`). A click scrolls to the place without a history entry. A book without either has no tab; none is guessed from headings.
-- **Limits** (`limits.ts`): 50,000 archive entries, 16 MiB per document, 128 MiB for all documents of the reading order, 5,000 documents, 5,000 table of contents entries, 1,000 nested elements.
+- **Limits** (`limits.ts`): 50,000 archive entries, 16 MiB per document, 128 MiB for all documents of the reading order, 5,000 documents, 20 million characters of extracted text and 200,000 paragraphs per book (checked at import, which parses every document), 5,000 table of contents entries, 1,000 nested elements.
 - **Original:** the app «Bücher» makes its own copy when it opens the file, depending on its settings also in iCloud. Therascript cannot remove that copy, which the tab «Angaben» and the remove dialog say.
 
 ## Reading and editing

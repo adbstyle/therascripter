@@ -185,6 +185,26 @@ describe('checking a book', () => {
     await expect(check(epub({ items }, documents))).resolves.toBe('damaged')
   })
 
+  it.each([
+    ['paragraphs', '<p>a'.repeat(100_001)],
+    ['characters', `<p>${'wort '.repeat(20_000)}`.repeat(101)]
+  ])('refuses a book with too many %s in all its documents together', async (_, markup) => {
+    const one = epub({}, [{ name: 'OEBPS/a.xhtml', data: markup }])
+    await expect(check(one)).resolves.toBe('ok')
+    const two = epub({ items: ['a.xhtml', 'b.xhtml'] }, [
+      { name: 'OEBPS/a.xhtml', data: markup },
+      { name: 'OEBPS/b.xhtml', data: markup }
+    ])
+    await expect(check(two)).resolves.toBe('damaged')
+  })
+
+  it('accepts a book with a single document that cannot be parsed', async () => {
+    const content = epub({ items: ['a.xhtml', 'b.xhtml'] }, [
+      { name: 'OEBPS/b.xhtml', data: '<div>'.repeat(MAX_DEPTH + 10) }
+    ])
+    await expect(check(content)).resolves.toBe('ok')
+  })
+
   it('counts a document that is referenced 100 000 times once', async () => {
     const book = await openBook(file(epub({ spine: new Array(100_000).fill(0) })), signal)
     expect(book.package.spine).toEqual(['OEBPS/a.xhtml'])

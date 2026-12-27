@@ -13,9 +13,10 @@ import {
   assembleLiteratureIndex,
   literatureChunks,
   literatureEmbeddingText,
-  literatureUnits,
+  literatureUnitSlices,
   normalizeSection,
-  type LiteratureChunk
+  type LiteratureChunk,
+  type LiteratureSection
 } from './literatureSections'
 import type { SearchUnit } from './chunker'
 import type { SearchModelInfo } from './searchModel'
@@ -52,6 +53,8 @@ interface TextJob {
   gen: number
   parts: number[]
   read: number
+  /** Slices of the part being read. */
+  slices: Iterator<SearchUnit[]> | null
   units: SearchUnit[]
   chunks: LiteratureChunk[] | null
   normalized: Buffer[]
@@ -68,6 +71,16 @@ export class LiteratureIndex {
   /** Works whose text phase failed; tried again at the next start. */
   private skipped = new Set<string>()
   private deleted = new Set<string>()
+  /**
+   * The index being vectorised: its sections and the last part read. Parsing
+   * them again for every section would grow with the square of the work. Index
+   * ids are never reused.
+   */
+  private vectorising: {
+    indexId: number
+    sections: LiteratureSection[]
+    part: { ord: number; text: string } | null
+  } | null = null
 
   constructor(private deps: LiteratureIndexDeps) {
     this.now = deps.now ?? Date.now
@@ -79,6 +92,7 @@ export class LiteratureIndex {
       this.deleted.add(id)
       if (this.job?.workId === id) this.job = null
     }
+    this.vectorising = null
   }
 
   hasPendingText(): boolean {
@@ -108,6 +122,7 @@ export class LiteratureIndex {
         ...next,
         parts: [],
         read: 0,
+        slices: null,
         units: [],
         chunks: null,
         normalized: []
@@ -116,9 +131,15 @@ export class LiteratureIndex {
     }
     const job = this.job
     while (job.read < job.parts.length) {
-      const ord = job.parts[job.read++]
-      const text = repo.partText(job.workId, job.gen, ord)
-      for (const unit of literatureUnits({ ord, text })) job.units.push(unit)
+      const ord = job.parts[job.read]
+      job.slices ??= literatureUnitSlices({ ord, text: repo.partText(job.workId, job.gen, ord) })
+      const slice = job.slices.next()
+      if (slice.done) {
+        job.slices = null
+        job.read++
+        continue
+      }
+      for (const unit of slice.value) job.units.push(unit)
       if (!left()) return
     }
     job.chunks ??= literatureChunks(job.units)
@@ -152,21 +173,31 @@ export class LiteratureIndex {
     const model = this.deps.resolveModel()
     if (!model) return 'idle'
     const work = repo.nextVectorWork(model.modelId, new Date(this.now()).toISOString())
-    if (!work) return 'idle'
+    if (!work) {
+      this.vectorising = null
+      return 'idle'
+    }
     if (this.now() - this.deps.lastUserSearchAt() < LITERATURE_SEARCH_HOLD_MS) return 'held'
     if (work.vecModel !== model.modelId) {
       repo.startVectors(work, model.modelId)
       this.deps.onVectorsChanged(work.workId)
     }
     const ord = repo.vectorCount(work.id)
-    const section = repo.sections(work.id)[ord]
+    if (this.vectorising?.indexId !== work.id) {
+      this.vectorising = { indexId: work.id, sections: repo.sections(work.id), part: null }
+    }
+    const cache = this.vectorising
+    const section = cache.sections[ord]
     if (!section) {
       this.fail(work, ord, 'no-section')
       return 'done'
     }
-    const text = literatureEmbeddingText(section, (part) =>
-      repo.partText(work.workId, work.gen, part)
-    )
+    const text = literatureEmbeddingText(section, (part) => {
+      if (cache.part?.ord !== part) {
+        cache.part = { ord: part, text: repo.partText(work.workId, work.gen, part) }
+      }
+      return cache.part.text
+    })
     onStart?.()
     let vector: Float32Array
     try {

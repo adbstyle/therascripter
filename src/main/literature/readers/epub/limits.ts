@@ -10,6 +10,13 @@ export const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
 export const MAX_SPINE_BYTES = 128 * 1024 * 1024
 /** Different documents of the reading order. */
 export const MAX_SPINE_ITEMS = 5_000
+/**
+ * Extracted text of one book. Unpacked sizes allow far more, which the reader,
+ * the search and publishing cannot handle. Large real books stay well below.
+ */
+export const MAX_TEXT_CHARS = 20_000_000
+/** Paragraphs of one book; each is an element of the reader. */
+export const MAX_BLOCKS = 200_000
 /** Container and encryption description. */
 export const MAX_META_BYTES = 4 * 1024 * 1024
 export const MAX_TOC_ENTRIES = 5_000

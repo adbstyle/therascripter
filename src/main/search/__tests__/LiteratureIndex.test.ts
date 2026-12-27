@@ -133,6 +133,16 @@ describe('LiteratureIndex', () => {
     expect(indexRow(h.db, 'w1')!.sections).toBeGreaterThan(1)
   })
 
+  it('stops between the slices of one long part', () => {
+    h = setup()
+    addWork(h.db, 'w1', ['wort '.repeat(40_000)])
+    let steps = 0
+    while (h.literature.textSlice(() => false)) steps++
+    // One part, four slices of at most 50 000 characters
+    expect(steps).toBeGreaterThanOrEqual(4)
+    expect(indexRow(h.db, 'w1')!.sections).toBeGreaterThan(1)
+  })
+
   it('stores an empty index for a work without words', () => {
     h = setup()
     addWork(h.db, 'w1', [''])
@@ -175,6 +185,19 @@ describe('LiteratureIndex', () => {
     expect(row).toMatchObject({ done: 1, model: TEST_MODEL.modelId, vectors: row.sections })
     expect(h.vectorsChanged.at(-1)).toBe('w1')
     expect(h.activity).toEqual([true, false])
+  })
+
+  it('parses the sections and reads a part once, not for every section', async () => {
+    h = setup()
+    addWork(h.db, 'w1', ['Ein Satz mit einigen Wörtern über den Alltag. '.repeat(200)])
+    h.service.drain()
+    const sections = vi.spyOn(h.repo, 'sections')
+    const partText = vi.spyOn(h.repo, 'partText')
+    await h.service.runVectorPhaseToEnd()
+    expect(h.calls.length).toBeGreaterThan(3)
+    expect(indexRow(h.db, 'w1')!.done).toBe(1)
+    expect(sections).toHaveBeenCalledTimes(1)
+    expect(partText).toHaveBeenCalledTimes(1)
   })
 
   it('does not switch the activity on when there is nothing to do', async () => {

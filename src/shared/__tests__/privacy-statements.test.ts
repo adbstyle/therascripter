@@ -118,6 +118,16 @@ describe('README und Startseite übernehmen die App-Aussagen wörtlich', () => {
   })
 })
 
+it('die Startseite verspricht den Originalwortlaut nur für Fachliteratur', () => {
+  const card = section(
+    'website/index.html',
+    '<h3>KI-Anwendungen nur mit Ihrer Freigabe</h3>',
+    '</article>'
+  )
+  expect(card).toContain('Verknüpfte Fachliteratur liest sie im Originalwortlaut.')
+  expect(card).not.toContain('samt der verknüpften Fachliteratur')
+})
+
 /** #278 PC 5: Fachliteratur bleibt, bis das Werk entfernt wird. */
 const literatureRetention = (subject: 'Sie' | 'die nutzende Person'): RegExp[] => {
   const remove = subject === 'Sie' ? 'entfernen' : 'entfernt'
