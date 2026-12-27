@@ -70,7 +70,7 @@ The pure parts (seed expectations, comparison, evaluation of search and deletion
 
 **Test data** (`tests/fixtures/release-check/`, invented, no patient data): `gespraech.wav` (~20 s, two voices, recording format) and `bericht.pdf` (text page + scanned page). Regenerate with `node scripts/release-check/build-fixtures.mjs`.
 
-The seed cache key is `<tag>-<hash of seed.mjs, app-actions.mjs, dossier-search.mjs, asr-switch.mjs and the fixtures>`: extending the seed builds a new seed instead of reusing an old one. Settings compared exactly are the user-set ones (`theme`, `reviewPanelOpen`, `consentReminderShown`); for `activeModels` the check only requires every active model to be installed, because a new version may replace models on purpose (e.g. retiring a model).
+The seed cache key is `<tag>-<hash of seed.mjs, app-actions.mjs, dossier-search.mjs, asr-switch.mjs and the fixtures>`: extending the seed builds a new seed instead of reusing an old one. Settings compared exactly are the user-set ones (`theme`, `consentReminderShown`); for `activeModels` the check only requires every active model to be installed, because a new version may replace models on purpose (e.g. retiring a model).
 
 **Update path from the previous version** (#164 PC 8): not automated yet — the first release with the in-app updater has no predecessor that could update itself. From the second such release on, extend the release check: install the previous version into the test home's `~/Applications`, serve a manifest signed for the new DMG (the manifest base URL is hardcoded; this needs a test hook) and let the previous version update itself. Until then the manual check covers it.
 

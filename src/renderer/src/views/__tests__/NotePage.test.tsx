@@ -378,9 +378,10 @@ describe('NotePage (#265)', () => {
   it('schliesst mit Esc zuerst nichts an der Übersicht daneben und geht zurück', async () => {
     const { user } = renderNote(makeNote())
     const toggle = await screen.findByRole('button', { name: 'Übersicht ein-/ausblenden' })
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'))
     await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    expect(window.api.settings.set).toHaveBeenCalledWith('reviewPanelOpen', true)
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(window.api.settings.set).toHaveBeenCalledWith('sidePanelOpen', false)
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onBack).toHaveBeenCalled()
   })

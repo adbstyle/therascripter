@@ -10,11 +10,15 @@ export interface SidePanelFrameProps {
   overlay?: boolean
   onClose?: () => void
   /** Fokusziel beim Öffnen der Überlagerung. */
-  panelRef?: Ref<HTMLDivElement>
+  panelRef?: Ref<HTMLElement>
   children: ReactNode
 }
 
-/** Äussere Hülle der «Übersicht» rechts neben einem geöffneten Text. */
+/**
+ * Die rechte Seitenleiste aller Detailansichten (#290): 340 px, getönt, über die
+ * ganze Höhe neben Kopfbereich und Inhalt. Die Zeile, in der sie steht, braucht
+ * `relative` (Überlagerung).
+ */
 export function SidePanelFrame({
   isOpen,
   overlay = false,
@@ -26,11 +30,11 @@ export function SidePanelFrame({
     <div
       className={
         overlay
-          ? `absolute inset-y-0 right-0 z-30 w-[300px] overflow-hidden shadow-xl ${
+          ? `absolute inset-y-0 right-0 z-30 w-[340px] overflow-hidden shadow-xl ${
               isOpen ? '' : 'hidden'
             }`
           : `flex-shrink-0 overflow-hidden transition-[width] duration-200 ease-in-out ${
-              isOpen ? 'w-[300px]' : 'w-0'
+              isOpen ? 'w-[340px]' : 'w-0'
             }`
       }
       data-overlay={overlay ? 'true' : undefined}
@@ -41,10 +45,11 @@ export function SidePanelFrame({
        * collapsed (AC9). The width transition still plays so the close
        * animation shows content sliding out instead of jump-cutting.
        */}
-      <div
+      <aside
         ref={panelRef}
+        aria-label="Übersicht"
         tabIndex={-1}
-        className="flex h-full w-[300px] flex-col border-l border-border bg-surface-1 focus:outline-none"
+        className="flex h-full w-[340px] flex-col border-l border-border bg-surface-1 focus:outline-none"
         inert={!isOpen}
       >
         {overlay && (
@@ -61,7 +66,7 @@ export function SidePanelFrame({
           </div>
         )}
         {children}
-      </div>
+      </aside>
     </div>
   )
 }

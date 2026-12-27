@@ -44,7 +44,8 @@ export interface AppSettings {
   backgroundReminderShown: boolean
   modelsDownloaded: boolean
   theme: ThemePreference
-  reviewPanelOpen: boolean
+  /** #290 — rechte Seitenleiste der Detailansichten eingeblendet. */
+  sidePanelOpen: boolean
   /** Epic #192 — Seitenleiste der App eingeblendet (nicht schutzbedürftig). */
   sidebarOpen: boolean
   /** Issue #203 — zuletzt gewählte Ansicht, gilt für alle Sitzungen. */
@@ -102,7 +103,7 @@ const defaults: AppSettings = {
   backgroundReminderShown: false,
   modelsDownloaded: false,
   theme: 'system',
-  reviewPanelOpen: false,
+  sidePanelOpen: true,
   sidebarOpen: true,
   viewMode: 'pseudonymized',
   installedModelVersions: {},

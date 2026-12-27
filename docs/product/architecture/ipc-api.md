@@ -306,7 +306,7 @@ Source: `src/main/ipc/settings-handlers.ts`
 | `settings:get` | invoke | `SettingsGetSchema` — `{ key: SettingsKey }` | `unknown` | Read a setting value from electron-store |
 | `settings:set` | invoke | `SettingsSetSchema` — `{ key: SettingsKey, value: unknown }` | `void` | Write a setting value. When `key` is `"theme"`, also syncs Electron's `nativeTheme.themeSource`. |
 
-`SettingsKey` is an enum: `activeModels | firstLaunchDone | consentReminderShown | modelsDownloaded | theme | reviewPanelOpen | sidebarOpen` (`sidebarOpen`: sidebar shown, default `true`, Epic #192).
+`SettingsKey` is an enum: `activeModels | firstLaunchDone | consentReminderShown | modelsDownloaded | theme | sidePanelOpen | sidebarOpen` (`sidePanelOpen`: right side panel of the detail views shown, default `true`, #290; `sidebarOpen`: sidebar shown, default `true`, Epic #192).
 
 #### View mode (Issue #203)
 

@@ -31,11 +31,12 @@ export function ItemHeader({
     // Container-Query: der Kopf misst seinen eigenen Platz (Seitenleiste und Übersicht
     // nehmen dem Text Breite, die Fensterbreite sagt darüber nichts).
     <div className="@container border-b border-border">
-      <header className="flex items-center justify-between gap-4 px-6 py-4">
+      {/* Neben der rechten Seitenleiste wird es eng: die Aktionen brechen um */}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4">
         <div {...rest} className={`flex flex-1 items-center gap-3 ${className}`}>
           {title}
         </div>
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
       </header>
       {/* Eingerückt auf die Titelspalte (Symbol 20 px + Abstand 12 px) */}
       <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-3 pl-14 pr-6">

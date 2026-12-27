@@ -53,7 +53,7 @@ interface DossierPeopleProps {
 }
 
 /**
- * Personen eines Patientendossiers (#257), unter den Stammdaten. Klient:in 1
+ * Personen eines Patientendossiers (#257), ein Tab der rechten Seitenleiste. Klient:in 1
  * gehört fest zum Dossier. Eine Änderung wirkt sofort in allen Sitzungen; die
  * Liste folgt über `sessions:changed`/`dossiers:changed`.
  */
@@ -150,14 +150,8 @@ export function DossierPeople({ dossierId }: DossierPeopleProps): React.JSX.Elem
   }
 
   return (
-    <section
-      ref={sectionRef}
-      aria-label="Personen"
-      className="flex min-w-0 max-w-[380px] flex-col gap-3 rounded-xl border border-border bg-surface-1 p-5"
-    >
-      <h2 tabIndex={-1} className="text-sm font-semibold text-text-primary focus:outline-none">
-        Personen
-      </h2>
+    <section ref={sectionRef} aria-label="Personen" className="flex min-w-0 flex-col gap-3 p-4">
+      <h2 className="sr-only">Personen</h2>
 
       {people.error !== null && (
         <div role="alert" className="flex flex-col items-start gap-1.5 text-xs text-error-text">

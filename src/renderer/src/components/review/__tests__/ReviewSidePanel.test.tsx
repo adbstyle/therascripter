@@ -135,7 +135,7 @@ describe('ReviewSidePanel', () => {
 
     const inner = container.querySelector('[inert]')
     expect(inner).not.toBeNull()
-    expect(inner).toHaveClass('w-[300px]')
+    expect(inner).toHaveClass('w-[340px]')
   })
 
   it('does NOT mark the inner container inert when isOpen is true', () => {

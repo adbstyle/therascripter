@@ -4,6 +4,8 @@ export interface SecondaryTab<TId extends string> {
   id: TId
   label: string
   badge?: number | null
+  /** Warnpunkt mit diesem Text für Screenreader, z. B. «Nicht gespeichert». */
+  alert?: string
 }
 
 interface SecondaryTabsProps<TId extends string> {
@@ -23,11 +25,10 @@ interface IndicatorRect {
  * Material 3 Secondary Tabs primitive — WAI-ARIA tabs pattern with roving
  * tabindex and ArrowLeft/Right + Home/End navigation.
  *
- * Tabs are `flex-1` so a small fixed set (2-3 short labels) feels
- * balanced in the panel header, but content sets the minimum width
- * (no `min-w-0` / no truncate). When labels collectively exceed the
- * strip width, the strip becomes horizontally scrollable. Selecting a tab
- * scrolls the strip just far enough to show it completely.
+ * Tabs are left aligned at their natural width; names are never shortened.
+ * When labels collectively exceed the strip width, the strip becomes
+ * horizontally scrollable. Selecting a tab scrolls the strip just far enough
+ * to show it completely.
  *
  * The 2px primary-color indicator is positioned by measuring the active
  * tab's actual offset/width — so it tracks correctly for any number of
@@ -129,9 +130,9 @@ export function SecondaryTabs<TId extends string>({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-sm transition-colors focus-visible:bg-surface-2 focus-visible:outline-none ${
+            className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-sm font-semibold transition-colors focus-visible:bg-surface-2 focus-visible:outline-none ${
               isActive
-                ? 'font-semibold text-text-primary'
+                ? 'text-text-primary'
                 : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary'
             }`}
           >
@@ -140,6 +141,12 @@ export function SecondaryTabs<TId extends string>({
               <span className="shrink-0 rounded-full bg-surface-3 px-1.5 py-0.5 text-xs font-normal text-text-secondary">
                 {tab.badge}
               </span>
+            )}
+            {tab.alert && (
+              <>
+                <span className="h-2 w-2 shrink-0 rounded-full bg-error-text" aria-hidden />
+                <span className="sr-only">({tab.alert})</span>
+              </>
             )}
           </button>
         )

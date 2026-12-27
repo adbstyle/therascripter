@@ -21,7 +21,7 @@ interface DossierMasterDataFormProps {
 }
 
 /**
- * Stammdaten rechts auf der Dossier-Seite (#204 AK 3/4/9–11): alle Angaben
+ * Stammdaten in der rechten Seitenleiste der Dossier-Seite (#204 AK 3/4/9–11): alle Angaben
  * einsehen und ändern, ohne Speichern-Knopf. Der Status steht in einer
  * `aria-live`-Region; Meldungen hängen per `aria-describedby` am Feld.
  */
@@ -55,12 +55,9 @@ export function DossierMasterDataForm({ autosave }: DossierMasterDataFormProps):
   })
 
   return (
-    <aside
-      aria-label="Stammdaten"
-      className="flex min-w-0 max-w-[380px] flex-[1_1_300px] flex-col gap-3.5 rounded-xl border border-border bg-surface-1 p-5"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-text-primary">Stammdaten</h2>
+    <div className="flex min-w-0 flex-col gap-3.5 p-4">
+      <div className="flex items-center justify-end gap-2">
+        <h2 className="sr-only">Stammdaten</h2>
         {/* Sichtbarer Status — bewusst ausserhalb der Live-Region: «Wird
             gespeichert …» bei jedem Tastendruck anzusagen, störte beim Tippen */}
         <span
@@ -127,7 +124,7 @@ export function DossierMasterDataForm({ autosave }: DossierMasterDataFormProps):
         Dossier löschen. Diagnosen und Medikation kann eine KI-Anwendung lesen, der Sie dieses
         Patientendossier freigeben.
       </p>
-    </aside>
+    </div>
   )
 }
 

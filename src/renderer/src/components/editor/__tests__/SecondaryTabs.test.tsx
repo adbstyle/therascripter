@@ -37,6 +37,28 @@ describe('SecondaryTabs', () => {
     expect(tabs[1]).toHaveAttribute('aria-controls', 't-panel-b')
   })
 
+  it('keeps names unshortened and left aligned in a horizontally scrollable strip (#290 AK 3)', () => {
+    setup('a')
+    expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto')
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).toHaveClass('shrink-0', 'whitespace-nowrap', 'text-sm', 'font-semibold')
+      expect(tab.className).not.toMatch(/flex-1|truncate|justify-center/)
+    }
+  })
+
+  it('names a warning for screen readers', () => {
+    render(
+      <SecondaryTabs
+        tabs={[{ id: 'a', label: 'Alpha', alert: 'Nicht gespeichert' }]}
+        activeId="a"
+        onChange={vi.fn()}
+        ariaLabel="Test tabs"
+        idPrefix="t"
+      />
+    )
+    expect(screen.getByRole('tab', { name: 'Alpha (Nicht gespeichert)' })).toBeInTheDocument()
+  })
+
   it('renders the badge only when > 0', () => {
     setup('a')
     expect(screen.getByText('7')).toBeInTheDocument()
