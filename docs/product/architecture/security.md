@@ -222,6 +222,7 @@ The `api` object exposes these namespaces:
 | `sessions` | `list`, `delete`, `rename` |
 | `recording` | `start`, `stop`, `sendData`, `onDuration`, `onError`, `onAutoStopped` |
 | `settings` | `get`, `set` |
+| `feedback` | `compose` |
 | `tasks` | `getSessionTasks`, `isProcessing`, `onProgress`, `onCompleted`, `onError` |
 | `blocklist` | `list`, `add`, `update`, `delete` |
 | `import` | `pdf`, `showPDFDialog`, `getPathForFile` |

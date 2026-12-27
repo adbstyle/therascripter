@@ -41,6 +41,7 @@ The `api` object contains the following namespaces:
 | `api.sessions` | `list()`, `delete(sessionId)`, `rename(sessionId, title)`, `setDocumentDate(sessionId, documentDate)`, `onChanged(cb)` |
 | `api.recording` | `start(options?)` (`{ dossierId? }`, #206), `stop(sessionId)`, `sendData(sessionId, samples)`, `onDuration(cb)`, `onError(cb)`, `onAutoStopped(cb)` |
 | `api.settings` | `get(key)`, `set(key, value)` |
+| `api.feedback` | `compose(input)` — prepares a feedback e-mail |
 | `api.tasks` | `getSessionTasks(sessionId)`, `isProcessing()`, `onProgress(cb)`, `onCompleted(cb)`, `onError(cb)` |
 | `api.blocklist` | `list()`, `add(term, placeholderType)`, `update(id, term, placeholderType)`, `delete(id)` |
 | `api.import` | `pdf(filePaths, options?)` (`{ dossierId? }`, #206), `showPDFDialog()`, `getPathForFile(file)` |
@@ -87,7 +88,15 @@ Source: `src/main/services/AppMenuService.ts`, `src/main/index.ts`
 | Channel | Direction | Payload | Description |
 |---|---|---|---|
 | `nav:command` | event | `NavCommandSchema` — `'back' \| 'forward' \| 'toggleSidebar'` | Menu «Gehe zu» → Zurück (⌘[) / Vorwärts (⌘]), «Darstellung» → Seitenleiste ein-/ausblenden (⌃⌘S). #209 adds `'search'`. |
-| `nav:openSettings` | event | _(none)_ | App menu «Einstellungen…» (⌘,) and tray: opens the Settings overview |
+| `nav:openSettings` | event | _(none)_ | App menu «Einstellungen…» (⌘,) and tray: opens the settings window in the section last shown (subscribed by `SettingsHost`; ignored while another dialog is open) |
+
+### Feedback Handlers
+
+Source: `src/main/ipc/feedback-handlers.ts`
+
+| Channel | Direction | Input Schema | Return Type | Description |
+|---|---|---|---|---|
+| `feedback:compose` | invoke | `FeedbackComposeSchema` — `{ kind: 'problem' \| 'idea' \| 'question', text (1–1500), includeTechnicalInfo }` | `{ status: 'handed-over' \| 'failed' }` | Builds a `mailto:` URL in the main process (fixed recipient, technical data added there) and opens it with `shell.openExternal`. Neither the URL nor the error is logged, both can contain the text. |
 
 ### Recording Handlers
 
@@ -340,6 +349,7 @@ Source: `src/main/ipc/system-handlers.ts`
 | `blocklist:add` | blocklist |
 | `blocklist:update` | blocklist |
 | `blocklist:delete` | blocklist |
+| `feedback:compose` | feedback |
 | `import:pdf` | pdf |
 | `import:showPDFDialog` | pdf |
 | `modelDownload:status` | model-download |

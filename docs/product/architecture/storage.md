@@ -352,4 +352,4 @@ Sessions shared with another dossier stay; they only lose this assignment. Proce
 
 ### Removing Therascript completely
 
-«TheraScript vollständig entfernen» (Settings → Über, and the native confirmation dialog in `system-handlers.ts`) deletes `~/.therascript/` — including the database with every patient dossier — and the settings folder. Moving only the app to the Bin keeps all data.
+«TheraScript vollständig entfernen» (Settings → Daten & Datenschutz, and the native confirmation dialog in `system-handlers.ts`) deletes `~/.therascript/` — including the database with every patient dossier — and the settings folder. Moving only the app to the Bin keeps all data.

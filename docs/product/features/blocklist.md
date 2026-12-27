@@ -4,7 +4,7 @@
 
 The Sperrliste supplements Therascript's automatic NER detection with user-defined terms that should always be anonymized. While flair NER catches most names, locations, and dates automatically, the Sperrliste handles recurring terms that the model may miss or that are domain-specific to a particular practice. Every term in the Sperrliste is matched against all future anonymization runs and can also be applied retroactively in the Review Editor.
 
-The Sperrliste is accessible in Settings under the "Sperrliste" tab.
+The Sperrliste is the section «Sperrliste» of the settings window.
 
 ## Entity Types
 
@@ -114,7 +114,7 @@ The repository (`src/main/db/repositories/BlocklistRepository.ts`) provides `fin
 | `src/main/ipc/blocklist-handlers.ts` | IPC handler registration (list, add, update, delete) |
 | `src/shared/validation/blocklist-schemas.ts` | Zod schemas for input validation |
 | `src/shared/utils/blocklist-matching.ts` | Umlaut normalization and word-boundary matching |
-| `src/renderer/src/components/BlocklistManager.tsx` | Settings UI: table with add/edit/delete |
+| `src/renderer/src/components/BlocklistManager.tsx` | Settings section: table with add/edit/delete |
 | `src/renderer/src/components/BlocklistDialog.tsx` | Add/edit modal dialog |
 | `src/renderer/src/components/editor/EditorContextMenu.tsx` | Right-click context menu with quick-add |
 | `src/renderer/src/components/editor/BlocklistConfirmDialog.tsx` | Confirmation dialog for quick-add |
