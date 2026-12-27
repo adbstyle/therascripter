@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import type { DossierRef } from '../../../../shared/types/Dossier'
 import { duplicateNameText } from '../../utils/dossierFormat'
 
@@ -20,7 +20,11 @@ export function DuplicateNameNotice({
     <div role="status" className={duplicates.length > 0 ? undefined : 'sr-only'}>
       {duplicates.length > 0 && (
         <div className="flex gap-2 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-xs leading-[18px] text-warning-text">
-          <Info className="mt-px h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+          <TriangleAlert
+            className="mt-px h-4 w-4 shrink-0 text-warning"
+            strokeWidth={2}
+            aria-hidden
+          />
           <p>
             {duplicateNameText(duplicates)} {followUp}
           </p>

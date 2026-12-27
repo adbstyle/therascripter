@@ -26,7 +26,7 @@ export default function MicrophoneBanner({
       className="flex items-center justify-between gap-4 border-b border-warning-border bg-warning-bg px-6 py-2.5"
     >
       <div className="flex items-center gap-2 text-sm text-warning-text">
-        <MicOff className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+        <MicOff className="h-4 w-4 shrink-0 text-warning" strokeWidth={2} aria-hidden="true" />
         {isLost ? (
           <span>
             Für Aufnahmen braucht Therascript die Mikrofon-Berechtigung. Nach einem Update fragt

@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DialogShell } from '../DialogShell'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
@@ -173,8 +174,13 @@ export function DeleteDossierDialog({
           {changedNotice && (
             <p
               role="status"
-              className="mb-4 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-xs text-warning-text"
+              className="mb-4 flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-xs text-warning-text"
             >
+              <TriangleAlert
+                className="h-4 w-4 shrink-0 text-warning"
+                strokeWidth={2}
+                aria-hidden
+              />
               {CHANGED_NOTICE}
             </p>
           )}

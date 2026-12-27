@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AiClientKey } from '../../../../shared/ai/clients'
@@ -148,8 +149,13 @@ export function AiSetupSection({
           {!overview.canSetUp && (
             <p
               id={blockedId}
-              className="rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-warning-text"
+              className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-warning-text"
             >
+              <TriangleAlert
+                className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+                strokeWidth={2}
+                aria-hidden
+              />
               {T.notInApplications}
             </p>
           )}

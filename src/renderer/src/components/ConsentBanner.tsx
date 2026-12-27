@@ -32,15 +32,15 @@ export function ConsentBanner({ onDismiss }: ConsentBannerProps): React.JSX.Elem
   if (!visible) return null
 
   return (
-    <div className="rounded-lg border border-consent-border bg-consent-bg px-4 py-3">
+    <div className="rounded-lg border border-warning-border bg-warning-bg px-4 py-3">
       <div className="flex items-start gap-3">
         <TriangleAlert
-          className="mt-0.5 h-4 w-4 shrink-0 text-consent-icon"
+          className="mt-0.5 h-4 w-4 shrink-0 text-warning"
           strokeWidth={2}
           aria-hidden
         />
         <div className="flex-1">
-          <p className="text-sm text-consent-text">
+          <p className="text-sm text-warning-text">
             Hat die aufgenommene Person der Aufnahme zugestimmt? (StGB&nbsp;Art.&nbsp;179bis)
           </p>
           <label className="mt-2 flex items-center gap-2">
@@ -50,13 +50,13 @@ export function ConsentBanner({ onDismiss }: ConsentBannerProps): React.JSX.Elem
               checked={dontShowAgain}
               onChange={(e) => setDontShowAgain(e.target.checked)}
             />
-            <span className="text-xs text-consent-text-secondary">Nicht mehr anzeigen</span>
+            <span className="text-xs text-warning-text-secondary">Nicht mehr anzeigen</span>
           </label>
         </div>
         <button
           type="button"
           onClick={dismiss}
-          className="titlebar-no-drag rounded p-1 text-consent-text-secondary transition-colors hover:text-consent-text"
+          className="titlebar-no-drag rounded p-1 text-warning-text-secondary transition-colors hover:text-warning-text"
           aria-label="Hinweis schliessen"
         >
           <X className="h-4 w-4" aria-hidden />
