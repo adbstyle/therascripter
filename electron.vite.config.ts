@@ -6,8 +6,9 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   main: {
     build: {
+      // htmlparser2 (EPUB) is ESM only, so it is bundled like electron-store.
       externalizeDeps: {
-        exclude: ['electron-store']
+        exclude: ['electron-store', 'htmlparser2']
       }
     }
   },
