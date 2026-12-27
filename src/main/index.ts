@@ -357,7 +357,9 @@ app.whenReady().then(() => {
   // wird. Höchstens 10 s, danach läuft die Verarbeitung trotzdem an.
   // Epic #192: der Suchprozess wartet auf dieselbe Prüfung (kein Python-Start
   // mitten in die Quarantäne-Reparatur nach einem Update)
-  const toolCheckGate = startToolCheck(initToolHealth(), taskQueue)
+  // Behobene Blockade: wartende Texterkennung der Fachliteratur läuft weiter
+  const toolHealth = initToolHealth(() => getLiteratureRuntime()?.processor.wake())
+  const toolCheckGate = startToolCheck(toolHealth, taskQueue)
 
   // Fachliteratur (#278): sweeps leftovers and completes interrupted removals
   // before the IPC handlers exist; processing starts at the very end.

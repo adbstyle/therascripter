@@ -17,6 +17,14 @@ describe('runSubprocess', () => {
     expect(result.aborted).toBe(false)
   })
 
+  it('keeps a character whole that arrives in two chunks', async () => {
+    const result = await runSubprocess({
+      bin: '/bin/sh',
+      args: ['-c', "printf '\\303'; sleep 0.2; printf '\\244'"]
+    })
+    expect(result.stdout).toBe('ä')
+  })
+
   it('resolves (not rejects) on non-zero exit and reports the code', async () => {
     const result = await runSubprocess({
       bin: '/bin/sh',

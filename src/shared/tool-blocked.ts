@@ -15,7 +15,7 @@ export const TOOL_FEATURES: Record<BlockedTool, string> = {
   asr: 'Transkription',
   python: 'Sprechererkennung, Pseudonymisierung und Suche',
   llama: 'Zusammenfassung',
-  ocr: 'Texterkennung in gescannten PDFs',
+  ocr: 'Texterkennung in gescannten PDFs und eingescannter Literatur',
   ai: 'Verbindung mit KI-Anwendungen'
 }
 

@@ -1,5 +1,6 @@
 import { spawn } from 'child_process'
 import { accessSync, constants } from 'fs'
+import { StringDecoder } from 'string_decoder'
 
 // Shared subprocess runner for all ML tool invocations (whisper-cli, python
 // sidecar, llama-cli, vision-ocr). Centralizes the lifecycle handling
@@ -182,9 +183,11 @@ export async function runSubprocess(opts: SubprocessOptions): Promise<Subprocess
       if (killTimer !== null) clearTimeout(killTimer)
     }
 
+    // A character may be split between two chunks
+    const decoder = new StringDecoder('utf8')
     if (captureStdout) {
       proc.stdout!.on('data', (chunk: Buffer) => {
-        stdout += chunk.toString()
+        stdout += decoder.write(chunk)
       })
     }
 
@@ -214,6 +217,7 @@ export async function runSubprocess(opts: SubprocessOptions): Promise<Subprocess
       if (opts.onStderrLine && stderrLineBuffer.length > 0) {
         opts.onStderrLine(stderrLineBuffer)
       }
+      stdout += decoder.end()
       resolve({ stdout, stderr, code, exitSignal: signal, timedOut, aborted })
     })
   })

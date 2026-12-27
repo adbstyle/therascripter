@@ -197,6 +197,48 @@ describe('LiteratureService (#278)', () => {
     expect(await service.openOriginal('nope')).toEqual({ ok: false, reason: 'not-found' })
   })
 
+  it('recognises a PDF anew, keeping metadata, links and the published text', () => {
+    add('w1')
+    getDatabase()
+      .prepare(
+        "INSERT INTO sessions (id, type, title, status, created_at) VALUES ('s1', 'audio', 't', 'review', '2026-01-01')"
+      )
+      .run()
+    getDatabase()
+      .prepare(
+        "INSERT INTO literature_sessions (work_id, session_id, linked_at) VALUES ('w1', 's1', '2026-01-01')"
+      )
+      .run()
+
+    expect(service.restartOcr('w1')).toEqual({ ok: true })
+
+    expect(processor.abortWork).toHaveBeenCalledWith('w1')
+    expect(processor.wake).toHaveBeenCalled()
+    expect(repository.get('w1')).toMatchObject({
+      title: TITLE,
+      author: AUTHOR,
+      year: 1987,
+      textGen: 1,
+      buildGen: 2,
+      buildMode: 'ocr'
+    })
+    expect(service.text('w1')!.parts.map((part) => part.text)).toEqual([TEXT])
+    expect(rows('literature_sessions')).toBe(1)
+
+    // Once more while it runs: the new build replaces the old one
+    expect(service.restartOcr('w1')).toEqual({ ok: true })
+    expect(repository.get('w1')!.buildGen).toBe(3)
+  })
+
+  it('recognises only a PDF that exists', () => {
+    add('w1')
+    getDatabase().prepare("UPDATE literature_works SET format = 'epub'").run()
+    expect(service.restartOcr('w1')).toEqual({ ok: false, reason: 'not-pdf' })
+    expect(repository.get('w1')!.buildGen).toBeNull()
+    expect(service.restartOcr('nope')).toEqual({ ok: false, reason: 'not-found' })
+    expect(processor.abortWork).not.toHaveBeenCalled()
+  })
+
   it('retries only what failed and leaves a running build alone', () => {
     add('ok')
     add('partly', ['done', 'failed'])

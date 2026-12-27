@@ -26,6 +26,7 @@ export interface LiteratureHandlerDeps {
     | 'openOriginal'
     | 'delete'
     | 'retry'
+    | 'restartOcr'
     | 'listForDossier'
     | 'listForSession'
   >
@@ -73,6 +74,9 @@ export function registerLiteratureHandlers({
   )
   ipcMain.handle('literature:retry', (_event, args: unknown) =>
     service.retry(workId(args, 'literature:retry'))
+  )
+  ipcMain.handle('literature:restartOcr', (_event, args: unknown) =>
+    service.restartOcr(workId(args, 'literature:restartOcr'))
   )
   ipcMain.handle('literature:link', (_event, args: unknown) => {
     const { workId, target } = validateIpc(LiteratureLinkSchema, args, 'literature:link')

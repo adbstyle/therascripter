@@ -10,7 +10,16 @@ The app copies the file to `~/.therascript/literature/<work-id>/` under its own 
 
 ## Processing
 
-The text is built page by page in a lane of its own (`LiteratureProcessor`), beside the task queue. It gives way to recordings and to every processing of sessions, never counts as work for updates, and continues after a restart where it stopped. The card and the page of the work show the state and the progress; what failed can be retried. Pages without a text layer stay without text, and a work that is only partly readable says so. The original can always be opened.
+The text is built page by page in a lane of its own (`LiteratureProcessor`), beside the task queue. It gives way to recordings and to every processing of sessions, never counts as work for updates, and continues after a restart where it stopped. The card and the page of the work show the state and the progress; what failed can be retried. A work that is only partly readable says so. The original can always be opened.
+
+## Text recognition
+
+Pages of a PDF without a usable text layer are recognised on the Mac with Apple Vision, German and English (`ocr/VisionPageRecognizer.ts`, `vision-ocr --layout`). A page needs recognition when its text layer has at most 50 characters, or at most 400 characters that all stand in the upper or lower tenth of the page (a scan with a stamp). The longer of both texts wins. Text steps of all works run before recognition.
+
+- **Reading order** comes from the positions of the lines (`ocr/readingOrder.ts`): columns, double pages, headings across columns. Tables and flow charts may come out column by column or mixed.
+- **Waiting and failing:** a page that fails or takes longer than 120 s is tried twice, then counts as without text. While macOS blocks the program, recognition waits and no work fails. On Macs with at most 8 GB RAM no page starts while the search is being prepared.
+- **«Texterkennung neu starten»** (PDF only, tab «Angaben» and on works that are not readable or failed) recognises all pages anew and ignores the text layer. Title, author, year and links stay; the old text stays readable and searchable until the new one is complete, and stays for good if nothing is found. It cannot be fetched back afterwards, which the dialog says.
+- **Limits:** recognition errors cannot be corrected; scans lying on their side without a rotation mark give unusable text.
 
 ## Reading and editing
 

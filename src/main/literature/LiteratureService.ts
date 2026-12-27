@@ -13,6 +13,7 @@ import type {
 import type {
   LiteratureActionResult,
   LiteratureOpenResult,
+  LiteratureRestartResult,
   LiteratureUpdateResult
 } from '../../shared/types/ipc/LiteratureApi'
 import { literatureSearchState } from '../../shared/utils/literatureSearchState'
@@ -67,7 +68,7 @@ function searchRow(
   }
 }
 
-/** Reading, editing, opening, retrying and removing works (Epic #193). */
+/** Reading, editing, opening, retrying, recognising anew and removing works (Epic #193). */
 export class LiteratureService {
   private repository: LiteratureRepository
   private links: LiteratureLinkRepository
@@ -193,6 +194,21 @@ export class LiteratureService {
       notifyLiteratureChanged()
       this.deps.processor.wake()
     }
+    return { ok: true }
+  }
+
+  /**
+   * Recognises all pages of a PDF again, replacing a running build. Title,
+   * author, year and links stay, and the old text until the new one is complete.
+   */
+  restartOcr(id: string): LiteratureRestartResult {
+    const work = this.repository.get(id)
+    if (!work) return NOT_FOUND
+    if (work.format !== 'pdf') return { ok: false, reason: 'not-pdf' }
+    this.deps.processor.abortWork(id)
+    this.repository.queueBuild(id, 'ocr')
+    notifyLiteratureChanged()
+    this.deps.processor.wake()
     return { ok: true }
   }
 

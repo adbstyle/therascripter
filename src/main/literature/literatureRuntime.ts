@@ -2,16 +2,19 @@ import type Database from 'better-sqlite3'
 import { shell } from 'electron'
 import type { LiteratureProgress } from '../../shared/types/Literature'
 import { getDataDir } from '../db/connection'
+import { visionOcrBinaryPath } from '../ml/vision-ocr-binary'
 import { resolveSearchModel } from '../search/searchModel'
 import { LiteratureRepository } from '../db/repositories/LiteratureRepository'
 import { notifyLiteratureChanged, notifyLiteratureTextChanged } from '../services/ChangeEvents'
 import { sweepOrphanedLiterature } from '../services/StartupCleanupService'
+import { getToolHealthService } from '../services/ToolHealthService'
 import { sendToRenderer } from '../utils/ipc-helpers'
 import { getLiteratureDir } from './literatureFiles'
 import { LiteratureImport } from './LiteratureImport'
 import { LiteratureLinkService } from './LiteratureLinkService'
 import { LiteratureProcessor } from './LiteratureProcessor'
 import { LiteratureService } from './LiteratureService'
+import { VisionPageRecognizer } from './ocr/VisionPageRecognizer'
 import { getReader } from './readers'
 
 /** At most four progress pushes per second. */
@@ -65,7 +68,10 @@ export function initLiteratureRuntime(
     repository,
     literatureDir,
     getReader,
-    recognizer: null,
+    recognizer: new VisionPageRecognizer({
+      binaryPath: visionOcrBinaryPath,
+      isBlocked: () => getToolHealthService()?.getState().tools.includes('ocr') ?? false
+    }),
     isRecording: () => options.queue.isPausedForRecording(),
     hasActiveWork: () => options.queue.hasActiveWork(),
     isVectorPhaseRunning: options.isVectorPhaseRunning,

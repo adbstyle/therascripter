@@ -89,6 +89,7 @@ describe('literature:* handlers (#278)', () => {
     expect(await call('literature:unlink', { workId, target })).toEqual({ ok: true })
     expect(await call('literature:openOriginal', { workId })).toEqual({ ok: true })
     expect(await call('literature:retry', { workId })).toEqual({ ok: true })
+    expect(await call('literature:restartOcr', { workId })).toEqual({ ok: true })
     expect(await call('literature:delete', { workId })).toEqual({ ok: true })
     expect(await call('literature:showImportDialog')).toEqual([])
     expect(JSON.stringify(answers)).not.toContain(home.path)

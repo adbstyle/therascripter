@@ -151,6 +151,8 @@ Uses `pdfjs-dist` in the main process to extract text page by page. Each page is
 
 Session status during this step: `processing`.
 
+The Fachliteratur uses the same program with `--layout`, outside the pipeline: it prints the lines with their positions, from which `literature/ocr/` builds the reading order ([literature.md](../features/literature.md#text-recognition)). Rerun `scripts/setup-vision-ocr.sh` after changes in `swift_cli/vision_ocr`.
+
 ### Step 2 — OCR (`VisionOCRService`)
 
 **Source:** `src/main/ml/VisionOCRService.ts`

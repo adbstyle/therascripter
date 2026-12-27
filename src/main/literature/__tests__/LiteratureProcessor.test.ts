@@ -24,6 +24,7 @@ import { currentWork } from '../../services/WorkGuard'
 import { ToolBlockedError } from '../../../shared/tool-blocked'
 import type { LiteratureProgress, LiteratureTocEntry } from '../../../shared/types/Literature'
 import { LiteratureProcessor, type LiteratureProcessorDeps } from '../LiteratureProcessor'
+import { VisionPageRecognizer } from '../ocr/VisionPageRecognizer'
 import { pdfReader } from '../readers/pdfReader'
 import {
   LiteratureFileError,
@@ -587,6 +588,41 @@ describe('LiteratureProcessor', () => {
     start()
     await done('w1')
     expect(states('w1')).toEqual(['done'])
+  })
+
+  it('speichert erkannte Seiten und gibt eine fehlerhafte ohne Text im Log auf', async () => {
+    add('w1', [scan(), scan()])
+    const run = vi.fn(async ({ args }: { args: string[] }) => ({
+      stdout: JSON.stringify({
+        layout: 1,
+        width: 1000,
+        height: 1400,
+        ink: 0.2,
+        lines: [
+          { text: 'Vertraulich', quad: [0.1, 0.1, 0.5, 0.1, 0.5, 0.12, 0.1, 0.12], words: [] }
+        ]
+      }),
+      stderr: args.join(' '),
+      code: args.includes('2') ? 1 : 0,
+      exitSignal: null,
+      timedOut: false,
+      aborted: false
+    }))
+    start({
+      recognizer: new VisionPageRecognizer({
+        binaryPath: () => '/bin/vision-ocr',
+        isBlocked: () => false,
+        run
+      })
+    })
+    await done('w1')
+    expect(states('w1')).toEqual(['done', 'failed'])
+    expect(texts('w1')).toEqual(['Vertraulich', ''])
+    expect(run).toHaveBeenCalledTimes(3)
+    const logs = vi.mocked(console.warn).mock.calls.flat().join(' ')
+    expect(logs).toContain('ocr-failed')
+    expect(logs).not.toContain('Vertraulich')
+    expect(logs).not.toContain(dir)
   })
 
   it('zählt nie als Arbeit', async () => {

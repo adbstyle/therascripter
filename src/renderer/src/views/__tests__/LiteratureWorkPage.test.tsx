@@ -90,6 +90,30 @@ describe('LiteratureWorkPage', () => {
   })
 
   it.each([
+    ['nicht lesbar', makeWork({ readability: 'none' })],
+    [
+      'gescheitert',
+      makeWork({
+        processing: { state: 'failed', reason: 'damaged' },
+        textGen: 0,
+        readability: null
+      })
+    ]
+  ])('startet die Texterkennung neu, auch im Text eines Werks (%s)', async (_name, work) => {
+    const user = userEvent.setup()
+    setup(work, { text: vi.fn().mockResolvedValue(makeLiteratureText([''])) })
+
+    // Einmal im Text, einmal im Tab «Angaben»
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Texterkennung neu starten' })).toHaveLength(2)
+    )
+    await user.click(screen.getAllByRole('button', { name: 'Texterkennung neu starten' })[0])
+    await user.click(screen.getByRole('button', { name: 'Neu starten' }))
+
+    expect(window.api.literature.restartOcr).toHaveBeenCalledWith('w1')
+  })
+
+  it.each([
     ['file-missing', /Die Originaldatei fehlt/],
     ['no-app', /kein Programm für diese Datei/]
   ])('meldet beim Öffnen «%s»', async (reason, message) => {

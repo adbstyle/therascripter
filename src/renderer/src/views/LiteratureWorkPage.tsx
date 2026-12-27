@@ -12,6 +12,8 @@ import { PanelTabs } from '../components/review/PanelTabs'
 import { SidePanelFrame } from '../components/review/SidePanelFrame'
 import { ReaderText } from '../components/literature/ReaderText'
 import { RemoveWorkDialog } from '../components/literature/RemoveWorkDialog'
+import { RestartOcrButton } from '../components/literature/RestartOcrButton'
+import { RestartOcrDialog } from '../components/literature/RestartOcrDialog'
 import { WorkMetaFields } from '../components/literature/WorkMetaFields'
 import { WorkStatus } from '../components/literature/WorkStatus'
 import { WorkLinkChips } from '../components/literature/WorkLinkChips'
@@ -120,6 +122,7 @@ function Reader({
   const { entryId, back, navigate } = useNavigation()
   const toast = useToast()
   const [removing, setRemoving] = useState(false)
+  const [restarting, setRestarting] = useState(false)
   const [focusAuthor, setFocusAuthor] = useState(false)
   const authorRef = useRef<HTMLInputElement>(null)
   const [tab, setTab] = useState<'details' | 'links'>(initialTab ?? 'details')
@@ -246,7 +249,7 @@ function Reader({
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (removing || linksOpen || isModalDialogOpen()) return
+      if (removing || restarting || linksOpen || isModalDialogOpen()) return
       if (overlay && panelShown) {
         closeOverlay()
         return
@@ -255,7 +258,7 @@ function Reader({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [removing, linksOpen, overlay, panelShown, closeOverlay, back, entryId])
+  }, [removing, restarting, linksOpen, overlay, panelShown, closeOverlay, back, entryId])
 
   const hasText = blocks.some((block) => block.kind === 'paragraph')
   const missing = work.textlessCount + work.failedCount
@@ -327,6 +330,11 @@ function Reader({
     </button>
   )
 
+  const restartButton = (
+    <RestartOcrButton work={work} className={BUTTON} onClick={() => setRestarting(true)} />
+  )
+  const failedBuild = work.processing.state === 'failed'
+
   function body(): React.JSX.Element {
     // D14 — behaltener kurzer Text wird auch bei «nicht lesbar» gezeigt
     if (work.textGen === 0 || (work.readability === 'none' && ready && text && !hasText)) {
@@ -351,6 +359,7 @@ function Reader({
                 {PIPELINE_UI_STRINGS.retryButton}
               </button>
             )}
+            {(failedBuild || (ready && work.readability === 'none')) && restartButton}
           </div>
         </div>
       )
@@ -384,8 +393,9 @@ function Reader({
       >
         <div className={`${COLUMN} py-6`}>
           {!ready ? (
-            <div className="mb-4">
+            <div className="mb-4 flex flex-col items-start gap-3">
               <WorkStatus item={work} className="w-full" />
+              {failedBuild && restartButton}
             </div>
           ) : (
             (work.readability === 'partial' || work.readability === 'none') && (
@@ -409,6 +419,7 @@ function Reader({
                     {PIPELINE_UI_STRINGS.retryButton}
                   </button>
                 )}
+                {work.readability === 'none' && restartButton}
               </div>
             )
           )}
@@ -529,7 +540,12 @@ function Reader({
                 id: 'details',
                 label: 'Angaben',
                 alert: unsaved ? 'Nicht gespeichert' : undefined,
-                content: <WorkMetaFields item={work} meta={meta} authorRef={authorRef} />
+                content: (
+                  <>
+                    <WorkMetaFields item={work} meta={meta} authorRef={authorRef} />
+                    {work.format === 'pdf' && <div className="px-4 pb-4">{restartButton}</div>}
+                  </>
+                )
               },
               { id: 'links', label: 'Verknüpfungen', content: <WorkLinksPanel work={work} /> }
             ]}
@@ -538,6 +554,7 @@ function Reader({
       </div>
 
       {removing && <RemoveWorkDialog work={work} onClose={() => setRemoving(false)} />}
+      {restarting && <RestartOcrDialog work={work} onClose={() => setRestarting(false)} />}
     </div>
   )
 }

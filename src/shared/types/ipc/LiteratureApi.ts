@@ -10,6 +10,8 @@ import type {
 
 export type LiteratureActionResult = { ok: true } | { ok: false; reason: 'not-found' }
 
+export type LiteratureRestartResult = { ok: true } | { ok: false; reason: 'not-found' | 'not-pdf' }
+
 export type LiteratureUpdateResult =
   | { ok: true; item: LiteratureListItem }
   | { ok: false; reason: 'not-found' }
@@ -38,6 +40,8 @@ export interface LiteratureApi {
   delete(workId: string): Promise<LiteratureActionResult>
   /** Builds again what failed. */
   retry(workId: string): Promise<LiteratureActionResult>
+  /** Recognises the text of all pages of a PDF again. */
+  restartOcr(workId: string): Promise<LiteratureRestartResult>
   /** Idempotent. */
   link(workId: string, target: LiteratureLinkTarget): Promise<LiteratureActionResult>
   unlink(workId: string, target: LiteratureLinkTarget): Promise<LiteratureActionResult>
