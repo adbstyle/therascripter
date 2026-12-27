@@ -48,8 +48,8 @@ export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
       },
       {
         kind: 'improvement',
-        title: 'Übersicht rechts mit Reitern',
-        text: 'Bei Sitzungen, PDF-Dokumenten, Notizen und Patientendossiers stehen die Angaben neu rechts in Reitern. Die Übersicht blenden Sie mit einem Knopf ein oder aus.'
+        title: 'Reiter rechts und ruhigere Schrift',
+        text: 'Bei Sitzungen, PDF-Dokumenten, Notizen und Patientendossiers stehen die Angaben neu rechts in Reitern, die Sie ein- und ausblenden können. Die App verwendet zudem weniger Schriftgrössen.'
       }
     ]
   },
