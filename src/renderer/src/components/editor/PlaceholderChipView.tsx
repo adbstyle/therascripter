@@ -5,6 +5,7 @@ import { NodeViewWrapper } from '@tiptap/react'
 import type { NodeViewProps } from '@tiptap/react'
 import type { PlaceholderType, EntitySource } from '../../../../shared/types'
 import { CHIP_STYLES, SOURCE_LABELS, formatPlaceholderLabel } from '../../constants/editorConstants'
+import type { ActionPopoverCloseReason } from './ActionPopover'
 import { ChipActionMenu } from './ChipActionMenu'
 import { useChipActions } from '../../contexts/ChipActionsContext'
 import { useIsPlainView } from '../../viewMode/useViewMode'
@@ -77,7 +78,7 @@ export function PlaceholderChipView({
     })
   }, [actions, entityId])
 
-  const closeMenu = useCallback((reason: 'activated' | 'dismissed') => {
+  const closeMenu = useCallback((reason: ActionPopoverCloseReason) => {
     setMenuAnchor(null)
     /*
      * On 'dismissed' (Escape, outside click, Tab) return focus to the chip so

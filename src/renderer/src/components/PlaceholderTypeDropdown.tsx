@@ -45,7 +45,9 @@ export function PlaceholderTypeDropdown({
       </button>
 
       {isOpen && (
-        <div className="absolute z-10 mt-1 w-full rounded-lg border border-border bg-surface-1 py-1 shadow-lg">
+        // In kleinen Fenstern begrenzt: der Dialog ist auf das Einstellungsfenster
+        // beschnitten, die Liste wäre sonst unten abgeschnitten
+        <div className="absolute z-10 mt-1 max-h-44 w-full overflow-y-auto [@media(min-height:720px)]:max-h-none rounded-lg border border-border bg-surface-1 py-1 shadow-lg">
           {PLACEHOLDER_TYPES.map((type) => (
             <button
               key={type.value}

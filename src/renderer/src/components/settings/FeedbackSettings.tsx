@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Mail } from 'lucide-react'
 import {
   FEEDBACK_EMAIL,
@@ -24,6 +24,7 @@ export default function FeedbackSettings(): React.JSX.Element {
   const [result, setResult] = useState<FeedbackComposeResult['status'] | null>(null)
   const [sending, setSending] = useState(false)
   const technicalId = useId()
+  const handedOverRef = useRef<HTMLDivElement>(null)
   const { placeholder } = FEEDBACK_KINDS.find((kind) => kind.id === draft.kind)!
 
   useEffect(() => {
@@ -32,6 +33,11 @@ export default function FeedbackSettings(): React.JSX.Element {
       .then((info) => setTechnical(technicalInfoLine(info)))
       .catch(() => {})
   }, [])
+
+  // In kleinen Fenstern stünde der Hinweis unter dem Rand
+  useEffect(() => {
+    if (result === 'handed-over') handedOverRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [result])
 
   const prepare = async (): Promise<void> => {
     setSending(true)
@@ -49,7 +55,7 @@ export default function FeedbackSettings(): React.JSX.Element {
 
   return (
     <div>
-      <p className="-mt-2 mb-3 text-sm text-text-secondary">
+      <p className="mb-3 mt-0.5 text-sm text-text-secondary">
         Sie brauchen kein Konto. TheraScript öffnet eine fertige E-Mail in Ihrem E-Mail-Programm.
         Dort prüfen und senden Sie sie. TheraScript selbst verschickt nichts.
       </p>
@@ -116,13 +122,15 @@ export default function FeedbackSettings(): React.JSX.Element {
       </div>
 
       {result === 'handed-over' && (
-        <Notice tone="info" icon={Mail} role="status" className="mt-3.5">
-          <div className="font-semibold">An Ihr E-Mail-Programm übergeben.</div>
-          <div>
-            Gesendet ist die Nachricht erst, wenn Sie dort auf «Senden» klicken. Nichts geöffnet?
-            Schreiben Sie an {address}.
-          </div>
-        </Notice>
+        <div ref={handedOverRef} className="mt-3.5">
+          <Notice tone="info" icon={Mail} role="status">
+            <div className="font-semibold">An Ihr E-Mail-Programm übergeben.</div>
+            <div>
+              Gesendet ist die Nachricht erst, wenn Sie dort auf «Senden» klicken. Nichts geöffnet?
+              Schreiben Sie an {address}.
+            </div>
+          </Notice>
+        </div>
       )}
     </div>
   )

@@ -189,7 +189,7 @@ export default function ModelsSettings(): React.JSX.Element {
     ))
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mt-3 flex flex-col gap-4">
       {reconcile.events.length > 0 && (
         <ReconcileEventsBanner events={reconcile.events} onDismiss={reconcile.dismiss} />
       )}

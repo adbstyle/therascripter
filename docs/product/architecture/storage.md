@@ -311,7 +311,7 @@ Once a session reaches `review` status, `review_at` is stamped. Sessions that ha
 
 `SourceFileCleanupService` runs this once at app startup, then every 6 hours (`CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000`). It deletes no rows, so it needs neither `VACUUM` nor a checkpoint.
 
-**When exactly:** a source file is deleted **at the earliest 24 hours** after the session reached `review` (successful processing) and **at the latest at the next cleanup run after that** — so 24 to ~30 hours while the app keeps running. Runs only happen while the app runs: a Mac that is off or an app that is quit postpones the deletion to the next start (which runs the cleanup at once). Public texts (README, website, Datenschutzerklärung, AboutPage) say «frühestens 24 Stunden nach erfolgreicher Verarbeitung, sobald die App das nächste Mal aufräumt (beim Start und alle 6 Stunden, solange sie läuft)» — keep them in sync with this rule.
+**When exactly:** a source file is deleted **at the earliest 24 hours** after the session reached `review` (successful processing) and **at the latest at the next cleanup run after that** — so 24 to ~30 hours while the app keeps running. Runs only happen while the app runs: a Mac that is off or an app that is quit postpones the deletion to the next start (which runs the cleanup at once). Public texts (README, website, Datenschutzerklärung, Einstellungen → Daten & Datenschutz in `DataPrivacySettings`) say «frühestens 24 Stunden nach erfolgreicher Verarbeitung, sobald die App das nächste Mal aufräumt (beim Start und alle 6 Stunden, solange sie läuft)» — keep them in sync with this rule.
 
 ### Deleting a session
 

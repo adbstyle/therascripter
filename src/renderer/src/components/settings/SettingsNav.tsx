@@ -55,6 +55,7 @@ export function SettingsNav({ section }: { section: SettingsSection }): React.JS
   return (
     <nav
       aria-label="Bereiche der Einstellungen"
+      data-settings-nav=""
       className="w-[212px] shrink-0 overflow-y-auto border-r border-border bg-surface-1 px-2.5 py-3 min-[900px]:w-[224px]"
     >
       {GROUPS.map((group, index) => (

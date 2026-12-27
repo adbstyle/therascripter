@@ -42,7 +42,7 @@ export default function DataPrivacySettings(): React.JSX.Element {
 
   return (
     <div>
-      <p className="-mt-2 text-sm text-text-secondary">
+      <p className="mt-1 text-sm text-text-secondary">
         Transkription, Pseudonymisierung, Zusammenfassung und Suche laufen auf Ihrem Mac. Aufnahmen,
         Transkripte, PDFs und Zusammenfassungen übermittelt TheraScript nie von sich aus. Eine
         KI-Anwendung, die Sie selbst verbinden, kann freigegebene Inhalte an ihren Anbieter senden

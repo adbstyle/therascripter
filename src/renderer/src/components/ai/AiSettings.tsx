@@ -104,7 +104,7 @@ export default function AiSettings(): React.JSX.Element {
 
   return (
     <div ref={rootRef} className="space-y-7">
-      <p className="-mt-2.5 text-sm text-text-secondary">{T.intro}</p>
+      <p className="mt-0.5 text-sm text-text-secondary">{T.intro}</p>
       {overview.requests.length > 0 && (
         <AiRequestList requests={overview.requests} onAnswering={onAnswering} onAnswered={reload} />
       )}

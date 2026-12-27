@@ -134,6 +134,34 @@ describe('Einstellungsfenster', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Darstellung' })).toBeInTheDocument()
   })
 
+  it('behält beim Bereichswechsel per Tastatur den Fokus in der Liste', async () => {
+    const user = renderWindow()
+    openViaMenu()
+    section('Darstellung').focus()
+    await user.keyboard('{Enter}')
+    expect(section('Darstellung')).toHaveFocus()
+    await user.tab()
+    expect(section('Modelle')).toHaveFocus()
+  })
+
+  it('setzt den Fokus aufs Fenster, wenn der Bereich samt Fokus ersetzt wird', async () => {
+    renderWindow()
+    openViaMenu()
+    const add = await screen.findByRole('button', { name: 'Begriff hinzufügen' })
+    act(() => add.focus())
+    act(() => openSettings('darstellung'))
+    expect(settings()).toHaveFocus()
+  })
+
+  it('macht den Inhalt für die Tastatur erreichbar', () => {
+    renderWindow()
+    act(() => openSettings('neuerungen'))
+    expect(screen.getByRole('region', { name: 'Inhalt: Neuerungen' })).toHaveAttribute(
+      'tabindex',
+      '0'
+    )
+  })
+
   it('Esc: zuerst der Dialog im Fenster, dann das Fenster — die Seite darunter merkt nichts', async () => {
     const user = renderWindow()
     await user.click(screen.getByRole('button', { name: 'Zur Übersicht' }))

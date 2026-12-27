@@ -14,7 +14,7 @@ export default function WhatsNewHistory(): React.JSX.Element {
   const releases = version ? highlightHistory(RELEASE_HIGHLIGHTS, version) : []
 
   return (
-    <div>
+    <div className="mt-3">
       {releases.map((release) => (
         <section
           key={release.version}

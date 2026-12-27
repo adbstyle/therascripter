@@ -33,14 +33,17 @@ let returnFocus: Element | null = null
 /**
  * Fenster öffnen bzw. den Bereich wechseln; ohne Angabe der zuletzt gezeigte
  * Bereich. Der Fokus wird dabei gelöst, damit Eingaben speichern, die das beim
- * Verlassen tun. Kein Dialog-Schutz hier — den haben ⌘, und das Tray-Menü.
+ * Verlassen tun — ausser er steht in der Bereichsliste, die beim Wechsel
+ * bleibt. Kein Dialog-Schutz hier — den haben ⌘, und das Tray-Menü.
  */
 export function openSettings(section?: SettingsSection): void {
   const current = settingsWindow.get()
   const next = section ?? current.section
   if (current.open && next === current.section) return
   if (!current.open) returnFocus = document.activeElement
-  blurActiveElement()
+  if (!current.open || !document.activeElement?.closest('[data-settings-nav]')) {
+    blurActiveElement()
+  }
   settingsWindow.set({ open: true, section: next })
 }
 
@@ -57,6 +60,13 @@ export function closeSettings(reason?: 'navigate'): void {
   if (reason !== 'navigate' && previous instanceof HTMLElement && previous.isConnected) {
     previous.focus()
   }
+}
+
+/** Für Popover der Seite: sie schliessen sich, sobald das Fenster aufgeht. */
+export function onSettingsOpened(listener: () => void): () => void {
+  return settingsWindow.subscribe(({ open }) => {
+    if (open) listener()
+  })
 }
 
 /** Nur für Tests. */

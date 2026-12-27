@@ -95,6 +95,15 @@ describe('SidebarUpdateCard', () => {
     expect(card).toHaveAttribute('aria-disabled', 'true')
   })
 
+  it('zeigt nach gescheiterter Installation erst die Meldung, statt neu zu starten', async () => {
+    await show({ ...ready, message: 'Die Installation von Version 0.14.0 ist nicht gelungen.' })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Installation nicht gelungen Ansehen' })
+    )
+    expect(settingsWindow.get()).toEqual({ open: true, section: 'updates' })
+    expect(window.api.appUpdate.install).not.toHaveBeenCalled()
+  })
+
   it.each([
     [{ phase: 'available', version: '0.14.0' }, 'Update verfügbar Version 0.14.0 ansehen'],
     [{ phase: 'unsupported', manualVersion: '0.15.0' }, 'Update verfügbar Version 0.15.0 ansehen'],

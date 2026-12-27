@@ -129,6 +129,8 @@ export default function ModelRow({
       ? 'Immer aktiv'
       : MODEL_STATUS_SUFFIX[status]
 
+  const warn = status === 'inconsistent' || status === 'background-failed'
+
   const parts = [
     ...(model.languages ?? []).map(formatModelLanguage),
     ...(model.sizeBytes > 0 ? [formatBytes(model.sizeBytes)] : [])
@@ -139,8 +141,8 @@ export default function ModelRow({
         {parts.join(' · ')}
         {parts.length > 0 && suffix ? ' · ' : ''}
         {suffix && (
-          <span className={status === 'inconsistent' ? 'text-warning-text' : undefined}>
-            {status === 'inconsistent' && (
+          <span className={warn ? 'text-warning-text' : undefined}>
+            {warn && (
               <TriangleAlert
                 className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-warning"
                 strokeWidth={2}

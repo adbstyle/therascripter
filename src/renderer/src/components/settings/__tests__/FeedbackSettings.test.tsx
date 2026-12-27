@@ -89,6 +89,20 @@ describe('Einstellungen → Feedback', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('holt den Hinweis zur Übergabe ins Bild', async () => {
+    const scrollIntoView = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    try {
+      const user = await openFeedback()
+      await user.type(message(), 'Hallo')
+      await user.click(send())
+      await screen.findByRole('status')
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
+    }
+  })
+
   it.each([
     ['failed', () => Promise.resolve({ status: 'failed' as const })],
     ['Ablehnung', () => Promise.reject(new Error('kaputt'))]

@@ -14,7 +14,8 @@ interface Card {
 
 /**
  * Update-Karte über dem Fuss der Seitenleiste (#164, #167): installiert ein
- * bereitliegendes Update direkt, sonst führt sie zu Einstellungen → Updates.
+ * bereitliegendes Update direkt, sonst — auch nach einer gescheiterten
+ * Installation — führt sie zu Einstellungen → Updates.
  * Ein Hintergrund-Download bleibt unsichtbar (`needsAttention`).
  */
 export default function SidebarUpdateCard(): React.JSX.Element | null {
@@ -77,6 +78,14 @@ function describeCard(
   if (restarting) return { title: 'Wird neu gestartet …' }
   if (state.installPending) {
     return { title: 'Update vorgemerkt', text: 'Startet neu, sobald nichts mehr läuft' }
+  }
+  // Eine gescheiterte Installation erst zeigen; die Meldung steht unter Updates
+  if (state.message) {
+    return {
+      title: 'Installation nicht gelungen',
+      text: 'Ansehen',
+      onClick: () => openSettings('updates')
+    }
   }
   if (recording) return { title: 'Update bereit', text: 'Nach der Aufnahme möglich' }
   const what = state.version ? `Version ${state.version}` : 'Modell-Update'

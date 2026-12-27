@@ -54,6 +54,11 @@ describe('ModelRow — Modell, das die App im Hintergrund nachlädt', () => {
     expect(screen.queryByText(/Suchmodell/)).toBeNull()
   })
 
+  it('nach gescheitertem Download in Warnfarbe', () => {
+    show(cohere({ backgroundState: { status: 'failed', reason: 'disk-space' } }))
+    expect(screen.getByText('Noch nicht geladen')).toHaveClass('text-warning-text')
+  })
+
   it('aktiv, aber fehlend: Warnzusatz und weiterhin kein Download-Knopf', () => {
     show(cohere({ isActive: true }))
     expect(screen.getByText('Aktiv, aber fehlt — wird repariert')).toHaveClass('text-warning-text')

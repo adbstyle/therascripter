@@ -24,7 +24,7 @@ interface Section {
   ownTitle?: boolean
 }
 
-const SECTIONS: Partial<Record<SettingsSection, Section>> = {
+const SECTIONS: Record<SettingsSection, Section> = {
   sperrliste: { title: 'Sperrliste', Content: BlocklistManager, ownTitle: true },
   darstellung: { title: 'Darstellung', Content: AppearanceSettings },
   modelle: { title: 'Modelle', Content: ModelsSettings },
@@ -44,12 +44,13 @@ export function SettingsWindow({ section }: { section: SettingsSection }): React
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const { isRecording, duration } = useRecordingState()
-  const { title, Content, ownTitle } = SECTIONS[section] ?? SECTIONS.sperrliste!
+  const { title, Content, ownTitle } = SECTIONS[section]
 
+  // Auch nach einem Bereichswechsel: der Fokus bleibt nie auf `body`
   useEffect(() => {
     const dialog = dialogRef.current
     if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
-  }, [])
+  }, [section])
 
   useEffect(() => {
     // Capture-Phase: Esc erreicht die Seite darunter (Editor, Notiz) nicht
@@ -114,11 +115,16 @@ export function SettingsWindow({ section }: { section: SettingsSection }): React
         <div className="flex min-h-0 flex-1">
           <SettingsNav section={section} />
           {/* key: jeder Bereich beginnt oben */}
+          {/* Fokussierbar: sonst liesse sich ein Bereich ohne Bedienelemente
+              («Neuerungen») nicht mit der Tastatur scrollen */}
           <div
             key={section}
-            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-[22px] pb-7 pt-[18px] min-[900px]:px-8 min-[900px]:pb-10 min-[900px]:pt-6"
+            role="region"
+            aria-label={`Inhalt: ${title}`}
+            tabIndex={0}
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-[22px] pb-7 pt-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary min-[900px]:px-8 min-[900px]:pb-10 min-[900px]:pt-6"
           >
-            {!ownTitle && <SectionTitle className="mb-4">{title}</SectionTitle>}
+            {!ownTitle && <SectionTitle className="mb-1">{title}</SectionTitle>}
             <Content />
           </div>
         </div>
