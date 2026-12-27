@@ -6,9 +6,18 @@ import { VectorStore } from './VectorStore'
 import { resolveSearchModel } from './searchModel'
 import { NoteVectorStore } from './NoteVectorStore'
 import { onNoteIndexed } from './noteIndex'
+import { LiteratureIndex } from './LiteratureIndex'
+import { LiteratureVectorStore } from './LiteratureVectorStore'
+import { LiteratureIndexRepository } from '../db/repositories/LiteratureIndexRepository'
 import { resolvePythonSidecar } from '../ml/resolve-python'
 import { getToolHealthService } from '../services/ToolHealthService'
-import { onNotesDeleted, onSessionsDeleted } from '../services/ChangeEvents'
+import {
+  notifyLiteratureChanged,
+  onLiteratureDeleted,
+  onLiteratureTextChanged,
+  onNotesDeleted,
+  onSessionsDeleted
+} from '../services/ChangeEvents'
 import type { VectorPhaseDeps } from './SearchIndexService'
 import type { SemanticSearchDeps } from './SearchService'
 import type { SearchProcessState, SemanticAvailability } from '../../shared/types/Search'
@@ -40,6 +49,9 @@ export interface SearchRuntime {
   worker: SearchWorker
   store: VectorStore
   noteStore: VectorStore
+  literatureStore: LiteratureVectorStore
+  /** Für SearchIndexService. */
+  literatureIndex: LiteratureIndex
   /** Für SearchService. */
   semanticDeps: SemanticSearchDeps
   /** Für SearchIndexService. */
@@ -73,6 +85,16 @@ export function createSearchRuntime(
   })
   const store = new VectorStore(db)
   const noteStore = new NoteVectorStore(db)
+  const literatureStore = new LiteratureVectorStore(db)
+  const literatureIndex = new LiteratureIndex({
+    db,
+    repo: new LiteratureIndexRepository(db),
+    resolveModel,
+    embedDocuments: (texts) => worker.embedDocuments(texts),
+    lastUserSearchAt: () => worker.lastUserSearchAt(),
+    onVectorsChanged: (workId) => literatureStore.refreshSession(workId),
+    onChanged: () => notifyLiteratureChanged()
+  })
   const unsubscribers: Array<() => void> = []
   if (options.onStateChange) unsubscribers.push(worker.onStateChange(options.onStateChange))
   // Arbeitsspeicher frei mit dem Suchprozess (#209 AK 17) — ausser beim
@@ -82,8 +104,17 @@ export function createSearchRuntime(
       if (reason === 'memory') return
       store.release()
       noteStore.release()
+      literatureStore.release()
     })
   )
+  unsubscribers.push(
+    onLiteratureDeleted((ids) => {
+      literatureIndex.noteWorksDeleted(ids)
+      for (const id of ids) literatureStore.removeSession(id)
+    })
+  )
+  // The vectors of the replaced text are no longer valid
+  unsubscribers.push(onLiteratureTextChanged((id) => literatureStore.removeSession(id)))
   // Gelöschte bzw. zum Löschen markierte Sitzungen sofort aus dem Speicher
   unsubscribers.push(
     onSessionsDeleted((ids) => {
@@ -100,6 +131,8 @@ export function createSearchRuntime(
     worker,
     store,
     noteStore,
+    literatureStore,
+    literatureIndex,
     semanticDeps: {
       embedQuery: (text) => worker.embedQuery(text),
       getState: () => worker.getState(),

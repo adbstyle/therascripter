@@ -529,6 +529,7 @@ app.whenReady().then(() => {
     startGate: () => toolCheckGate
   })
   const searchIndex = initSearchIndexService(getDatabase(), {
+    literature: searchRuntime.literatureIndex,
     // Gestaffeltes Löschen: sind die Indexzeilen weg, schliesst die Sitzung ab
     finishDeletion: (id) => {
       new SessionService(getDatabase()).finishDeletion(id)

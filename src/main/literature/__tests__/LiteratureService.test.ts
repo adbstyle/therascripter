@@ -102,6 +102,17 @@ describe('LiteratureService (#278)', () => {
     rmSync(home.path, { recursive: true, force: true })
   })
 
+  it('tells whether a work is in the search yet', () => {
+    add('w1')
+    const state = (): string | undefined => service.get('w1')?.search
+    expect(state()).toBe('pending')
+    getDatabase()
+      .prepare("INSERT INTO literature_index (work_id, gen, section_count) VALUES ('w1', 1, 1)")
+      .run()
+    // Without a search model vectors are not expected
+    expect(state()).toBe('ready')
+  })
+
   it('removes files and rows, and nothing of title, author or text stays in the database', () => {
     add('w1')
     const needles = [TITLE, AUTHOR, 'Qxzajvyktext']

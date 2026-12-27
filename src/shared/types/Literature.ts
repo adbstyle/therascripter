@@ -37,6 +37,9 @@ export type LiteratureImportReasonCode =
 
 export type LiteratureReadability = 'full' | 'partial' | 'none'
 
+/** `pending`: not yet fully in the search. `none`: no text to search. */
+export type LiteratureSearchState = 'ready' | 'pending' | 'none'
+
 export interface LiteratureRef {
   id: string
   title: string
@@ -88,6 +91,7 @@ export interface LiteratureListItem extends LiteratureRef {
   processing: LiteratureProcessing
   /** null while there is no published text and a build is pending. */
   readability: LiteratureReadability | null
+  search: LiteratureSearchState
   /** Published generation; 0 = no text yet. */
   textGen: number
   partCount: number

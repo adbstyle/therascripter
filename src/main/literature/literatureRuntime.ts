@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import { shell } from 'electron'
 import type { LiteratureProgress } from '../../shared/types/Literature'
 import { getDataDir } from '../db/connection'
+import { resolveSearchModel } from '../search/searchModel'
 import { LiteratureRepository } from '../db/repositories/LiteratureRepository'
 import { notifyLiteratureChanged, notifyLiteratureTextChanged } from '../services/ChangeEvents'
 import { sweepOrphanedLiterature } from '../services/StartupCleanupService'
@@ -83,7 +84,8 @@ export function initLiteratureRuntime(
   const service = new LiteratureService(db, {
     literatureDir,
     processor,
-    openPath: (path) => shell.openPath(path)
+    openPath: (path) => shell.openPath(path),
+    searchModelId: () => resolveSearchModel()?.modelId ?? null
   })
 
   try {

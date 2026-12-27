@@ -98,3 +98,9 @@ describe('literatureFormat', () => {
     })
   })
 })
+
+it('says that a readable work is still being prepared for the search', () => {
+  expect(workStatus(makeWork({ search: 'pending' })).text).toBe(
+    `${(4200).toLocaleString('de-CH')} Wörter · wird für die Suche aufbereitet`
+  )
+})

@@ -7,6 +7,7 @@ import type {
   LiteratureLinkedEntry,
   LiteratureListItem,
   LiteratureMetaPatch,
+  LiteratureSearchState,
   LiteratureText
 } from '../../shared/types/Literature'
 import type {
@@ -14,8 +15,13 @@ import type {
   LiteratureOpenResult,
   LiteratureUpdateResult
 } from '../../shared/types/ipc/LiteratureApi'
+import { literatureSearchState } from '../../shared/utils/literatureSearchState'
 import { literatureReadability } from '../../shared/utils/literatureText'
 import { checkpointAfterDelete } from '../db/maintenance'
+import {
+  LiteratureIndexRepository,
+  type LiteratureIndexState
+} from '../db/repositories/LiteratureIndexRepository'
 import { LiteratureLinkRepository } from '../db/repositories/LiteratureLinkRepository'
 import { LiteratureRepository, type LiteratureWork } from '../db/repositories/LiteratureRepository'
 import {
@@ -33,6 +39,8 @@ export interface LiteratureServiceDeps {
   processor: Pick<LiteratureProcessor, 'stateOf' | 'abortWork' | 'wake'>
   /** `shell.openPath`: '' on success, else an error text. */
   openPath(path: string): Promise<string>
+  /** Installed search model; null or absent: vectors are not expected. */
+  searchModelId?(): string | null
   /** Tests: stands in for removing the directory of a work. */
   removeDir?(path: string): void
 }
@@ -44,10 +52,26 @@ interface WorkLinks {
   entries: Map<string, LiteratureLinkedEntry[]>
 }
 
+function searchRow(
+  work: LiteratureWork,
+  states: ReadonlyMap<string, LiteratureIndexState>
+): Parameters<typeof literatureSearchState>[0] {
+  const state = states.get(work.id)
+  return {
+    textGen: work.textGen,
+    wordCount: work.wordCount,
+    buildPending: work.buildGen !== null,
+    indexed: state !== undefined,
+    vecDone: state?.vecDone ?? false,
+    vecModel: state?.vecModel ?? null
+  }
+}
+
 /** Reading, editing, opening, retrying and removing works (Epic #193). */
 export class LiteratureService {
   private repository: LiteratureRepository
   private links: LiteratureLinkRepository
+  private index: LiteratureIndexRepository
 
   constructor(
     private db: Database.Database,
@@ -55,6 +79,7 @@ export class LiteratureService {
   ) {
     this.repository = new LiteratureRepository(db)
     this.links = new LiteratureLinkRepository(db)
+    this.index = new LiteratureIndexRepository(db)
   }
 
   list(): LiteratureListItem[] {
@@ -195,10 +220,18 @@ export class LiteratureService {
       dossiers: this.links.dossiersForWorks(ids),
       entries: this.links.entriesForWorks(ids)
     }
-    return works.map((work) => this.toItem(work, links))
+    const states = new Map(this.index.states(ids).map((state) => [state.workId, state]))
+    const modelId = this.deps.searchModelId?.() ?? null
+    return works.map((work) =>
+      this.toItem(work, links, literatureSearchState(searchRow(work, states), modelId))
+    )
   }
 
-  private toItem(work: LiteratureWork, links: WorkLinks): LiteratureListItem {
+  private toItem(
+    work: LiteratureWork,
+    links: WorkLinks,
+    search: LiteratureSearchState
+  ): LiteratureListItem {
     const { id, title, author, year, format, createdAt } = work
     const { textGen, partCount, textlessCount, failedCount, wordCount } = work
     return {
@@ -210,6 +243,7 @@ export class LiteratureService {
       createdAt,
       processing: this.deps.processor.stateOf(work),
       readability: literatureReadability({ ...work, buildPending: work.buildGen !== null }),
+      search,
       textGen,
       partCount,
       textlessCount,

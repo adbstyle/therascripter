@@ -17,6 +17,7 @@ export function makeWork(overrides: Partial<LiteratureListItem> = {}): Literatur
     createdAt: '2026-11-01T10:00:00.000Z',
     processing: { state: 'ready' },
     readability: 'full',
+    search: 'ready',
     textGen: 1,
     partCount: 12,
     textlessCount: 0,

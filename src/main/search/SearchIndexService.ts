@@ -7,6 +7,7 @@ import {
 import { walCheckpointTruncate } from '../db/maintenance'
 import { buildSearchSections, sectionEmbeddingText, type SearchSection } from './chunker'
 import { quantizeVector, vectorToBlob } from './VectorStore'
+import type { LiteratureIndex } from './LiteratureIndex'
 import {
   findNotesToIndex,
   findPendingNoteVectors,
@@ -17,6 +18,7 @@ import {
 import { SearchWorkerUnavailableError } from './SearchWorker'
 import type { SearchModelInfo } from './searchModel'
 import {
+  LITERATURE_HOLD_POLL_MS,
   SEARCH_DELETE_SLICE_MS,
   SEARCH_QUIT_PURGE_BUDGET_MS,
   SEARCH_VECTOR_BACKOFF_MS,
@@ -71,6 +73,10 @@ import {
  *    Hook vor jedem Task). Fehler → Backoff pro Sitzung (1 min, 5 min,
  *    30 min, 6 h). Der Suchprozess bleibt dafür nicht künstlich wach: nach dem
  *    letzten Batch läuft sein Leerlauf-Timer.
+ *
+ * 6. **Fachliteratur** (#282, LiteratureIndex): Textphase erst, wenn 1–4
+ *    nichts mehr zu tun haben; Vektoren erst, wenn keine Sitzung und keine
+ *    Notiz wartet, ein Abschnitt pro Schritt, mit Pause nach einer Suche.
  */
 
 export interface SearchIndexServiceDeps {
@@ -85,6 +91,8 @@ export interface SearchIndexServiceDeps {
   finishDeletion?: (sessionId: string) => void
   /** Vektorphase (PR S4); ohne: nur Text (Tests von S3, Start ohne Suchprozess). */
   vectors?: VectorPhaseDeps
+  /** Search index of the Fachliteratur; without it nothing changes. */
+  literature?: Pick<LiteratureIndex, 'textSlice' | 'hasPendingText' | 'vectorStep'>
 }
 
 export interface VectorPhaseDeps {
@@ -146,6 +154,9 @@ export class SearchIndexService {
   private docChecks: Array<{ id: string; path: string; docStat: string | null }> | null = null
   private vectors: VectorPhaseDeps | null
   private vectorRun: Promise<void> | null = null
+  private literature: NonNullable<SearchIndexServiceDeps['literature']> | null
+  /** Ends the wait of a held vector phase at once. */
+  private releaseHold: (() => void) | null = null
   /** Steigt mit jedem Abbruch — ein laufender Batch erkennt daran, dass er verworfen ist. */
   private vectorEpoch = 0
   /** Während des Laufs gelöscht/markiert: kein weiterer Klartext an den Suchprozess. */
@@ -163,6 +174,7 @@ export class SearchIndexService {
     this.statDocument = deps.statDocument ?? defaultStatDocument
     this.finishDeletion = deps.finishDeletion ?? null
     this.vectors = deps.vectors ?? null
+    this.literature = deps.literature ?? null
   }
 
   /** Startet den Takt (beim App-Start nach den Recovery-Schritten). Idempotent. */
@@ -192,6 +204,7 @@ export class SearchIndexService {
     this.stopped = true
     this.halted = true
     this.vectorEpoch++
+    this.releaseHold?.()
     if (this.interval) clearInterval(this.interval)
     if (this.continuation) clearTimeout(this.continuation)
     this.interval = null
@@ -321,6 +334,7 @@ export class SearchIndexService {
    */
   abortVectorPhase(): Promise<void> {
     this.vectorEpoch++
+    this.releaseHold?.()
     return this.vectorRun ?? Promise.resolve()
   }
 
@@ -346,6 +360,11 @@ export class SearchIndexService {
     const cancelled = (): boolean => epoch !== this.vectorEpoch || !this.vectorPhaseAllowed()
     let complete = 0
     let active = false
+    const activate = (): void => {
+      if (active) return
+      active = true
+      this.vectors!.onActiveChange?.(true)
+    }
     try {
       while (!cancelled()) {
         const model = this.vectors!.resolveModel()
@@ -355,11 +374,16 @@ export class SearchIndexService {
           new Date(this.now()).toISOString()
         )
         const notes = session ? null : this.findNoteBatch(model)
-        if (!session && !notes) break
-        if (!active) {
-          active = true
-          this.vectors!.onActiveChange?.(true)
+        if (!session && !notes) {
+          if (!this.literature) break
+          // One section, then sessions and notes are looked up again
+          const step = await this.literature.vectorStep(cancelled, activate)
+          if (step === 'idle' || step === 'aborted') break
+          if (step === 'held') await this.hold()
+          else await new Promise((r) => setImmediate(r))
+          continue
         }
+        activate()
         // Notizen erst, wenn keine Sitzung wartet; nach jedem Batch neu prüfen
         if (!session) {
           if ((await this.vectorizeNotes(notes!, model, cancelled)) === 'aborted') break
@@ -377,6 +401,18 @@ export class SearchIndexService {
       if (active) this.vectors!.onActiveChange?.(false)
     }
     return complete
+  }
+
+  private hold(): Promise<void> {
+    return new Promise((resolve) => {
+      const done = (): void => {
+        clearTimeout(timer)
+        this.releaseHold = null
+        resolve()
+      }
+      const timer = setTimeout(done, LITERATURE_HOLD_POLL_MS)
+      this.releaseHold = done
+    })
   }
 
   private async vectorizeSession(
@@ -523,6 +559,10 @@ export class SearchIndexService {
       let more = this.checkDocStats(left)
       if (!left()) return { more: true }
       more = this.textSlice(left, SEARCH_TEXT_PHASE_BATCH).more || more
+      // Literature only when nothing else is left to do
+      if (this.literature && !more && this.staleSessions.size === 0) {
+        more = left() ? this.literature.textSlice(left) : this.literature.hasPendingText()
+      }
       // Eine Neuindexierung hinterlässt eine veraltete Generation
       return { more: more || this.staleSessions.size > 0 }
     } finally {
@@ -539,7 +579,8 @@ export class SearchIndexService {
       this.docChecks === null ||
       this.docChecks.length > 0 ||
       this.repository.hasPendingText(new Date(this.now() - SEARCH_QUIET_WINDOW_MS).toISOString()) ||
-      findNotesToIndex(this.db, 1).length > 0
+      findNotesToIndex(this.db, 1).length > 0 ||
+      (this.literature?.hasPendingText() ?? false)
     )
   }
 

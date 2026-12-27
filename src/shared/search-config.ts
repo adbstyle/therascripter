@@ -149,12 +149,7 @@ export const SEARCH_COSINE_SLICE_MS = 20
 /** Beim Beenden der App: ausstehendes gestaffeltes Löschen höchstens so lange fortsetzen. */
 export const SEARCH_QUIT_PURGE_BUDGET_MS = 2_000
 
-/**
- * Search in the Fachliteratur (#282). One section per request: a user query
- * waits for the running batch at most.
- */
-export const LITERATURE_VECTOR_BATCH = 1
-/** After a user query the literature is not vectorised for this long. */
+/** Search in the Fachliteratur (#282). After a user query the literature is not vectorised for this long. */
 export const LITERATURE_SEARCH_HOLD_MS = 10_000
 /** How often the held vector phase looks again. */
 export const LITERATURE_HOLD_POLL_MS = 1_000

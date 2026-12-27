@@ -94,8 +94,9 @@ function readyStatus(item: LiteratureListItem): WorkStatus {
       text: `Teilweise lesbar · ${count(missing)} von ${count(item.partCount)} ${unit} ohne Text`
     }
   }
+  const words = `${count(item.wordCount)} ${item.wordCount === 1 ? 'Wort' : 'Wörter'}`
   return {
     tone: 'ok',
-    text: `${count(item.wordCount)} ${item.wordCount === 1 ? 'Wort' : 'Wörter'}`
+    text: item.search === 'pending' ? `${words} · wird für die Suche aufbereitet` : words
   }
 }
