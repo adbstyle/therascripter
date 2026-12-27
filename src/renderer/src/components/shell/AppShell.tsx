@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import TitleBar from './TitleBar'
 import Sidebar from './Sidebar'
-import RecordingBar from './RecordingBar'
 import RouteView from './RouteView'
 import { SearchHost } from '../search/SearchHost'
 import { WhatsNewDialog } from '../whatsnew/WhatsNewDialog'
@@ -12,21 +11,20 @@ import { useNavigation } from '../../navigation/navigation'
 import { useRecordingState } from '../../contexts/recording'
 import { useToolHealth } from '../../hooks/useToolHealth'
 import { useSidebarOpen } from '../../hooks/useSidebarOpen'
-import { useRecordingDossierIds } from '../../hooks/useRecordingDossierIds'
 import { useRememberOpenedRoute } from '../../hooks/useRememberOpenedRoute'
 import { useAiRequestNavigation } from '../../hooks/useAiRequestNavigation'
 import { pruneScrollPositions } from '../../navigation/useScrollRestoration'
 
 /**
  * App-Shell (Epic #192): Titelleiste über der ganzen Breite, darunter
- * Seitenleiste und Inhaltsspalte. Die Inhaltsspalte trägt die Hinweise, die
- * Aufnahme-Leiste und den einzigen Scroll-Container. Jedes Glied der
+ * Seitenleiste und Inhaltsspalte. Die Inhaltsspalte trägt die Hinweise und den
+ * einzigen Scroll-Container. Jedes Glied der
  * Flex-Kette bis zum Scroll-Container braucht `min-h-0`, sonst wächst der
  * Inhalt über das Fenster hinaus, statt zu scrollen.
  */
 export default function AppShell(): React.JSX.Element {
-  const { route, entryId, anchorId, entryIds, navigate, consumeAnchor } = useNavigation()
-  const { isRecording, isStarting, duration, microphone } = useRecordingState()
+  const { entryId, anchorId, entryIds, consumeAnchor } = useNavigation()
+  const { isRecording, isStarting, microphone } = useRecordingState()
   const toolHealth = useToolHealth()
   const { sidebarOpen, toggleSidebar } = useSidebarOpen()
   // «Zuletzt geöffnet» (#213) — auch bei ausgeblendeter Seitenleiste
@@ -44,15 +42,6 @@ export default function AppShell(): React.JSX.Element {
       liveIds.split(',').map((id) => Number(id))
     )
   }, [liveIds])
-
-  // Wo die Live-Karte die Aufnahme zeigt, keine Leiste doppelt: auf der
-  // Sitzungsliste und auf der Seite eines Dossiers, dem die Aufnahme
-  // zugeordnet ist (dessen Verlauf zeigt sie, #206)
-  const recordingDossierIds = useRecordingDossierIds()
-  const liveCardVisible =
-    route.kind === 'sessions' ||
-    (route.kind === 'dossier' && recordingDossierIds.includes(route.dossierId))
-  const showRecordingBar = isRecording && !liveCardVisible
 
   // Beide Hinweise nie während einer Aufnahme
   const toolsBlocked = toolHealth.state?.status === 'blocked' && !toolsHintDismissed
@@ -93,13 +82,6 @@ export default function AppShell(): React.JSX.Element {
               onAllow={microphone.allow}
               onOpenSettings={microphone.openSettings}
               onDismiss={microphone.dismiss}
-            />
-          )}
-
-          {showRecordingBar && (
-            <RecordingBar
-              duration={duration}
-              onOpenRecording={() => navigate({ kind: 'sessions' })}
             />
           )}
 

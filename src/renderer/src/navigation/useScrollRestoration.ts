@@ -91,8 +91,11 @@ export function pruneScrollPositions(positions: Map<number, number>, liveIds: nu
   }
 }
 
+/** Höhe der klebenden Überschriften («Heute», Monat): so viel ist oben verdeckt. */
+const STICKY_HEADING_PX = 32
+
 function isFullyVisible(el: HTMLElement, container: HTMLElement): boolean {
   const box = el.getBoundingClientRect()
   const view = container.getBoundingClientRect()
-  return box.top >= view.top && box.bottom <= view.bottom
+  return box.top >= view.top + STICKY_HEADING_PX && box.bottom <= view.bottom
 }

@@ -308,27 +308,16 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     expect(await screen.findByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
   })
 
-  it('zeigt die Aufnahme-Leiste überall ausser auf der Sitzungsliste', async () => {
+  it('führt während der Aufnahme über die Seitenleiste zurück zur Live-Karte', async () => {
     const user = userEvent.setup()
     rec.set(true)
     window.api.sessions.list = vi.fn().mockResolvedValue([recordingSession, reviewSession])
-    renderShell()
-    await screen.findByRole('heading', { name: 'Einträge' })
-    expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
+    renderShell({ kind: 'settings', subpage: null })
+    const nav = screen.getByRole('navigation', { name: 'Seitenleiste' })
 
-    // Einstellungen
-    await user.click(screen.getByRole('button', { name: 'Einstellungen' }))
-    const bar = await screen.findByLabelText('Zur laufenden Aufnahme wechseln')
+    await user.click(within(nav).getByRole('button', { name: 'Einträge' }))
 
-    // Zurück zur Liste über die Leiste
-    await user.click(bar)
-    await screen.findByRole('heading', { name: 'Einträge' })
-    expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
-
-    // Sitzung im Editor
-    await user.click(await screen.findByRole('button', { name: 'Erstgespräch öffnen' }))
-    await screen.findByText('Editor s1')
-    expect(screen.getByLabelText('Zur laufenden Aufnahme wechseln')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Aufnahme stoppen' })).toBeInTheDocument()
   })
 
   it('zeigt den Consent-Hinweis einmal pro Aufnahme, auch nach einem Seitenwechsel nicht wieder', async () => {
@@ -348,7 +337,8 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
 
     await user.click(screen.getByRole('button', { name: 'Einstellungen' }))
     await screen.findByRole('heading', { name: 'Einstellungen' })
-    await user.click(screen.getByLabelText('Zur laufenden Aufnahme wechseln'))
+    const nav = screen.getByRole('navigation', { name: 'Seitenleiste' })
+    await user.click(within(nav).getByRole('button', { name: 'Einträge' }))
     await screen.findByRole('heading', { name: 'Einträge' })
     expect(screen.queryByText(/StGB/)).not.toBeInTheDocument()
 
@@ -480,9 +470,9 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
         <AppShell />
         <Probe />
       </>,
-      { route: { kind: 'settings', subpage: null } }
+      { route: { kind: 'sessions' } }
     )
-    await screen.findByLabelText('Zur laufenden Aufnahme wechseln')
+    await screen.findByRole('button', { name: 'Aufnahme stoppen' })
     const before = renders
     const { duration } = await recordingMocks()
     act(() => {

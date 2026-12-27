@@ -187,7 +187,7 @@ A connected AI application can change the open entry. The editor reloads it on `
 
 ## Navigation
 
-The editor is the page of the route `{ kind: 'session', sessionId, dossierId?, focus? }` (Epic #192, `src/renderer/src/navigation/`). Users open it by clicking a session card in `review` status; the sessions list remembers that card on its history entry (`anchorId`). Opening works during a recording too — the `RecordingBar` then sits above the editor.
+The editor is the page of the route `{ kind: 'session', sessionId, dossierId?, focus? }` (Epic #192, `src/renderer/src/navigation/`). Users open it by clicking a session card in `review` status; the sessions list remembers that card on its history entry (`anchorId`). Opening works during a recording too.
 
 The header button that shows or hides the editor's right panel (overview of placeholders, speakers, provenance) is labelled «Übersicht ein-/ausblenden» (`aria-pressed`, setting `reviewPanelOpen`) — distinct from «Seitenleiste», the app sidebar toggle in the title bar. Pressing Esc while editing the title only cancels the title edit; it does not leave the editor.
 

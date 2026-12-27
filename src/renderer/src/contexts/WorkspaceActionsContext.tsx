@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigation } from '../navigation/navigation'
+import { isModalDialogOpen, useNavigation } from '../navigation/navigation'
 import { useRecordingState } from './recording'
 import { useToast } from '../hooks/useToast'
 import { NewDossierDialog } from '../components/dossier/NewDossierDialog'
@@ -102,6 +102,15 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
             dossierId && unassignedTitles.length > 0 ? await nameOf(dossierId, dossierName) : null
         })
         if (notice) toast.error(notice, { durationMs: 10_000 })
+
+        const ids = result.sessions.map((s) => s.id)
+        if (ids.length === 0) return
+        // Wie beim Aufnahmestart zur neuen Karte unter «Einträge» — ausser die
+        // Seite des Dossiers zeigt sie schon, oder ein Dialog ist offen
+        const onDossierPage = dossierId !== undefined && result.unassigned.length < ids.length
+        if (!onDossierPage && !isModalDialogOpen()) {
+          navigate({ kind: 'sessions' }, { targetAnchorId: ids[ids.length - 1] })
+        }
       } catch (error) {
         console.error('[Import] PDF-Import fehlgeschlagen:', error)
         toast.error(PDF_IMPORT_FAILED)
@@ -110,7 +119,7 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
         setIsImporting(false)
       }
     },
-    [toast, nameOf]
+    [toast, nameOf, navigate]
   )
 
   const creatingNote = useRef(false)

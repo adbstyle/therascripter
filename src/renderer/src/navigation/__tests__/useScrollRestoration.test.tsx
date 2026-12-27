@@ -53,6 +53,16 @@ describe('useScrollRestoration', () => {
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
 
+    // jsdom kennt keine Masse: Container 0–500, Karte darin unter der Überschrift
+    const original = Element.prototype.getBoundingClientRect
+    const cardAt = (cardTop: number) =>
+      function (this: Element) {
+        const isCard = (this as HTMLElement).dataset?.sessionId === 's2'
+        const top = isCard ? cardTop : 0
+        return { top, bottom: top + (isCard ? 60 : 500) } as DOMRect
+      }
+    Element.prototype.getBoundingClientRect = cardAt(100)
+
     // Sichtbar: nur Hervorhebung, kein Sprung
     const visible = renderPage({ anchorId: 's2' })
     const card = visible.getByText('Karte 2')
@@ -61,18 +71,7 @@ describe('useScrollRestoration', () => {
     visible.unmount()
 
     // Verdeckt (unterhalb des Containers): Sprung in die Mitte
-    const original = Element.prototype.getBoundingClientRect
-    Element.prototype.getBoundingClientRect = function (this: Element) {
-      const top = (this as HTMLElement).dataset?.sessionId === 's2' ? 900 : 0
-      return {
-        top,
-        bottom: top + (top ? 60 : 500),
-        left: 0,
-        right: 0,
-        width: 0,
-        height: 0
-      } as DOMRect
-    }
+    Element.prototype.getBoundingClientRect = cardAt(900)
     try {
       const hidden = renderPage({ anchorId: 's2' })
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'instant' })

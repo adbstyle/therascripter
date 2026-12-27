@@ -96,28 +96,6 @@ describe('App — Navigation während der Aufnahme', () => {
     })
     expect(screen.getByText('00:01:35')).toBeInTheDocument()
     expect(screen.getByLabelText('Aufnahme stoppen')).toBeInTheDocument()
-    // Auf der Sitzungsliste keine RecordingBar (Karte übernimmt)
-    expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
-  })
-
-  it('zeigt die RecordingBar in den Einstellungen und navigiert per Klick zurück', async () => {
-    const user = userEvent.setup()
-    mockRecordingState.isRecording = true
-    mockRecordingState.duration.set(61)
-
-    renderApp()
-    await user.click(await screen.findByRole('button', { name: 'Einstellungen' }))
-
-    const bar = await screen.findByLabelText('Zur laufenden Aufnahme wechseln')
-    expect(screen.getByText('Aufnahme läuft')).toBeInTheDocument()
-    expect(screen.getByText('00:01:01')).toBeInTheDocument()
-
-    await user.click(bar)
-
-    await waitFor(() => {
-      expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
-      expect(screen.getByText('PDF importieren')).toBeInTheDocument()
-    })
   })
 
   it('zeigt Aufnahmefehler als Toast', async () => {
