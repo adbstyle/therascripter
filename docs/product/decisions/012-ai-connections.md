@@ -24,6 +24,9 @@ dem Mac kann alles, was sie liest, an ihren Anbieter senden.
 3. **Was hinausgeht.** Zusammenfassung, Transkript, Sprecherrollen und Notizen, beim Lesen
    geschwärzt; Diagnosen und Medikation unverändert; Datum, Art und ID der Einträge, Dossier-ID.
    Nie: Titel, Name, Geburtsdatum, Notiz der Stammdaten, Audio, Original-PDF.
+   Seit #284 kommt die Fachliteratur dazu, die mit einem freigegebenen Dossier oder einem seiner
+   Einträge verknüpft ist: Titel, Autor, Jahr und Text unverändert, ohne Pseudonymisierung und
+   Sperrliste, auch unter früher erteilten Leserechten.
 4. **Schreiben.** Seit #265 gehört dazu, den Text von Notizen zu ändern, auch von selbst geschriebenen. Änderungen gelten sofort, ohne Kennzeichnung am Eintrag und ohne Rückweg. Ein
    lokales Zugriffsprotokoll hält Zeitpunkt, Art und IDs fest, nie Text.
 5. **Verantwortung.** Die Psychotherapeutin entscheidet und verantwortet, ob sie die Anbindung in
@@ -40,6 +43,8 @@ dem Mac kann alles, was sie liest, an ihren Anbieter senden.
 - Ein Programm desselben Benutzerkontos, das Dateien lesen darf, liest alles im Klartext, auch ohne
   Freigabe. Die Prüfung des Aufrufers hält andere KI-Anwendungen ab, kein böswilliges Programm.
 - Ein Entzug der Rechte holt bereits Gelesenes nicht zurück.
+- Ein Werk der Fachliteratur kann Angaben über Personen oder Anweisungen an eine KI enthalten; beides
+  geht ungefiltert mit. Einzelne Werke lassen sich nur durch Lösen der Verknüpfung ausnehmen.
 
 ## Verworfene Alternativen
 

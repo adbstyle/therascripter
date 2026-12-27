@@ -84,7 +84,14 @@ const REQUIRED: [string, RegExp][] = [
   ['AC9', /kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig/],
   ['AC10', /entscheide[nt] und verantworte[nt]/],
   ['AC10', /unter [Ii]hrer Gesetzeslage/],
-  ['AC11', /alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud/]
+  ['AC11', /alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud/],
+  [
+    '#284',
+    /Fachliteratur lesen und durchsuchen, die mit ihm oder einem seiner Einträge verknüpft ist/
+  ],
+  ['#284', /Leserechte, die (Sie|die nutzende Person) früher erteilt/],
+  ['#284', /Titel, Autor, Jahr und den ganzen Text im Originalwortlaut/],
+  ['#284', /pseudonymisiert Fachliteratur nicht und wendet die Sperrliste nicht darauf an/]
 ]
 
 describe.each(SURFACES)('Datenschutzaussagen: %s', (_name, surface) => {
@@ -164,6 +171,21 @@ it.each([
   'src/renderer/src/components/settings/DataPrivacySettings.tsx'
 ])('%s nennt die Fachliteratur beim vollständigen Entfernen', (path) => {
   expect(read(path)).toContain('Fachliteratur (Originaldateien und Text)')
+})
+
+/** #284: Das Zugriffsprotokoll nennt Werke, nach dem Entfernen ohne Titel. */
+describe.each(RETENTION_SURFACES)('Zugriffsprotokoll: %s', (_name, subject, surface) => {
+  it('nennt Werke der Fachliteratur', () => {
+    const removed = subject === 'Sie' ? 'entfernen Sie ein Werk' : 'entfernt sie ein Werk'
+    expect(surface()).toContain('Notizen, Werke der Fachliteratur und Patientendossiers')
+    expect(surface()).toContain(`Patientendossier oder ${removed}, zeigt das Protokoll`)
+  })
+})
+
+it('die Frage zum Speicherort nennt Werke im Zugriffsprotokoll', () => {
+  const faq = section('website/index.html', 'Wo werden meine Daten gespeichert?', '</details>')
+  expect(faq).toContain('Notizen, Werke der Fachliteratur und Patientendossiers')
+  expect(faq).toContain('oder entfernen Sie ein Werk, zeigt das Protokoll')
 })
 
 const markdownIn = (dir: string): string[] =>

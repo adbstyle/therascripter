@@ -47,6 +47,9 @@ export const AI_REQUEST_TEXTS = {
   beforeHeading: 'Bevor Sie annehmen',
   dataHeading: 'Was an die KI-Anwendung geht',
   data: (client: AiClientKey): string => dataNotice(client, 'der gewählten Patientendossiers'),
+  literatureHeading: 'Verknüpfte Fachliteratur',
+  literature: (client: AiClientKey): string =>
+    `Mit dem Leserecht für ein Patientendossier kann ${label(client)} auch die Fachliteratur lesen, die mit ihm oder einem seiner Einträge verknüpft ist, auch künftig verknüpfte. ${label(client)} erhält sie im Originalwortlaut, ohne Pseudonymisierung und ohne Sperrliste.`,
   writeHeading: 'Was beim Schreiben geschieht',
   write: (client: AiClientKey): string =>
     `Mit dem Recht zum Schreiben kann ${label(client)} Titel, Zusammenfassung und Text von Sitzungen und PDF-Dokumenten ändern sowie Notizen ablegen und ihren Text ändern. Dabei kann Text unwiderruflich verloren gehen. Therascript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. ${label(client)} kann ausserdem Einträge anderen Patientendossiers zuordnen, auch solchen, die andere Verbindungen lesen dürfen, und Zuordnungen lösen.`,

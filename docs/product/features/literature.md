@@ -27,6 +27,10 @@ In the UI (`components/literature/`):
 - **Pickers** (`LinkLiteraturePopover`, `WorkLinksPopover` on `components/common/CheckboxPopover.tsx`) offer every processing state. Entry titles follow the chosen view and the filter searches only what is shown. While an AI application is connected, both say that it also receives a linked work.
 - The delete dialogs of sessions, PDF documents and dossiers name «Verknüpfte Fachliteratur» under what stays.
 
+## AI applications
+
+A connected AI application that may read a patient dossier can list, read and search the works of that dossier: those linked to it or to one of its entries, also under rights granted before. Text, title, author and year go out unchanged. What goes out and what is logged: [ai-connections.md](ai-connections.md) and [security.md](../architecture/security.md#linked-literature-284).
+
 ## Keeping and removing
 
 A work is kept until the user removes it or removes Therascript completely. The 24-hour period for original PDFs does not apply. «Werk entfernen» deletes the copy of the file, the text, title, author and year and the links of the work, also while it is being processed; the file the user added it from stays. Deleting a patient dossier, session or PDF document keeps linked works. «TheraScript vollständig entfernen» deletes the whole library.

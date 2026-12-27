@@ -174,11 +174,12 @@ export default function DataPrivacySettings(): React.JSX.Element {
         </p>
         <p>
           Zu jeder KI-Verbindung speichert TheraScript lokal ein Zugriffsprotokoll: Zeitpunkt, Art
-          des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen und
-          Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text. Es bleibt
-          erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen. Löschen
-          Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier, zeigt das Protokoll Titel
-          und Namen davon nicht mehr; der Zugriff selbst bleibt mit der ID vermerkt.
+          des Zugriffs und die IDs der betroffenen Sitzungen, PDF-Dokumente, Notizen, Werke der
+          Fachliteratur und Patientendossiers, nie den gelesenen, gesuchten oder geschriebenen Text.
+          Es bleibt erhalten, bis Sie die Verbindung löschen oder TheraScript vollständig entfernen.
+          Löschen Sie eine Sitzung, ein PDF-Dokument oder ein Patientendossier oder entfernen Sie
+          ein Werk, zeigt das Protokoll Titel und Namen davon nicht mehr; der Zugriff selbst bleibt
+          mit der ID vermerkt.
         </p>
         <p>
           Fachliteratur, die Sie ablegen, kopiert TheraScript auf Ihren Mac. Originaldatei und Text

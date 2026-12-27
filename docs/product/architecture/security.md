@@ -208,6 +208,23 @@ A [note](../features/notes.md) is plain text the user or a connected AI applicat
 
 Every tool call of a connected application writes exactly one row into `ai_accesses` (`callAiTool`), before the answer leaves: time, tool, whether it changed something, and the IDs of the entries, dossiers and notes that passed the permission check and that the answer says something about. An ID or tool name the application sent and that did not pass the check is never stored, so the log carries no free text. A call without a connection or with an unknown tool name leaves no row. Writing tools record immediately before saving and take «changed» back only when certainly nothing was saved. If the row cannot be written, there is neither content nor change. Residual risk: with `synchronous = NORMAL` a power failure can lose the last rows.
 
+### Linked literature (#284)
+
+`literatur_auflisten`, `literatur_lesen` and `literatur_durchsuchen` reach a [work](../features/literature.md) only while it is linked, directly or through an entry, to a patient dossier the connection may read (view `literature_in_dossiers`); only the current text (`gen = text_gen`) of a work that is not being removed. Text, title, author and year go out **unredacted**: no redaction and no Sperrliste apply.
+
+- A link through an entry counts in every state of the entry; the entry ID is named only if the entry is readable.
+- Unknown, removed, unlinked and hidden works give the same answer. Hidden works and dossiers are never named or counted.
+- Between the rights check that counts and the finished answer there is no `await`. Only the search waits; it keeps IDs and positions and reads rights and text again afterwards. One call waits at most 45 s, including the user's decision on a request; then the exact hits count.
+- The access log separates works whose text went out from works of which only title, author, year or state was named. An ID is in the first list exactly when text of that work is in the answer.
+- **Residual risks:**
+  - A work can contain instructions aimed at an AI, also invisible ones. Answers and server instructions mark it as content, but a connection with the right to write could still follow them and change entries. There is no technical protection.
+  - A report with patient data stored as literature, or a title taken from the file name, goes out in clear text.
+  - Linking widens access for every connection that may read the dossier. A link through an entry also opens the work for every dossier the entry is assigned to later, including by `eintrag_zuordnen`.
+  - Hits by meaning fill the limit also when nothing fits; the answer says so.
+  - What was read stays with the provider after unlinking or removal.
+  - Text an AI application quotes into a note is redacted like any note text.
+  - Copyright of texts sent to a provider is not assessed.
+
 ## Preload Security
 
 The preload script (`src/preload/index.ts`) uses `contextBridge.exposeInMainWorld` to expose exactly two objects to the renderer:
