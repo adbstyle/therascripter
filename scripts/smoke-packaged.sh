@@ -950,7 +950,11 @@ fi
 
 # 5. vision-ocr: System-Framework-Binary startet
 if [ -x "$VISION_OCR" ]; then
-  run_check 'vision-ocr' '' "$VISION_OCR" --help
+  # Die Hilfe muss --layout nennen: sonst fiele ein altes Programm auf dem
+  # Release-Mac nicht auf, und jede eingescannte Literaturseite schlüge fehl
+  run_check 'vision-ocr' 'page <number> --layout' "$VISION_OCR" --help
+  run_check 'vision-ocr layout' '"lines"' "$VISION_OCR" \
+    --pdf "$REPO_ROOT/tests/fixtures/release-check/bericht.pdf" --page 2 --layout
 else
   skip_check 'vision-ocr' "nicht gefunden: $VISION_OCR"
 fi

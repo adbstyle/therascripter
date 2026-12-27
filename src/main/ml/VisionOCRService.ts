@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
-import { app } from 'electron'
 import type { Task } from '../../shared/types'
 import type { ExtractionResult } from '../../shared/types/PDFTypes'
 import type { TaskExecutor } from '../services/task-executors'
@@ -10,6 +9,7 @@ import { buildPDFTranscript } from '../utils/pdf-transcript-builder'
 import { runSubprocess } from '../utils/subprocess'
 import { throwIfToolBlocked } from '../services/ToolHealthService'
 import { OCR_PAGE_TIMEOUT_MS } from './ocr-limits'
+import { visionOcrBinaryPath } from './vision-ocr-binary'
 
 /**
  * Merge hyphenated line breaks produced by OCR (e.g. "Al-\ntersheim" → "Altersheim").
@@ -50,13 +50,8 @@ export function parseVisionOCROutput(stdout: string, pageNumber: number): string
 
 export class VisionOCRService implements TaskExecutor {
   private getBinaryPath(): string {
-    // isPackaged-Split wie in allen anderen Resolvern (WhisperCppEngine etc.):
-    // Die gepackte App nutzt AUSSCHLIESSLICH das mitgelieferte Binary — ein
-    // Dev-Checkout auf demselben Rechner darf es nicht shadowen.
-    const binPath = app.isPackaged
-      ? join(process.resourcesPath, 'bin', 'vision-ocr')
-      : join(app.getAppPath(), 'resources', 'bin', 'vision-ocr')
-    if (existsSync(binPath)) return binPath
+    const binPath = visionOcrBinaryPath()
+    if (binPath) return binPath
 
     throw new Error(
       'Vision OCR Binary nicht gefunden. Bitte führen Sie scripts/setup-vision-ocr.sh aus.'

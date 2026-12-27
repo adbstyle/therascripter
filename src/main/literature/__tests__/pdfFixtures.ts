@@ -8,6 +8,8 @@ export interface PdfLine {
   /** Baseline, measured from the bottom of the page (A4: 842 high). */
   y: number
   size?: number
+  /** Written from bottom to top, so that it reads level on a page turned by 90. */
+  vertical?: boolean
 }
 
 export interface PdfOptions {
@@ -15,6 +17,10 @@ export interface PdfOptions {
   xmp?: string
   /** A password is needed to open the file. */
   password?: string
+  /** Width and height of every page in points; A4 by default. */
+  size?: [number, number]
+  /** Clockwise rotation of every page in degrees. */
+  rotate?: number
 }
 
 const PADDING = Buffer.from(
@@ -65,16 +71,18 @@ export function makePdf(pages: PdfLine[][], options: PdfOptions = {}): Buffer {
   const font = add(
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'
   )
+  const [width, height] = options.size ?? [595, 842]
+  const rotation = options.rotate ? `/Rotate ${options.rotate} ` : ''
   const kids = pages.map((lines) => {
     const content = lines
       .map(
-        ({ text, x = 72, y, size = 11 }) =>
-          `BT /F1 ${size} Tf 1 0 0 1 ${x} ${y} Tm ${literal(text)} Tj ET`
+        ({ text, x = 72, y, size = 11, vertical }) =>
+          `BT /F1 ${size} Tf ${vertical ? '0 1 -1 0' : '1 0 0 1'} ${x} ${y} Tm ${literal(text)} Tj ET`
       )
       .join('\n')
     const contents = add(stream(content))
     return add(
-      `<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${contents} 0 R >>`
+      `<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${width} ${height}] ${rotation}/Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${contents} 0 R >>`
     )
   })
   objects[tree - 1] =

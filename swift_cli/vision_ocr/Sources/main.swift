@@ -4,6 +4,7 @@ struct CLIArgs {
     let pdfPath: String
     let page: Int
     let language: String
+    let layout: Bool
 }
 
 func parseArgs() -> CLIArgs? {
@@ -11,6 +12,7 @@ func parseArgs() -> CLIArgs? {
     var pdfPath: String?
     var page: Int?
     var language = "de"
+    var layout = false
 
     var i = 1
     while i < args.count {
@@ -24,6 +26,8 @@ func parseArgs() -> CLIArgs? {
         case "--language":
             i += 1
             if i < args.count { language = args[i] }
+        case "--layout":
+            layout = true
         case "--help":
             printUsage()
             exit(0)
@@ -41,25 +45,47 @@ func parseArgs() -> CLIArgs? {
         return nil
     }
 
-    return CLIArgs(pdfPath: pdf, page: p, language: language)
+    return CLIArgs(pdfPath: pdf, page: p, language: language, layout: layout)
 }
 
 func printUsage() {
     fputs("""
     Usage: vision-ocr --pdf <path> --page <number> [--language <code>]
+           vision-ocr --pdf <path> --page <number> --layout
 
     Arguments:
       --pdf       Path to the PDF file
       --page      Page number (1-based)
       --language  Language hint for OCR (default: de)
+      --layout    Report line and word boxes, for German and English
       --help      Show this help message
 
-    Output: JSON to stdout with recognized text
+    Output: JSON to stdout with recognized text, with --layout the measured lines
     """, stderr)
 }
 
 guard let args = parseArgs() else {
     exit(1)
+}
+
+/// The messages of this mode name no path.
+func runLayout(_ args: CLIArgs) -> Never {
+    do {
+        let result = try PageLayoutProcessor().processPage(pdfPath: args.pdfPath, pageNumber: args.page)
+        let jsonData = try JSONEncoder().encode(result)
+        print(String(decoding: jsonData, as: UTF8.self))
+        exit(0)
+    } catch OCRError.cannotOpenPDF {
+        fputs("Error: PDF kann nicht geöffnet werden\n", stderr)
+        exit(3)
+    } catch {
+        fputs("Error: \(error.localizedDescription)\n", stderr)
+        exit(3)
+    }
+}
+
+if args.layout {
+    runLayout(args)
 }
 
 let processor = VisionOCRProcessor()
