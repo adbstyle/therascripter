@@ -19,6 +19,7 @@ import { AiConnectionService } from '../AiConnectionService'
 import { AiReadService } from '../AiReadService'
 import { AiRequestService, DECLINE_COOLDOWN_MS } from '../AiRequestService'
 import { AiWriteService } from '../AiWriteService'
+import { NoteService } from '../../services/NoteService'
 import { DossierService } from '../../services/DossierService'
 import { SessionRepository } from '../../db/repositories/SessionRepository'
 import { SessionDossierRepository } from '../../db/repositories/SessionDossierRepository'
@@ -637,6 +638,32 @@ describe('AI-Werkzeuge', () => {
         text: AI_TOOL_TEXTS.noSuchPage(1),
         isError: true
       })
+    })
+
+    it('ein eigener Titel erreicht die KI-Anwendung in keiner Antwort', async () => {
+      await connect('write')
+      await call('notiz_ablegen', { text: 'Verlauf', dossier_ids: [dossier.publicId] })
+      const id = db.prepare('SELECT id FROM notes').pluck().get() as string
+      // Ein Name, den keine Schwärzung kennt: nur das Weglassen des Titels schützt ihn
+      new NoteService(db).setTitle(id, 'Gespräch Frieda Quastenflosser')
+      const read = await call('notizen_lesen', { dossier_id: dossier.publicId })
+      const stand = /Stand: (\S+)\n/.exec(read.text)![1]
+      const answers = [
+        read,
+        await call('eintraege_durchsuchen', { suchtext: 'Quastenflosser' }),
+        await call('eintraege_durchsuchen', { suchtext: 'Verlauf' }),
+        await call('notiz_aendern', { notiz_id: id, stand: 'alt', text: 'x' }),
+        await call('notiz_aendern', { notiz_id: id, stand, text: 'Verlauf 2' }),
+        await call('notizen_lesen', { dossier_id: dossier.publicId, seite: 9 }),
+        await call('notizen_lesen', { dossier_id: dossier.publicId })
+      ]
+      expect(JSON.stringify(answers)).not.toMatch(/Frieda|Quastenflosser|Gespräch/)
+      // Der Titel bleibt, wie ihn der USER gesetzt hat
+      expect(db.prepare('SELECT title FROM notes').pluck().get()).toBe(
+        'Gespräch Frieda Quastenflosser'
+      )
+      const log = db.prepare('SELECT * FROM ai_accesses').all()
+      expect(JSON.stringify(log)).not.toMatch(/Quastenflosser/)
     })
 
     it('nur mit Leserecht: abgelehnt mit der Stelle, keine Notiz', async () => {

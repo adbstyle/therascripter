@@ -18,7 +18,13 @@ describe('EditableSessionTitle — Esc', () => {
 
   it('bricht nur die Bearbeitung ab und erreicht den Editor (window) nicht', async () => {
     const user = userEvent.setup()
-    render(<EditableSessionTitle sessionId="s1" title="Erstgespräch" fallback="Ohne Titel" />)
+    render(
+      <EditableSessionTitle
+        onCommit={(next) => window.api.summary.updateTitle('s1', next)}
+        title="Erstgespräch"
+        fallback="Ohne Titel"
+      />
+    )
     const heading = document.querySelector('h2') as HTMLElement
     expect(heading).toHaveTextContent('Erstgespräch')
     await user.click(heading)
@@ -40,7 +46,11 @@ describe('EditableSessionTitle — Änderung von aussen (#263)', () => {
   })
   const heading = (): HTMLElement => document.querySelector('h2') as HTMLElement
   const title = (value: string): React.JSX.Element => (
-    <EditableSessionTitle sessionId="s1" title={value} fallback="Ohne Titel" />
+    <EditableSessionTitle
+      onCommit={(next) => window.api.summary.updateTitle('s1', next)}
+      title={value}
+      fallback="Ohne Titel"
+    />
   )
 
   it('mit Fokus ohne Entwurf: nachführen, Verlassen schreibt nichts', async () => {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { DossierIdSchema, SessionIdSchema } from './dossier-schemas'
 import { EntityMapSchema } from './review-schemas'
+import { MAX_STORED_TITLE_CHARS } from './summary-schemas'
 import { PLACEHOLDER_TYPES } from '../utils/noteDocument'
 import type { PlaceholderType } from '../types/EntityMap'
 
@@ -18,6 +19,9 @@ const NoteId = z.string().min(1).max(64)
 
 export const NoteListSchema = z.object({ dossierId: DossierIdSchema.optional() }).strict()
 export const NoteIdSchema = z.object({ noteId: NoteId }).strict()
+export const NoteSetTitleSchema = z
+  .object({ noteId: NoteId, title: z.string().max(MAX_STORED_TITLE_CHARS) })
+  .strict()
 export const NoteCreateSchema = z.object({ dossierId: DossierIdSchema.optional() }).strict()
 const NoteChipSchema = z
   .object({

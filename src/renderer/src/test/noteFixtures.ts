@@ -7,6 +7,8 @@ export function makeNote(overrides: Partial<Note> = {}): Note {
     document: null,
     entityMap: null,
     unchecked: true,
+    title: null,
+    titleSnapshot: null,
     rev: 2,
     createdAt: '2026-11-05T09:00:00.000Z',
     updatedAt: '2026-11-05T09:00:00.000Z',
@@ -19,6 +21,7 @@ export function makeNoteListItem(overrides: Partial<NoteListItem> = {}): NoteLis
   return {
     id: 'n1',
     type: 'note',
+    titled: false,
     heading: 'Verlauf Januar',
     excerpt: 'Zweite Zeile',
     headingPseudo: 'Verlauf Januar',

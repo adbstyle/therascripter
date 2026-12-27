@@ -83,6 +83,29 @@ describe('search finds notes (#265)', () => {
 
   const TEXT = 'Verlaufsnotiz\n\nDer Zürcher Kletterkurs hilft gegen die Höhenangst.'
 
+  it('finds a note by its own title, never by meaning, and forgets it when cleared', async () => {
+    const id = write(TEXT)
+    notes.setTitle(id, 'Standortgespräch Quitte')
+    const [result] = service.query(input('standortgespraech')).results
+    expect(result).toMatchObject({
+      id,
+      title: 'Standortgespräch Quitte',
+      titlePlain: 'Standortgespräch Quitte'
+    })
+    expect(result.hits[0]).toMatchObject({ field: 'title', focus: { kind: 'title' } })
+    await index.runVectorPhaseToEnd()
+    expect(embedded).not.toContain('Standortgespräch Quitte')
+    expect(
+      db
+        .prepare('SELECT COUNT(*) FROM note_chunks WHERE para_from IS NULL AND vec IS NOT NULL')
+        .pluck()
+        .get()
+    ).toBe(0)
+    notes.setTitle(id, '  ')
+    expect(service.query(input('standortgespraech')).results).toEqual([])
+    expect(service.query(input('kletterkurs')).results[0].title).toBe('Verlaufsnotiz')
+  })
+
   it('finds a saved note at once, with its place in the whole text', () => {
     const id = write(TEXT)
     const [result] = service.query(input('kletterkurs zuercher')).results

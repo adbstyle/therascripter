@@ -260,6 +260,7 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       get: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue(null),
       save: vi.fn().mockResolvedValue({ ok: true, rev: 2 }),
+      setTitle: vi.fn().mockResolvedValue(null),
       assign: vi.fn().mockResolvedValue({ ok: true }),
       unassign: vi.fn().mockResolvedValue({ ok: true }),
       delete: vi.fn().mockResolvedValue(undefined),

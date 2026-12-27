@@ -1,5 +1,5 @@
 import type { DossierRef, TimelineEntry } from './Dossier'
-import type { EntityMap } from './EntityMap'
+import type { EntityMap, PlaceholderSnapshot } from './EntityMap'
 import type { TipTapDocument } from './TipTapDocument'
 
 /**
@@ -17,6 +17,10 @@ export interface Note {
   unchecked: boolean
   /** Zählt Änderungen an Text und Platzhaltern; `note:save` verlangt den Stand, auf dem geschrieben wurde. */
   rev: number
+  /** Eigener Titel; null: die erste Zeile dient als Überschrift. */
+  title: string | null
+  /** Bedeutung der Tokens im Titel (wie bei Sitzungen). */
+  titleSnapshot: PlaceholderSnapshot | null
   createdAt: string
   updatedAt: string
   /** Alphabetisch wie bei Sitzungen. */
@@ -26,9 +30,11 @@ export interface Note {
 export interface NoteListItem {
   id: string
   type: 'note'
-  /** Erste nicht leere Zeile (höchstens 120 Zeichen), sonst «Leere Notiz». */
+  /** Die Notiz hat einen eigenen Titel. */
+  titled: boolean
+  /** Eigener Titel (im Klartext), sonst erste nicht leere Zeile (höchstens 120 Zeichen) oder «Leere Notiz». */
   heading: string
-  /** Text nach der Überschrift, höchstens 300 Zeichen. */
+  /** Text nach der Überschrift (mit eigenem Titel: ab Anfang), höchstens 300 Zeichen. */
   excerpt: string
   /** Wie `heading`/`excerpt`, mit Platzhaltern statt ihrem Klartext. */
   headingPseudo: string
@@ -54,6 +60,11 @@ export type SaveNoteInput = {
   /** Überschreibt auch einen inzwischen geänderten Text. */
   force?: boolean
 } & ({ text: string } | { document: TipTapDocument; entityMap: EntityMap })
+
+export interface SetNoteTitleResult {
+  title: string | null
+  titleSnapshot: PlaceholderSnapshot | null
+}
 
 export type NotePseudonymizeStartResult = { ok: true } | { ok: false; reason: 'not-found' }
 

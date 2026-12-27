@@ -1,4 +1,4 @@
-/** Überschrift und Auszug einer Notiz: Notizen haben keinen eigenen Titel (#265). */
+/** Überschrift und Auszug einer Notiz ohne eigenen Titel (#265). */
 export const NOTE_HEADING_CHARS = 120
 export const NOTE_EXCERPT_CHARS = 300
 
@@ -16,4 +16,9 @@ export function noteHeadingAndExcerpt(text: string): { heading: string; excerpt:
             .trim()
             .slice(0, NOTE_EXCERPT_CHARS)
   }
+}
+
+/** Auszug einer Notiz mit eigenem Titel: der Text von Anfang an. */
+export function noteExcerpt(text: string): string {
+  return text.trim().slice(0, NOTE_EXCERPT_CHARS)
 }

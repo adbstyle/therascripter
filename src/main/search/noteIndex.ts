@@ -1,11 +1,13 @@
 import type Database from 'better-sqlite3'
 import { normalizeSearchText } from '../../shared/utils/search-normalize'
 import { SEARCH_VECTOR_EDIT_RETRY_MAX_FAILURES } from '../../shared/search-config'
+import { plainNoteTitle } from '../../shared/utils/noteTitle'
 import { buildSearchSections, sectionIndexText, type SearchSection } from './chunker'
 
 /**
  * Suchabschnitte der Notizen (#265 AK 6, Tabelle `note_chunks`). Eine Zeile der
- * Notiz zählt wie ein Absatz; `units[].p` ist der Zeilenindex. Die Abschnitte
+ * Notiz zählt wie ein Absatz; `units[].p` ist der Zeilenindex. Ein eigener
+ * Titel ist ein Abschnitt ohne Absätze (`para_from` NULL). Die Abschnitte
  * entstehen in derselben Transaktion wie der Text, die exakte Suche ist damit
  * sofort aktuell. Vektoren unveränderter Abschnitte werden übernommen, die
  * übrigen rechnet die Vektorphase nach.
@@ -30,7 +32,7 @@ function notifyNoteIndexed(noteId: string): void {
   }
 }
 
-export function noteSections(text: string): SearchSection[] {
+export function noteSections(text: string, title = ''): SearchSection[] {
   const document = {
     type: 'doc',
     content: text.split('\n').map((line) => ({
@@ -38,7 +40,7 @@ export function noteSections(text: string): SearchSection[] {
       content: line.length > 0 ? [{ type: 'text', text: line }] : []
     }))
   }
-  return buildSearchSections({ type: 'audio', title: '', summary: null, document })
+  return buildSearchSections({ type: 'audio', title, summary: null, document })
 }
 
 interface KeptVector {
@@ -51,8 +53,18 @@ interface KeptVector {
 /** Abschnitte der Notiz ersetzen. Ohne Notiz passiert nichts. */
 export function indexNote(db: Database.Database, noteId: string): void {
   db.transaction(() => {
-    const note = db.prepare('SELECT text FROM notes WHERE id = ?').get(noteId) as
-      | { text: string }
+    const note = db
+      .prepare(
+        `SELECT text, title, entity_map AS entityMap, title_entity_snapshot AS titleSnapshot
+         FROM notes WHERE id = ?`
+      )
+      .get(noteId) as
+      | {
+          text: string
+          title: string | null
+          entityMap: string | null
+          titleSnapshot: string | null
+        }
       | undefined
     if (!note) return
     const kept = new Map(
@@ -71,8 +83,10 @@ export function indexNote(db: Database.Database, noteId: string): void {
          (note_id, ord, para_from, para_to, units, text, norm, vec, vec_scale, model_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    for (const section of noteSections(note.text)) {
-      const vector = kept.get(section.text)
+    const title = note.title ? plainNoteTitle(note.title, note.entityMap, note.titleSnapshot) : ''
+    for (const section of noteSections(note.text, title)) {
+      // Titel werden wie bei Sitzungen nie nach Bedeutung gesucht
+      const vector = section.field === 'title' ? undefined : kept.get(section.text)
       insert.run(
         noteId,
         section.ord,
@@ -128,7 +142,7 @@ export function findPendingNoteVectors(
        WHERE n.updated_at <= ?
          AND (n.vec_next_attempt_at IS NULL OR n.vec_next_attempt_at <= ?)
          AND EXISTS (SELECT 1 FROM note_chunks c WHERE c.note_id = n.id
-                     AND (c.vec IS NULL OR c.model_id IS NOT ?))
+                     AND c.para_from IS NOT NULL AND (c.vec IS NULL OR c.model_id IS NOT ?))
        ORDER BY n.updated_at DESC, n.id LIMIT 1`
     )
     .get(quietBefore, now, modelId) as { id: string; attempts: number } | undefined
@@ -136,7 +150,7 @@ export function findPendingNoteVectors(
   const chunks = db
     .prepare(
       `SELECT id, text FROM note_chunks
-       WHERE note_id = ? AND (vec IS NULL OR model_id IS NOT ?)
+       WHERE note_id = ? AND para_from IS NOT NULL AND (vec IS NULL OR model_id IS NOT ?)
        ORDER BY length(text) DESC, id LIMIT ?`
     )
     .all(note.id, modelId, limit) as Array<{ id: number; text: string }>

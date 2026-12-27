@@ -55,7 +55,7 @@ function toItem(
       label:
         mode === 'plain'
           ? note.heading
-          : note.unchecked
+          : note.unchecked && !note.titled
             ? `Notiz vom ${formatSwissDate(note.sortDay)}`
             : note.headingPseudo,
       recording: false,

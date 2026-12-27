@@ -20,6 +20,7 @@ export const notesApi: NotesApi = {
   get: (noteId) => ipcRenderer.invoke('note:get', { noteId }),
   create: (input) => ipcRenderer.invoke('note:create', input ?? {}),
   save: (input) => ipcRenderer.invoke('note:save', input),
+  setTitle: (noteId, title) => ipcRenderer.invoke('note:setTitle', { noteId, title }),
   assign: (noteId, dossierId) => ipcRenderer.invoke('note:assign', { noteId, dossierId }),
   unassign: (noteId, dossierId) => ipcRenderer.invoke('note:unassign', { noteId, dossierId }),
   delete: (noteId) => ipcRenderer.invoke('note:delete', { noteId }),

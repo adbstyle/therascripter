@@ -2,6 +2,7 @@ import type { DossierAssignmentResult } from '../Dossier'
 import type {
   Note,
   NoteListItem,
+  SetNoteTitleResult,
   NotePseudonymizeStartResult,
   NotePseudonymizeState,
   SaveNoteInput,
@@ -22,6 +23,8 @@ export interface NotesApi {
   /** Legt eine leere Notiz an; null, wenn es das Patientendossier nicht gibt. */
   create(input?: { dossierId?: string }): Promise<Note | null>
   save(input: SaveNoteInput): Promise<SaveNoteResult>
+  /** Eigener Titel; leer: wieder die erste Zeile. */
+  setTitle(noteId: string, title: string): Promise<SetNoteTitleResult | null>
   assign(noteId: string, dossierId: string): Promise<DossierAssignmentResult>
   unassign(noteId: string, dossierId: string): Promise<DossierAssignmentResult>
   delete(noteId: string): Promise<void>

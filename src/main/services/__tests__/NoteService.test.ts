@@ -37,6 +37,67 @@ describe('NoteService (#265)', () => {
 
   afterEach(() => db.close())
 
+  it('Titel: ersetzt die erste Zeile, lässt rev und unchecked, leer gilt wieder sie', () => {
+    const note = service.create('d1')!
+    expect(service.setTitle(note.id, '  Mein Titel  ')).toEqual({
+      title: 'Mein Titel',
+      titleSnapshot: null
+    })
+    expect(service.get(note.id)).toMatchObject({ rev: 1, unchecked: true, title: 'Mein Titel' })
+    // Eine nur benannte Notiz ist nicht leer
+    expect(service.discardIfEmpty(note.id)).toBe(false)
+    service.save({ id: note.id, text: 'Verlauf\nZweite', baseRev: 1 })
+    expect(service.listItem(note.id)).toMatchObject({
+      titled: true,
+      heading: 'Mein Titel',
+      headingPseudo: 'Mein Titel',
+      excerpt: 'Verlauf\nZweite'
+    })
+    service.setTitle(note.id, '')
+    expect(service.listItem(note.id)).toMatchObject({
+      titled: false,
+      heading: 'Verlauf',
+      excerpt: 'Zweite'
+    })
+    expect(service.setTitle('weg', 'x')).toBeNull()
+  })
+
+  it('Titel: ein Platzhalter darin zeigt im Klartext den Namen der Notiz', () => {
+    const note = service.create()!
+    service.save({
+      id: note.id,
+      baseRev: 1,
+      document: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'placeholderChip',
+                attrs: {
+                  entityId: 'p1',
+                  type: 'PERSON',
+                  number: 1,
+                  source: 'manual',
+                  original: 'Anna'
+                }
+              }
+            ]
+          }
+        ]
+      },
+      entityMap: {
+        p1: { original: 'Anna', placeholder: '[PERSON 1]', type: 'PERSON', source: 'manual' }
+      }
+    })
+    service.setTitle(note.id, 'Gespräch [PERSON 1]')
+    expect(service.listItem(note.id)).toMatchObject({
+      heading: 'Gespräch Anna',
+      headingPseudo: 'Gespräch [PERSON 1]'
+    })
+  })
+
   it('legt mit und ohne Patientendossier an und listet mit Überschrift und Auszug', () => {
     const free = service.create()!
     const assigned = service.create('d1')!

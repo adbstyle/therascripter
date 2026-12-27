@@ -228,6 +228,21 @@ describe('search index — nothing recoverable after deletion (#209 PC 1)', () =
     expect(filesContaining(dbPath, [...NEEDLES, 'Vqxwvektor'])).toEqual([])
   })
 
+  it('a note title leaves no trace after being cleared or deleted with the note', () => {
+    const notes = new NoteService(getDatabase())
+    const cleared = notes.create()!
+    notes.save({ id: cleared.id, text: 'Verlauf', baseRev: cleared.rev })
+    notes.setTitle(cleared.id, `Titel ${TITLE_MARKER}`)
+    expect(hits(TITLE_MARKER)).toBe(1)
+    notes.setTitle(cleared.id, '')
+    expect(filesContaining(dbPath, NEEDLES)).toEqual([])
+
+    notes.setTitle(cleared.id, `Titel ${TITLE_MARKER}`)
+    notes.delete(cleared.id)
+    expect(hits(TITLE_MARKER)).toBe(0)
+    expect(filesContaining(dbPath, NEEDLES)).toEqual([])
+  })
+
   it('counter-check: without the secure-delete option the trigrams stay in the FTS blocks', () => {
     // Belegt, dass die Prüfung oben ein fehlendes 'secure-delete' bemerkt
     getDatabase()

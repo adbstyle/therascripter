@@ -19,6 +19,7 @@ describe('note-handlers (#265)', () => {
     get: vi.fn(),
     create: vi.fn(),
     save: vi.fn(),
+    setTitle: vi.fn(),
     assign: vi.fn(),
     unassign: vi.fn(),
     delete: vi.fn(),

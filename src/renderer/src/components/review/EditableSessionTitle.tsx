@@ -1,9 +1,8 @@
 import { useRef, useEffect } from 'react'
 import type { KeyboardEvent, FocusEvent } from 'react'
-import type { SummaryRecord } from '../../../../shared/types/IpcApi'
+import { registerPendingEditsFlusher } from '../../services/pendingEdits'
 
 interface Props {
-  sessionId: string
   title: string
   /**
    * Issue #203 — set in the Klartext view: shown instead of the editable
@@ -11,17 +10,22 @@ interface Props {
    */
   readOnlyText?: string | null
   fallback: string
-  /** `record` carries the title's new token snapshot (#203). */
-  onSaved?: (next: string, record: SummaryRecord | null) => void
+  /** Saves the edited title (empty string: cleared). */
+  onCommit: (next: string) => Promise<unknown>
+  /**
+   * Shown again as content when the user clears the field (a note falls back
+   * to its first line).
+   */
+  emptyTitle?: string
   className?: string
 }
 
 export function EditableSessionTitle({
-  sessionId,
   title,
   readOnlyText,
   fallback,
-  onSaved,
+  onCommit,
+  emptyTitle,
   className
 }: Props): React.JSX.Element {
   // The DOM text content is always the actual title (empty string if user cleared it).
@@ -58,17 +62,29 @@ export function EditableSessionTitle({
     }
   }
 
-  const commit = (el: HTMLElement): void => {
+  const commit = (el: HTMLElement): Promise<void> => {
     const next = (el.textContent ?? '').trim()
-    if (next === originalRef.current) return
+    if (next === originalRef.current.trim()) return Promise.resolve()
     originalRef.current = next
-    window.api.summary
-      .updateTitle(sessionId, next)
-      .then((record) => onSaved?.(next, record ?? null))
-      .catch((err) => {
+    if (!next && emptyTitle) {
+      originalRef.current = emptyTitle
+      el.textContent = emptyTitle
+    }
+    return onCommit(next).then(
+      () => undefined,
+      (err: unknown) => {
         console.error('Failed to save title edit', err)
-      })
+      }
+    )
   }
+
+  // Beenden der App, während das Feld den Fokus hat: kein Blur, also hier sichern
+  const flushRef = useRef<() => Promise<void>>(() => Promise.resolve())
+  flushRef.current = () => {
+    const el = ref.current
+    return el && document.activeElement === el ? commit(el) : Promise.resolve()
+  }
+  useEffect(() => registerPendingEditsFlusher(() => flushRef.current()), [])
 
   const onBlur = (e: FocusEvent<HTMLHeadingElement>): void => {
     // Focused state had `overflow-x: auto` (so the user could edit past the
@@ -79,7 +95,7 @@ export function EditableSessionTitle({
     // ellipsis on the right, looking like a rendering bug. Resetting here
     // restores the expected "start of title + …" view.
     e.currentTarget.scrollLeft = 0
-    commit(e.currentTarget)
+    void commit(e.currentTarget)
   }
   const onKeyDown = (e: KeyboardEvent<HTMLHeadingElement>): void => {
     if (e.key === 'Escape') {

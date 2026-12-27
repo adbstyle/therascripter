@@ -4,9 +4,21 @@ Story #265 (Epic #238). A note is plain text written by the user or by a connect
 
 ## What a note is
 
-- Plain text, no formatting, no title of its own. The first non-empty line is the heading.
+- Plain text, no formatting. It can have a title of its own (see «Title»); without one the first non-empty line is the heading.
 - At most 20,000 characters for the user and for the AI application (`MAX_NOTE_CHARS`). Text that was longer only because hidden clear text was restored can be shortened, not extended.
 - Not pseudonymized until the user asks for it (see «Pseudonymization»). Until then the text is shown as written in both views, clear names included.
+
+## Title
+
+The title is edited like that of a recording or document (`EditableSessionTitle`): click, Enter or leaving saves, Esc cancels, and quitting saves a title that still has the focus (`note:setTitle`, at most 1,000 characters).
+
+- `notes.title` (migration 029) is NULL until the user sets one. Until then the field shows the first line, which follows the text; leaving it unchanged sets nothing. Clearing the title returns to the first line.
+- Views work as for session titles: the Klartext view is read-only, and a token in the title shows its name only while the note's `entity_map` still matches `title_entity_snapshot`.
+- With a title, cards show the excerpt from the start of the text.
+- Search finds the title by its words, not by meaning (a `note_chunks` row with `para_from` NULL).
+- A title changes neither `rev`, `stand`, `unchecked`, `updated_at` nor pseudonymization.
+- **The AI application never gets a title and cannot set one.**
+- The copied file does not contain the title, as the session file does not.
 
 ## Pseudonymization
 
@@ -26,12 +38,12 @@ Story #265 (Epic #238). A note is plain text written by the user or by a connect
 | Lists | «Einträge» and the dossier timeline, by date. On the same day: sessions, notes, PDF documents (`shared/utils/mergeNotes.ts`) |
 | Card in «Einträge» | The shared entry card ([session-management.md](session-management.md#entry-card)), also in the dossier timeline: notebook-with-pen icon, first line, time, up to two lines of excerpt, «N Wörter · N Pseudonymisierungen» (counted in the main process as for sessions, a placeholder is one word), dossiers |
 | Edit | Route `note` (`views/NotePage.tsx`): autosave, header shared with sessions and documents (below), Esc closes an overlaid «Übersicht» first, then goes back |
-| Recently opened | Pseudonymized view: «Notiz vom TT.MM.JJJJ»; Klartext view: the first line |
+| Recently opened | The title; without one, pseudonymized view: «Notiz vom TT.MM.JJJJ» while unchecked, else the first line; Klartext view: the first line |
 | Search | Hits in ⌘K and in the dossier search, see [search.md](search.md) «Notes» |
 
 **Page header** (`components/review/ItemHeader.tsx`, see [review-editor.md](review-editor.md#editor-header)):
 
-- Title: the first line, same rule and view handling as the card (`noteHeadingAndExcerpt`; «Leere Notiz»). It follows the text and is not edited separately.
+- Title: editable, see «Title»; without one the first line (`noteHeadingAndExcerpt`; «Leere Notiz» as placeholder).
 - Buttons: «Pseudonymisieren» / «Erneut pseudonymisieren» (header narrower than 36rem: visible text «Pseudonymisieren», name and tooltip unchanged), copy, copy as file, «Notiz löschen», «Übersicht ein-/ausblenden».
 - Copy labels: «Klartext …» in the Klartext view; «Pseudonymisiert …» only if the note has placeholders, is not `unchecked` and is saved; otherwise «Text kopieren» / «Text als Datei kopieren».
 - Row 2: creation date and time, dossiers. Row 3: AI hint, progress with «Abbrechen», result, «Seit der letzten Pseudonymisierung geändert.», save status on the right.
@@ -58,4 +70,4 @@ The dossier export (Markdown file) contains no notes.
 
 ## Code map
 
-`db/migrations/027-*.sql`, `028-*.sql` → `NoteRepository` → `NoteService` → `note-handlers.ts` (IPC, [ipc-api.md](../architecture/ipc-api.md)). Pseudonymization: `ml/detectEntities.ts`, `ml/note-pseudonymizer.ts`, `services/NotePseudonymizationService.ts`, `shared/utils/noteDocument.ts`. AI: `ai/noteRedaction.ts`, `ai/aiFieldRestore.ts` (`restoreChips`), `AiReadService.notes`, `AiWriteService.addNote`/`changeNote`. Search: `search/noteIndex.ts`, `noteSearch.ts`, `NoteVectorStore.ts`. UI: `components/note/`, `stores/noteDrafts.ts`.
+`db/migrations/027-*.sql`, `028-*.sql`, `029-*.sql` → `NoteRepository` → `NoteService` → `note-handlers.ts` (IPC, [ipc-api.md](../architecture/ipc-api.md)). Pseudonymization: `ml/detectEntities.ts`, `ml/note-pseudonymizer.ts`, `services/NotePseudonymizationService.ts`, `shared/utils/noteDocument.ts`. AI: `ai/noteRedaction.ts`, `ai/aiFieldRestore.ts` (`restoreChips`), `AiReadService.notes`, `AiWriteService.addNote`/`changeNote`. Search: `search/noteIndex.ts`, `noteSearch.ts`, `NoteVectorStore.ts`. UI: `components/note/`, `stores/noteDrafts.ts`.

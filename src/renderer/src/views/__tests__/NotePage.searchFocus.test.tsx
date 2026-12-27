@@ -69,6 +69,15 @@ describe('NotePage – search hit', () => {
     ).toBeTruthy()
   })
 
+  it('marks a title hit in the header', async () => {
+    const consumed = renderPage({ kind: 'title' })
+    await waitFor(() => expect(document.querySelector('[data-search-hit]')).not.toBeNull())
+    expect(consumed).toHaveBeenCalled()
+    expect(
+      screen.queryByText('Die gefundene Stelle gibt es in dieser Notiz nicht mehr.')
+    ).toBeNull()
+  })
+
   it('builds the note route', () => {
     const hit = exactHit({ focus: FOCUS })
     expect(documentRoute(doc('n1', { type: 'note' }), hit)).toEqual({

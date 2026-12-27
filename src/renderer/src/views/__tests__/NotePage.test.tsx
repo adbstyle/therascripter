@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
+import { flushPendingEdits } from '../../services/pendingEdits'
 import NotePage from '../NotePage'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { createMockApi, emitApiEvent } from '../../test/mockApi'
@@ -295,13 +296,47 @@ describe('NotePage (#265)', () => {
   it('zeigt die erste Zeile als Titel und nennt ungeprüften Text nie pseudonymisiert', async () => {
     renderNote(chipNote({ unchecked: true }))
     await textField()
-    expect(screen.getByRole('heading', { name: '[PERSON 1] kommt' })).toBeInTheDocument()
+    const title = screen.getByRole('heading', { name: 'Titel bearbeiten' })
+    expect(title).toHaveTextContent('[PERSON 1] kommt')
     expect(screen.getByRole('button', { name: 'Text kopieren' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Text als Datei kopieren' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pseudonymisiert/ })).toBeNull()
     act(() => setViewMode('plain'))
     expect(screen.getByRole('heading', { name: 'Anna kommt' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Titel bearbeiten' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Klartext als Datei kopieren' })).toBeInTheDocument()
+  })
+
+  it('speichert einen eigenen Titel; geleert gilt wieder die erste Zeile', async () => {
+    renderNote(makeNote())
+    const { editor } = await textField()
+    const title = screen.getByRole('heading', { name: 'Titel bearbeiten' })
+    expect(title).toHaveTextContent('Verlauf Januar')
+    // Blosses Hinein- und Hinausgehen macht die erste Zeile nicht zum Titel
+    act(() => title.focus())
+    act(() => title.blur())
+    expect(window.api.notes.setTitle).not.toHaveBeenCalled()
+    act(() => title.focus())
+    title.textContent = 'Mein Titel'
+    act(() => title.blur())
+    expect(window.api.notes.setTitle).toHaveBeenCalledWith('n1', 'Mein Titel')
+    type(editor, ' mehr')
+    expect(title).toHaveTextContent('Mein Titel')
+    act(() => title.focus())
+    title.textContent = ''
+    act(() => title.blur())
+    expect(window.api.notes.setTitle).toHaveBeenLastCalledWith('n1', '')
+    await waitFor(() => expect(title).toHaveTextContent('Verlauf Januar'))
+  })
+
+  it('sichert den Titel beim Beenden, solange er den Fokus hat', async () => {
+    renderNote(makeNote({ title: 'Alt' }))
+    await textField()
+    const title = screen.getByRole('heading', { name: 'Titel bearbeiten' })
+    act(() => title.focus())
+    title.textContent = 'Neu'
+    await act(() => flushPendingEdits())
+    expect(window.api.notes.setTitle).toHaveBeenCalledWith('n1', 'Neu')
   })
 
   it('kopiert die Notiz als Datei in der gewählten Ansicht', async () => {

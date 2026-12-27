@@ -17,7 +17,8 @@ import {
   NoteCreateSchema,
   NoteIdSchema,
   NoteListSchema,
-  NoteSaveSchema
+  NoteSaveSchema,
+  NoteSetTitleSchema
 } from '../../shared/validation/note-schemas'
 
 // IPC für Notizen (#265).
@@ -28,6 +29,7 @@ type Service = Pick<
   | 'get'
   | 'create'
   | 'save'
+  | 'setTitle'
   | 'assign'
   | 'unassign'
   | 'delete'
@@ -92,6 +94,10 @@ export function registerNoteHandlers(
   ipcMain.handle('note:save', (_event, args: unknown) =>
     createService().save(validateIpc(NoteSaveSchema, args, 'note:save'))
   )
+  ipcMain.handle('note:setTitle', (_event, args: unknown) => {
+    const { noteId, title } = validateIpc(NoteSetTitleSchema, args, 'note:setTitle')
+    return createService().setTitle(noteId, title)
+  })
   ipcMain.handle('note:assign', (_event, args: unknown) => {
     const { noteId, dossierId } = validateIpc(NoteAssignmentSchema, args, 'note:assign')
     return createService().assign(noteId, dossierId)

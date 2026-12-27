@@ -8,6 +8,8 @@ import { useOwnScrollRestoration } from '../navigation/useScrollRestoration'
 import { isModalDialogOpen } from '../navigation/navigation'
 import { FULL_TIMESTAMP_FORMAT } from '../utils/sessionDates'
 import { noteHeadingAndExcerpt } from '../../../shared/utils/noteText'
+import { resolvePlaceholders } from '../../../shared/utils/resolvePlaceholders'
+import { EditableSessionTitle } from '../components/review/EditableSessionTitle'
 import { PageContainer } from '../components/shell/PageHeader'
 import { CopyButtons, DeleteButton, ItemHeader, PanelToggle } from '../components/review/ItemHeader'
 import { SidePanelFrame } from '../components/review/SidePanelFrame'
@@ -22,7 +24,7 @@ import { NotePseudonymizationStatus } from '../components/note/NotePseudonymizat
 import { useNotePseudonymization } from '../hooks/useNotePseudonymization'
 import { noteDocChips, noteDocText } from '../../../shared/utils/noteDocument'
 import type { SessionFocus } from '../navigation/routes'
-import type { Note } from '../../../shared/types/Note'
+import type { Note, SetNoteTitleResult } from '../../../shared/types/Note'
 
 interface NotePageProps {
   noteId: string
@@ -73,6 +75,16 @@ export default function NotePage({
   const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
     useSidePanel()
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null)
+
+  // Zwischen Speichern und Neuladen gilt der gespeicherte Titel
+  const [savedTitle, setSavedTitle] = useState<(SetNoteTitleResult & { base: Note }) | null>(null)
+  const [titleHit, setTitleHit] = useState(false)
+  const loaded = note.data !== null
+  useEffect(() => {
+    if (!focus || !loaded) return
+    setTitleHit(focus.kind === 'title')
+    if (focus.kind === 'title') onFocusConsumed?.()
+  }, [focus, loaded, onFocusConsumed])
 
   const busy =
     pseudonymization.state.state === 'waiting' || pseudonymization.state.state === 'running'
@@ -147,7 +159,22 @@ export default function NotePage({
       ? 'Pseudonymisiert als Datei kopieren'
       : 'Text als Datei kopieren'
   const detail = plain || pseudonymized ? ` ${copyDetail(viewMode)}` : ''
-  const { heading } = noteHeadingAndExcerpt(shownText)
+  // Eigener Titel wie bei Sitzungen; ohne ihn folgt die erste Zeile dem Text
+  const { title: userTitle, titleSnapshot } =
+    savedTitle && savedTitle.base === note.data ? savedTitle : note.data
+  const derived = shownText.trim() ? noteHeadingAndExcerpt(shownText).heading : ''
+  const plainTitle = userTitle
+    ? resolvePlaceholders(userTitle, state.entityMap, titleSnapshot)
+    : derived
+  const heading = (plain ? plainTitle : (userTitle ?? derived)) || 'Leere Notiz'
+
+  async function saveTitle(next: string): Promise<void> {
+    const base = note.data!
+    // Sofort anzeigen; bis neu geladen ist, gilt nicht mehr der alte Stand
+    setSavedTitle({ base, title: next || null, titleSnapshot })
+    const result = await window.api.notes.setTitle(noteId, next)
+    if (result) setSavedTitle({ base, ...result })
+  }
   /** Start und Abbrechen: der Fokus bleibt auf dem Knopf. */
   function withFocus(action: () => void): void {
     action()
@@ -205,7 +232,10 @@ export default function NotePage({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ItemHeader
-        titleProps={{ className: 'min-w-[8rem]' }}
+        titleProps={{
+          className: `min-w-[8rem] ${titleHit ? 'search-hit-field' : ''}`,
+          'data-search-hit': titleHit ? 'true' : undefined
+        }}
         title={
           <>
             <NotebookPen
@@ -214,13 +244,16 @@ export default function NotePage({
               role="img"
               aria-label="Notiz"
             />
-            {/* Die erste Zeile, wie auf der Karte; sie folgt dem Text */}
-            <h1
-              className="line-clamp-2 min-w-0 flex-1 break-words text-base font-semibold leading-5 text-text-primary"
-              title={heading}
-            >
-              {heading}
-            </h1>
+            {/* -9 px: Rand und Innenabstand des Felds, wie bei Sitzungen */}
+            <EditableSessionTitle
+              key={noteId}
+              title={userTitle ?? derived}
+              readOnlyText={plain ? plainTitle : null}
+              fallback="Leere Notiz"
+              emptyTitle={derived}
+              onCommit={saveTitle}
+              className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
+            />
           </>
         }
         actions={
@@ -346,7 +379,7 @@ export default function NotePage({
             ref={fieldRef}
             draft={editor}
             state={state}
-            focus={focus}
+            focus={focus?.kind === 'title' ? undefined : focus}
             onFocusConsumed={onFocusConsumed}
             panelHost={panelHost}
           />

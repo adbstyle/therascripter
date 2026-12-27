@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import { NoteRepository } from '../db/repositories/NoteRepository'
 import type { StoredChunk } from '../db/repositories/SearchIndexRepository'
 import { noteHeadingAndExcerpt } from '../../shared/utils/noteText'
+import { plainNoteTitle } from '../../shared/utils/noteTitle'
 import { SEARCH_MAX_CANDIDATE_CHUNKS } from '../../shared/search-config'
 import type { SearchHit, SearchDocumentResult } from '../../shared/types/Search'
 import type { ChunkUnitRef } from './chunker'
@@ -57,7 +58,7 @@ export function findExactNoteCandidates(
     return {
       chunkId: -row.id,
       sessionId: row.note_id,
-      field: 'body',
+      field: row.para_from === null ? 'title' : 'body',
       ord: row.ord,
       paraFrom: row.para_from,
       paraTo: row.para_to,
@@ -107,7 +108,7 @@ function noteChunks(db: Database.Database, ids: number[]): Map<number, StoredChu
       {
         id: -row.id,
         sessionId: row.note_id,
-        field: 'body',
+        field: row.para_from === null ? 'title' : 'body',
         ord: row.ord,
         paraFrom: row.para_from,
         paraTo: row.para_to,
@@ -143,8 +144,10 @@ export function buildNoteResults(
       id: doc.sessionId,
       type: 'note',
       // Mit Platzhaltern und im Klartext, wie bei Dokumenten
-      title: noteHeadingAndExcerpt(note.pseudoText ?? note.text).heading,
-      titlePlain: noteHeadingAndExcerpt(note.text).heading,
+      title: note.title ?? noteHeadingAndExcerpt(note.pseudoText ?? note.text).heading,
+      titlePlain: note.title
+        ? plainNoteTitle(note.title, note.entityMap, note.titleSnapshot)
+        : noteHeadingAndExcerpt(note.text).heading,
       sortDay: doc.sortDay,
       createdAt: note.createdAt,
       dossiers: dossiers.get(doc.sessionId) ?? [],

@@ -3,6 +3,10 @@ import type { DossierRef } from '../../../shared/types/Dossier'
 import type { EntityMap } from '../../../shared/types/EntityMap'
 import type { TipTapDocument } from '../../../shared/types/TipTapDocument'
 import { deriveNoteContent, type NoteContentInput } from '../../../shared/utils/noteDocument'
+import {
+  buildPlaceholderSnapshot,
+  parsePlaceholderSnapshot
+} from '../../../shared/utils/resolvePlaceholders'
 import { indexNote } from '../../search/noteIndex'
 
 export interface NoteRow {
@@ -17,6 +21,10 @@ export interface NoteRow {
   entityMap: string | null
   pseudoText: string | null
   unchecked: number
+  /** Vom USER gesetzter Titel; null: die erste Zeile dient als Überschrift. */
+  title: string | null
+  /** JSON; Bedeutung der Tokens im Titel. */
+  titleSnapshot: string | null
 }
 
 /**
@@ -39,10 +47,11 @@ export function storedContent(row: Pick<NoteRow, 'doc' | 'entityMap'>): {
 
 const COLUMNS = `n.id, n.text, n.rev, n.created_at AS createdAt, n.updated_at AS updatedAt,
   date(n.created_at, 'localtime') AS sortDay, n.doc, n.entity_map AS entityMap,
-  n.pseudo_text AS pseudoText, n.unchecked`
+  n.pseudo_text AS pseudoText, n.unchecked, n.title,
+  n.title_entity_snapshot AS titleSnapshot`
 
 /** Nie beschrieben: angelegt und so belassen. */
-const UNTOUCHED = `text = '' AND rev = 1`
+const UNTOUCHED = `text = '' AND rev = 1 AND title IS NULL`
 
 interface RefRow {
   note_id: string
@@ -153,6 +162,27 @@ export class NoteRepository {
              rev = rev + 1, updated_at = ? WHERE id = ?`
         )
         .run(next.text, doc, entityMap, next.pseudoText, unchecked, new Date().toISOString(), id)
+      indexNote(this.db, id)
+    })()
+  }
+
+  /**
+   * Titel setzen oder (null) entfernen. `rev`, `unchecked` und `updated_at`
+   * gehören dem Text und bleiben.
+   */
+  setTitle(id: string, title: string | null): void {
+    this.db.transaction(() => {
+      const row = this.find(id)
+      if (!row || row.title === title) return
+      const snapshot = buildPlaceholderSnapshot(
+        title,
+        storedContent(row).entityMap,
+        parsePlaceholderSnapshot(row.titleSnapshot),
+        row.title
+      )
+      this.db
+        .prepare('UPDATE notes SET title = ?, title_entity_snapshot = ? WHERE id = ?')
+        .run(title, snapshot && JSON.stringify(snapshot), id)
       indexNote(this.db, id)
     })()
   }

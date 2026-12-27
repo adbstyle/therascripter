@@ -236,6 +236,7 @@ Source: `src/main/ipc/note-handlers.ts`, schemas in `shared/validation/note-sche
 | `note:get` | invoke | `{ noteId }` | `Note \| null` |
 | `note:create` | invoke | `{ dossierId? }` | Empty note; `null` if the dossier does not exist |
 | `note:save` | invoke | `{ id, text, baseRev, force? }` or `{ id, document, entityMap, baseRev, force? }` | Saves; `conflict` with the stored note if `baseRev` is old, `too-long`, `not-found` |
+| `note:setTitle` | invoke | `{ noteId, title }` (max. 1,000) | Sets the note's own title, empty removes it; `{title, titleSnapshot}` or `null` |
 | `note:pseudonymize` / `note:cancelPseudonymize` | invoke | `{ noteId }` | Start (`{ok}` or `not-found`) or cancel the pseudonymization of a note |
 | `note:getPseudonymizeState` | invoke | `{ noteId }` | Current state |
 | `note:pseudonymizeState` | event | `{ noteId, state, progress, waitingFor?, count?, added?, textChanged?, reason? }` | State of a run; never text |

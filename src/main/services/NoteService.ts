@@ -8,13 +8,21 @@ import {
   notifyNotesChanged,
   notifyRecentChanged
 } from './ChangeEvents'
-import { noteHeadingAndExcerpt } from '../../shared/utils/noteText'
+import { noteExcerpt, noteHeadingAndExcerpt } from '../../shared/utils/noteText'
+import { plainNoteTitle } from '../../shared/utils/noteTitle'
+import { parsePlaceholderSnapshot } from '../../shared/utils/resolvePlaceholders'
 import { deriveNoteContent, textToNoteDoc } from '../../shared/utils/noteDocument'
 import { countWords } from '../../shared/utils/countWords'
 import { countPlaceholderChips } from '../../shared/utils/countPlaceholderChips'
 import { MAX_NOTE_CHARS } from '../../shared/validation/note-schemas'
 import type { DossierAssignmentResult, DossierRef } from '../../shared/types/Dossier'
-import type { Note, NoteListItem, SaveNoteInput, SaveNoteResult } from '../../shared/types/Note'
+import type {
+  Note,
+  NoteListItem,
+  SaveNoteInput,
+  SaveNoteResult,
+  SetNoteTitleResult
+} from '../../shared/types/Note'
 
 /**
  * Notizen des USERS (#265). Ergebnisse sind typisierte Unions — Electron
@@ -47,6 +55,8 @@ export class NoteService {
       text: row.text,
       ...storedContent(row),
       unchecked: row.unchecked === 1,
+      title: row.title,
+      titleSnapshot: parsePlaceholderSnapshot(row.titleSnapshot),
       rev: row.rev,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -95,6 +105,20 @@ export class NoteService {
     // Die kopierte Datei bleibt, wie bei Sitzungen beim Speichern im Editor
     notifyNotesChanged()
     return { ok: true, rev: row.rev + 1 }
+  }
+
+  /** Eigener Titel; leer: wieder die erste Zeile. null: die Notiz gibt es nicht. */
+  setTitle(id: string, title: string): SetNoteTitleResult | null {
+    const row = this.notes.find(id)
+    if (!row) return null
+    const next = title.trim() || null
+    if (next !== row.title) {
+      this.notes.setTitle(id, next)
+      checkpointAfterDelete(this.db, 'NoteService')
+      notifyNotesChanged()
+    }
+    const saved = this.notes.find(id)!
+    return { title: saved.title, titleSnapshot: parsePlaceholderSnapshot(saved.titleSnapshot) }
   }
 
   assign(noteId: string, dossierId: string): DossierAssignmentResult {
@@ -160,9 +184,20 @@ function toListItem(row: NoteRow, dossiers: DossierRef[]): NoteListItem {
   return {
     id: row.id,
     type: 'note',
-    ...noteHeadingAndExcerpt(row.text),
-    headingPseudo: pseudo.heading,
-    excerptPseudo: pseudo.excerpt,
+    ...(row.title
+      ? {
+          titled: true,
+          heading: plainNoteTitle(row.title, row.entityMap, row.titleSnapshot),
+          excerpt: noteExcerpt(row.text),
+          headingPseudo: row.title,
+          excerptPseudo: noteExcerpt(row.pseudoText ?? row.text)
+        }
+      : {
+          titled: false,
+          ...noteHeadingAndExcerpt(row.text),
+          headingPseudo: pseudo.heading,
+          excerptPseudo: pseudo.excerpt
+        }),
     wordCount: countWords(document),
     anonymizationCount: countPlaceholderChips(document),
     unchecked: row.unchecked === 1,

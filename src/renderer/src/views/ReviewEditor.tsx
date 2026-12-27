@@ -841,11 +841,11 @@ function ReviewEditor({
             )}
             {/* -9 px: Rand und Innenabstand des Felds, der Text beginnt bei 56 px */}
             <EditableSessionTitle
-              sessionId={sessionId}
               title={sessionTitle}
               readOnlyText={isPlain ? displayTitle : null}
               fallback="Eintrag ohne Titel"
-              onSaved={(next, record) => {
+              onCommit={async (next) => {
+                const record = await window.api.summary.updateTitle(sessionId, next)
                 setSessionTitle(next)
                 if (record) setTitleSnapshot(record.titleSnapshot)
               }}
