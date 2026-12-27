@@ -48,6 +48,13 @@
   --color-warning-text: #78350f;
   --color-warning-text-secondary: #b45309;
 
+  /* Einwilligungs-Hinweis während der Aufnahme: ruhiges Gelb */
+  --color-consent-bg: #fefce8;
+  --color-consent-border: #fef08a;
+  --color-consent-icon: #ca8a04;
+  --color-consent-text: var(--color-text-primary);
+  --color-consent-text-secondary: var(--color-text-secondary);
+
   /* Status: info */
   --color-info-bg: #eff6ff;
   --color-info-border: #bfdbfe;
@@ -111,6 +118,12 @@
   --color-warning-border: #92400e;
   --color-warning-text: #fde68a;
   --color-warning-text-secondary: #fcd34d;
+
+  --color-consent-bg: rgba(250, 204, 21, 0.07);
+  --color-consent-border: rgba(250, 204, 21, 0.24);
+  --color-consent-icon: #facc15;
+  --color-consent-text: var(--color-text-primary);
+  --color-consent-text-secondary: var(--color-text-secondary);
 
   --color-info-bg: #172554;
   --color-info-border: #1e40af;

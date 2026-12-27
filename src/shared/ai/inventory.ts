@@ -58,7 +58,7 @@ export const AI_DATA: readonly AiDataArea[] = [
   {
     area: 'Einträge (Sitzungen und Dokumente)',
     condition:
-      'Zum Ändern genügt das Schreibrecht für eines der Patientendossiers eines Eintrags; die Änderung gilt dann in allen.',
+      'Um Titel, Zusammenfassung oder Text zu ändern, genügt das Schreibrecht für eines der Patientendossiers eines Eintrags; die Änderung gilt dann in allen.',
     items: [
       { data: 'Eintrags-ID', read: 'Ja', write: null, columns: ['sessions.id'] },
       {
@@ -91,7 +91,8 @@ export const AI_DATA: readonly AiDataArea[] = [
       {
         data: 'Zuordnung zu Patientendossiers',
         read: 'Ja, soweit freigegeben',
-        write: 'Zuordnen und lösen',
+        write:
+          'Zuordnen: Schreibrecht auf das neue und auf ein bisheriges Patientendossier. Lösen: Schreibrecht auf das gelöste und auf ein weiteres des Eintrags',
         columns: ['session_dossiers.dossier_id'],
         inputs: [
           'eintrag_zuordnen.dossier_id',

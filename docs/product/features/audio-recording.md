@@ -49,7 +49,7 @@ The `RecordingSessionCard` also displays a monospace duration timer in `HH:MM:SS
 The `ConsentBanner` is a warning shown above the sessions list — and on the page of a patient dossier whose timeline shows the running recording (#206) — while a recording is active. It reminds the therapist to obtain patient consent before recording.
 
 - **When shown**: On every recording start until the user dismisses it with the "Nicht mehr anzeigen" checkbox checked.
-- **Content**: "Bitte stellen Sie sicher, dass die aufgenommene Person der Aufnahme zugestimmt hat (StGB Art. 179bis)." -- a reference to the Swiss criminal code provision on unauthorized audio recording.
+- **Content**: "Hat die aufgenommene Person der Aufnahme zugestimmt? (StGB Art. 179bis)" -- a reference to the Swiss criminal code provision on unauthorized audio recording.
 - **Persistence**: Controlled by the `consentReminderShown` key in electron-store. When the user checks "Nicht mehr anzeigen" and dismisses the banner, the key is set to `true` and the banner never appears again.
 - **Dismissal without checkbox**: If the user closes the banner without checking the checkbox, it will reappear on the next recording. Within the same recording it stays dismissed even when the user navigates away and back (tracked per recording as `consentDismissed` in the `RecordingContext`, reset on every new recording).
 

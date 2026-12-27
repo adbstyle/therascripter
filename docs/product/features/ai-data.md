@@ -14,7 +14,7 @@ Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht
 
 ## Einträge (Sitzungen und Dokumente)
 
-Zum Ändern genügt das Schreibrecht für eines der Patientendossiers eines Eintrags; die Änderung gilt dann in allen.
+Um Titel, Zusammenfassung oder Text zu ändern, genügt das Schreibrecht für eines der Patientendossiers eines Eintrags; die Änderung gilt dann in allen.
 
 | Angabe | Lesen | Ändern | Quelle in der Datenbank |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ Zum Ändern genügt das Schreibrecht für eines der Patientendossiers eines Eint
 | Zusammenfassung | Ja, pseudonymisiert | Ersetzen | `sessions.summary` |
 | Transkript und Text der Dokumente | Ja, pseudonymisiert | Einzelne Stellen korrigieren | `sessions.anonymized_path` |
 | Titel | Nein | Neu setzen | `sessions.title`, `sessions.title_plain` |
-| Zuordnung zu Patientendossiers | Ja, soweit freigegeben | Zuordnen und lösen | `session_dossiers.dossier_id` |
+| Zuordnung zu Patientendossiers | Ja, soweit freigegeben | Zuordnen: Schreibrecht auf das neue und auf ein bisheriges Patientendossier. Lösen: Schreibrecht auf das gelöste und auf ein weiteres des Eintrags | `session_dossiers.dossier_id` |
 | Rollen der Sprecher | Ja, selbst benannte pseudonymisiert | Nur beim Lösen einer Zuordnung: Die Sprecher dieses Patientendossiers gehen verloren | `dossier_people.role`, `dossier_people.number`, `session_speakers.person_id`, `session_therapists.speaker_key` |
 | Tonaufnahme, Original-PDF, Text vor der Pseudonymisierung und die ersetzten Angaben | Nein | Nein | `sessions.audio_path`, `sessions.pdf_path`, `sessions.transcript_path`, `sessions.diarization_path`, `sessions.aligned_transcript_path`, `sessions.extracted_path`, `sessions.entity_map`, `sessions.title_entity_snapshot`, `sessions.summary_entity_snapshot`, `sessions.summary_plain` |
 
