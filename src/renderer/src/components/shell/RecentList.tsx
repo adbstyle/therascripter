@@ -71,10 +71,8 @@ function toItem(
       kindLabel: 'Fachliteratur',
       label: work.title,
       recording: false,
-      // Die Leseseite hat noch keine Route: bis dahin öffnet nichts ein Werk,
-      // es kann also auch keines in dieser Liste stehen
-      current: false,
-      open: () => {}
+      current: route.kind === 'literatureWork' && route.workId === work.id,
+      open: () => navigate({ kind: 'literatureWork', workId: work.id })
     }
   }
   if (entry.kind !== 'session') {
@@ -102,7 +100,7 @@ function toItem(
 
 /**
  * «Zuletzt geöffnet» in der Seitenleiste (#213): höchstens acht Dossiers,
- * Sitzungen, PDF-Dokumente und Notizen gemischt, das zuletzt geöffnete zuerst, eine
+ * Sitzungen, PDF-Dokumente, Notizen und Werke gemischt, das zuletzt geöffnete zuerst, eine
  * laufende Aufnahme vor allen anderen (Reihenfolge aus dem Main-Prozess).
  * Lädt bei jeder Änderung nach, die Titel, Namen, Zustand oder Liste
  * betrifft; gelöschte Einträge verschwinden so sofort (PC 2).
@@ -120,7 +118,8 @@ export default function RecentList(): React.JSX.Element {
       (cb) => window.api.recent.onChanged(() => cb()),
       (cb) => window.api.sessions.onChanged(() => cb()),
       (cb) => window.api.dossiers.onChanged(() => cb()),
-      (cb) => window.api.notes.onChanged(() => cb())
+      (cb) => window.api.notes.onChanged(() => cb()),
+      (cb) => window.api.literature.onChanged(() => cb())
     ],
     []
   )

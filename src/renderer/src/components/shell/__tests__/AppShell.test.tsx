@@ -268,6 +268,16 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     expect(entry).not.toHaveAttribute('aria-current')
   })
 
+  it('führt über «Fachliteratur» zur Übersicht und hebt den Eintrag hervor (#278)', async () => {
+    const user = userEvent.setup()
+    renderShell()
+    const nav = screen.getByRole('navigation', { name: 'Seitenleiste' })
+    const entry = within(nav).getByRole('button', { name: 'Fachliteratur' })
+    await user.click(entry)
+    expect(entry).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { level: 1, name: 'Fachliteratur' })).toBeInTheDocument()
+  })
+
   it('öffnet «Neues Patientendossier» über das + in der Seitenleiste und führt danach zum Dossier (#204)', async () => {
     const user = userEvent.setup()
     const created = {

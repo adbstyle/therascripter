@@ -28,7 +28,7 @@ export interface Navigation {
   consumeAnchor: (entryId: number) => void
   /** Wieder zu öffnendes Overlay verwerfen, nachdem es geöffnet wurde. */
   consumeOverlay: (entryId: number) => void
-  /** Fundstelle (`focus`) eines Eintrags verwerfen, nachdem der Editor sie aufgelöst hat. */
+  /** Fundstelle (`focus`) eines Eintrags verwerfen, nachdem die Seite sie aufgelöst hat. */
   consumeFocus: (entryId: number) => void
   /** Sicht der offenen Sitzung auf ein anderes Patientendossier umschalten, ohne neuen Eintrag. */
   setSessionDossier: (entryId: number, dossierId: string) => void

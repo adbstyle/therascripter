@@ -3,6 +3,7 @@
  * Patientendossier und Fundstellen als `focus` einer Sitzung.
  */
 
+import type { LiteratureFocus } from '../../../shared/types/Literature'
 import type { SearchFocus } from '../../../shared/types/Search'
 
 /**
@@ -33,6 +34,12 @@ export type Route =
   | { kind: 'session'; sessionId: string; dossierId?: string; focus?: SessionFocus }
   /** `focus`: Fundstelle der Suche im Text der Notiz. */
   | { kind: 'note'; noteId: string; focus?: SessionFocus }
+  /** Übersicht der Fachliteratur (#278). */
+  | { kind: 'literature' }
+  /** Leseseite eines Werks; `focus`: Fundstelle der Suche (#282). */
+  | { kind: 'literatureWork'; workId: string; focus?: LiteratureFocus }
+  /** Suche in einem Werk, ohne `workId` in der ganzen Bibliothek (#282). */
+  | { kind: 'literatureSearch'; workId?: string }
 
 export type RouteKind = Route['kind']
 
@@ -41,13 +48,14 @@ export const HOME_ROUTE: Route = { kind: 'sessions' }
 
 /**
  * Eindeutiger Schlüssel der Seite. `focus` und `dossierId` einer Sitzung
- * gehören bewusst nicht dazu: ein Sprung an eine andere Stelle oder die Sicht
- * eines anderen Dossiers ist keine neue Seite.
+ * gehören bewusst nicht dazu (wie `focus` eines Werks): ein Sprung an eine
+ * andere Stelle oder die Sicht eines anderen Dossiers ist keine neue Seite.
  */
 export function routeKey(route: Route): string {
   switch (route.kind) {
     case 'sessions':
     case 'dossiers':
+    case 'literature':
       return route.kind
     case 'dossier':
       return `dossier:${route.dossierId}`
@@ -57,6 +65,14 @@ export function routeKey(route: Route): string {
       return `session:${route.sessionId}`
     case 'note':
       return `note:${route.noteId}`
+    case 'literatureWork':
+      return `literatureWork:${route.workId}`
+    case 'literatureSearch':
+      return route.workId === undefined ? route.kind : `literatureSearch:${route.workId}`
+    default: {
+      const unknown: never = route
+      throw new Error(`Unknown route: ${JSON.stringify(unknown)}`)
+    }
   }
 }
 

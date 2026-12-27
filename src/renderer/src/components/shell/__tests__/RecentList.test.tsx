@@ -194,6 +194,38 @@ describe('RecentList (#213)', () => {
   })
 })
 
+describe('Fachliteratur in «Zuletzt geöffnet» (#278)', () => {
+  const work: RecentEntry = {
+    kind: 'literature',
+    work: { id: 'w1', title: 'Über die Angst', author: 'Muster', year: 2019 }
+  }
+
+  function Remembered(): React.JSX.Element {
+    useRememberOpenedRoute()
+    return <RecentList />
+  }
+
+  it('öffnet die Leseseite, merkt sie und lädt bei Änderungen an Werken nach', async () => {
+    window.api = createMockApi({ recent: { list: vi.fn().mockResolvedValue([work]) } })
+    render(
+      <NavigationProvider>
+        <Remembered />
+        <Probe />
+      </NavigationProvider>
+    )
+    const button = await screen.findByRole('button', { name: 'Fachliteratur Über die Angst' })
+    await userEvent.click(button)
+    expect(screen.getByTestId('route')).toHaveTextContent('literatureWork:w1')
+    expect(button).toHaveAttribute('aria-current', 'page')
+    expect(window.api.recent.touch).toHaveBeenCalledWith({ kind: 'literature', id: 'w1' })
+
+    vi.mocked(window.api.recent.list).mockResolvedValue([])
+    act(() => emitApiEvent(window.api, 'literature.onChanged', { deletedIds: ['w1'] }))
+    await waitFor(() => expect(screen.queryByText('Über die Angst')).not.toBeInTheDocument())
+    expect(screen.getByTestId('route')).toHaveTextContent('literature')
+  })
+})
+
 describe('useRememberOpenedRoute (#213)', () => {
   it('merkt geöffnete Dossiers und Sitzungen, nicht andere Seiten und nicht eine andere Stelle', async () => {
     window.api = createMockApi()

@@ -7,6 +7,9 @@ import DossiersPage from '../../views/DossiersPage'
 import DossierPage from '../../views/DossierPage'
 import DossierSearchPage from '../../views/DossierSearchPage'
 import NotePage from '../../views/NotePage'
+import LiteraturePage from '../../views/LiteraturePage'
+import LiteratureWorkPage from '../../views/LiteratureWorkPage'
+import LiteratureSearchPage from '../../views/LiteratureSearchPage'
 
 /** Rendert die Seite der aktuellen Route (Epic #192). */
 export default function RouteView(): React.JSX.Element {
@@ -63,5 +66,15 @@ export default function RouteView(): React.JSX.Element {
       return <DossierPage key={route.dossierId} dossierId={route.dossierId} />
     case 'dossierSearch':
       return <DossierSearchPage key={route.dossierId} dossierId={route.dossierId} />
+    case 'literature':
+      return <LiteraturePage />
+    case 'literatureWork':
+      return <LiteratureWorkPage key={route.workId} />
+    case 'literatureSearch':
+      return <LiteratureSearchPage key={route.workId ?? 'library'} />
+    default: {
+      const unknown: never = route
+      throw new Error(`Unknown route: ${JSON.stringify(unknown)}`)
+    }
   }
 }
