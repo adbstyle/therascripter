@@ -1,16 +1,16 @@
 # Fachliteratur
 
-Professional articles and books the user stores in a library of their own (Epic #193). A «work» is one stored file, a «part» one PDF page or one EPUB section. The text of a work is stored as published, without pseudonymisation. Currently only PDFs can be added.
+Professional articles and books the user stores in a library of their own (Epic #193). A «work» is one stored file, a «part» one PDF page or one EPUB section. The text of a work is stored as published, without pseudonymisation. PDF and EPUB files can be added.
 
 ## Adding works
 
-On the page «Fachliteratur»: «Werk hinzufügen» (also in the sidebar) or dropping files onto the page. Each file is handled on its own, a rejected file does not stop the others and is listed with its reason. The format is detected from the content, not the extension. Rejected are, among others, password-protected, damaged and empty files and files over 500 MB. Duplicates are allowed.
+On the page «Fachliteratur»: «Werk hinzufügen» (also in the sidebar) or dropping files onto the page. Each file is handled on its own, a rejected file does not stop the others and is listed with its reason. The format is detected from the content, not the extension. Rejected are, among others, password-protected, damaged, empty and copy-protected files, files over 500 MB and e-books that are a folder rather than a file. Duplicates are allowed.
 
 The app copies the file to `~/.therascript/literature/<work-id>/` under its own name, read-only; the file the user chose stays untouched. Title, author and year come from the metadata of the file; without a title the file name is used.
 
 ## Processing
 
-The text is built page by page in a lane of its own (`LiteratureProcessor`), beside the task queue. It gives way to recordings and to every processing of sessions, never counts as work for updates, and continues after a restart where it stopped. The card and the page of the work show the state and the progress; what failed can be retried. A work that is only partly readable says so. The original can always be opened.
+The text is built part by part in a lane of its own (`LiteratureProcessor`), beside the task queue. It gives way to recordings and to every processing of sessions, never counts as work for updates, and continues after a restart where it stopped. The card and the page of the work show the state and the progress; what failed can be retried. A work that is only partly readable says so. The original can always be opened.
 
 ## Text recognition
 
@@ -20,6 +20,17 @@ Pages of a PDF without a usable text layer are recognised on the Mac with Apple 
 - **Waiting and failing:** a page that fails or takes longer than 120 s is tried twice, then counts as without text. While macOS blocks the program, recognition waits and no work fails. On Macs with at most 8 GB RAM no page starts while the search is being prepared.
 - **«Texterkennung neu starten»** (PDF only, tab «Angaben» and on works that are not readable or failed) recognises all pages anew and ignores the text layer. Title, author, year and links stay; the old text stays readable and searchable until the new one is complete, and stays for good if nothing is found. It cannot be fetched back afterwards, which the dialog says.
 - **Limits:** recognition errors cannot be corrected; scans lying on their side without a rotation mark give unusable text.
+
+## EPUB
+
+EPUB 2 and 3 are read with `readers/epub/`. A part is one document of the reading order, a paragraph one block of its mark-up.
+
+- **Refused** is copy protection (Adobe, Apple, Readium LCP, encrypted or scrambled documents). Books with disguised embedded fonts only are readable. Every document is read once when the file is added, so damage shows then.
+- **Left out** of the text: the table of contents page, printed page numbers, hidden elements, scripts, ruby readings and the alternative texts of images.
+- **Parts without text:** a part with pictures only makes the work partly readable, except before the first part with text (cover, title page).
+- **Table of contents:** from the navigation document, otherwise from the NCX, shown in the first tab «Inhalt» of the side panel (`WorkTocPanel`). A click scrolls to the place without a history entry. A book without either has no tab; none is guessed from headings.
+- **Limits** (`limits.ts`): 50,000 archive entries, 16 MiB per document, 128 MiB for all documents of the reading order, 5,000 documents, 5,000 table of contents entries, 1,000 nested elements.
+- **Original:** the app «Bücher» makes its own copy when it opens the file, depending on its settings also in iCloud. Therascript cannot remove that copy, which the tab «Angaben» and the remove dialog say.
 
 ## Reading and editing
 

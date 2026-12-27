@@ -16,6 +16,7 @@ import { RestartOcrButton } from '../components/literature/RestartOcrButton'
 import { RestartOcrDialog } from '../components/literature/RestartOcrDialog'
 import { WorkMetaFields } from '../components/literature/WorkMetaFields'
 import { WorkStatus } from '../components/literature/WorkStatus'
+import { WorkTocPanel } from '../components/literature/WorkTocPanel'
 import { WorkLinkChips } from '../components/literature/WorkLinkChips'
 import { WorkLinksPanel } from '../components/literature/WorkLinksPanel'
 import { WorkLinksPopover } from '../components/literature/WorkLinksPopover'
@@ -37,8 +38,13 @@ import {
 } from '../utils/literatureBlocks'
 import { bylineOf, unitNameDative } from '../utils/literatureFormat'
 import { MAX_LITERATURE_META_CHARS } from '../../../shared/literature-config'
+import { paragraphOffset } from '../../../shared/utils/literatureText'
 import { PIPELINE_UI_STRINGS } from '../../../shared/constants/pipelineWording'
-import type { LiteratureFocus, LiteratureListItem } from '../../../shared/types/Literature'
+import type {
+  LiteratureFocus,
+  LiteratureListItem,
+  LiteratureTocEntry
+} from '../../../shared/types/Literature'
 
 const BUTTON =
   'flex h-9 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
@@ -125,7 +131,8 @@ function Reader({
   const [restarting, setRestarting] = useState(false)
   const [focusAuthor, setFocusAuthor] = useState(false)
   const authorRef = useRef<HTMLInputElement>(null)
-  const [tab, setTab] = useState<'details' | 'links'>(initialTab ?? 'details')
+  // null: der erste Tab, mit Inhaltsverzeichnis «Inhalt»
+  const [tab, setTab] = useState<'toc' | 'details' | 'links' | null>(initialTab ?? null)
   const [linksOpen, setLinksOpen] = useState(false)
   const scroller = useRef<HTMLDivElement | null>(null)
   const restoration = useOwnScrollRestoration()
@@ -135,6 +142,7 @@ function Reader({
     togglePanel,
     revealPanel,
     closeOverlay,
+    hideOverlay,
     rowRef,
     toggleRef,
     panelRef
@@ -230,6 +238,23 @@ function Reader({
     if (hit) setHit(null)
   }
 
+  // Sprung aus dem Inhaltsverzeichnis: kein Treffer, kein Eintrag im Verlauf
+  function jumpTo(entry: LiteratureTocEntry): void {
+    const element = scroller.current
+    if (!element) return
+    const part = text?.parts.find((candidate) => candidate.ord === entry.part)
+    const offset = paragraphOffset(part?.text ?? '', entry.para)
+    const index = blockIndexAt(blocks, entry.part, offset)
+    const node = element.querySelector<HTMLElement>(`[data-block="${index}"]`)
+    if (!node) return
+    clearHit()
+    // Die Überlagerung verdeckte die Stelle
+    if (overlay) hideOverlay()
+    element.scrollTop += node.getBoundingClientRect().top - element.getBoundingClientRect().top
+    node.tabIndex = -1
+    node.focus({ preventScroll: true })
+  }
+
   useEffect(() => {
     if (!focusAuthor || !panelShown) return
     authorRef.current?.focus()
@@ -263,6 +288,7 @@ function Reader({
   const hasText = blocks.some((block) => block.kind === 'paragraph')
   const missing = work.textlessCount + work.failedCount
   const ready = work.processing.state === 'ready'
+  const toc = hasText ? (text?.toc ?? []) : []
 
   async function openOriginal(): Promise<void> {
     try {
@@ -403,6 +429,14 @@ function Reader({
                 <p className="text-sm text-text-secondary">
                   {work.readability === 'none' ? (
                     'Dieses Werk ist nur bruchstückhaft lesbar. Den ganzen Inhalt finden Sie in der Originaldatei.'
+                  ) : work.format === 'epub' ? (
+                    <>
+                      {missing.toLocaleString('de-CH')} von {work.partCount.toLocaleString('de-CH')}{' '}
+                      {unitNameDative(work.format, work.partCount)}{' '}
+                      {missing === 1
+                        ? 'ist ohne Text, zum Beispiel weil er nur Bilder enthält.'
+                        : 'sind ohne Text, zum Beispiel weil sie nur Bilder enthalten.'}
+                    </>
                   ) : (
                     <>
                       {missing.toLocaleString('de-CH')} von {work.partCount.toLocaleString('de-CH')}{' '}
@@ -533,18 +567,28 @@ function Reader({
         >
           <PanelTabs
             idPrefix="work-side"
-            activeId={tab}
+            activeId={tab ?? undefined}
             onChange={setTab}
             tabs={[
+              ...(toc.length > 0
+                ? [
+                    {
+                      id: 'toc' as const,
+                      label: 'Inhalt',
+                      content: <WorkTocPanel toc={toc} onSelect={jumpTo} />
+                    }
+                  ]
+                : []),
               {
                 id: 'details',
                 label: 'Angaben',
                 alert: unsaved ? 'Nicht gespeichert' : undefined,
+                // Wer hier schreibt, bleibt hier, auch wenn «Inhalt» erst jetzt dazukommt
                 content: (
-                  <>
+                  <div onFocus={() => setTab('details')}>
                     <WorkMetaFields item={work} meta={meta} authorRef={authorRef} />
                     {work.format === 'pdf' && <div className="px-4 pb-4">{restartButton}</div>}
-                  </>
+                  </div>
                 )
               },
               { id: 'links', label: 'Verknüpfungen', content: <WorkLinksPanel work={work} /> }

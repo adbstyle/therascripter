@@ -369,6 +369,75 @@ describe('LiteratureWorkPage: Sprung zur Fundstelle (#282)', () => {
   })
 })
 
+describe('LiteratureWorkPage: E-Book (#286)', () => {
+  const book = makeWork({ format: 'epub', partCount: 4 })
+  const text = makeLiteratureText(['Kapitel eins', 'Anfang.\nMitte.', '', 'Ende.'], {
+    toc: [
+      { level: 1, title: 'Eins', part: 0, para: 0 },
+      { level: 2, title: 'Die Mitte', part: 1, para: 1 },
+      { level: 1, title: 'Bildteil', part: 2, para: 0 }
+    ]
+  })
+  const openBook = (work = book): void => {
+    setup(work, { text: vi.fn().mockResolvedValue(text) })
+  }
+
+  it('beginnt mit dem Inhalt und springt zum Absatz', async () => {
+    const user = userEvent.setup()
+    openBook()
+    await reader()
+
+    expect(screen.getByRole('tab', { name: 'Inhalt' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(button('Die Mitte'))
+
+    expect(screen.getByText('Mitte.')).toHaveFocus()
+    expect(route()).toEqual({ kind: 'literatureWork', workId: 'w1' })
+  })
+
+  it('springt bei einem Ziel ohne Text zur nächsten Stelle', async () => {
+    const user = userEvent.setup()
+    openBook()
+    await reader()
+
+    await user.click(button('Bildteil'))
+
+    expect(screen.getByRole('note')).toHaveFocus()
+  })
+
+  it('hat ohne Inhaltsverzeichnis keinen Tab «Inhalt»', async () => {
+    setup()
+    await reader()
+
+    expect(screen.queryByRole('tab', { name: 'Inhalt' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Angaben' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it.each([
+    [1, '1 von 4 Abschnitten ist ohne Text, zum Beispiel weil er nur Bilder enthält.'],
+    [2, '2 von 4 Abschnitten sind ohne Text, zum Beispiel weil sie nur Bilder enthalten.']
+  ])('nennt %i Abschnitte ohne Text', async (textlessCount, notice) => {
+    openBook({ ...book, readability: 'partial', textlessCount })
+    await reader()
+
+    expect(screen.getByText(notice, { normalizer: (s) => s.replace(/\s+/g, ' ') })).toBeVisible()
+  })
+
+  it('weist auf die Kopie in Bücher hin und bietet keine Texterkennung an', async () => {
+    const user = userEvent.setup()
+    openBook()
+    await reader()
+
+    await user.click(screen.getByRole('tab', { name: 'Angaben' }))
+    expect(screen.getByText(/in der App Bücher öffnen/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Texterkennung neu starten' })).toBeNull()
+
+    await user.click(button('Werk entfernen'))
+    expect(screen.getByRole('dialog', { name: 'Werk entfernen?' })).toHaveTextContent(
+      'bleibt die Kopie dort bestehen.'
+    )
+  })
+})
+
 describe('LiteratureWorkPage: Verknüpfungen (#279)', () => {
   it.each(['sessions.onChanged', 'dossiers.onChanged'] as const)(
     'lädt das Werk neu bei %s',

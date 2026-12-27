@@ -85,6 +85,12 @@ export function WorkMetaFields({
           </div>
         ))}
       </dl>
+      {item.format === 'epub' && (
+        <p className="text-xs text-text-secondary">
+          Wenn Sie das E-Book in der App Bücher öffnen, legt diese eine eigene Kopie an, je nach
+          Einstellung auch in iCloud. TheraScript kann diese Kopie nicht entfernen.
+        </p>
+      )}
     </div>
   )
 }

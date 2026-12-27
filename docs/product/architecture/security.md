@@ -225,6 +225,22 @@ Every tool call of a connected application writes exactly one row into `ai_acces
   - Text an AI application quotes into a note is redacted like any note text.
   - Copyright of texts sent to a provider is not assessed.
 
+## Reading EPUB files
+
+An EPUB is an untrusted archive parsed in the main process (`main/literature/readers/epub/`, `htmlparser2` and `yauzl`, both without native code).
+
+| Attack | Defence |
+| --- | --- |
+| Huge or many large documents, wrong stated size | Limits on the stated sizes, counted again while unpacking, CRC checked |
+| The same document listed many times | Counted once |
+| `../` in names or links | Nothing is written to disk; links that leave the archive are dropped |
+| Entity expansion, external entities | DTDs are not processed |
+| Deep nesting | Parsing stops at 1,000 levels and at a budget of end tags times depth |
+| Script or HTML in the text | Only text nodes are kept, shown as React text |
+| Links to the network | Nothing is loaded |
+
+A limit hit only while a part is read makes that part count as failed; the work continues.
+
 ## Preload Security
 
 The preload script (`src/preload/index.ts`) uses `contextBridge.exposeInMainWorld` to expose exactly two objects to the renderer:

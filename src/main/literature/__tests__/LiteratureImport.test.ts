@@ -190,6 +190,20 @@ describe('LiteratureImport', () => {
     expect(work).toMatchObject({ format: 'epub', fileName: 'Buch.dat.epub', title: 'Ein E-Book' })
   })
 
+  it('says why a copy-protected EPUB is rejected', async () => {
+    const path = source('Geschuetzt.epub', epub({}, [{ name: 'META-INF/sinf.xml' }]))
+
+    const result = await importer().import([path])
+
+    expect(result.failed).toEqual([
+      {
+        fileName: 'Geschuetzt.epub',
+        reason: 'Das E-Book ist kopiergeschützt (DRM) und lässt sich deshalb nicht ablegen.'
+      }
+    ])
+    expect(staging()).toEqual([])
+  })
+
   it('rejects a file above the size limit', async () => {
     const content = PDF()
     const path = source('gross.pdf', content)

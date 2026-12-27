@@ -41,7 +41,12 @@ export function RemoveWorkDialog({
       title="Werk entfernen?"
       message={`«${work.title}» wird unwiderruflich gelöscht:`}
       sections={[{ items: literatureDeletionDetails(work) }]}
-      closing="Erhalten bleibt die Datei, aus der Sie das Werk abgelegt haben."
+      closing={
+        'Erhalten bleibt die Datei, aus der Sie das Werk abgelegt haben.' +
+        (work.format === 'epub'
+          ? ' Haben Sie das E-Book in Bücher geöffnet, bleibt die Kopie dort bestehen.'
+          : '')
+      }
       confirmLabel={busy ? 'Wird entfernt …' : 'Entfernen'}
       destructive
       busy={busy}
