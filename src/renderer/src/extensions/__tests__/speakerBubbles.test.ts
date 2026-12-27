@@ -197,6 +197,19 @@ describe('Sprechblasen im Transkript', () => {
     vi.useRealTimers()
   })
 
+  it('setzt Pos1 hinter das Leerzeichen, Pfeil links führt in den Absatz davor', () => {
+    const handle = open()
+    const move = (key: string, offset: number): void => {
+      handle.setSelection(at(handle, 1, 8), at(handle, 1, 8))
+      handle.editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      handle.setSelection(at(handle, 1, offset), at(handle, 1, offset))
+    }
+    move('Home', 3)
+    expect(handle.editor.state.selection.head).toBe(at(handle, 1, 4))
+    move('ArrowLeft', 3)
+    expect(handle.editor.state.selection.head).toBe(endOf(handle, 0))
+  })
+
   it('lässt eine Auswahl, die vor dem Namen beginnt, stehen', () => {
     const handle = open()
     handle.setSelection(at(handle, 1, 2), at(handle, 1, 8))

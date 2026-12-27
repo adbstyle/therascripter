@@ -382,15 +382,16 @@ describe('ReviewEditor — Auswahl am Namen im Text (#257)', () => {
     view.posAtCoords = () => ({ pos: 1, inside: 1 })
     await user.click(within(transcriptElement()).getAllByRole('button', { name: /Person A/ })[0])
     await picker('A')
-    const caretBehindLabel = (): void => {
+    // Hinter dem Leerzeichen nach dem Namen: Getipptes klebt sonst am Namen
+    const caretAtTextStart = (): void => {
       const { selection } = view.state
       expect(selection).toBeInstanceOf(TextSelection)
-      expect([selection.from, selection.to]).toEqual([2, 2])
+      expect([selection.from, selection.to]).toEqual([3, 3])
     }
-    caretBehindLabel()
+    caretAtTextStart()
     await close(user)
     expect(screen.queryByRole('dialog')).toBeNull()
-    caretBehindLabel()
+    caretAtTextStart()
   })
 
   it('macht den Namen auch auf anderem Weg nicht auswählbar', async () => {

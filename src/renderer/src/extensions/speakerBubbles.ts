@@ -6,7 +6,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
 /**
  * Transkripte mit Sprechern als Gruppenchat: jeder Absatz ist eine Sprechblase,
- * die des Users rechts. Nur Decorations und der Cursor (nie vor dem Namen) — das gespeicherte Dokument, die
+ * die des Users rechts. Nur Decorations und der Cursor (nie in der Namenszeile) — das gespeicherte Dokument, die
  * Zwischenablage, der Autosave und die Suche merken davon nichts. Ein Absatz
  * ohne eigenen Sprecher (z. B. nach Enter) setzt den darüber fort, ohne Namen;
  * vor dem ersten Sprecher bleibt Text ohne Blase.
@@ -120,29 +120,40 @@ function build(doc: PMNode, selfKeys: readonly string[]): BubbleState {
   }
 }
 
+/** Erste Stelle des Texts unter dem Namen. */
+function textStartOf(bubble: Bubble, heading: Range): number {
+  return bubble.gaps.find(({ side }) => side === 'after')?.to ?? heading.to
+}
+
 /**
- * Wohin ein Cursor gehört, der in der Namenszeile vor dem Namen gelandet ist
- * (Pfeiltasten, Klick): dort ist er unsichtbar, und Getipptes stünde vor dem
- * Sprecher, der damit seine Zeile verlöre. Nach oben bzw. links geht es in den
- * Absatz davor, sonst an den Anfang des Texts. `null`: Cursor steht richtig.
+ * Wohin ein Cursor gehört, der in der Namenszeile gelandet ist (Pfeiltasten,
+ * Pos1, Klick). Vor dem Namen ist er unsichtbar, und Getipptes stünde vor dem
+ * Sprecher, der damit seine Zeile verlöre; direkt hinter dem Namen stünde es
+ * vor dem Leerzeichen und klebte in Kopie und Export am Namen. Rückwärts geht es
+ * in den Absatz davor, sonst an den Anfang des Texts. `null`: Cursor steht
+ * richtig.
  */
 function outsideHeadingRow(
   state: EditorState,
   previousHead: number,
-  byPointer: boolean
+  byPointer: boolean,
+  byArrowLeft = false
 ): Selection | null {
   const { selection, doc } = state
   if (!(selection instanceof TextSelection) || !selection.empty) return null
   const { $head } = selection
   if ($head.depth !== 1 || $head.parent.type.name !== 'paragraph') return null
   const bubble = paragraphBubble($head.parent, $head.before(), '')
-  if (!bubble?.heading || $head.pos > bubble.heading.from) return null
-  if (!byPointer && previousHead > $head.pos) {
+  if (!bubble?.heading) return null
+  const textStart = textStartOf(bubble, bubble.heading)
+  if ($head.pos >= textStart) return null
+  // Direkt hinter dem Namen landet auch Pos1: nur Pfeil links will weiter zurück
+  const backwards = $head.pos === bubble.heading.to ? byArrowLeft : previousHead > $head.pos
+  if (!byPointer && backwards) {
     const above = Selection.findFrom(doc.resolve($head.before()), -1, true)
     if (above) return above
   }
-  const gap = bubble.gaps.find(({ side }) => side === 'after')
-  return TextSelection.create(doc, gap?.to ?? bubble.heading.to)
+  return TextSelection.create(doc, textStart)
 }
 
 export const speakerBubblesKey = new PluginKey<BubbleState>('speakerBubbles')
@@ -153,6 +164,7 @@ export function setSpeakerBubbles(state: EditorState, selfKeys: readonly string[
 }
 
 export function speakerBubblesPlugin(): Plugin<BubbleState> {
+  let byArrowLeft = false
   return new Plugin<BubbleState>({
     key: speakerBubblesKey,
     state: {
@@ -187,17 +199,26 @@ export function speakerBubblesPlugin(): Plugin<BubbleState> {
       if (!transactions.some((tr) => tr.selectionSet)) return null
       // Bei gedrückter Maustaste nicht eingreifen (siehe mousedown)
       if (transactions.some((tr) => tr.getMeta('pointer'))) return null
-      const selection = outsideHeadingRow(state, oldState.selection.head, false)
-      return selection && state.tr.setSelection(selection).scrollIntoView()
+      const selection = outsideHeadingRow(state, oldState.selection.head, false, byArrowLeft)
+      if (!selection) return null
+      const tr = state.tr.setSelection(selection)
+      // Nur mitscrollen, wenn die Bewegung selbst es tat (Tasten, nicht Befehle)
+      return transactions.some((each) => each.scrolledIntoView) ? tr.scrollIntoView() : tr
     },
     props: {
       decorations(state) {
         return speakerBubblesKey.getState(state)?.decorations
       },
       handleDOMEvents: {
+        keydown(_view, event) {
+          // Cmd+Pfeil links ist auf dem Mac «an den Zeilenanfang», wie Pos1
+          byArrowLeft = event.key === 'ArrowLeft' && !event.metaKey
+          return false
+        },
         // Ein Klick wird erst nach dem Loslassen korrigiert: ein Versetzen
         // während des Drückens bräche das Markieren durch Ziehen ab
         mousedown(view) {
+          byArrowLeft = false
           const correct = (): void => {
             setTimeout(() => {
               if (view.isDestroyed) return

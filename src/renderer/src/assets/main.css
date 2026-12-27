@@ -222,6 +222,16 @@
   line-height: 20px;
 }
 
+/* Die Namenszeile neben dem Namen gehört zum Text: ohne dies schluckt der nicht
+   bearbeitbare Knoten Klick und Ziehen über die ganze Zeilenbreite */
+.speaker-heading {
+  pointer-events: none;
+}
+
+.speaker-heading [data-node-view-wrapper] > span {
+  pointer-events: auto;
+}
+
 /* ProseMirror setzt break-spaces: der Leerraum um den Namen ergäbe sonst eine
    leere Zeile darüber bzw. einen Einzug darunter. Beide Stücke bleiben im
    Textfluss und nur CSS hebt ihre Ausdehnung auf:
