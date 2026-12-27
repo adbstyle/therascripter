@@ -6,15 +6,9 @@ import { useCallback, useState } from 'react'
 import { SettingsHost } from '../SettingsHost'
 import { ChipActionMenu } from '../../editor/ChipActionMenu'
 import { SpeakerPicker } from '../../speakers/SpeakerPicker'
-import { UpdateChip } from '../../shell/ShellHints'
-import { DialogShell } from '../../DialogShell'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { createMockApi, emitApiEvent } from '../../../test/mockApi'
-import {
-  _resetSettingsWindowForTests,
-  openSettings,
-  settingsWindow
-} from '../../../stores/settingsWindow'
+import { _resetSettingsWindowForTests, openSettings } from '../../../stores/settingsWindow'
 
 const openViaMenu = (): void => act(() => emitApiEvent(window.api, 'nav.onOpenSettings'))
 
@@ -108,21 +102,5 @@ describe('Popover der Seite beim Öffnen der Einstellungen', () => {
     act(() => openSettings())
     expect(onClose).toHaveBeenCalledWith(false)
     anchor.remove()
-  })
-})
-
-describe('Update-Chip in der Titelleiste', () => {
-  it('wechselt den Bereich nicht, solange ein Dialog im Fenster offen ist', async () => {
-    renderWithProviders(
-      <>
-        <UpdateChip hint="Update bereit" />
-        <DialogShell ariaLabel="Begriff hinzufügen" onDismiss={vi.fn()}>
-          <input aria-label="Begriff" />
-        </DialogShell>
-      </>
-    )
-    act(() => openSettings('sperrliste'))
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Update bereit' }))
-    expect(settingsWindow.get().section).toBe('sperrliste')
   })
 })

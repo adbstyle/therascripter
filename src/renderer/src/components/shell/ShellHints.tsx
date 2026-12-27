@@ -1,4 +1,3 @@
-import { isOtherDialogOpen } from '../../navigation/navigation'
 import { openSettings } from '../../stores/settingsWindow'
 import { RECONCILE_HINT } from '../../hooks/useShellHints'
 
@@ -7,11 +6,7 @@ export function UpdateChip({ hint }: { hint: string }): React.JSX.Element {
   return (
     <button
       type="button"
-      // Ein Dialog im Einstellungsfenster lässt die Titelleiste frei: der
-      // Bereichswechsel nähme ihn samt Eingabe weg
-      onClick={() => {
-        if (!isOtherDialogOpen()) openSettings('updates')
-      }}
+      onClick={() => openSettings('updates')}
       className="titlebar-no-drag flex h-[30px] items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-primary transition-colors hover:bg-primary-light/30 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span aria-hidden className="ml-1 h-1.5 w-1.5 rounded-full bg-primary" />

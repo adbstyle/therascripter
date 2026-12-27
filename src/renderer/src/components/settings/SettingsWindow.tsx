@@ -37,7 +37,7 @@ const SECTIONS: Record<SettingsSection, Section> = {
 }
 
 /**
- * Das Einstellungsfenster: Schleier unter der Titelleiste, darin der Dialog mit
+ * Das Einstellungsfenster: Schleier über dem ganzen App-Fenster, darin mittig der Dialog mit
  * Bereichsliste und Inhalt. Verschachtelte Dialoge liegen nur über dem Fenster.
  */
 export function SettingsWindow({ section }: { section: SettingsSection }): React.JSX.Element {
