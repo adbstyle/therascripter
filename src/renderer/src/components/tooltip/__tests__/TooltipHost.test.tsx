@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { TooltipHost } from '../TooltipHost'
+import { SHOW_DELAY_MS, TooltipHost } from '../TooltipHost'
 import { tooltip } from '../tooltip'
 
 function rect(left: number, top: number, width: number, height: number): DOMRect {
@@ -43,10 +43,10 @@ describe('TooltipHost', () => {
     vi.restoreAllMocks()
   })
 
-  it('erscheint nach 100 ms mit Kürzel und bleibt für Screenreader verborgen', () => {
+  it('erscheint nach der Verzögerung mit Kürzel und bleibt für Screenreader verborgen', () => {
     const { a } = setup()
     hover(a)
-    wait(99)
+    wait(SHOW_DELAY_MS - 1)
     expect(bubble()).toBeNull()
     wait(1)
     expect(bubble()).toHaveTextContent('Zurück⌘[')
@@ -56,7 +56,7 @@ describe('TooltipHost', () => {
   it('bleibt beim Wechsel auf das Symbol im Knopf und geht beim Verlassen sofort', () => {
     const { a, other } = setup()
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     hover(screen.getByTestId('icon') as unknown as HTMLElement)
     expect(bubble()).not.toBeNull()
     hover(other)
@@ -66,7 +66,7 @@ describe('TooltipHost', () => {
   it('geht beim Verlassen des Fensters', () => {
     const { a } = setup()
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     fireEvent.pointerOut(a)
     expect(bubble()).toBeNull()
   })
@@ -74,14 +74,14 @@ describe('TooltipHost', () => {
   it('erscheint beim nächsten Knopf kurz danach sofort, später wieder verzögert', () => {
     const { a, b, other } = setup()
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     hover(b)
     expect(bubble()).toHaveTextContent('Löschen')
     hover(other)
     wait(301)
     hover(a)
     expect(bubble()).toBeNull()
-    wait(100)
+    wait(SHOW_DELAY_MS)
     expect(bubble()).not.toBeNull()
   })
 
@@ -102,7 +102,7 @@ describe('TooltipHost', () => {
   it('geht beim Klick und bleibt weg, bis der Zeiger den Knopf verlässt', () => {
     const { a, other } = setup()
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     fireEvent.pointerDown(a)
     expect(bubble()).toBeNull()
     hover(a)
@@ -110,7 +110,7 @@ describe('TooltipHost', () => {
     expect(bubble()).toBeNull()
     hover(other)
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     expect(bubble()).not.toBeNull()
   })
 
@@ -118,7 +118,7 @@ describe('TooltipHost', () => {
     const onKeyDown = vi.fn()
     const { a } = setup({ onKeyDown })
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     const passed = fireEvent.keyDown(a, { key: 'Escape' })
     expect(bubble()).toBeNull()
     expect(passed).toBe(true)
@@ -128,7 +128,7 @@ describe('TooltipHost', () => {
   it.each(['scroll', 'resize', 'blur'])('geht bei %s', (type) => {
     const { a } = setup()
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     act(() => void window.dispatchEvent(new Event(type)))
     expect(bubble()).toBeNull()
   })
@@ -136,7 +136,7 @@ describe('TooltipHost', () => {
   it('erscheint nicht bei offenem Menü', () => {
     const { a } = setup({ expanded: true })
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     expect(bubble()).toBeNull()
   })
 
@@ -144,14 +144,14 @@ describe('TooltipHost', () => {
     const { a } = setup()
     Object.defineProperty(a, 'innerText', { value: 'Zurück' })
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     expect(bubble()).toBeNull()
   })
 
   it('folgt Änderungen am Knopf: Text, Menü offen, entfernt', async () => {
     const { a, b } = setup()
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     await act(async () => a.setAttribute('data-tooltip', 'Weiter'))
     expect(bubble()).toHaveTextContent('Weiter')
     await act(async () => a.setAttribute('aria-expanded', 'true'))
@@ -179,7 +179,7 @@ describe('TooltipHost', () => {
     })
     const { a } = setup()
     hover(a)
-    wait(100)
+    wait(SHOW_DELAY_MS)
     expect(bubble()).toHaveStyle({ left, top })
   })
 })

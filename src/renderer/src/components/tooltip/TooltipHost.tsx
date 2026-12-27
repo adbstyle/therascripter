@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TOOLTIP_CLASS } from './tooltip'
 
-export const SHOW_DELAY_MS = 100
+export const SHOW_DELAY_MS = 300
 /** So kurz nach einem Tooltip erscheint der nächste ohne Verzögerung. */
 export const REOPEN_WINDOW_MS = 300
 const GAP = 6
