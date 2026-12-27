@@ -32,28 +32,36 @@ export function ConsentBanner({ onDismiss }: ConsentBannerProps): React.JSX.Elem
   if (!visible) return null
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-consent-border bg-consent-bg py-1.5 pl-3 pr-2">
-      <TriangleAlert className="h-4 w-4 shrink-0 text-consent-icon" strokeWidth={2} aria-hidden />
-      <p className="flex-[1_1_320px] text-sm text-consent-text">
-        Hat die aufgenommene Person der Aufnahme zugestimmt? (StGB&nbsp;Art.&nbsp;179bis)
-      </p>
-      <label className="flex items-center gap-2 whitespace-nowrap">
-        <input
-          type="checkbox"
-          className="titlebar-no-drag h-3.5 w-3.5 rounded border-border-strong"
-          checked={dontShowAgain}
-          onChange={(e) => setDontShowAgain(e.target.checked)}
+    <div className="rounded-lg border border-consent-border bg-consent-bg px-4 py-3">
+      <div className="flex items-start gap-3">
+        <TriangleAlert
+          className="mt-0.5 h-4 w-4 shrink-0 text-consent-icon"
+          strokeWidth={2}
+          aria-hidden
         />
-        <span className="text-xs text-consent-text-secondary">Nicht mehr anzeigen</span>
-      </label>
-      <button
-        type="button"
-        onClick={dismiss}
-        className="titlebar-no-drag shrink-0 rounded p-1 text-consent-text-secondary transition-colors hover:text-consent-text"
-        aria-label="Hinweis schliessen"
-      >
-        <X className="h-4 w-4" aria-hidden />
-      </button>
+        <div className="flex-1">
+          <p className="text-sm text-consent-text">
+            Hat die aufgenommene Person der Aufnahme zugestimmt? (StGB&nbsp;Art.&nbsp;179bis)
+          </p>
+          <label className="mt-2 flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="titlebar-no-drag h-4 w-4 rounded border-border-strong"
+              checked={dontShowAgain}
+              onChange={(e) => setDontShowAgain(e.target.checked)}
+            />
+            <span className="text-xs text-consent-text-secondary">Nicht mehr anzeigen</span>
+          </label>
+        </div>
+        <button
+          type="button"
+          onClick={dismiss}
+          className="titlebar-no-drag rounded p-1 text-consent-text-secondary transition-colors hover:text-consent-text"
+          aria-label="Hinweis schliessen"
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
     </div>
   )
 }
