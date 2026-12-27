@@ -218,14 +218,11 @@ if (!REQUESTED || MISSING.length > 0) {
     })
 
     for (const language of LITERATURE_LANGUAGES) {
-      it.skipIf(LITERATURE_TARGETS[language] === null)(
-        `reaches the target nDCG@10 (${language})`,
-        () => {
-          expect(reports[language].semantic.ndcg10).toBeGreaterThanOrEqual(
-            LITERATURE_TARGETS[language]!
-          )
-        }
-      )
+      it(`reaches the target nDCG@10 (${language})`, () => {
+        expect(reports[language].semantic.ndcg10).toBeGreaterThanOrEqual(
+          LITERATURE_TARGETS[language]
+        )
+      })
     }
 
     it('repeats with the same value to two decimals in a fresh search process', async () => {

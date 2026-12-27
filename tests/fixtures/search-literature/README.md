@@ -25,9 +25,13 @@ Fachbegriff 0.60 / 0.55 · Umschreibung 0.42 / 0.30 · Fallbezug 0.20 / 0.27.
 «Höchstens 10 % darunter» ist als «unter dem gemessenen deutschen Wert» gelesen. Gegen den
 Zielwert gelesen (0.468) ist das Kriterium ebenfalls erfüllt.
 
-Zielwerte für die Abnahme stehen erst fest, wenn der Product Owner über das Ergebnis entschieden
-hat (`LITERATURE_TARGETS` in `src/main/search/__tests__/literatureSet.ts`). Die unteren Grenzen
-wären 0.42 (deutsch) und 0.39 (englisch).
+**Entscheid des Product Owners (2026-12-27):** Die Literatursuche wird trotzdem mit dem heutigen
+Suchverfahren gebaut.
+
+**Zielwerte für die Abnahme: nDCG@10 ≥ 0.42 (deutsche Artikel) und ≥ 0.39 (englische Artikel)**,
+jeweils die untere Grenze des 95 %-CI, auf zwei Stellen abgerundet. `npm run
+test:literature-quality` prüft sie (`LITERATURE_TARGETS` in
+`src/main/search/__tests__/literatureSet.ts`).
 
 Vollständige Werte samt den ersten zehn Abschnitten je Anfrage: `results/quality.json`.
 

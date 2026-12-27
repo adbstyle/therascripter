@@ -198,7 +198,7 @@ The test also asserts that the production order it evaluates is exactly what `Se
 
 ### Specialist literature (Spike #276)
 
-`npm run test:literature-quality` measures the same search on 16 German and English specialist articles (`tests/fixtures/search-literature`, 64 German queries per article language, one common stock): nDCG@10 **0.511** (95 % CI 0.421–0.598) for German and **0.477** (0.396–0.560) for English articles. That misses the criterion (German ≥ 0.52) by 0.009, well within the uncertainty. Terms, topics and questions work; paraphrases and case descriptions often miss their passage. Method, origin of the judgements and limits: README of the set.
+`npm run test:literature-quality` measures the same search on 16 German and English specialist articles (`tests/fixtures/search-literature`, 64 German queries per article language, one common stock): nDCG@10 **0.511** (95 % CI 0.421–0.598) for German and **0.477** (0.396–0.560) for English articles. That misses the criterion (German ≥ 0.52) by 0.009, well within the uncertainty; the product owner decided on 2026-12-27 to build the literature search with this method anyway. Acceptance targets: ≥ 0.42 (German) and ≥ 0.39 (English). Terms, topics and questions work; paraphrases and case descriptions often miss their passage. Method, origin of the judgements and limits: README of the set.
 
 ## Threshold (#209 AK 6)
 

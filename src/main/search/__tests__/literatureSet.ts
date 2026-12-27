@@ -23,8 +23,11 @@ export const DEFAULT_LITERATURE_DIR = join(
 export const LITERATURE_LANGUAGES = ['de', 'en'] as const
 export type Language = (typeof LITERATURE_LANGUAGES)[number]
 
-/** Zielwerte nDCG@10 je Sprache; `null`, solange nicht festgelegt (dann kein Assert). */
-export const LITERATURE_TARGETS: Record<Language, number | null> = { de: null, en: null }
+/**
+ * Zielwerte nDCG@10 je Sprache: untere CI-Grenze der ersten Messung, abgerundet
+ * (README, Entscheid des Product Owners vom 2026-12-27).
+ */
+export const LITERATURE_TARGETS: Record<Language, number> = { de: 0.42, en: 0.39 }
 
 /** Ausgleich für Rundungsfehler an den Grenzen (0.9 × 0.52 ist nicht genau 0.468). */
 const EPS = 1e-9
