@@ -2,8 +2,9 @@ import { ChevronLeft, ChevronRight, PanelLeft } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ViewModeToggle } from './ViewModeToggle'
 import { useNavigation } from '../../navigation/navigation'
+import { useRecordingState } from '../../contexts/recording'
 import { RECONCILE_HINT, useShellHints } from '../../hooks/useShellHints'
-import { ReconcileDot, UpdateChip } from './ShellHints'
+import { ReconcileDot, RecordingDot, UpdateChip } from './ShellHints'
 
 interface TitleBarProps {
   /** `minimal`: nur die Wortmarke (Ersteinrichtung, Ladezustand). */
@@ -56,19 +57,24 @@ function NavigationButtons({
 }: Pick<TitleBarProps, 'sidebarOpen' | 'onToggleSidebar'>): React.JSX.Element {
   const { canBack, canForward, back, forward } = useNavigation()
   const { reconcilePending } = useShellHints()
+  const { isRecording } = useRecordingState()
   // Festes Label plus aria-pressed: der Zustand steckt im «gedrückt», nicht im Namen.
-  // Eingeklappt trägt der Knopf den Hinweispunkt aus dem Fuss der Seitenleiste.
-  const showDot = !sidebarOpen && reconcilePending
+  // Eingeklappt trägt der Knopf, was die Seitenleiste sonst zeigt: die laufende
+  // Aufnahme und den Hinweispunkt aus ihrem Fuss. Die Aufnahme geht vor.
+  const hints = sidebarOpen
+    ? []
+    : [isRecording && 'Aufnahme läuft', reconcilePending && RECONCILE_HINT].filter(Boolean)
+  const dot = sidebarOpen ? undefined : isRecording ? 'recording' : reconcilePending && 'reconcile'
 
   return (
     <div className="relative z-10 flex items-center gap-1.5">
       <TitleBarButton
         icon={PanelLeft}
-        label={showDot ? `Seitenleiste — ${RECONCILE_HINT}` : 'Seitenleiste'}
+        label={hints.length > 0 ? `Seitenleiste — ${hints.join(', ')}` : 'Seitenleiste'}
         tooltip="Seitenleiste ein-/ausblenden"
         shortcut="⌃⌘S"
         pressed={sidebarOpen}
-        dot={showDot}
+        dot={dot || undefined}
         onClick={() => onToggleSidebar?.()}
       />
       <TitleBarButton
@@ -101,7 +107,7 @@ interface TitleBarButtonProps {
   tooltip?: string
   shortcut: string
   pressed?: boolean
-  dot?: boolean
+  dot?: 'recording' | 'reconcile'
   disabled?: boolean
   onClick: () => void
 }
@@ -130,7 +136,8 @@ function TitleBarButton({
     >
       <span className="relative inline-flex">
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
-        {dot && <ReconcileDot labelled={false} />}
+        {dot === 'recording' && <RecordingDot />}
+        {dot === 'reconcile' && <ReconcileDot labelled={false} />}
       </span>
     </button>
   )

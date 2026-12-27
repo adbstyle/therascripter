@@ -93,4 +93,30 @@ describe('importPdfs — Sprung zur neuen Karte', () => {
     await act(async () => finish())
     expect(current()).toBe('dossiers')
   })
+
+  async function importResult(route: Route, ids: string[]): Promise<void> {
+    window.api.import.pdf = vi.fn().mockResolvedValue({
+      sessions: sessions.filter((session) => ids.includes(session.id)),
+      unassigned: [],
+      failed: [{ title: 'b', reason: 'defekt' }]
+    })
+    renderWithProviders(<Probe />, { route })
+    await userEvent.click(screen.getByText('importieren'))
+    await waitFor(() => expect(window.api.import.pdf).toHaveBeenCalled())
+  }
+
+  it('führt bei einem Teilfehler zum letzten gelungenen PDF', async () => {
+    await importResult(settings, ['p1'])
+    await waitFor(() => expect(current()).toBe('sessions p1'))
+  })
+
+  it('bewegt nichts, wenn alle PDFs gescheitert sind', async () => {
+    await importResult(settings, [])
+    expect(current()).toBe('settings')
+  })
+
+  it('hebt die neue Karte auch hervor, wenn «Einträge» schon offen ist', async () => {
+    await importFrom({ kind: 'sessions' })
+    await waitFor(() => expect(current()).toBe('sessions p2'))
+  })
 })

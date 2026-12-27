@@ -35,3 +35,14 @@ export function ReconcileDot({ labelled = true }: { labelled?: boolean }): React
     />
   )
 }
+
+/** Punkt am Knopf «Seitenleiste», solange bei eingeklappter Leiste aufgenommen wird. */
+export function RecordingDot(): React.JSX.Element {
+  return (
+    <span
+      aria-hidden
+      data-testid="recording-dot"
+      className="absolute -right-0.5 -top-0.5 h-[7px] w-[7px] animate-pulse rounded-full bg-recording"
+    />
+  )
+}

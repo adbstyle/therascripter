@@ -320,6 +320,33 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     expect(await screen.findByRole('button', { name: 'Aufnahme stoppen' })).toBeInTheDocument()
   })
 
+  it('zeigt bei eingeklappter Seitenleiste die laufende Aufnahme am Knopf, bis sie stoppt', async () => {
+    window.api = createMockApi({
+      nav: { initialSidebarOpen: false },
+      modelReconcile: {
+        getEvents: vi.fn().mockResolvedValue([{ id: 'e1', status: 'pending' }])
+      }
+    })
+    rec.set(true)
+    renderShell({ kind: 'settings', subpage: null })
+    const banner = screen.getByRole('banner', { name: 'TheraScript' })
+
+    expect(
+      await within(banner).findByRole('button', {
+        name: 'Seitenleiste — Aufnahme läuft, Automatische Anpassung — Hinweis in Modelle'
+      })
+    ).toBeInTheDocument()
+    expect(within(banner).getByTestId('recording-dot')).toBeInTheDocument()
+
+    act(() => rec.set(false))
+    expect(within(banner).queryByTestId('recording-dot')).not.toBeInTheDocument()
+    expect(
+      within(banner).getByRole('button', {
+        name: 'Seitenleiste — Automatische Anpassung — Hinweis in Modelle'
+      })
+    ).toBeInTheDocument()
+  })
+
   it('zeigt den Consent-Hinweis einmal pro Aufnahme, auch nach einem Seitenwechsel nicht wieder', async () => {
     const user = userEvent.setup()
     window.api.settings.get = vi.fn(async (key: string) =>
@@ -473,6 +500,8 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
       { route: { kind: 'sessions' } }
     )
     await screen.findByRole('button', { name: 'Aufnahme stoppen' })
+    // Die Karte abonniert die Dauer in einem Effekt; erst danach kommt set() an
+    await act(async () => {})
     const before = renders
     const { duration } = await recordingMocks()
     act(() => {

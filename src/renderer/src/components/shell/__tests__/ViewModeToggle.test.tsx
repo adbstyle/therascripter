@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import TitleBar from '../TitleBar'
-import { NavigationProvider } from '../../../navigation/NavigationContext'
+import { renderWithProviders } from '../../../test/renderWithProviders'
 import { createMockApi } from '../../../test/mockApi'
 import { getViewMode, _resetViewModeStoreForTests } from '../../../viewMode/viewModeStore'
 
@@ -12,11 +12,7 @@ function renderWith(initial: string) {
     viewMode: { initial, set } as unknown as typeof window.api.viewMode
   })
   _resetViewModeStoreForTests()
-  render(
-    <NavigationProvider>
-      <TitleBar />
-    </NavigationProvider>
-  )
+  renderWithProviders(<TitleBar />)
   return set
 }
 
