@@ -11,7 +11,7 @@ import { createRedactor, type Redactor } from './aiRedaction'
 import { TRANSCRIPT_TEXT } from './aiTranscriptPatch'
 import { describeError } from './describeError'
 import { readEntrySource } from './entrySource'
-import { createNoteRedactor, noteStand } from './noteRedaction'
+import { createNoteRedactor, entryMasterDataTerms, noteStand } from './noteRedaction'
 import { ENTRIES_PER_PAGE } from './aiReadFormat'
 import { findPlaces, type AiMatcher, type AiPlaces } from './aiSearch'
 
@@ -306,7 +306,18 @@ export class AiReadService {
 
   private view(connectionId: string, row: AiEntryRow, blocklist: BlocklistEntry[]): AiEntryView {
     return this.guarded(row, (head) => {
-      const { document, redact, summary } = this.texts(row, blocklist)
+      const { document, redact, summary, source } = this.texts(row, blocklist)
+      // Selbst benannte Rollen können den Namen aus den Stammdaten enthalten, auch wenn
+      // er im Eintrag selbst nie vorkommt
+      const known = entryMasterDataTerms(this.db, row.id)
+      const redactNames = createRedactor({
+        ...source,
+        entityMap: {
+          ...source.entityMap,
+          ...Object.fromEntries(known.map((value, i) => [`known:${i}`, value]))
+        },
+        blocklist
+      })
       const transcript = redact(tiptapToText(document, TRANSCRIPT_TEXT))
       const speakers = [...speakersOf(document)].sort(([, a], [, b]) => a.localeCompare(b))
       const dossiers = this.repository.readableDossiers(connectionId, row.id).map((dossier) => {
@@ -318,7 +329,7 @@ export class AiReadService {
           speakers: speakers.map(([key, label]) => ({
             label: redact(label),
             role: Object.hasOwn(view.speakers, key)
-              ? redactRole(view.speakers[key].name, redact)
+              ? redactRole(view.speakers[key].name, redactNames)
               : null
           }))
         }
@@ -346,6 +357,7 @@ export class AiReadService {
     const source = readEntrySource(row)
     const redact = createRedactor({ ...source, blocklist })
     return {
+      source,
       document: source.document,
       redact,
       summary: (row.summary && redact(row.summary)) || null

@@ -2,7 +2,7 @@
 
 <!-- Erzeugt aus src/shared/ai/inventory.ts. Nicht von Hand ändern: `npx vitest run src/main/ai/__tests__/aiInventory.test.ts -u` -->
 
-Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen.
+Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen. Mit dem Recht zum Schreiben kann sie zudem verdeckte Angaben erraten, etwa einen Namen, indem sie ihn schreibt und wieder liest.
 
 ## Patientendossier
 
@@ -13,6 +13,8 @@ Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht
 | Name, Geburtsdatum und Notiz aus den Stammdaten | Nein | Nein | `dossiers.first_name`, `dossiers.last_name`, `dossiers.first_name_norm`, `dossiers.last_name_norm`, `dossiers.external_id`, `dossiers.external_id_norm`, `dossiers.birth_date`, `dossiers.note` |
 
 ## Einträge (Sitzungen und Dokumente)
+
+Zum Ändern genügt das Schreibrecht für eines der Patientendossiers eines Eintrags; die Änderung gilt dann in allen.
 
 | Angabe | Lesen | Ändern | Quelle in der Datenbank |
 | --- | --- | --- | --- |
@@ -37,6 +39,6 @@ Lesbar nur mit Leserecht auf alle Patientendossiers der Notiz, änderbar nur mit
 | Verknüpfte Einträge | Nein | Beim Anlegen | `note_sources.session_id` |
 | Eigener Titel und die ersetzten Angaben | Nein | Nein | `notes.title`, `notes.title_entity_snapshot`, `notes.entity_map` |
 
-Nie erhält sie ausserdem die Sperrliste, den Suchverlauf, das Zugriffsprotokoll und andere Verbindungen.
+Nie erhält sie ausserdem die Sperrliste als Liste, den Suchverlauf, das Zugriffsprotokoll und andere Verbindungen.
 
 Therascript führt für jede Verbindung ein Zugriffsprotokoll: Zeit, Aktion und betroffene Einträge, Patientendossiers und Notizen, nie Texte.

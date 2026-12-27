@@ -57,6 +57,8 @@ export const AI_DATA: readonly AiDataArea[] = [
   },
   {
     area: 'Einträge (Sitzungen und Dokumente)',
+    condition:
+      'Zum Ändern genügt das Schreibrecht für eines der Patientendossiers eines Eintrags; die Änderung gilt dann in allen.',
     items: [
       { data: 'Eintrags-ID', read: 'Ja', write: null, columns: ['sessions.id'] },
       {
@@ -267,11 +269,11 @@ export const AI_UNSHARED_TABLES: readonly string[] = [
 export const AI_DATA_TEXTS = {
   heading: 'Was die KI-Anwendung lesen und ändern kann',
   intro:
-    'Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen.',
+    'Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen. Mit dem Recht zum Schreiben kann sie zudem verdeckte Angaben erraten, etwa einen Namen, indem sie ihn schreibt und wieder liest.',
   columns: { data: 'Angabe', read: 'Lesen', write: 'Ändern' },
   never: 'Nein',
   other:
-    'Nie erhält sie ausserdem die Sperrliste, den Suchverlauf, das Zugriffsprotokoll und andere Verbindungen.',
+    'Nie erhält sie ausserdem die Sperrliste als Liste, den Suchverlauf, das Zugriffsprotokoll und andere Verbindungen.',
   log: 'Therascript führt für jede Verbindung ein Zugriffsprotokoll: Zeit, Aktion und betroffene Einträge, Patientendossiers und Notizen, nie Texte.'
 }
 

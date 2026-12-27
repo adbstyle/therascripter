@@ -35,16 +35,15 @@ const items = AI_DATA.flatMap((group) => group.items)
  * oder verbinden. Alles andere, was nicht als lesbar geführt ist, bekommt eines.
  */
 const STRUCTURAL = new Set([
-  'status',
-  'type',
-  'deleting_at',
-  'unchecked',
-  'can_write',
-  'client',
-  'speaker_key',
-  'entity_map',
-  'title_entity_snapshot',
-  'summary_entity_snapshot'
+  'sessions.status',
+  'sessions.deleting_at',
+  'notes.unchecked',
+  'ai_connection_dossiers.can_write',
+  'ai_connections.client',
+  'session_speakers.speaker_key',
+  'session_speakers.person_id',
+  // trägt bereits die ersetzte Angabe des Beispiels
+  'sessions.entity_map'
 ])
 
 /**
@@ -77,12 +76,18 @@ function fillWithMarkers(
     const values: Record<string, string | number> = {}
     for (const { name, type, pk } of columns) {
       const column = `${table}.${name}`
-      if (readable.has(column) || STRUCTURAL.has(name)) continue
-      if (name === 'id' || name === 'client' || Object.hasOwn(links, name) || pk > 0) continue
-      if (name.endsWith('_id') && name !== 'external_id' && name !== 'model_id') continue
+      if (readable.has(column) || STRUCTURAL.has(column)) continue
+      // Schlüssel und Verweise verbinden die Zeilen und bleiben, wie sie sind
+      if (pk > 0 || name === 'id' || Object.hasOwn(links, name)) continue
       n += 1
       const number = 9_000_000 + n
-      if (type === 'INTEGER' || type === 'REAL') {
+      if (/entity_(map|snapshot)$/.test(name)) {
+        // Sonst wäre der Eintrag unlesbar
+        values[name] = JSON.stringify({
+          'PERSON:9': { type: 'PERSON', number: 9, original: `Qq${number}` }
+        })
+        markers.push([column, [`Qq${number}`]])
+      } else if (type === 'INTEGER' || type === 'REAL') {
         values[name] = number
         markers.push([column, [String(number)]])
       } else if (name.endsWith('_at') || name.endsWith('_date')) {
@@ -217,6 +222,11 @@ describe('Buchführung der KI-Verbindung', () => {
       })
       expect(speaker.ok).toBe(true)
 
+      // Ein Dokument, damit auch auffällt, was nur bei Dokumenten hinausginge
+      const document = sessions.create({ title: 'Dokument', type: 'pdf' })
+      sessions.update(document.id, { status: 'review', anonymizedPath: path })
+      new SessionDossierRepository(db).assign(document.id, dossier.id, new Date().toISOString())
+
       const therapist = new SessionSpeakerService(db).assign({
         sessionId: session.id,
         dossierId: dossier.id,
@@ -291,6 +301,7 @@ describe('Buchführung der KI-Verbindung', () => {
       await expect(
         answers
           .replaceAll(session.id, '<eintrag>')
+          .replaceAll(document.id, '<dokument>')
           .replaceAll(note.id, '<notiz>')
           .replaceAll(dossier.publicId, '<dossier>')
           .replace(/\d{2}\.\d{2}\.\d{4}/g, '<datum>')
