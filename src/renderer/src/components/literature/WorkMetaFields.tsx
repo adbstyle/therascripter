@@ -6,7 +6,7 @@ import { MAX_LITERATURE_META_CHARS } from '../../../../shared/literature-config'
 import type { LiteratureListItem } from '../../../../shared/types/Literature'
 
 const INPUT =
-  'w-full rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-invalid:border-error-border'
+  'w-full rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm font-normal text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-invalid:border-error-border'
 const LABEL = 'flex flex-col gap-1 text-xs font-semibold text-text-secondary'
 
 const READABILITY = {

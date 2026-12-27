@@ -18,10 +18,13 @@ const CHIP_BUTTON = `${CHIP} pointer-events-auto transition-colors hover:border-
  */
 export function WorkLinkChips({
   work,
-  onMore
+  onMore,
+  inline = false
 }: {
   work: LiteratureListItem
   onMore: () => void
+  /** Plaketten fliessen in der Zeile des Aufrufers (Kopf der Leseseite). */
+  inline?: boolean
 }): React.JSX.Element {
   const { navigate } = useNavigation()
   const viewMode = useViewMode()
@@ -50,7 +53,11 @@ export function WorkLinkChips({
     <div
       role="group"
       aria-label="Verknüpfungen"
-      className="pointer-events-none relative flex min-w-0 flex-wrap items-center gap-1.5"
+      className={
+        inline
+          ? 'contents'
+          : 'pointer-events-none relative flex min-w-0 flex-wrap items-center gap-1.5'
+      }
     >
       {chips.slice(0, MAX_CHIPS).map((chip) =>
         chip.open ? (

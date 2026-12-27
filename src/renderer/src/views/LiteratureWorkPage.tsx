@@ -231,6 +231,8 @@ function Reader({
       element.querySelector<HTMLElement>('mark.search-hit-term') ??
       element.querySelector<HTMLElement>('[data-search-hit]')
     target?.scrollIntoView?.({ block: 'center' })
+    // Der Rahmen lenkte von der Fundstelle ab; mit Tab erscheint er wieder
+    element.dataset.quietFocus = ''
     element.focus({ preventScroll: true })
   }, [highlights])
 
@@ -409,13 +411,16 @@ function Reader({
         onScroll={restoration.onScroll}
         onWheel={clearHit}
         onTouchMove={clearHit}
+        onBlur={(e) => {
+          delete e.currentTarget.dataset.quietFocus
+        }}
         onKeyDown={(e) => {
           if (SCROLL_KEYS.has(e.key)) clearHit()
         }}
         role="region"
         aria-label="Text des Werks"
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary data-[quiet-focus]:focus-visible:ring-0"
       >
         <div className={`${COLUMN} py-6`}>
           {!ready ? (
@@ -524,14 +529,16 @@ function Reader({
                 >
                   {bylineOf(work) || 'Autor und Jahr ergänzen'}
                 </button>
-                {work.dossiers.length + work.entries.length > 0 && (
-                  <WorkLinkChips work={work} onMore={showLinks} />
-                )}
-                <LinkPopoverButton
-                  label="Verknüpfen"
-                  onOpenChange={setLinksOpen}
-                  popover={(close) => <WorkLinksPopover work={work} onClose={close} />}
-                />
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  {work.dossiers.length + work.entries.length > 0 && (
+                    <WorkLinkChips work={work} onMore={showLinks} inline />
+                  )}
+                  <LinkPopoverButton
+                    label="Verknüpfen"
+                    onOpenChange={setLinksOpen}
+                    popover={(close) => <WorkLinksPopover work={work} onClose={close} />}
+                  />
+                </div>
               </>
             }
           />
