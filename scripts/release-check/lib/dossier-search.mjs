@@ -214,7 +214,7 @@ export function compareDossierSeed(expected, actual) {
  * `result` ist ein SearchQueryResult.
  */
 export function missingInResults(result, sessionIds) {
-  const found = new Set((result?.results ?? []).map((r) => r.sessionId))
+  const found = new Set((result?.results ?? []).map((r) => r.id))
   return sessionIds.filter((id) => !found.has(id))
 }
 
@@ -272,7 +272,7 @@ export function evaluateSemantic({ result, sessionId }) {
   if (result.semantic !== 'complete') {
     return { state: 'waiting', detail: `Antwort «${result.semantic}»` }
   }
-  const doc = (result.results ?? []).find((r) => r.sessionId === sessionId)
+  const doc = (result.results ?? []).find((r) => r.id === sessionId)
   const semanticHit = doc?.hits?.some((h) => h.kind === 'semantic')
   if (semanticHit) return { state: 'ok', detail: `${doc.hits.length} Fundstellen` }
   // «complete» ohne Treffer: die Vektoren der Sitzung können noch fehlen —
@@ -298,10 +298,10 @@ export function leftoversAfterDossierDelete({ dossierId, sessionId, state }) {
   if ((state.dossierSearch?.dossiers ?? []).some((d) => d.id === dossierId)) {
     left.push('Dossier in der Suche')
   }
-  if ((state.dossierSearch?.results ?? []).some((r) => r.sessionId === sessionId)) {
+  if ((state.dossierSearch?.results ?? []).some((r) => r.id === sessionId)) {
     left.push('Sitzung in der Suche nach dem Dossiernamen')
   }
-  if ((state.contentSearch?.results ?? []).some((r) => r.sessionId === sessionId)) {
+  if ((state.contentSearch?.results ?? []).some((r) => r.id === sessionId)) {
     left.push('Sitzung in der Suche nach ihrem Inhalt')
   }
   for (const [table, n] of Object.entries(state.dbCounts ?? {})) {
