@@ -10,6 +10,7 @@ import { notifyExportOutdated, notifyNotesChanged, onNotesDeleted } from './Chan
 import type { ExclusiveJob, TaskQueueService } from './TaskQueueService'
 import type { ExecutorRuntime } from './task-executors'
 import { detectEntities } from '../ml/detectEntities'
+import { captureProcessedModels } from './ProvenanceCapture'
 import { mergeIntoNote } from '../ml/note-pseudonymizer'
 import { INVISIBLE_CHARS } from '../ai/aiRedaction'
 import { removeFile } from '../utils/file-ops'
@@ -17,7 +18,7 @@ import { flushRendererEdits, sendToRenderer } from '../utils/ipc-helpers'
 import { isToolBlockedMessage } from '../../shared/tool-blocked'
 import { textToNoteDoc } from '../../shared/utils/noteDocument'
 import type { MergedEntity } from '../../shared/types/NerTypes'
-import type { TranscriptData, TranscriptSegment } from '../../shared/types'
+import type { ProcessedModelsSnapshot, TranscriptData, TranscriptSegment } from '../../shared/types'
 import type { NotePseudonymizeStartResult, NotePseudonymizeState } from '../../shared/types/Note'
 
 /**
@@ -29,6 +30,8 @@ import type { NotePseudonymizeStartResult, NotePseudonymizeState } from '../../s
 export interface NotePseudonymizationDeps {
   queue: Pick<TaskQueueService, 'enqueueJob' | 'cancelJob' | 'isPausedForRecording'>
   detect?: typeof detectEntities
+  /** Modelle eines Laufs, wie bei Sitzungen festgehalten. */
+  capture?: typeof captureProcessedModels
   flush?: () => Promise<unknown>
   dataDir?: () => string
   send?: (state: NotePseudonymizeState) => void
@@ -45,6 +48,8 @@ interface Run {
   count: number
   added: number
   textChanged: boolean
+  /** Beim Start der Erkennung festgehalten. */
+  models: ProcessedModelsSnapshot | null
   gone: boolean
 }
 
@@ -107,6 +112,7 @@ export class NotePseudonymizationService {
   /** Der gültige Lauf je Notiz; ein abgebrochener meldet nichts mehr. */
   private runs = new Map<string, Run>()
   private detect: typeof detectEntities
+  private capture: typeof captureProcessedModels
   private flush: () => Promise<unknown>
   private dataDir: () => string
   private send: (state: NotePseudonymizeState) => void
@@ -118,6 +124,7 @@ export class NotePseudonymizationService {
   ) {
     this.notes = new NoteRepository(db)
     this.detect = deps.detect ?? detectEntities
+    this.capture = deps.capture ?? captureProcessedModels
     this.flush = deps.flush ?? flushRendererEdits
     this.dataDir = deps.dataDir ?? getDataDir
     this.send = deps.send ?? ((state) => sendToRenderer('note:pseudonymizeState', state))
@@ -149,6 +156,7 @@ export class NotePseudonymizationService {
       count: 0,
       added: 0,
       textChanged: false,
+      models: null,
       gone: false
     }
     this.runs.set(noteId, run)
@@ -233,7 +241,8 @@ export class NotePseudonymizationService {
       run.gone = true
       return
     }
-    // Leer: nichts zu erkennen, der Python-Prozess startet nicht
+    // Leer: nichts zu erkennen, der Python-Prozess startet nicht (und kein Modell)
+    run.models = this.capture(read.text.trim() ? ['anonymization'] : [])
     if (!read.text.trim()) {
       this.apply(run, read.text.split('\n'), [])
       return
@@ -308,11 +317,14 @@ export class NotePseudonymizationService {
       stored.entityMap ?? {},
       unchanged ? entities : followLines(entities, lines, current.text.split('\n'))
     )
-    this.notes.updateContent(
-      run.noteId,
-      { document: merged.document, entityMap: merged.entityMap },
-      unchanged ? 'checked' : 'keep'
-    )
+    this.db.transaction(() => {
+      this.notes.updateContent(
+        run.noteId,
+        { document: merged.document, entityMap: merged.entityMap },
+        unchanged ? 'checked' : 'keep'
+      )
+      this.notes.setProcessed(run.noteId, run.models!)
+    })()
     run.added = merged.added
     run.count = merged.document.content.reduce(
       (sum, p) => sum + p.content.filter((node) => node.type === 'placeholderChip').length,

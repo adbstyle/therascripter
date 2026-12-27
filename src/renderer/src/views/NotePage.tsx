@@ -409,6 +409,8 @@ export default function NotePage({
             focus={focus?.kind === 'title' ? undefined : focus}
             onFocusConsumed={onFocusConsumed}
             panelHost={panelHost}
+            processedAt={note.data.processedAt}
+            processedWithModels={note.data.processedWithModels}
           />
         </div>
         <SidePanelFrame
@@ -417,7 +419,7 @@ export default function NotePage({
           onClose={closeOverlay}
           panelRef={panelRef}
         >
-          <div ref={setPanelHost} className="min-h-0 flex-1 overflow-y-auto" />
+          <div ref={setPanelHost} className="flex min-h-0 flex-1 flex-col" />
         </SidePanelFrame>
       </div>
 

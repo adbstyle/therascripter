@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
 import { NoteRepository, storedContent, type NoteRow } from '../db/repositories/NoteRepository'
+import { parseProcessedModels } from '../db/repositories/SessionRepository'
 import { checkpointAfterDelete } from '../db/maintenance'
 import {
   notifyDossiersChanged,
@@ -60,6 +61,8 @@ export class NoteService {
       rev: row.rev,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      processedAt: row.processedAt,
+      processedWithModels: parseProcessedModels(row.processedWithModels, row.id),
       dossiers: this.dossiersOf(id)
     }
   }

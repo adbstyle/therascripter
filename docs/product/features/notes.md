@@ -27,6 +27,7 @@ The title is edited like that of a recording or document (`EditableSessionTitle`
 - `notes.text` stays the clear text. A note with placeholders also has `doc`, `entity_map` and `pseudo_text` (migration 028); only `NoteRepository.updateContent` writes them.
 - Placeholders work as in a PDF document: chips, chip menu, selection toolbar, «Zur Sperrliste hinzufügen». With placeholders the note is read-only in the Klartext view; without it is editable in both.
 - Literal tokens such as `[PERSON 3]` in the text reserve their number.
+- An applied run records `notes.processed_at` and `notes.processed_with_models` (migration 030, same shape as for sessions). Both are shown in the app only, never given to an AI application, and go with the note.
 - `notes.unchecked` = 1: the note holds text the user wrote that has not been pseudonymized. New notes of the user and all rows from before migration 028 start at 1; a change of the clear text by the user sets 1, placeholder-only changes keep the value. A run over the current text sets 0; notes created by an AI application are 0, and its changes keep the value.
 - **The AI application gets a note only with `unchecked` = 0.** Otherwise it is answered like an unknown one. The page says so if the note has a patient dossier.
 
@@ -47,7 +48,8 @@ The title is edited like that of a recording or document (`EditableSessionTitle`
 - Buttons: «Pseudonymisieren» / «Erneut pseudonymisieren» (header narrower than 36rem: visible text «Pseudonymisieren», name and tooltip unchanged), copy, copy as file, «Notiz löschen», «Übersicht ein-/ausblenden».
 - Copy labels: «Klartext …» in the Klartext view; «Pseudonymisiert …» only if the note has placeholders, is not `unchecked` and is saved; otherwise «Text kopieren» / «Text als Datei kopieren».
 - Row 2: creation date and time, dossiers. Row 3: AI hint, progress with «Abbrechen», result, «Seit der letzten Pseudonymisierung geändert.», save status on the right.
-- The list «Pseudonymisierungen» is in the right panel; its open state is the one of the session editor (`reviewPanelOpen`, `hooks/useSidePanel.ts`).
+- The right panel has the tabs of a PDF document (`SidePanelTabs`): «Pseudonymisierungen» with the count and «Verarbeitung». Its open state is the one of the session editor (`reviewPanelOpen`, `hooks/useSidePanel.ts`).
+- «Verarbeitung» shows «Verarbeitet am» (last successful run of this note) and «Pseudonymisierung» with the NER model of that run; the other steps read «nicht erstellt». Without a recorded run it shows the same hint as a document without that data.
 
 **Copy as file** (`note:exportMarkdownFile`, `buildNoteMarkdown`): «Notiz TT.MM.JJJJ HH.MM.md» with date, the dossiers' master data (same rule as for sessions) and the text in the chosen view. «Ansicht: pseudonymisiert» is written only where the label says «Pseudonymisiert». Same folder and lifetime as the session file ([review-editor.md](review-editor.md#markdown-file-export)); it is also removed when the note is deleted (with its dossier too), a pseudonymization run or an AI application changes it, or a dossier is unassigned from it. Saving the user's own edits keeps the file, as for sessions.
 
@@ -70,4 +72,4 @@ The dossier export (Markdown file) contains no notes.
 
 ## Code map
 
-`db/migrations/027-*.sql`, `028-*.sql`, `029-*.sql` → `NoteRepository` → `NoteService` → `note-handlers.ts` (IPC, [ipc-api.md](../architecture/ipc-api.md)). Pseudonymization: `ml/detectEntities.ts`, `ml/note-pseudonymizer.ts`, `services/NotePseudonymizationService.ts`, `shared/utils/noteDocument.ts`. AI: `ai/noteRedaction.ts`, `ai/aiFieldRestore.ts` (`restoreChips`), `AiReadService.notes`, `AiWriteService.addNote`/`changeNote`. Search: `search/noteIndex.ts`, `noteSearch.ts`, `NoteVectorStore.ts`. UI: `components/note/`, `stores/noteDrafts.ts`.
+`db/migrations/027-*.sql`, `028-*.sql`, `029-*.sql`, `030-*.sql` → `NoteRepository` → `NoteService` → `note-handlers.ts` (IPC, [ipc-api.md](../architecture/ipc-api.md)). Pseudonymization: `ml/detectEntities.ts`, `ml/note-pseudonymizer.ts`, `services/NotePseudonymizationService.ts`, `shared/utils/noteDocument.ts`. AI: `ai/noteRedaction.ts`, `ai/aiFieldRestore.ts` (`restoreChips`), `AiReadService.notes`, `AiWriteService.addNote`/`changeNote`. Search: `search/noteIndex.ts`, `noteSearch.ts`, `NoteVectorStore.ts`. UI: `components/note/`, `stores/noteDrafts.ts`.

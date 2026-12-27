@@ -467,6 +467,13 @@ describe('Epic #192 Erfolgskriterium 9 — Löschen über alle abgeleiteten Date
     const queue = new TaskQueueService(db)
     const pseudonymizer = new NotePseudonymizationService(db, {
       queue,
+      capture: () => ({
+        capturedAt: '',
+        asr: null,
+        diarization: null,
+        ner: null,
+        summarization: null
+      }),
       dataDir: () => dataDir,
       flush: async () => undefined,
       send: () => undefined,

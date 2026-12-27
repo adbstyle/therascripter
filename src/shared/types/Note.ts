@@ -1,5 +1,6 @@
 import type { DossierRef, TimelineEntry } from './Dossier'
 import type { EntityMap, PlaceholderSnapshot } from './EntityMap'
+import type { ProcessedModelsSnapshot } from './Provenance'
 import type { TipTapDocument } from './TipTapDocument'
 
 /**
@@ -23,6 +24,10 @@ export interface Note {
   titleSnapshot: PlaceholderSnapshot | null
   createdAt: string
   updatedAt: string
+  /** Letzte erfolgreiche Pseudonymisierung («Verarbeitet am»); null: keine. */
+  processedAt: string | null
+  /** Wie bei Sitzungen; nur für die App, nie für eine KI-Anwendung. */
+  processedWithModels: ProcessedModelsSnapshot | null
   /** Alphabetisch wie bei Sitzungen. */
   dossiers: DossierRef[]
 }

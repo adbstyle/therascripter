@@ -23,10 +23,10 @@ import { getViewMode } from '../../viewMode/viewModeStore'
 import { noteDocChips } from '../../../../shared/utils/noteDocument'
 import { SelectionToolbar } from '../editor/SelectionToolbar'
 import { BlocklistConfirmDialog } from '../editor/BlocklistConfirmDialog'
-import { AnonymizationPanel } from '../editor/AnonymizationPanel'
+import { SidePanelTabs } from '../review/SidePanelTabs'
 import type { NoteEditor, NoteEditorState } from '../../stores/noteDrafts'
 import type { SessionFocus } from '../../navigation/routes'
-import type { EntityMap } from '../../../../shared/types'
+import type { EntityMap, ProcessedModelsSnapshot } from '../../../../shared/types'
 import type { TipTapDocument } from '../../../../shared/types/TipTapDocument'
 
 export interface NoteEditorHandle {
@@ -40,8 +40,10 @@ interface NoteEditorFieldProps {
   focus?: SessionFocus
   /** Die Fundstelle ist gezeigt bzw. gemeldet; sie gilt nur einmal. */
   onFocusConsumed?: () => void
-  /** Platz in der Übersicht für die Liste «Pseudonymisierungen». */
+  /** Platz in der Übersicht für die Tabs «Pseudonymisierungen» und «Verarbeitung». */
   panelHost: HTMLElement | null
+  processedAt: string | null
+  processedWithModels: ProcessedModelsSnapshot | null
 }
 
 const isPlainView = (): boolean => getViewMode() === 'plain'
@@ -52,7 +54,10 @@ const isPlainView = (): boolean => getViewMode() === 'plain'
  * Klartext-Ansicht nur lesbar.
  */
 export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps>(
-  function NoteEditorField({ draft, state, focus, onFocusConsumed, panelHost }, ref) {
+  function NoteEditorField(
+    { draft, state, focus, onFocusConsumed, panelHost, processedAt, processedWithModels },
+    ref
+  ) {
     const isPlain = useViewMode() === 'plain'
     const hasChips = useMemo(() => noteDocChips(state.document).length > 0, [state.document])
     const locked = isPlain && hasChips
@@ -203,18 +208,16 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
 
         {panelHost &&
           createPortal(
-            <section aria-label="Pseudonymisierungen">
-              <h2 className="px-3 pt-3 text-sm font-medium text-text-primary">
-                Pseudonymisierungen
-              </h2>
-              <AnonymizationPanel
-                data={overview}
-                readOnly={isPlain}
-                onRevert={placeholders.handleBatchRemove}
-                onChangeType={placeholders.handleChipChangeType}
-                onAddToBlocklist={placeholders.handleChipAddToBlocklist}
-              />
-            </section>,
+            <SidePanelTabs
+              anonymization={overview}
+              readOnly={isPlain}
+              onRevert={placeholders.handleBatchRemove}
+              onChangeType={placeholders.handleChipChangeType}
+              onAddToBlocklist={placeholders.handleChipAddToBlocklist}
+              provenance={processedWithModels}
+              reviewAt={processedAt}
+              audioStats={null}
+            />,
             panelHost
           )}
 

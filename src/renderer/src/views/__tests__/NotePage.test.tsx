@@ -215,7 +215,8 @@ describe('NotePage (#265)', () => {
     const { user } = renderNote(chipNote())
     const { field, editor } = await textField()
     expect(editor.isEditable).toBe(true)
-    expect(screen.getByRole('region', { name: 'Pseudonymisierungen' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Pseudonymisierungen/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Verarbeitung' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Pseudonymisiert kopieren' }))
     expect(await navigator.clipboard.readText()).toBe('[PERSON 1] kommt')
 

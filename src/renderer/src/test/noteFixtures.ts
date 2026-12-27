@@ -12,6 +12,8 @@ export function makeNote(overrides: Partial<Note> = {}): Note {
     rev: 2,
     createdAt: '2026-11-05T09:00:00.000Z',
     updatedAt: '2026-11-05T09:00:00.000Z',
+    processedAt: null,
+    processedWithModels: null,
     dossiers: [],
     ...overrides
   }

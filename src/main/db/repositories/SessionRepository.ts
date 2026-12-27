@@ -80,7 +80,7 @@ function parseEntityMap(json: string | null, sessionId: string): EntityMap | nul
   }
 }
 
-function parseProcessedModels(
+export function parseProcessedModels(
   json: string | null,
   sessionId: string
 ): ProcessedModelsSnapshot | null {
@@ -90,7 +90,7 @@ function parseProcessedModels(
   } catch {
     // A corrupted blob shouldn't hide the session — degrade to "legacy
     // unknown" so the UI shows the neutral hint instead of crashing.
-    console.error(`Corrupted processed_with_models in session ${sessionId}, treating as null`)
+    console.error(`Corrupted processed_with_models in ${sessionId}, treating as null`)
     return null
   }
 }

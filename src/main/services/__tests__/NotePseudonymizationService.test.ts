@@ -102,6 +102,18 @@ describe('NotePseudonymizationService (#265)', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it('hält Zeit und NER-Modell des Laufs fest, ohne Lauf nichts', async () => {
+    add('n1', 'Anna war da')
+    add('n2', 'Beat')
+    await run('n1')
+
+    expect(notes.get('n1')).toMatchObject({
+      processedAt: expect.any(String),
+      processedWithModels: { asr: null, diarization: null, summarization: null }
+    })
+    expect(notes.get('n2')).toMatchObject({ processedAt: null, processedWithModels: null })
+  })
+
   it('setzt Platzhalter, markiert geprüft und entfernt die Datei', async () => {
     add('n', '😀 Anna\n\nHier Beat')
     expect(await run('n')).toMatchObject({ state: 'done', count: 2, added: 2, textChanged: false })

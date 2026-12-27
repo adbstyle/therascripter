@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import type { DossierRef } from '../../../shared/types/Dossier'
 import type { EntityMap } from '../../../shared/types/EntityMap'
+import type { ProcessedModelsSnapshot } from '../../../shared/types/Provenance'
 import type { TipTapDocument } from '../../../shared/types/TipTapDocument'
 import { deriveNoteContent, type NoteContentInput } from '../../../shared/utils/noteDocument'
 import {
@@ -25,6 +26,10 @@ export interface NoteRow {
   title: string | null
   /** JSON; Bedeutung der Tokens im Titel. */
   titleSnapshot: string | null
+  /** Letzte Pseudonymisierung; nur für die Anzeige in der App. */
+  processedAt: string | null
+  /** JSON wie bei Sitzungen. */
+  processedWithModels: string | null
 }
 
 /**
@@ -48,7 +53,8 @@ export function storedContent(row: Pick<NoteRow, 'doc' | 'entityMap'>): {
 const COLUMNS = `n.id, n.text, n.rev, n.created_at AS createdAt, n.updated_at AS updatedAt,
   date(n.created_at, 'localtime') AS sortDay, n.doc, n.entity_map AS entityMap,
   n.pseudo_text AS pseudoText, n.unchecked, n.title,
-  n.title_entity_snapshot AS titleSnapshot`
+  n.title_entity_snapshot AS titleSnapshot, n.processed_at AS processedAt,
+  n.processed_with_models AS processedWithModels`
 
 /** Nie beschrieben: angelegt und so belassen. */
 const UNTOUCHED = `text = '' AND rev = 1 AND title IS NULL`
@@ -185,6 +191,13 @@ export class NoteRepository {
         .run(title, snapshot && JSON.stringify(snapshot), id)
       indexNote(this.db, id)
     })()
+  }
+
+  /** Ein Lauf der Pseudonymisierung wurde angewendet; ändert weder `rev` noch `updated_at`. */
+  setProcessed(id: string, snapshot: ProcessedModelsSnapshot): void {
+    this.db
+      .prepare('UPDATE notes SET processed_at = ?, processed_with_models = ? WHERE id = ?')
+      .run(new Date().toISOString(), JSON.stringify(snapshot), id)
   }
 
   /** true, wenn die Zuordnung neu ist. */
