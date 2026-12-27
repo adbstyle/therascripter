@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
- * Breite der Zeile aus Inhalt und rechter Seitenleiste, unter der die Leiste
- * (340 px) dem Inhalt weniger als ~420 px liesse: sie legt sich dann als
- * Überlagerung darüber. Gemessen am Platz, nicht an der Fensterbreite —
+ * Breite der Zeile aus Inhalt und rechter Seitenleiste, unter der die Leiste in
+ * ihrer Standardbreite (340 px) dem Inhalt weniger als ~420 px liesse: sie legt
+ * sich dann als Überlagerung darüber. Eine breiter gezogene Leiste lässt dem
+ * Inhalt daneben immer mindestens 320 px. Gemessen am Platz, nicht an der Fensterbreite —
  * die Seitenleiste links ist ein- und ausklappbar.
  */
 const PANEL_OVERLAY_BELOW_PX = 760

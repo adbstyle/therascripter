@@ -48,7 +48,11 @@ Both confirmation dialogs of «TheraScript vollständig entfernen» — the in-a
 
 ### Side panel (#290)
 
-Dossier, session, PDF document and note show their details in the same right side panel (`components/review/SidePanelFrame.tsx`, `PanelTabs.tsx`, `hooks/useSidePanel.ts`): 340 px, tinted, not resizable, from below the title bar to the bottom of the window, next to header and content. App-wide banners stay above the whole content column. The tabs (`SecondaryTabs`) are left aligned and scroll sideways; names are never shortened; every opened view starts on the first tab.
+Dossier, session, PDF document and note show their details in the same right side panel (`components/review/SidePanelFrame.tsx`, `PanelTabs.tsx`, `hooks/useSidePanel.ts`): tinted, from below the title bar to the bottom of the window, next to header and content. App-wide banners stay above the whole content column. The tabs (`SecondaryTabs`) are left aligned and scroll sideways; names are never shortened; every opened view starts on the first tab.
+
+Its width can be dragged at the left edge. The width is one value for all views (`sidePanelWidth`); minimum and default are in `shared/constants/panel-widths.ts`, there is no fixed maximum: beside the content the panel leaves 320 px for it, as an overlay 48 px. A narrow window only limits what is shown, not the stored width. Double click, Enter or Space on the handle give content and panel the same width; arrow keys (larger steps with Shift), Home and End move the edge.
+
+The app sidebar is dragged at its right edge (`sidebarWidth`, leaves 330 px for the page). Dragging below half its minimum, a click on the handle without dragging, Enter or Space hide it (`sidebarOpen`); the width from before the drag stays. Both use `hooks/useResizablePanel.ts`.
 
 Shown or hidden is one choice for all views (`sidePanelOpen`, default shown; the earlier `reviewPanelOpen` is not read). Below a row width of 760 px (back to beside from 800 px) the panel is an overlay: it starts closed, Esc closes it, and toggling there does not change the stored choice. The dossier page scrolls its content in `NestedPageScroll`, so the panel stays in place.
 

@@ -7,6 +7,12 @@ import { renderWithProviders } from '../../test/renderWithProviders'
 import { createMockApi } from '../../test/mockApi'
 import { makeDossier, makeDossierListItem } from '../../test/dossierFixtures'
 import { resetDossierDrafts } from '../../stores/dossierDrafts'
+import { resetPanelWidths } from '../../stores/panelWidths'
+import { PANEL_WIDTHS } from '../../../../shared/constants/panel-widths'
+
+const { min: MIN, default: DEFAULT } = PANEL_WIDTHS.sidePanel
+const handle = (): HTMLElement =>
+  screen.getByRole('separator', { name: 'Breite der Übersicht ändern' })
 
 /**
  * #290 — die rechte Seitenleiste ist in allen Detailansichten dieselbe.
@@ -57,6 +63,7 @@ beforeEach(() => {
   store = {}
   callbacks = []
   resetDossierDrafts()
+  resetPanelWidths()
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -78,7 +85,8 @@ describe('Rechte Seitenleiste im Patientendossier (#290)', () => {
   it('steht getönt und 340 px breit neben Kopf und Verlauf über die ganze Höhe (AK 1)', async () => {
     await renderDossier()
     await shown()
-    expect(panel()).toHaveClass('bg-surface-1', 'w-[340px]', 'h-full')
+    expect(panel()).toHaveClass('bg-surface-1', 'h-full')
+    expect(panel()).toHaveStyle({ width: `${DEFAULT}px` })
     const frame = panel().parentElement!
     const content = frame.previousElementSibling as HTMLElement
     expect(content).toContainElement(screen.getByRole('heading', { name: 'Lukas Hofer' }))
@@ -222,5 +230,130 @@ describe('Rechte Seitenleiste in der Notiz (#290)', () => {
     const content = panel().parentElement!.previousElementSibling as HTMLElement
     expect(content).toContainElement(screen.getByRole('button', { name: 'Notiz löschen' }))
     expect(content).toContainElement(screen.getByTestId('note-scroll'))
+  })
+})
+
+describe('Breite der rechten Seitenleiste ziehen', () => {
+  /** jsdom kennt kein PointerEvent: MouseEvent mit denselben Feldern reicht. */
+  const pointer = (type: string, clientX: number, button = 0): void => {
+    fireEvent(handle(), new MouseEvent(type, { bubbles: true, cancelable: true, clientX, button }))
+  }
+  const drag = (from: number, to: number): void => {
+    pointer('pointerdown', from)
+    pointer('pointermove', to)
+    pointer('pointerup', to)
+  }
+  const expectWidth = (width: number): void => {
+    expect(panel()).toHaveStyle({ width: `${width}px` })
+    expect(panel().parentElement).toHaveStyle({ width: `${width}px` })
+  }
+  const saved = (): unknown[] =>
+    vi.mocked(window.api.settings.set).mock.calls.filter(([key]) => key === 'sidePanelWidth')
+  const key = (name: string, shiftKey = false): void => {
+    fireEvent.keyDown(handle(), { key: name, shiftKey })
+  }
+
+  it('wird nach links breiter, speichert einmal am Ende und räumt auf', async () => {
+    await renderDossier()
+    await shown()
+    pointer('pointerdown', 500)
+    expect(document.body.style.cursor).toBe('col-resize')
+    expect(document.body.style.userSelect).toBe('none')
+    pointer('pointermove', 480)
+    pointer('pointermove', 460)
+    expectWidth(DEFAULT + 40)
+    expect(panel().parentElement!.className).not.toContain('transition')
+    expect(saved()).toEqual([])
+    pointer('pointerup', 460)
+    expect(saved()).toEqual([['sidePanelWidth', DEFAULT + 40]])
+    expect(document.body.style.cursor).toBe('')
+    expect(document.body.style.userSelect).toBe('')
+  })
+
+  it('hat ohne bekannten Platz keine Obergrenze und endet nicht durch Ziehen', async () => {
+    await renderDossier()
+    await shown()
+    expect(handle()).not.toHaveAttribute('aria-valuemax')
+    drag(500, -500)
+    expectWidth(DEFAULT + 1000)
+    drag(500, 5000)
+    expectWidth(MIN)
+    expect(handle()).toHaveStyle({ cursor: 'w-resize' })
+    expect(panel()).not.toHaveAttribute('inert')
+  })
+
+  it('verschiebt mit den Tasten in Schritten, mit Umschalt in grossen', async () => {
+    await renderDossier()
+    await shown()
+    await resize(2000)
+    key('ArrowLeft')
+    expectWidth(DEFAULT + 24)
+    key('ArrowLeft', true)
+    expectWidth(DEFAULT + 144)
+    key('ArrowRight')
+    expectWidth(DEFAULT + 120)
+    key('Home')
+    expectWidth(MIN)
+    key('End')
+    expectWidth(2000 - 320)
+    expect(handle()).toHaveAttribute('aria-valuenow', String(2000 - 320))
+    expect(handle()).toHaveAttribute('aria-valuemin', String(MIN))
+    expect(handle()).toHaveAttribute('aria-valuemax', String(2000 - 320))
+    expect(handle()).toHaveStyle({ cursor: 'e-resize' })
+    expect(saved().at(-1)).toEqual(['sidePanelWidth', 2000 - 320])
+  })
+
+  it('teilt mit Doppelklick, Enter und Leertaste hälftig', async () => {
+    await renderDossier()
+    await shown()
+    await resize(1000)
+    fireEvent.doubleClick(handle())
+    expectWidth(500)
+    key('Home')
+    key('Enter')
+    expectWidth(500)
+    key('Home')
+    key(' ')
+    expectWidth(500)
+    expect(saved().at(-1)).toEqual(['sidePanelWidth', 500])
+  })
+
+  it('ändert bei Klick, kleinster Bewegung und anderer Maustaste nichts', async () => {
+    await renderDossier()
+    await shown()
+    drag(500, 500)
+    drag(500, 497)
+    pointer('pointerdown', 500, 2)
+    pointer('pointermove', 400)
+    expectWidth(DEFAULT)
+    expect(saved()).toEqual([])
+    expect(panel()).not.toHaveAttribute('inert')
+  })
+
+  it('begrenzt im schmalen Fenster nur die Anzeige und hat ausgeblendet keinen Griff', async () => {
+    const { user } = await renderDossier()
+    await shown()
+    await resize(2000)
+    key('End')
+    // Unter 760 px liegt die Leiste als Überlagerung, dort bleiben nur 48 px frei
+    await resize(700)
+    await user.click(toggle())
+    expectWidth(700 - 48)
+    fireEvent.doubleClick(handle())
+    expectWidth(350)
+    await user.click(toggle())
+    expect(screen.queryByRole('separator')).toBeNull()
+  })
+
+  it('lässt daneben 320 px für den Inhalt und behält die gemerkte Breite', async () => {
+    await renderDossier()
+    await shown()
+    await resize(2000)
+    key('End')
+    await resize(900)
+    expectWidth(900 - 320)
+    await resize(2000)
+    expectWidth(2000 - 320)
+    expect(saved()).toHaveLength(1)
   })
 })

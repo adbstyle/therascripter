@@ -7,7 +7,9 @@ const settingsKeySchema = z.enum([
   'modelsDownloaded',
   'theme',
   'sidePanelOpen',
-  'sidebarOpen'
+  'sidebarOpen',
+  'sidebarWidth',
+  'sidePanelWidth'
 ])
 
 export const SettingsGetSchema = z.object({

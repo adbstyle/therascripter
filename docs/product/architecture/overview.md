@@ -180,6 +180,7 @@ type Route =
 
 **Navigation constraints:**
 - The app stays fully navigable during recording; the sessions list and the page of every dossier the recording is assigned to show the live `RecordingSessionCard`; other routes show no recording bar. Starting a recording navigates to the sessions list — except from a dossier page, which stays (#206).
+- The sidebar and the right side panel can be resized by dragging their inner edge (`hooks/useResizablePanel`, `components/shell/ResizeHandle`, store `stores/panelWidths.ts`; settings `sidebarWidth`, `sidePanelWidth`, read synchronously like `sidebarOpen`; limits in `shared/constants/panel-widths.ts`). The sidebar can also be hidden through its handle.
 - The sidebar can be hidden (title-bar button, ⌃⌘S); the state is stored as `sidebarOpen` in electron-store and read synchronously by the preload before the first render.
 - The app stays alive in the macOS menu bar when the window is closed (standard macOS behavior via `TrayService`).
 - The main window starts at the size of the primary display's work area (screen minus menu bar and Dock) on every start; it is not macOS full screen, and size and position are not stored across quits. While the app runs, a size the user chose survives hiding and reopening the window. The bounds are set at construction (no `maximize()`, which would show a window that must stay hidden after an update restart).

@@ -4,6 +4,7 @@ import { useNavigation } from '../../navigation/navigation'
 import { useRecordingState } from '../../contexts/recording'
 import { useWorkspaceActions } from '../../contexts/workspaceActions'
 import SidebarFooter from './SidebarFooter'
+import SidebarFrame from './SidebarFrame'
 import RecentList from './RecentList'
 import { openSearchModal } from '../../stores/searchSession'
 import { LITERATURE_TITLE } from '../../../../shared/literature-config'
@@ -16,7 +17,12 @@ import { LITERATURE_TITLE } from '../../../../shared/literature-config'
  * «Werk hinzufügen» (#278) — Zuletzt geöffnet (#213) — unten
  * Einstellungen, Update, Feedback.
  */
-export default function Sidebar(): React.JSX.Element {
+export default function Sidebar({
+  onCollapse = () => {}
+}: {
+  /** Zuklappen über den Griff am rechten Rand. */
+  onCollapse?: (viaKeyboard: boolean) => void
+}): React.JSX.Element {
   const { route, navigate } = useNavigation()
   const { isRecording } = useRecordingState()
   const {
@@ -38,10 +44,7 @@ export default function Sidebar(): React.JSX.Element {
     route.kind === 'literatureSearch'
 
   return (
-    <nav
-      aria-label="Seitenleiste"
-      className="flex w-[248px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-surface-1 px-2 py-3"
-    >
+    <SidebarFrame onCollapse={onCollapse}>
       {/* Suchfenster über alle Inhalte (#209); dasselbe wie ⌘K */}
       <button
         type="button"
@@ -106,7 +109,7 @@ export default function Sidebar(): React.JSX.Element {
       <RecentList />
       <span className="flex-1" />
       <SidebarFooter />
-    </nav>
+    </SidebarFrame>
   )
 }
 

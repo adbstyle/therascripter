@@ -3,6 +3,11 @@ import { getSettings } from '../services/SettingsService'
 import { SettingsGetSchema, SettingsSetSchema } from '../../shared/validation/settings-schemas'
 import { ViewModeSetSchema } from '../../shared/validation/view-mode-schemas'
 import { normalizeViewMode, type ViewMode } from '../../shared/types/ViewMode'
+import {
+  normalizePanelWidth,
+  type PanelWidths,
+  type ResizablePanel
+} from '../../shared/constants/panel-widths'
 
 /**
  * Issue #203 — saved view. Anything unreadable (corrupt store, unknown value)
@@ -35,6 +40,18 @@ export function readSidebarOpen(get: () => unknown): boolean {
   }
 }
 
+/** Gemerkte Breiten der Seitenleisten; jede unlesbare ergibt ihre Standardbreite. */
+export function readPanelWidths(get: (panel: ResizablePanel) => unknown): PanelWidths {
+  const read = (panel: ResizablePanel): number => {
+    try {
+      return normalizePanelWidth(panel, get(panel))
+    } catch {
+      return normalizePanelWidth(panel, undefined)
+    }
+  }
+  return { sidebar: read('sidebar'), sidePanel: read('sidePanel') }
+}
+
 export function registerSettingsHandlers(): void {
   // Synchronous on purpose: the preload reads the view before the renderer's
   // first render, so the app never paints a moment in the other view (AK 12).
@@ -44,6 +61,12 @@ export function registerSettingsHandlers(): void {
 
   ipcMain.on('sidebarOpen:getSync', (event) => {
     event.returnValue = readSidebarOpen(() => getSettings().get('sidebarOpen'))
+  })
+
+  ipcMain.on('panelWidths:getSync', (event) => {
+    event.returnValue = readPanelWidths((panel) =>
+      getSettings().get(panel === 'sidebar' ? 'sidebarWidth' : 'sidePanelWidth')
+    )
   })
 
   ipcMain.handle('viewMode:set', (_event, args: unknown) => {

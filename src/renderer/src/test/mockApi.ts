@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { PANEL_WIDTHS } from '../../../shared/constants/panel-widths'
 import type { IpcApi } from '../../../shared/types/IpcApi'
 import type { AppUpdateState } from '../../../shared/types/AppUpdate'
 import type { Session } from '../../../shared/types'
@@ -178,6 +179,10 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
     },
     nav: {
       initialSidebarOpen: true,
+      initialPanelWidths: {
+        sidebar: PANEL_WIDTHS.sidebar.default,
+        sidePanel: PANEL_WIDTHS.sidePanel.default
+      },
       onOpenSettings: on('nav.onOpenSettings'),
       onCommand: on('nav.onCommand')
     },
