@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Settings } from 'lucide-react'
 import { useShellHints } from '../../hooks/useShellHints'
-import { useNavigation } from '../../navigation/navigation'
+import { openSettings } from '../../stores/settingsWindow'
 import { ReconcileDot, UpdateChip } from './ShellHints'
 import { FEEDBACK_EMAIL } from '../../../../shared/constants/feedback'
 
@@ -11,12 +11,10 @@ import { FEEDBACK_EMAIL } from '../../../../shared/constants/feedback'
  * (#164 AK 5, #167) bzw. die Versionsnummer, Feedback-Adresse zum Kopieren.
  */
 export default function SidebarFooter(): React.JSX.Element {
-  const { route, navigate } = useNavigation()
   const { updateHint, reconcilePending } = useShellHints()
   const [appVersion, setAppVersion] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const copyResetRef = useRef<number | null>(null)
-  const settingsActive = route.kind === 'settings'
 
   useEffect(() => {
     window.api.system
@@ -47,11 +45,9 @@ export default function SidebarFooter(): React.JSX.Element {
     <div className="mt-3 flex flex-col gap-0.5 border-t border-border pt-2">
       <button
         type="button"
-        onClick={() => navigate({ kind: 'settings', subpage: null })}
-        aria-current={settingsActive ? 'page' : undefined}
-        className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] leading-[18px] transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-          settingsActive ? 'bg-surface-2 font-medium text-text-primary' : 'text-text-secondary'
-        }`}
+        onClick={() => openSettings()}
+        aria-haspopup="dialog"
+        className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] leading-[18px] text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span className="relative inline-flex">
           <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden />

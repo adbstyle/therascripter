@@ -14,7 +14,7 @@ export default function WhatsNewHistory(): React.JSX.Element {
   const releases = version ? highlightHistory(RELEASE_HIGHLIGHTS, version) : []
 
   return (
-    <div className="max-w-lg space-y-8">
+    <div className="space-y-8">
       {releases.map((release) => (
         <section key={release.version} aria-labelledby={`release-${release.version}`}>
           <h3

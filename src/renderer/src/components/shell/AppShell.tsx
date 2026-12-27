@@ -4,6 +4,7 @@ import Sidebar from './Sidebar'
 import RecordingBar from './RecordingBar'
 import RouteView from './RouteView'
 import { SearchHost } from '../search/SearchHost'
+import { SettingsHost } from '../settings/SettingsHost'
 import { WhatsNewDialog } from '../whatsnew/WhatsNewDialog'
 import { PageScroll } from './PageScroll'
 import MicrophoneBanner from '../MicrophoneBanner'
@@ -116,6 +117,8 @@ export default function AppShell(): React.JSX.Element {
       </div>
       {/* Suchfenster (#209) — ⌘K, Seitenleiste, Rücksprung aus einem Treffer */}
       <SearchHost />
+      {/* Einstellungen — ⌘,, Seitenleiste, Tray */}
+      <SettingsHost />
       <WhatsNewDialog ready={startupHintsHandled} />
     </div>
   )

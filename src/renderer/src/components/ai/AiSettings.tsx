@@ -106,7 +106,7 @@ export default function AiSettings(): React.JSX.Element {
   }
 
   return (
-    <div ref={rootRef} className="max-w-2xl space-y-8 pb-8">
+    <div ref={rootRef} className="space-y-8 pb-8">
       <p className="text-sm text-text-secondary">{T.intro}</p>
       {overview.requests.length > 0 && (
         <AiRequestList requests={overview.requests} onAnswering={onAnswering} onAnswered={reload} />

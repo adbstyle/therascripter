@@ -35,7 +35,7 @@ export default function UpdateSettings(): React.JSX.Element {
     'titlebar-no-drag rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2 disabled:opacity-50'
 
   return (
-    <div className="max-w-xl space-y-8">
+    <div className="space-y-8">
       {/* ── Automatische Updates (#165) ── */}
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-4">

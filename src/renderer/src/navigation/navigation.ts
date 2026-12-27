@@ -40,6 +40,17 @@ export function isModalDialogOpen(): boolean {
 }
 
 /**
+ * Ein modaler Dialog ausser dem Einstellungsfenster ist offen — auch einer, der
+ * im Fenster liegt. Für alles, was trotz offener Einstellungen wirken soll.
+ */
+export function isOtherDialogOpen(): boolean {
+  return (
+    document.querySelector('[role="dialog"][aria-modal="true"]:not([data-settings-window])') !==
+    null
+  )
+}
+
+/**
  * Vor jedem Seitenwechsel den Fokus lösen: Eingaben, die beim Verlassen
  * speichern (z. B. der Titel im Editor), speichern so noch, bevor die Seite
  * verschwindet.

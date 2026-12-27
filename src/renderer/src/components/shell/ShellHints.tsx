@@ -1,4 +1,4 @@
-import { useNavigation } from '../../navigation/navigation'
+import { openSettings } from '../../stores/settingsWindow'
 import { RECONCILE_HINT } from '../../hooks/useShellHints'
 
 /** Chip «Update bereit/verfügbar» → Einstellungen › Updates (Seitenleiste und Titelleiste). */
@@ -9,11 +9,10 @@ export function UpdateChip({
   hint: string
   placement: 'sidebar' | 'titlebar'
 }): React.JSX.Element {
-  const { navigate } = useNavigation()
   return (
     <button
       type="button"
-      onClick={() => navigate({ kind: 'settings', subpage: 'updates' })}
+      onClick={() => openSettings('updates')}
       className={`flex items-center gap-2 rounded-md text-left text-xs font-medium text-primary transition-colors hover:bg-primary-light/30 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
         placement === 'sidebar' ? 'px-2.5 py-1' : 'titlebar-no-drag h-[30px] px-2'
       }`}

@@ -3,16 +3,6 @@
  * Patientendossier und Fundstellen als `focus` einer Sitzung.
  */
 
-/** Unterseiten der Einstellungen; Teil der Route, damit ‹ auch dort zurückführt. */
-export type SubPage =
-  | 'sperrliste'
-  | 'darstellung'
-  | 'modelle'
-  | 'ki'
-  | 'updates'
-  | 'neuerungen'
-  | 'ueber'
-
 import type { SearchFocus } from '../../../shared/types/Search'
 
 /**
@@ -43,7 +33,6 @@ export type Route =
   | { kind: 'session'; sessionId: string; dossierId?: string; focus?: SessionFocus }
   /** `focus`: Fundstelle der Suche im Text der Notiz. */
   | { kind: 'note'; noteId: string; focus?: SessionFocus }
-  | { kind: 'settings'; subpage: SubPage | null }
 
 export type RouteKind = Route['kind']
 
@@ -68,8 +57,6 @@ export function routeKey(route: Route): string {
       return `session:${route.sessionId}`
     case 'note':
       return `note:${route.noteId}`
-    case 'settings':
-      return `settings:${route.subpage ?? ''}`
   }
 }
 

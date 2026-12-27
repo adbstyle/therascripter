@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { createMockApi, emitApiEvent, IDLE_APP_UPDATE, makeSession } from '../../../test/mockApi'
 import { useRecordingState } from '../../../contexts/recording'
 import type { Route } from '../../../navigation/routes'
+import { _resetSettingsWindowForTests } from '../../../stores/settingsWindow'
 
 // Aufnahme steuerbar ohne getUserMedia/AudioWorklet: ein kleiner Store, den
 // startRecording/stopRecording umschalten. Pegel und Dauer bleiben ValueStores.
@@ -80,6 +81,7 @@ function renderShell(route?: Route) {
 }
 
 beforeEach(() => {
+  _resetSettingsWindowForTests()
   rec.set(false)
   window.api = createMockApi({
     sessions: { list: vi.fn().mockResolvedValue([reviewSession]) }
@@ -93,8 +95,9 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     const nav = await screen.findByRole('navigation', { name: 'Seitenleiste' })
     const transcriptions = within(nav).getByRole('button', { name: 'Einträge' })
     expect(transcriptions).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('button', { name: 'Einstellungen' })).not.toHaveAttribute(
-      'aria-current'
+    expect(within(nav).getByRole('button', { name: 'Einstellungen' })).toHaveAttribute(
+      'aria-haspopup',
+      'dialog'
     )
     expect(within(nav).getByRole('button', { name: 'Alle Patientendossiers' })).not.toHaveAttribute(
       'aria-current'
@@ -197,14 +200,18 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     const back = await screen.findByRole('button', { name: 'Zurück' })
     expect(back).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: 'Einstellungen' }))
-    expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Alle Patientendossiers' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Patientendossiers' })
+    ).toBeInTheDocument()
 
     await user.click(back)
     expect(await screen.findByRole('heading', { name: 'Einträge' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Vorwärts' }))
-    expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Patientendossiers' })
+    ).toBeInTheDocument()
   })
 
   it('ist per Tastatur bedienbar', async () => {
@@ -214,7 +221,7 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     const settings = screen.getByRole('button', { name: 'Einstellungen' })
     settings.focus()
     await user.keyboard('{Enter}')
-    expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Einstellungen' })).toBeInTheDocument()
   })
 
   it('führt über «Alle Patientendossiers» zur Übersicht und hält den Eintrag auf der Dossier-Seite aktiv (#204)', async () => {
@@ -298,8 +305,8 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
 describe('AppShell — Verhalten wie vor dem Umbau', () => {
   it('führt beim Aufnahmestart zur Sitzungsliste', async () => {
     const user = userEvent.setup()
-    renderShell({ kind: 'settings', subpage: 'darstellung' })
-    await screen.findByRole('heading', { name: 'Darstellung' })
+    renderShell({ kind: 'dossiers' })
+    await screen.findByRole('heading', { level: 1, name: 'Patientendossiers' })
 
     window.api.sessions.list = vi.fn().mockResolvedValue([recordingSession, reviewSession])
     await user.click(screen.getByRole('button', { name: 'Aufnahme starten' }))
@@ -316,8 +323,8 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     await screen.findByRole('heading', { name: 'Einträge' })
     expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
 
-    // Einstellungen
-    await user.click(screen.getByRole('button', { name: 'Einstellungen' }))
+    // Andere Seite
+    await user.click(screen.getByRole('button', { name: 'Alle Patientendossiers' }))
     const bar = await screen.findByLabelText('Zur laufenden Aufnahme wechseln')
 
     // Zurück zur Liste über die Leiste
@@ -346,8 +353,8 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     await user.click(screen.getByRole('button', { name: 'Hinweis schliessen' }))
     expect(screen.queryByText(/StGB/)).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Einstellungen' }))
-    await screen.findByRole('heading', { name: 'Einstellungen' })
+    await user.click(screen.getByRole('button', { name: 'Alle Patientendossiers' }))
+    await screen.findByRole('heading', { level: 1, name: 'Patientendossiers' })
     await user.click(screen.getByLabelText('Zur laufenden Aufnahme wechseln'))
     await screen.findByRole('heading', { name: 'Einträge' })
     expect(screen.queryByText(/StGB/)).not.toBeInTheDocument()
@@ -358,12 +365,12 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     expect(await screen.findByText(/StGB/)).toBeInTheDocument()
   })
 
-  it('öffnet die Einstellungen über App-Menü und Tray, immer auf der Übersicht', async () => {
-    renderShell({ kind: 'settings', subpage: 'updates' })
-    await screen.findByRole('heading', { name: 'Updates' })
+  it('öffnet die Einstellungen über App-Menü und Tray, ohne die Seite zu wechseln', async () => {
+    renderShell({ kind: 'dossiers' })
+    await screen.findByRole('heading', { level: 1, name: 'Patientendossiers' })
     act(() => emitApiEvent(window.api, 'nav.onOpenSettings'))
-    expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Updates' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Einstellungen' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Patientendossiers' })).toBeInTheDocument()
   })
 
   it('führt vom Update-Hinweis zu Einstellungen › Updates', async () => {
@@ -480,7 +487,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
         <AppShell />
         <Probe />
       </>,
-      { route: { kind: 'settings', subpage: null } }
+      { route: { kind: 'dossiers' } }
     )
     await screen.findByLabelText('Zur laufenden Aufnahme wechseln')
     const before = renders
@@ -541,14 +548,14 @@ describe('AppShell — Befunde aus dem Review', () => {
       expect(document.querySelector('[data-session-id="s1"]')).toHaveClass('session-highlight')
     )
 
-    // Weit scrollen, dann Einstellungen und zurück
+    // Weit scrollen, dann auf eine andere Seite und zurück
     const scroll = screen.getByTestId('page-scroll')
     scroll.scrollTop = 800
     scroll.dispatchEvent(new Event('scroll'))
     const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView)
     scrollIntoView.mockClear()
-    await user.click(screen.getByRole('button', { name: 'Einstellungen' }))
-    await screen.findByRole('heading', { name: 'Einstellungen' })
+    await user.click(screen.getByRole('button', { name: 'Alle Patientendossiers' }))
+    await screen.findByRole('heading', { level: 1, name: 'Patientendossiers' })
     await user.click(screen.getByRole('button', { name: 'Zurück' }))
     await screen.findByRole('button', { name: 'Erstgespräch öffnen' })
 
@@ -560,8 +567,8 @@ describe('AppShell — Befunde aus dem Review', () => {
   it('wechselt bei offenem Dialog nicht per Menübefehl die Seite', async () => {
     const user = userEvent.setup()
     renderShell()
-    await user.click(await screen.findByRole('button', { name: 'Einstellungen' }))
-    await screen.findByRole('heading', { name: 'Einstellungen' })
+    await user.click(await screen.findByRole('button', { name: 'Alle Patientendossiers' }))
+    await screen.findByRole('heading', { level: 1, name: 'Patientendossiers' })
 
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
@@ -570,7 +577,9 @@ describe('AppShell — Befunde aus dem Review', () => {
     try {
       act(() => emitApiEvent(window.api, 'nav.onCommand', 'back'))
       act(() => emitApiEvent(window.api, 'nav.onCommand', 'toggleSidebar'))
-      expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Patientendossiers' })
+      ).toBeInTheDocument()
       expect(screen.getByRole('navigation', { name: 'Seitenleiste' })).toBeInTheDocument()
     } finally {
       dialog.remove()

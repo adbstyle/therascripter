@@ -17,7 +17,7 @@ export function trapFocus(e: KeyboardEvent, card: HTMLElement | null): void {
   // Liegt der Fokus in einem anderen (darüber geöffneten) Dialog, ist der zuständig
   const owner = active instanceof HTMLElement ? active.closest('[role="dialog"]') : null
   if (owner && !owner.contains(card)) return
-  if (e.shiftKey && (active === first || !card.contains(active))) {
+  if (e.shiftKey && (active === first || active === card || !card.contains(active))) {
     e.preventDefault()
     last.focus()
   } else if (!e.shiftKey && (active === last || !card.contains(active))) {

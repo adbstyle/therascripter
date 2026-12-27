@@ -100,13 +100,13 @@ describe('App — Navigation während der Aufnahme', () => {
     expect(screen.queryByLabelText('Zur laufenden Aufnahme wechseln')).not.toBeInTheDocument()
   })
 
-  it('zeigt die RecordingBar in den Einstellungen und navigiert per Klick zurück', async () => {
+  it('zeigt die RecordingBar auf anderen Seiten und navigiert per Klick zurück', async () => {
     const user = userEvent.setup()
     mockRecordingState.isRecording = true
     mockRecordingState.duration.set(61)
 
     renderApp()
-    await user.click(await screen.findByRole('button', { name: 'Einstellungen' }))
+    await user.click(await screen.findByRole('button', { name: 'Alle Patientendossiers' }))
 
     const bar = await screen.findByLabelText('Zur laufenden Aufnahme wechseln')
     expect(screen.getByText('Aufnahme läuft')).toBeInTheDocument()

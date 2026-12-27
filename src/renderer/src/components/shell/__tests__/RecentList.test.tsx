@@ -31,9 +31,7 @@ function Probe(): React.JSX.Element {
       >
         Stelle öffnen
       </button>
-      <button onClick={() => nav.navigate({ kind: 'settings', subpage: null })}>
-        Einstellungen öffnen
-      </button>
+      <button onClick={() => nav.navigate({ kind: 'dossiers' })}>Übersicht öffnen</button>
     </div>
   )
 }
@@ -213,7 +211,7 @@ describe('useRememberOpenedRoute (#213)', () => {
     await user.click(screen.getByText('Sitzung öffnen'))
     expect(window.api.recent.touch).toHaveBeenLastCalledWith({ kind: 'session', id: 's1' })
     await user.click(screen.getByText('Stelle öffnen'))
-    await user.click(screen.getByText('Einstellungen öffnen'))
+    await user.click(screen.getByText('Übersicht öffnen'))
     expect(window.api.recent.touch).toHaveBeenCalledTimes(2)
   })
 })

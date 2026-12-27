@@ -4,7 +4,7 @@ import type { AiConnectionRequest } from '../../../../shared/types/AiConnection'
 import type { DossierListItem } from '../../../../shared/types/Dossier'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { useToast } from '../../hooks/useToast'
-import { isModalDialogOpen } from '../../navigation/navigation'
+import { isOtherDialogOpen } from '../../navigation/navigation'
 import { AiRequestForm, type AiRequestFormProps } from './AiRequestForm'
 import { AI_REQUEST_TEXTS as T } from './aiTexts'
 
@@ -35,7 +35,7 @@ export function AiRequestList({
 
   // Kommt eine Anfrage, während die Seite weiter unten steht, führt der Fokus hin
   useEffect(() => {
-    if (!isModalDialogOpen()) focusHeading()
+    if (!isOtherDialogOpen()) focusHeading()
   }, [])
 
   // Bei mehreren Anfragen steht die neue ausserhalb des Sichtfelds; der Fokus
