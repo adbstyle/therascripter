@@ -15,8 +15,3 @@ export function copyButtonClass(viewMode: ViewMode): string {
 export function fileCopyLabel(viewMode: ViewMode): string {
   return viewMode === 'plain' ? 'Klartext als Datei kopieren' : 'Pseudonymisiert als Datei kopieren'
 }
-
-/** Schluss des Tooltips: was an Stelle der Namen in der Kopie steht. */
-export function copyDetail(viewMode: ViewMode): string {
-  return viewMode === 'plain' ? 'mit den Originalnamen' : 'mit Platzhaltern'
-}

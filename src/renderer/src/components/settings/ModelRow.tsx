@@ -7,6 +7,7 @@ import { formatModelLanguage } from '../../utils/modelLanguage'
 import Toggle from '../Toggle'
 import { deriveModelStatus, MODEL_STATUS_SUFFIX } from './modelStatus'
 import { settingsButton, settingsIconButton } from './settingsStyles'
+import { tooltip } from '../tooltip/tooltip'
 
 /** Gerüst einer Modellzeile: Name, Angaben und Beschreibung, rechts die Bedienung. */
 export function ModelRowFrame({
@@ -40,7 +41,7 @@ export function ModelRowFrame({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`${name} auf HuggingFace ansehen`}
-                title="Auf HuggingFace ansehen"
+                {...tooltip('Auf HuggingFace ansehen')}
                 className="titlebar-no-drag inline-flex h-[22px] w-[22px] items-center justify-center rounded text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary"
               >
                 <ExternalLink className="h-[13px] w-[13px]" strokeWidth={1.75} aria-hidden="true" />
@@ -211,7 +212,7 @@ export default function ModelRow({
               className={`${settingsIconButton} hover:!bg-error-bg hover:!text-error-text`}
               onClick={onDelete}
               aria-label={`${model.label} löschen`}
-              title="Löschen"
+              {...tooltip('Löschen')}
             >
               <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden="true" />
             </button>

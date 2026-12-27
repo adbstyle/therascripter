@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from 'react'
 import { ClipboardCopy, FileDown, PanelRight, Trash2, type LucideIcon } from 'lucide-react'
 import { copyButtonClass } from '../../utils/copyButton'
 import type { ViewMode } from '../../../../shared/types/ViewMode'
+import { tooltip } from '../tooltip/tooltip'
 
 interface ItemHeaderProps {
   /** Symbol der Art (wie auf der Karte) und Titel. */
@@ -50,10 +51,8 @@ export function ItemHeader({
 interface CopyButtonsProps {
   viewMode: ViewMode
   textLabel: string
-  textTitle: string
   onCopyText: () => void
   fileLabel: string
-  fileTitle: string
   onCopyFile: () => void
 }
 
@@ -69,7 +68,7 @@ export function CopyButtons(props: CopyButtonsProps): React.JSX.Element {
         className={copyButtonClass(props.viewMode)}
         onClick={props.onCopyText}
         aria-label={props.textLabel}
-        title={props.textTitle}
+        {...tooltip(props.textLabel)}
       >
         <ClipboardCopy className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
       </button>
@@ -78,7 +77,7 @@ export function CopyButtons(props: CopyButtonsProps): React.JSX.Element {
         className={copyButtonClass(props.viewMode)}
         onClick={props.onCopyFile}
         aria-label={props.fileLabel}
-        title={props.fileTitle}
+        {...tooltip(props.fileLabel)}
       >
         <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
       </button>
@@ -102,7 +101,7 @@ export function HeaderIconButton({
       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       onClick={onClick}
       aria-label={label}
-      title={label}
+      {...tooltip(label)}
     >
       <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
     </button>
@@ -124,7 +123,7 @@ export function DeleteButton({
       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:border-error-border hover:bg-error-bg hover:text-error-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       onClick={onClick}
       aria-label={label}
-      title={title}
+      {...tooltip(title)}
     >
       <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden />
     </button>
@@ -148,7 +147,7 @@ export function PanelToggle({
       onClick={onClick}
       aria-label="Übersicht ein-/ausblenden"
       aria-pressed={shown}
-      title="Übersicht ein-/ausblenden"
+      {...tooltip('Übersicht ein-/ausblenden')}
     >
       <PanelRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
     </button>

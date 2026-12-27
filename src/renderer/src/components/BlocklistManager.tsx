@@ -5,6 +5,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { BlocklistDialog } from './BlocklistDialog'
 import { SectionTitle } from './settings/SettingsUi'
 import { settingsButtonPrimary, settingsIconButton } from './settings/settingsStyles'
+import { tooltip } from './tooltip/tooltip'
 
 const PLACEHOLDER_TYPE_LABELS: Record<PlaceholderType, string> = {
   PERSON: 'Person',
@@ -165,7 +166,7 @@ export default function BlocklistManager(): React.JSX.Element {
                       className={settingsIconButton}
                       onClick={() => setDialogMode({ type: 'edit', entry })}
                       aria-label={`${entry.term} bearbeiten`}
-                      title="Bearbeiten"
+                      {...tooltip('Bearbeiten')}
                     >
                       <Pencil className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden />
                     </button>
@@ -174,7 +175,7 @@ export default function BlocklistManager(): React.JSX.Element {
                       className={settingsIconButton}
                       onClick={() => setDeleteTarget(entry)}
                       aria-label={`${entry.term} löschen`}
-                      title="Löschen"
+                      {...tooltip('Löschen')}
                     >
                       <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden />
                     </button>

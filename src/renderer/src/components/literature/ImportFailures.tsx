@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { setImportFailures, useImportFailures } from '../../stores/literatureImport'
 import { literatureFailedTitle } from '../../utils/literatureImportNotice'
+import { tooltip } from '../tooltip/tooltip'
 
 /** Abgelehnte Dateien mit ihrem Grund (#278 AK 8); ein Toast fasste die Liste nicht. */
 export function ImportFailures(): React.JSX.Element | null {
@@ -17,7 +18,7 @@ export function ImportFailures(): React.JSX.Element | null {
           type="button"
           onClick={() => setImportFailures([])}
           aria-label="Hinweis schliessen"
-          title="Hinweis schliessen"
+          {...tooltip('Hinweis schliessen')}
           className="-mr-1.5 -mt-1 rounded p-1 text-text-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <X className="h-4 w-4" strokeWidth={2} aria-hidden />

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import FirstLaunchScreen from './components/FirstLaunchScreen'
 import TitleBar from './components/shell/TitleBar'
 import AppShell from './components/shell/AppShell'
+import { TooltipHost } from './components/tooltip/TooltipHost'
 import { NavigationProvider } from './navigation/NavigationContext'
 import { RecordingProvider } from './contexts/RecordingContext'
 import { WorkspaceActionsProvider } from './contexts/WorkspaceActionsContext'
@@ -42,6 +43,7 @@ export default function App(): React.JSX.Element {
           )}
         </WorkspaceActionsProvider>
       </RecordingProvider>
+      <TooltipHost />
     </NavigationProvider>
   )
 }

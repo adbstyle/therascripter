@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { BookOpen, FileText, Mic, NotebookPen, Trash2 } from 'lucide-react'
 import { FULL_TIMESTAMP_FORMAT } from '../../utils/sessionDates'
+import { tooltip } from '../tooltip/tooltip'
 
 /**
  * Die eine Karte für Aufnahme, PDF-Dokument, Notiz und Werk — Liste
@@ -145,7 +146,7 @@ export function EntryCard({
                 className="pointer-events-auto absolute -right-1.5 -top-1.5 z-10 rounded p-1.5 text-text-tertiary opacity-0 transition-opacity hover:bg-error-bg hover:text-error-text focus-visible:opacity-100 group-hover:opacity-100"
                 onClick={onDelete}
                 aria-label={deleteLabel}
-                title={deleteTitle}
+                {...tooltip(deleteTitle)}
               >
                 <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>

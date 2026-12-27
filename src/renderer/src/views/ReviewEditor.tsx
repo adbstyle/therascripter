@@ -47,7 +47,7 @@ import {
 import { importDayIso } from '../utils/sessionDates'
 import { serializeClipboardText } from '../utils/clipboardText'
 import { applyExternalDocument } from '../utils/applyExternalDocument'
-import { copyDetail, fileCopyLabel } from '../utils/copyButton'
+import { fileCopyLabel } from '../utils/copyButton'
 import { useSidePanel } from '../hooks/useSidePanel'
 import { CopyButtons, DeleteButton, ItemHeader, PanelToggle } from '../components/review/ItemHeader'
 import { FULL_TIMESTAMP_FORMAT } from '../utils/sessionDates'
@@ -869,10 +869,8 @@ function ReviewEditor({
                 <CopyButtons
                   viewMode={viewMode}
                   textLabel={copyLabel}
-                  textTitle={`${copyLabel} — kopiert den Text ${copyDetail(viewMode)}`}
                   onCopyText={handleExportClipboard}
                   fileLabel={fileCopyLabel(viewMode)}
-                  fileTitle={`${fileCopyLabel(viewMode)} — kopiert den Text als Markdown-Datei ${copyDetail(viewMode)}`}
                   onCopyFile={handleExportMarkdownFile}
                 />
                 <DeleteButton label="Eintrag löschen" onClick={handleDeleteRequest} />

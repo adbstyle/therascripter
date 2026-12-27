@@ -16,6 +16,7 @@ import { SettingsNav } from './SettingsNav'
 import { SectionTitle } from './SettingsUi'
 import { SettingsRecordingPill } from './SettingsRecordingPill'
 import UpdateSettings from './UpdateSettings'
+import { tooltip } from '../tooltip/tooltip'
 
 interface Section {
   title: string
@@ -106,7 +107,7 @@ export function SettingsWindow({ section }: { section: SettingsSection }): React
             type="button"
             onClick={() => closeSettings()}
             aria-label="Einstellungen schliessen"
-            title="Schliessen (Esc)"
+            {...tooltip('Schliessen', 'Esc')}
             className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />

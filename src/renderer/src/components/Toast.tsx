@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Info, X } from 'lucide-react'
+import { tooltip } from './tooltip/tooltip'
 
 export interface ToastData {
   id: number
@@ -114,7 +115,7 @@ export function Toast({ toast, onDismiss }: ToastProps): React.JSX.Element {
           <button
             type="button"
             aria-label="Meldung schliessen"
-            title="Meldung schliessen"
+            {...tooltip('Meldung schliessen')}
             onClick={close}
             className="-mr-1 -mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-white/90 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
