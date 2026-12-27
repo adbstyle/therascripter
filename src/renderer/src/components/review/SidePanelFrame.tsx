@@ -3,6 +3,7 @@ import type { ReactNode, Ref } from 'react'
 import { X } from 'lucide-react'
 import { useResizablePanel } from '../../hooks/useResizablePanel'
 import { ResizeHandle } from '../shell/ResizeHandle'
+import { tooltip } from '../tooltip/tooltip'
 
 /** Platz, der für den Inhalt bleiben muss: daneben bzw. unter der Überlagerung. */
 const CONTENT_RESERVE_PX = 320
@@ -84,7 +85,7 @@ export function SidePanelFrame({
               type="button"
               onClick={onClose}
               aria-label="Übersicht schliessen"
-              title="Schliessen (Esc)"
+              {...tooltip('Schliessen', 'Esc')}
               className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <X className="h-4 w-4" strokeWidth={2} aria-hidden />

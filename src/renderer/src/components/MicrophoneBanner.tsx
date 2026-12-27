@@ -1,5 +1,6 @@
 import { MicOff, X } from 'lucide-react'
 import type { MicrophoneHint } from '../hooks/useMicrophonePermission'
+import { tooltip } from './tooltip/tooltip'
 
 interface MicrophoneBannerProps {
   variant: Exclude<MicrophoneHint, null>
@@ -56,6 +57,7 @@ export default function MicrophoneBanner({
         ) : (
           <button
             aria-label="Hinweis schliessen"
+            {...tooltip('Hinweis schliessen')}
             className="titlebar-no-drag flex h-7 w-7 items-center justify-center rounded-md text-warning-text-secondary transition-colors hover:text-warning-text"
             onClick={onDismiss}
           >

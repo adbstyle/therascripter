@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { TriangleAlert, X } from 'lucide-react'
+import { tooltip } from './tooltip/tooltip'
 
 interface ConsentBannerProps {
   /**
@@ -58,6 +59,7 @@ export function ConsentBanner({ onDismiss }: ConsentBannerProps): React.JSX.Elem
           onClick={dismiss}
           className="titlebar-no-drag rounded p-1 text-warning-text-secondary transition-colors hover:text-warning-text"
           aria-label="Hinweis schliessen"
+          {...tooltip('Hinweis schliessen')}
         >
           <X className="h-4 w-4" aria-hidden />
         </button>

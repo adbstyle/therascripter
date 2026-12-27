@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { tooltip } from '../tooltip/tooltip'
 
 export interface SecondaryTab<TId extends string> {
   id: TId
@@ -232,7 +233,7 @@ function ScrollArrow({
       type="button"
       tabIndex={-1}
       aria-hidden
-      title={side === 'left' ? 'Weitere Tabs links' : 'Weitere Tabs rechts'}
+      {...tooltip(side === 'left' ? 'Weitere Tabs links' : 'Weitere Tabs rechts')}
       // Der Fokus bleibt, wo er ist.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}

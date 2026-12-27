@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ShieldAlert, X } from 'lucide-react'
 import { TOOL_FEATURES, type ToolHealthState } from '../../../shared/tool-blocked'
+import { tooltip } from './tooltip/tooltip'
 
 interface ToolsBlockedBannerProps {
   state: ToolHealthState
@@ -56,6 +57,7 @@ export default function ToolsBlockedBanner({
         </div>
         <button
           aria-label="Hinweis schliessen"
+          {...tooltip('Hinweis schliessen')}
           className="titlebar-no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-warning-text-secondary transition-colors hover:text-warning-text"
           onClick={onDismiss}
         >

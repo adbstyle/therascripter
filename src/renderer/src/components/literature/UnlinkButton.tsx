@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { Unlink } from 'lucide-react'
+import { tooltip } from '../tooltip/tooltip'
 
 /**
  * «Verknüpfung lösen» einer Zeile. Ohne Rückfrage (nichts geht verloren); der
@@ -23,7 +24,7 @@ export function UnlinkButton({
       data-unlink=""
       className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       aria-label={`Verknüpfung mit «${name}» lösen`}
-      title="Verknüpfung lösen"
+      {...tooltip('Verknüpfung lösen')}
       onClick={async (event) => {
         const buttons = Array.from(
           listRef.current?.querySelectorAll<HTMLElement>('button[data-unlink]') ?? []
