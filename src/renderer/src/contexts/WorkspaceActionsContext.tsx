@@ -14,6 +14,14 @@ import {
   recordingNotAssignedNotice
 } from '../utils/dossierAssignmentNotice'
 import {
+  LITERATURE_IMPORT_FAILED,
+  literatureAddedNotice,
+  literatureFailedNotice
+} from '../utils/literatureImportNotice'
+import { setImportFailures } from '../stores/literatureImport'
+import { MAX_LITERATURE_IMPORT_FILES } from '../../../shared/literature-config'
+import type { LiteratureImportResult } from '../../../shared/types/Literature'
+import {
   WorkspaceActionsContext,
   type ImportPdfOptions,
   type StartRecordingOptions,
@@ -130,6 +138,49 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
     [toast, nameOf, navigate]
   )
 
+  // Eigene Sperre: das Kopieren vieler Bücher hält keinen PDF-Import auf
+  const importingLiteratureRef = useRef(false)
+  const [isImportingLiterature, setIsImportingLiterature] = useState(false)
+  const importLiterature = useCallback(
+    async (filePaths?: string[]) => {
+      if (importingLiteratureRef.current) return
+      importingLiteratureRef.current = true
+      try {
+        const paths = filePaths ?? (await window.api.literature.showImportDialog())
+        if (paths.length === 0) return
+        setIsImportingLiterature(true)
+        const startEntry = currentEntry.current
+        const result: LiteratureImportResult = { imported: [], failed: [] }
+        for (let start = 0; start < paths.length; start += MAX_LITERATURE_IMPORT_FILES) {
+          const part = await window.api.literature.import(
+            paths.slice(start, start + MAX_LITERATURE_IMPORT_FILES)
+          )
+          result.imported.push(...part.imported)
+          result.failed.push(...part.failed)
+        }
+        // Die Gründe stehen als Liste auf der Übersicht (#278 AK 8)
+        setImportFailures(result.failed)
+
+        const newest = result.imported[result.imported.length - 1]
+        if (currentEntry.current === startEntry && !isModalDialogOpen()) {
+          navigate({ kind: 'literature' }, newest ? { targetAnchorId: newest.id } : undefined)
+          return
+        }
+        if (newest) toast.success(literatureAddedNotice(result.imported.length))
+        if (result.failed.length > 0) {
+          toast.error(literatureFailedNotice(result.failed.length), { durationMs: 10_000 })
+        }
+      } catch (error) {
+        console.error('[Fachliteratur] Hinzufügen fehlgeschlagen:', error)
+        toast.error(LITERATURE_IMPORT_FAILED)
+      } finally {
+        importingLiteratureRef.current = false
+        setIsImportingLiterature(false)
+      }
+    },
+    [toast, navigate]
+  )
+
   const creatingNote = useRef(false)
   const createNote = useCallback(
     async ({ dossierId }: { dossierId?: string } = {}) => {
@@ -161,8 +212,24 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
   )
 
   const value = useMemo<WorkspaceActions>(
-    () => ({ startRecording, importPdfs, createNote, isImporting, openNewDossier }),
-    [startRecording, importPdfs, createNote, isImporting, openNewDossier]
+    () => ({
+      startRecording,
+      importPdfs,
+      importLiterature,
+      createNote,
+      isImporting,
+      isImportingLiterature,
+      openNewDossier
+    }),
+    [
+      startRecording,
+      importPdfs,
+      importLiterature,
+      createNote,
+      isImporting,
+      isImportingLiterature,
+      openNewDossier
+    ]
   )
 
   return (

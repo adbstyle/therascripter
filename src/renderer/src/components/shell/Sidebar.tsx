@@ -12,15 +12,22 @@ import { LITERATURE_TITLE } from '../../../../shared/literature-config'
  * Seitenleiste der App (Epic #192, ersetzt die frühere untere Leiste).
  * Reihenfolge wie im abgenommenen Prototyp: Suchen ⌘K (#209) —
  * Einträge mit PDF-Import und Aufnahme — Alle Patientendossiers mit
- * «Neues Patientendossier» (#204) — Fachliteratur (#278) — Zuletzt geöffnet
- * (#213) — unten
+ * «Neues Patientendossier» (#204) — Fachliteratur mit
+ * «Werk hinzufügen» (#278) — Zuletzt geöffnet (#213) — unten
  * Einstellungen, Update, Feedback.
  */
 export default function Sidebar(): React.JSX.Element {
   const { route, navigate } = useNavigation()
   const { isRecording } = useRecordingState()
-  const { startRecording, importPdfs, createNote, isImporting, openNewDossier } =
-    useWorkspaceActions()
+  const {
+    startRecording,
+    importPdfs,
+    importLiterature,
+    createNote,
+    isImporting,
+    isImportingLiterature,
+    openNewDossier
+  } = useWorkspaceActions()
   const sessionsActive = route.kind === 'sessions'
   // Die Dossier-Seite gehört zum Bereich «Alle Patientendossiers»
   const dossiersActive =
@@ -88,7 +95,14 @@ export default function Sidebar(): React.JSX.Element {
         active={literatureActive}
         current={route.kind === 'literature'}
         onClick={() => navigate({ kind: 'literature' })}
-      />
+      >
+        <SidebarIconButton
+          icon={Plus}
+          label="Werk hinzufügen"
+          disabled={isImportingLiterature}
+          onClick={() => void importLiterature()}
+        />
+      </SidebarRow>
       <RecentList />
       <span className="flex-1" />
       <SidebarFooter />

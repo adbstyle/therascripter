@@ -65,6 +65,8 @@ function renderTimeline(
   const workspace: WorkspaceActions = {
     startRecording: vi.fn().mockResolvedValue(undefined),
     importPdfs: vi.fn().mockResolvedValue(undefined),
+    importLiterature: vi.fn(),
+    isImportingLiterature: false,
     isImporting: false,
     createNote: vi.fn(),
     openNewDossier: vi.fn(),
@@ -204,6 +206,8 @@ describe('DossierTimeline (#205)', () => {
                 value={{
                   startRecording: vi.fn(),
                   importPdfs: vi.fn(),
+                  importLiterature: vi.fn(),
+                  isImportingLiterature: false,
                   isImporting: false,
                   createNote: vi.fn(),
                   openNewDossier: vi.fn()
