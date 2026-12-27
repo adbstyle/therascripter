@@ -48,8 +48,6 @@
   --color-warning-text: var(--color-text-primary);
   --color-warning-text-secondary: var(--color-text-secondary);
 
-  /* Einwilligungs-Hinweis während der Aufnahme: ruhiges Gelb */
-
   /* Status: info */
   --color-info-bg: #eff6ff;
   --color-info-border: #bfdbfe;
@@ -113,7 +111,6 @@
   --color-warning-border: rgba(250, 204, 21, 0.24);
   --color-warning-text: var(--color-text-primary);
   --color-warning-text-secondary: var(--color-text-secondary);
-
 
   --color-info-bg: #172554;
   --color-info-border: #1e40af;

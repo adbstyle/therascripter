@@ -187,7 +187,7 @@ export default function UpdateSettings(): React.JSX.Element {
             role="status"
             className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-sm text-warning-text"
           >
-            <AlertCircle
+            <TriangleAlert
               className="mt-0.5 h-4 w-4 shrink-0 text-warning"
               strokeWidth={2}
               aria-hidden="true"
