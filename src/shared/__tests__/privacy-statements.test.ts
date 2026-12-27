@@ -124,6 +124,7 @@ const PUBLIC_FILES = [
   'scripts/website/og-image.html',
   'src/renderer/src/components/AboutPage.tsx',
   'src/renderer/src/components/FirstLaunchScreen.tsx',
+  'src/renderer/src/components/settings/DataPrivacySettings.tsx',
   'src/renderer/src/components/dossier/DossierMasterDataForm.tsx',
   ...markdownIn('docs/product/architecture'),
   ...markdownIn('docs/product/features')

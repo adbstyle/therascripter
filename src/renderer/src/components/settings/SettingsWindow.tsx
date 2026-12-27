@@ -10,20 +10,28 @@ import BlocklistManager from '../BlocklistManager'
 import AiSettings from '../ai/AiSettings'
 import WhatsNewHistory from '../whatsnew/WhatsNewHistory'
 import ModelsSettings from './ModelsSettings'
+import DataPrivacySettings from './DataPrivacySettings'
 import { SettingsNav } from './SettingsNav'
+import { SectionTitle } from './SettingsUi'
 import { SettingsRecordingPill } from './SettingsRecordingPill'
 import UpdateSettings from './UpdateSettings'
 
-const SECTIONS: Partial<
-  Record<SettingsSection, { title: string; Content: () => React.JSX.Element | null }>
-> = {
-  sperrliste: { title: 'Sperrliste', Content: BlocklistManager },
+interface Section {
+  title: string
+  Content: () => React.JSX.Element | null
+  /** Der Bereich setzt seine Überschrift selbst (mit Zähler oder Logo). */
+  ownTitle?: boolean
+}
+
+const SECTIONS: Partial<Record<SettingsSection, Section>> = {
+  sperrliste: { title: 'Sperrliste', Content: BlocklistManager, ownTitle: true },
   darstellung: { title: 'Darstellung', Content: AppearanceSettings },
   modelle: { title: 'Modelle', Content: ModelsSettings },
   ki: { title: 'KI-Verbindungen', Content: AiSettings },
+  daten: { title: 'Daten & Datenschutz', Content: DataPrivacySettings },
   updates: { title: 'Updates', Content: UpdateSettings },
   neuerungen: { title: 'Neuerungen', Content: WhatsNewHistory },
-  ueber: { title: 'Über', Content: AboutPage }
+  ueber: { title: 'Über', Content: AboutPage, ownTitle: true }
 }
 
 /**
@@ -34,7 +42,7 @@ export function SettingsWindow({ section }: { section: SettingsSection }): React
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const { isRecording, duration } = useRecordingState()
-  const { title, Content } = SECTIONS[section] ?? SECTIONS.sperrliste!
+  const { title, Content, ownTitle } = SECTIONS[section] ?? SECTIONS.sperrliste!
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -108,7 +116,7 @@ export function SettingsWindow({ section }: { section: SettingsSection }): React
             key={section}
             className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-[22px] pb-7 pt-[18px] min-[900px]:px-8 min-[900px]:pb-10 min-[900px]:pt-6"
           >
-            <h2 className="mb-4 text-lg font-semibold leading-7 text-text-primary">{title}</h2>
+            {!ownTitle && <SectionTitle className="mb-4">{title}</SectionTitle>}
             <Content />
           </div>
         </div>

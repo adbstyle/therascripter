@@ -14,16 +14,23 @@ export default function WhatsNewHistory(): React.JSX.Element {
   const releases = version ? highlightHistory(RELEASE_HIGHLIGHTS, version) : []
 
   return (
-    <div className="space-y-8">
+    <div>
       {releases.map((release) => (
-        <section key={release.version} aria-labelledby={`release-${release.version}`}>
+        <section
+          key={release.version}
+          aria-labelledby={`release-${release.version}`}
+          className="flex gap-6 border-t border-border py-5 first:border-t-0 first:pt-0"
+        >
           <h3
             id={`release-${release.version}`}
-            className="mb-3 text-base font-semibold text-text-primary"
+            className="w-14 shrink-0 text-sm font-semibold text-text-primary"
           >
-            Version {release.version}
+            <span className="sr-only">Version </span>
+            {release.version}
           </h3>
-          <HighlightList entries={release.entries} />
+          <div className="min-w-0 flex-1">
+            <HighlightList entries={release.entries} />
+          </div>
         </section>
       ))}
     </div>

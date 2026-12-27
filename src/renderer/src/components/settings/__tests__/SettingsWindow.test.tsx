@@ -129,7 +129,7 @@ describe('Einstellungsfenster', () => {
     const user = renderWindow()
     await user.click(screen.getByRole('button', { name: 'Zur Übersicht' }))
     openViaMenu()
-    await user.click(await screen.findByRole('button', { name: '+ Eintrag hinzufügen' }))
+    await user.click(await screen.findByRole('button', { name: 'Begriff hinzufügen' }))
     expect(screen.getAllByRole('dialog')).toHaveLength(2)
 
     await user.keyboard('{Escape}')

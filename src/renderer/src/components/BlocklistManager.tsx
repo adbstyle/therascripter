@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import type { BlocklistEntry, PlaceholderType } from '../../../shared/types'
 import { ConfirmDialog } from './ConfirmDialog'
 import { BlocklistDialog } from './BlocklistDialog'
+import { SectionTitle } from './settings/SettingsUi'
+import { settingsButtonPrimary, settingsIconButton } from './settings/settingsStyles'
 
 const PLACEHOLDER_TYPE_LABELS: Record<PlaceholderType, string> = {
   PERSON: 'Person',
@@ -53,7 +55,7 @@ export default function BlocklistManager(): React.JSX.Element {
       setEntries((prev) => [...prev, newEntry])
       setDialogMode(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Eintrag konnte nicht hinzugefügt werden')
+      setError(err instanceof Error ? err.message : 'Begriff konnte nicht hinzugefügt werden')
     }
   }, [])
 
@@ -71,7 +73,7 @@ export default function BlocklistManager(): React.JSX.Element {
         }
         setDialogMode(null)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Eintrag konnte nicht aktualisiert werden')
+        setError(err instanceof Error ? err.message : 'Begriff konnte nicht aktualisiert werden')
       }
     },
     [dialogMode]
@@ -86,106 +88,103 @@ export default function BlocklistManager(): React.JSX.Element {
       }
       setDeleteTarget(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Eintrag konnte nicht gelöscht werden')
+      setError(err instanceof Error ? err.message : 'Begriff konnte nicht gelöscht werden')
     }
   }, [deleteTarget])
 
-  if (loading) {
-    return (
-      <div className="flex flex-1 items-center justify-center">
-        <p className="text-sm text-text-tertiary">Laden...</p>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="flex flex-1 items-center justify-center">
-        <p className="text-sm text-error-text">{error}</p>
-      </div>
-    )
-  }
+  const ready = !loading && !error
 
   return (
     <>
-      <div>
-        <div className="mb-4 flex items-baseline justify-between gap-4">
-          <p className="text-sm text-text-secondary">
-            Begriffe, die immer automatisch pseudonymisiert werden.
-          </p>
-          {entries.length > 0 && (
-            <span className="shrink-0 text-xs text-text-tertiary">{entries.length} Einträge</span>
+      <div className="flex items-center gap-4">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+          <SectionTitle>Sperrliste</SectionTitle>
+          {ready && (
+            <span className="text-sm text-text-secondary">
+              {entries.length === 1 ? '1 Begriff' : `${entries.length} Begriffe`}
+            </span>
           )}
         </div>
-
-        <div className="mb-4 flex justify-end">
+        {ready && (
           <button
             type="button"
-            className="rounded-lg bg-primary-solid px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover"
+            className={settingsButtonPrimary}
             onClick={() => setDialogMode({ type: 'add' })}
           >
-            + Eintrag hinzufügen
+            <Plus className="h-[15px] w-[15px]" strokeWidth={2.25} aria-hidden />
+            Begriff hinzufügen
           </button>
-        </div>
-
-        {entries.length === 0 ? (
-          <div className="rounded-lg border border-border bg-surface-1 p-8 text-center">
-            <p className="text-sm text-text-tertiary">Noch keine Einträge vorhanden.</p>
-          </div>
-        ) : (
-          <div className="overflow-hidden rounded-lg border border-border">
-            <table className="w-full">
-              <thead className="bg-surface-1">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                    Begriff
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                    Typ
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-text-tertiary">
-                    Erstellt
-                  </th>
-                  <th className="w-24 px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-surface-0">
-                {entries.map((entry) => (
-                  <tr key={entry.id} className="group hover:bg-surface-1">
-                    <td className="px-4 py-3 text-sm text-text-primary">{entry.term}</td>
-                    <td className="px-4 py-3 text-sm text-text-secondary">
-                      {PLACEHOLDER_TYPE_LABELS[entry.placeholderType]}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-text-tertiary">
-                      {formatDate(entry.createdAt)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          className="rounded p-1.5 text-text-tertiary opacity-0 transition-opacity hover:bg-surface-2 hover:text-text-primary group-hover:opacity-100 focus-visible:opacity-100"
-                          onClick={() => setDialogMode({ type: 'edit', entry })}
-                          aria-label={`${entry.term} bearbeiten`}
-                          title="Bearbeiten"
-                        >
-                          <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                        </button>
-                        <button
-                          className="rounded p-1.5 text-text-tertiary opacity-0 transition-opacity hover:bg-error-bg hover:text-error-text group-hover:opacity-100 focus-visible:opacity-100"
-                          onClick={() => setDeleteTarget(entry)}
-                          aria-label={`${entry.term} löschen`}
-                          title="Löschen"
-                        >
-                          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         )}
       </div>
+      <p className="mb-3.5 mt-2 text-sm text-text-secondary">
+        Diese Begriffe werden beim Pseudonymisieren immer durch Platzhalter ersetzt. Bereits
+        verarbeitete Einträge ändern sich nicht. Dort markieren Sie das Wort und wählen «Auf
+        Sperrliste setzen».
+      </p>
+
+      {loading ? (
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-sm text-text-secondary">Laden...</p>
+        </div>
+      ) : error ? (
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-sm text-error-text">{error}</p>
+        </div>
+      ) : entries.length === 0 ? (
+        <p className="border-t border-border py-8 text-center text-sm text-text-secondary">
+          Noch keine Begriffe vorhanden.
+        </p>
+      ) : (
+        <table className="w-full table-fixed">
+          <thead>
+            <tr className="border-b border-border text-left text-xs text-text-secondary">
+              <th className="pb-1.5 pr-3 font-medium">Begriff</th>
+              <th className="w-[124px] pb-1.5 pr-3 font-medium">Typ</th>
+              <th className="w-[92px] pb-1.5 pr-3 font-medium">Erstellt</th>
+              <th className="w-16 pb-1.5">
+                <span className="sr-only">Aktionen</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((entry) => (
+              <tr key={entry.id} className="h-10 border-b border-border text-sm">
+                <td className="truncate pr-3 font-medium text-text-primary" title={entry.term}>
+                  {entry.term}
+                </td>
+                <td className="pr-3 text-text-secondary">
+                  {PLACEHOLDER_TYPE_LABELS[entry.placeholderType]}
+                </td>
+                <td className="whitespace-nowrap pr-3 text-text-secondary">
+                  {formatDate(entry.createdAt)}
+                </td>
+                <td>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      className={settingsIconButton}
+                      onClick={() => setDialogMode({ type: 'edit', entry })}
+                      aria-label={`${entry.term} bearbeiten`}
+                      title="Bearbeiten"
+                    >
+                      <Pencil className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className={settingsIconButton}
+                      onClick={() => setDeleteTarget(entry)}
+                      aria-label={`${entry.term} löschen`}
+                      title="Löschen"
+                    >
+                      <Trash2 className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       {dialogMode && (
         <BlocklistDialog
@@ -199,8 +198,8 @@ export default function BlocklistManager(): React.JSX.Element {
 
       {deleteTarget && (
         <ConfirmDialog
-          title="Eintrag löschen"
-          message={`„${deleteTarget.term}“ aus der Sperrliste entfernen?`}
+          title="Begriff löschen"
+          message={`«${deleteTarget.term}» aus der Sperrliste entfernen?`}
           confirmLabel="Löschen"
           destructive
           onConfirm={handleDelete}

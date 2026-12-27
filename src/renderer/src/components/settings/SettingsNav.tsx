@@ -1,4 +1,4 @@
-import { Cpu, Info, Palette, Plug, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import { Cpu, Info, Lock, Palette, Plug, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAiOverview } from '../../hooks/useAiOverview'
 import { useAppUpdate } from '../../hooks/useAppUpdate'
@@ -18,7 +18,8 @@ const GROUPS: NavEntry[][] = [
   ],
   [
     { id: 'modelle', label: 'Modelle', icon: Cpu },
-    { id: 'ki', label: 'KI-Verbindungen', icon: Plug }
+    { id: 'ki', label: 'KI-Verbindungen', icon: Plug },
+    { id: 'daten', label: 'Daten & Datenschutz', icon: Lock }
   ],
   [
     { id: 'updates', label: 'Updates', icon: RefreshCw },
