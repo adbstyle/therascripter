@@ -239,9 +239,9 @@
   margin-top: -26px;
 }
 
-/* Breite eines Leerzeichens in Inter */
+/* Ungefähr die Breite eines Leerzeichens in der Systemschrift (SF Pro) */
 .speaker-gap-after {
-  margin-left: -0.28em;
+  margin-left: -0.27em;
 }
 
 /* Selection highlight in dark mode */

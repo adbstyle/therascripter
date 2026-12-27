@@ -181,13 +181,20 @@ describe('Sprechblasen im Transkript', () => {
     expect(handle.editor.state.selection.head).toBe(position(expected))
   })
 
-  it('setzt den Cursor nach einem Klick vor den Namen an den Textanfang', () => {
+  it('setzt den Cursor nach einem Klick vor den Namen erst beim Loslassen an den Textanfang', () => {
+    vi.useFakeTimers()
     const handle = open()
     handle.setSelection(endOf(handle, 2), endOf(handle, 2))
-    const { state, view } = handle.editor
-    const click = TextSelection.create(state.doc, at(handle, 1, 2))
-    view.dispatch(state.tr.setSelection(click).setMeta('pointer', true))
+    const { view } = handle.editor
+    view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    const click = TextSelection.create(view.state.doc, at(handle, 1, 2))
+    view.dispatch(view.state.tr.setSelection(click).setMeta('pointer', true))
+    // Noch gedrückt: ein Versetzen bräche das Ziehen ab
+    expect(handle.editor.state.selection.head).toBe(at(handle, 1, 2))
+    document.dispatchEvent(new MouseEvent('mouseup'))
+    vi.runAllTimers()
     expect(handle.editor.state.selection.head).toBe(at(handle, 1, 4))
+    vi.useRealTimers()
   })
 
   it('lässt eine Auswahl, die vor dem Namen beginnt, stehen', () => {

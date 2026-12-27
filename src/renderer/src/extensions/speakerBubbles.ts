@@ -185,13 +185,29 @@ export function speakerBubblesPlugin(): Plugin<BubbleState> {
       // Nur reines Bewegen: Bearbeiten und Rückgängig setzen den Cursor selbst
       if (transactions.some((tr) => tr.docChanged)) return null
       if (!transactions.some((tr) => tr.selectionSet)) return null
-      const byPointer = transactions.some((tr) => tr.getMeta('pointer'))
-      const selection = outsideHeadingRow(state, oldState.selection.head, byPointer)
+      // Bei gedrückter Maustaste nicht eingreifen (siehe mousedown)
+      if (transactions.some((tr) => tr.getMeta('pointer'))) return null
+      const selection = outsideHeadingRow(state, oldState.selection.head, false)
       return selection && state.tr.setSelection(selection).scrollIntoView()
     },
     props: {
       decorations(state) {
         return speakerBubblesKey.getState(state)?.decorations
+      },
+      handleDOMEvents: {
+        // Ein Klick wird erst nach dem Loslassen korrigiert: ein Versetzen
+        // während des Drückens bräche das Markieren durch Ziehen ab
+        mousedown(view) {
+          const correct = (): void => {
+            setTimeout(() => {
+              if (view.isDestroyed) return
+              const selection = outsideHeadingRow(view.state, 0, true)
+              if (selection) view.dispatch(view.state.tr.setSelection(selection))
+            })
+          }
+          view.dom.ownerDocument.addEventListener('mouseup', correct, { once: true })
+          return false
+        }
       }
     }
   })
