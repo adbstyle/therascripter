@@ -6,6 +6,7 @@ vi.mock('electron', () => ({ app: {}, BrowserWindow: { getAllWindows: () => [] }
 
 import { ACCESSES_PER_PAGE, AiAccessRepository } from '../repositories/AiAccessRepository'
 import { NoteRepository } from '../repositories/NoteRepository'
+import { LiteratureRepository } from '../repositories/LiteratureRepository'
 import { SessionRepository } from '../repositories/SessionRepository'
 import { AiConnectionService } from '../../ai/AiConnectionService'
 import { DossierService } from '../../services/DossierService'
@@ -49,6 +50,19 @@ describe('AiAccessRepository (#266)', () => {
     expect(
       [first, second, third].flatMap((page) => page.accesses.map((access) => access.id))
     ).toEqual(ids.reverse())
+  })
+
+  it('löst Werke aus beiden Listen auf; entfernte fehlen (#284)', () => {
+    const works = new LiteratureRepository(db)
+    for (const id of ['w1', 'w2', 'w3']) {
+      works.create({ id, format: 'pdf', fileName: 'f.pdf', title: id, author: 'A', year: 2000 })
+    }
+    accesses.add(connection, 'literatur_lesen', { works: ['w1', 'w3'] }, false)
+    accesses.add(connection, 'literatur_auflisten', { workInfos: ['w2', 'weg'] }, false)
+    works.markDeleting('w3')
+    const page = accesses.page(connection, null)
+    expect(page.works.map((work) => work.id).sort()).toEqual(['w1', 'w2'])
+    expect(page.works[0]).toMatchObject({ author: 'A', year: 2000 })
   })
 
   it('entdoppelt IDs und lässt leere Listen weg', () => {

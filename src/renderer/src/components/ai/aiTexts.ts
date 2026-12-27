@@ -1,4 +1,5 @@
 import { AI_CLIENTS, type AiClientKey } from '../../../../shared/ai/clients'
+import type { AiAccessObjects } from '../../../../shared/types/AiAccess'
 import type { AiAppState } from '../../../../shared/types/AiConnection'
 import { pluralize } from '../../utils/dossierFormat'
 
@@ -160,7 +161,10 @@ export const AI_ACCESS_KINDS: Record<string, { label: string; writes?: true }> =
   eintrag_zuordnen: { label: 'Eintrag zuordnen', writes: true },
   zuordnung_loesen: { label: 'Zuordnung lösen', writes: true },
   notiz_ablegen: { label: 'Notiz ablegen', writes: true },
-  notiz_aendern: { label: 'Notiz ändern', writes: true }
+  notiz_aendern: { label: 'Notiz ändern', writes: true },
+  literatur_auflisten: { label: 'Verknüpfte Fachliteratur auflisten' },
+  literatur_lesen: { label: 'Fachliteratur lesen' },
+  literatur_durchsuchen: { label: 'Fachliteratur durchsuchen' }
 }
 
 /** Zugriffsprotokoll (#266). */
@@ -168,7 +172,7 @@ export const AI_ACCESS_TEXTS = {
   button: 'Zugriffsprotokoll',
   heading: (name: string): string => `Zugriffsprotokoll von «${name}»`,
   intro:
-    'Hier steht jeder Zugriff über diese Verbindung, der neueste zuerst: mit den Einträgen, Notizen und Patientendossiers, zu denen die KI-Anwendung Angaben erhalten oder die sie geändert hat. Bei einer Suche sind das die Einträge mit Treffern. Gelesene, gesuchte und geschriebene Texte hält Therascript hier nicht fest. Das Protokoll bleibt, bis Sie die Verbindung löschen.',
+    'Hier steht jeder Zugriff über diese Verbindung, der neueste zuerst: mit den Einträgen, Notizen, Werken der Fachliteratur und Patientendossiers, zu denen die KI-Anwendung Angaben erhalten oder die sie geändert hat. Bei einer Suche sind das die Einträge oder Werke mit Treffern. Bei Fachliteratur steht dabei, ob die KI-Anwendung Text erhalten hat. Gelesene, gesuchte und geschriebene Texte hält Therascript hier nicht fest. Das Protokoll bleibt, bis Sie die Verbindung löschen.',
   empty: 'Noch kein Zugriff.',
   loading: 'Wird geladen…',
   loadFailed: 'Das Zugriffsprotokoll konnte nicht geladen werden.',
@@ -184,14 +188,21 @@ export const AI_ACCESS_TEXTS = {
   deletedNote: 'Gelöschte Notiz',
   deletedDossier: (publicId: string): string => `Gelöschtes Patientendossier (${publicId})`,
   note: (createdAt: string): string => `Notiz vom ${createdAt}`,
-  counts: (entries: number, dossiers: number, notes: number): string =>
-    [
-      entries > 0 ? pluralize(entries, 'Eintrag', 'Einträge') : '',
-      dossiers > 0 ? pluralize(dossiers, 'Patientendossier', 'Patientendossiers') : '',
-      notes > 0 ? pluralize(notes, 'Notiz', 'Notizen') : ''
+  removedWork: 'Entferntes Werk',
+  workText: (label: string): string => `Text aus: ${label}`,
+  workInfo: (label: string): string => `Nur Titel, Autor, Jahr und Zustand: ${label}`,
+  counts: ({ entries, dossiers, notes, works, workInfos }: AiAccessObjects): string => {
+    const count = (ids: string[] | undefined, one: string, many: string): string =>
+      ids?.length ? pluralize(ids.length, one, many) : ''
+    return [
+      count(entries, 'Eintrag', 'Einträge'),
+      count(dossiers, 'Patientendossier', 'Patientendossiers'),
+      count(notes, 'Notiz', 'Notizen'),
+      count([...(works ?? []), ...(workInfos ?? [])], 'Werk', 'Werke')
     ]
       .filter(Boolean)
       .join(', ')
+  }
 }
 
 /** Wo die Person die Einstellungsdatei findet. */

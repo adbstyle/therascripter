@@ -254,7 +254,8 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
         hasOlder: false,
         entries: [],
         dossiers: [],
-        notes: []
+        notes: [],
+        works: []
       }),
       onChanged: on('ai.onChanged')
     },

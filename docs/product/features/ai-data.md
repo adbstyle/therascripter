@@ -2,7 +2,7 @@
 
 <!-- Erzeugt aus src/shared/ai/inventory.ts. Nicht von Hand ändern: `npx vitest run src/main/ai/__tests__/aiInventory.test.ts -u` -->
 
-Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen. Mit dem Recht zum Schreiben kann sie zudem verdeckte Angaben erraten, etwa einen Namen, indem sie ihn schreibt und wieder liest.
+Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen. Mit dem Recht zum Schreiben kann sie zudem verdeckte Angaben erraten, etwa einen Namen, indem sie ihn schreibt und wieder liest. Fachliteratur ist nicht pseudonymisiert.
 
 ## Patientendossier
 
@@ -39,6 +39,18 @@ Lesbar nur mit Leserecht auf alle Patientendossiers der Notiz, änderbar nur mit
 | Verknüpfte Einträge | Nein | Beim Anlegen | `note_sources.session_id` |
 | Eigener Titel und die ersetzten Angaben | Nein | Nein | `notes.title`, `notes.title_entity_snapshot`, `notes.entity_map` |
 
+## Fachliteratur
+
+Nur Werke, die mit einem freigegebenen Patientendossier oder einem seiner Einträge verknüpft sind; das Leserecht genügt, auch ein früher erteiltes.
+
+| Angabe | Lesen | Ändern | Quelle in der Datenbank |
+| --- | --- | --- | --- |
+| Titel, Autor und Jahr | Ja, unverändert | Nein | `literature_works.title`, `literature_works.author`, `literature_works.year` |
+| Text | Ja, unverändert, ohne Pseudonymisierung und Sperrliste | Nein | `literature_parts.text` |
+| Werk-ID, Umfang, Stand und Zustand | Ja | Nein | `literature_works.id`, `literature_works.text_gen`, `literature_works.word_count`, `literature_works.part_count`, `literature_works.textless_count`, `literature_works.failed_count`, `literature_works.build_gen`, `literature_works.build_error` |
+| Verknüpfung mit Patientendossier und Einträgen | Ja, soweit freigegeben | Nein | `literature_dossiers.dossier_id`, `literature_sessions.session_id` |
+| Originaldatei, Dateiname und Dateiformat | Nein | Nein | `literature_works.file_name`, `literature_works.format` |
+
 Nie erhält sie ausserdem die Sperrliste als Liste, den Suchverlauf, das Zugriffsprotokoll und andere Verbindungen.
 
-Therascript führt für jede Verbindung ein Zugriffsprotokoll: Zeit, Aktion und betroffene Einträge, Patientendossiers und Notizen, nie Texte.
+Therascript führt für jede Verbindung ein Zugriffsprotokoll: Zeit, Aktion und betroffene Einträge, Patientendossiers, Notizen und Werke, nie Texte.

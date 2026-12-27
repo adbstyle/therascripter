@@ -19,10 +19,13 @@ import { AiAccessRepository } from '../db/repositories/AiAccessRepository'
 import { onDossiersDeleted } from '../services/ChangeEvents'
 import { checkModelsExist } from '../services/ModelDownloadService'
 import { getTray } from '../services/TrayService'
+import { LiteratureSearch, type AiLiteratureSearcher } from '../search/LiteratureSearch'
+import { getSearchRuntime } from '../search/searchRuntime'
 import { flushRendererEdits, sendToRenderer } from '../utils/ipc-helpers'
 import { readAiAppState, removeFromAiApp, setUpAiApp } from './aiAppConfig'
 import { AiConnectionService } from './AiConnectionService'
 import { AiGateway } from './AiGateway'
+import { AiLiteratureService } from './AiLiteratureService'
 import { AiReadService } from './AiReadService'
 import { AiRequestService } from './AiRequestService'
 import { callAiTool } from './aiTools'
@@ -50,6 +53,8 @@ export interface AiRuntimeDeps {
   flushEdits: () => Promise<unknown>
   /** Eine KI-Anwendung hat diesen Eintrag geändert (#263). */
   notifyEntryChanged: (sessionId: string) => void
+  /** Suche in der Fachliteratur (#284); bei jedem Aufruf frisch gelesen. */
+  literatureSearcher: () => AiLiteratureSearcher
 }
 
 export class AiRuntime {
@@ -58,6 +63,7 @@ export class AiRuntime {
   private gateway: AiGateway
   private reader: AiReadService
   private writer: AiWriteService
+  private literature: AiLiteratureService
   private accesses: AiAccessRepository
 
   constructor(private deps: AiRuntimeDeps) {
@@ -65,6 +71,7 @@ export class AiRuntime {
     this.reader = new AiReadService(deps.db)
     this.accesses = new AiAccessRepository(deps.db)
     this.writer = new AiWriteService(deps.db, this.reader, deps.notifyEntryChanged)
+    this.literature = new AiLiteratureService(deps.db, deps.literatureSearcher)
     this.requests = new AiRequestService(() => {
       // Nur Anfragen holen das Fenster nach vorn, nie ein Zugriff mit Verbindung
       deps.showWindow()
@@ -82,6 +89,7 @@ export class AiRuntime {
             requests: this.requests,
             reader: this.reader,
             writer: this.writer,
+            literature: this.literature,
             accesses: this.accesses,
             flushEdits: deps.flushEdits
           },
@@ -235,6 +243,14 @@ function electronDeps(): AiRuntimeDeps {
       } catch {
         // kein Fenster
       }
+    },
+    // Lazy: die KI-Verbindungen starten vor der Suche
+    literatureSearcher: () => {
+      const search = getSearchRuntime()
+      return new LiteratureSearch({
+        db: getDatabase(),
+        semantic: search ? { ...search.semanticDeps, store: search.literatureStore } : null
+      })
     }
   }
 }

@@ -25,6 +25,13 @@ function useObjectNames(page: AiAccessPage): (access: AiAccess) => string[] {
   const entries = new Map(page.entries.map((entry) => [entry.id, entry]))
   const dossiers = new Map(page.dossiers.map((dossier) => [dossier.publicId, dossier]))
   const notes = new Map(page.notes.map((note) => [note.id, note]))
+  const works = new Map(page.works.map((work) => [work.id, work]))
+  const workLabel = (id: string): string => {
+    const work = works.get(id)
+    if (!work) return T.removedWork
+    const details = [work.author, work.year].filter(Boolean).join(', ')
+    return `«${work.title}»${details ? ` (${details})` : ''}`
+  }
 
   return ({ objects }) => [
     ...(objects.dossiers ?? []).map((publicId) => {
@@ -44,7 +51,9 @@ function useObjectNames(page: AiAccessPage): (access: AiAccess) => string[] {
     ...(objects.notes ?? []).map((id) => {
       const note = notes.get(id)
       return note ? T.note(FULL_TIMESTAMP_FORMAT.format(new Date(note.createdAt))) : T.deletedNote
-    })
+    }),
+    ...(objects.works ?? []).map((id) => T.workText(workLabel(id))),
+    ...(objects.workInfos ?? []).map((id) => T.workInfo(workLabel(id)))
   ]
 }
 
@@ -64,7 +73,6 @@ function AccessRow({ access, names }: { access: AiAccess; names: string[] }): Re
   const listId = useId()
   const [open, setOpen] = useState(false)
   const kind = Object.hasOwn(AI_ACCESS_KINDS, access.tool) ? AI_ACCESS_KINDS[access.tool] : null
-  const { entries = [], dossiers = [], notes = [] } = access.objects
   const effect =
     names.length === 0
       ? T.none
@@ -90,7 +98,7 @@ function AccessRow({ access, names }: { access: AiAccess; names: string[] }): Re
             onClick={() => setOpen((value) => !value)}
             className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            {T.counts(entries.length, dossiers.length, notes.length)}
+            {T.counts(access.objects)}
           </button>
           <div id={listId}>{open && <Objects names={names} />}</div>
         </>
@@ -120,7 +128,7 @@ interface AiAccessLogProps {
 
 /**
  * Zugriffsprotokoll einer Verbindung (#266). Nachgeladen wird bei geänderten
- * Sitzungen und Dossiers und bei Fensterfokus, nicht bei jedem Zugriff.
+ * Sitzungen, Dossiers und Werken und bei Fensterfokus, nicht bei jedem Zugriff.
  */
 export function AiAccessLog({ connectionId, name }: AiAccessLogProps): React.JSX.Element {
   /** Je Blättern die ID der letzten Zeile der vorigen Seite. */
@@ -131,7 +139,12 @@ export function AiAccessLog({ connectionId, name }: AiAccessLogProps): React.JSX
     page: AiAccessPage
   } | null>(
     async () => ({ before, page: await window.api.ai.accessLog(connectionId, before) }),
-    [window.api.sessions.onChanged, window.api.dossiers.onChanged, onWindowFocus],
+    [
+      window.api.sessions.onChanged,
+      window.api.dossiers.onChanged,
+      window.api.literature.onChanged,
+      onWindowFocus
+    ],
     null
   )
   const requested = useRef(before)

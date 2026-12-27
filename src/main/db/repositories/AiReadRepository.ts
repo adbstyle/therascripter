@@ -1,11 +1,14 @@
 import type Database from 'better-sqlite3'
 import type { SessionType } from '../../../shared/types'
+import type { LiteratureBuildError, LiteratureFormat } from '../../../shared/types/Literature'
 import { SEARCH_SORT_DAY, SEARCH_VISIBLE_SESSION } from './SearchIndexRepository'
 
 /**
  * Alles, was eine KI-Anwendung aus der Datenbank lesen kann (#261). Das Recht
  * steckt in jeder Abfrage (`ai_connection_dossiers.connection_id`). Wählt nie
  * title, title_plain, summary_plain, error_message, Namen, Geburtsdatum oder Notiz.
+ * Fachliteratur (#284) ist die Ausnahme: Titel und Autor eines Werks gehen
+ * hinaus, ihr Dateiname und ihre Originaldatei nie.
  */
 
 export interface AiEntryRow {
@@ -24,6 +27,22 @@ export interface AiEntryRow {
 
 type EntryRow = Omit<AiEntryRow, 'dayIsImport'> & {
   dayIsImport: number
+}
+
+/** Ein verknüpftes Werk, wie eine KI-Anwendung davon erfahren darf. */
+export interface AiWorkRow {
+  id: string
+  title: string
+  author: string
+  year: number | null
+  /** Nur zum Zusammensetzen des Texts; geht nie hinaus. */
+  format: LiteratureFormat
+  textGen: number
+  wordCount: number
+  textlessCount: number
+  failedCount: number
+  building: boolean
+  buildError: LiteratureBuildError | null
 }
 
 /** Dossiers, die diese Verbindung lesen darf; `d` ist das Dossier. */
@@ -205,5 +224,67 @@ export class AiReadRepository {
          ORDER BY d.public_id`
       )
       .all(connectionId, entryId) as { id: string; publicId: string }[]
+  }
+
+  /**
+   * Werke, die mit einem lesbaren Dossier oder dessen Einträgen verknüpft sind,
+   * älteste zuerst. Mit `publicId` nur die dieses Dossiers, null: unbekannt
+   * oder nicht lesbar.
+   */
+  workIds(connectionId: string, publicId: string | null): string[] | null {
+    let dossierId: string | null = null
+    if (publicId !== null) {
+      const dossier = this.dossier(connectionId, publicId)
+      if (!dossier) return null
+      dossierId = dossier.id
+    }
+    return this.db
+      .prepare(
+        `SELECT w.id FROM literature_works w
+         WHERE w.deleting_at IS NULL AND w.id IN (
+           SELECT l.work_id FROM ${READABLE}
+           JOIN literature_in_dossiers l ON l.dossier_id = a.dossier_id
+           WHERE a.connection_id = @connectionId
+             AND (@dossierId IS NULL OR a.dossier_id = @dossierId))
+         ORDER BY w.created_at, w.id`
+      )
+      .pluck()
+      .all({ connectionId, dossierId }) as string[]
+  }
+
+  /** null: unbekannt, entfernt oder nicht lesbar, ohne Unterschied. */
+  work(connectionId: string, workId: string): AiWorkRow | null {
+    const row = this.db
+      .prepare(
+        `SELECT w.id, w.title, w.author, w.year, w.format, w.text_gen AS textGen,
+           w.word_count AS wordCount, w.textless_count AS textlessCount,
+           w.failed_count AS failedCount, w.build_gen IS NOT NULL AS building,
+           w.build_error AS buildError
+         FROM literature_works w
+         WHERE w.id = ? AND w.deleting_at IS NULL AND EXISTS (
+           SELECT 1 FROM ${READABLE}
+           JOIN literature_in_dossiers l ON l.dossier_id = a.dossier_id
+           WHERE a.connection_id = ? AND l.work_id = w.id)`
+      )
+      .get(workId, connectionId) as (Omit<AiWorkRow, 'building'> & { building: number }) | undefined
+    return row ? { ...row, building: row.building === 1 } : null
+  }
+
+  /**
+   * Nur nach `dossier()`: wie die Werke mit DIESEM Dossier verknüpft sind.
+   * `entryId` null: direkt. Ein Eintrag, den eine KI-Anwendung nicht lesen
+   * kann, wird nicht genannt.
+   */
+  workOrigins(dossierId: string, workIds: string[]): { workId: string; entryId: string | null }[] {
+    return this.db
+      .prepare(
+        `SELECT l.work_id AS workId, l.session_id AS entryId
+         FROM literature_in_dossiers l
+         LEFT JOIN sessions s ON s.id = l.session_id
+         WHERE l.dossier_id = ? AND l.work_id IN (SELECT value FROM json_each(?))
+           AND (l.session_id IS NULL OR (${SEARCH_VISIBLE_SESSION}))
+         ORDER BY l.work_id, l.session_id`
+      )
+      .all(dossierId, JSON.stringify(workIds)) as { workId: string; entryId: string | null }[]
   }
 }

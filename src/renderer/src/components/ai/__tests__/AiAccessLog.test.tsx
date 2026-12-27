@@ -29,6 +29,7 @@ const page = (overrides: Partial<AiAccessPage> = {}): AiAccessPage => ({
   entries: [],
   dossiers: [],
   notes: [],
+  works: [],
   ...overrides
 })
 
@@ -119,6 +120,29 @@ describe('AiAccessLog (#266)', () => {
     expect(screen.getByText('Gelöschtes Patientendossier (AAAA-BBBB)')).toBeInTheDocument()
     expect(screen.getAllByText('Anderer Zugriff')).toHaveLength(2)
     expect(screen.getAllByText('Keine Inhalte erhalten oder geändert.')).toHaveLength(2)
+  })
+
+  it('Fachliteratur: Text oder nur Angaben, entfernte Werke ohne Titel (#284)', async () => {
+    accessLog.mockResolvedValue(
+      page({
+        accesses: [
+          access({ tool: 'literatur_lesen', objects: { works: ['w1'] } }),
+          access({ id: 2, tool: 'literatur_auflisten', objects: { workInfos: ['w2', 'weg'] } })
+        ],
+        works: [
+          { id: 'w1', title: 'Ein Buch', author: 'Muster', year: 2011 },
+          { id: 'w2', title: 'Ein Artikel', author: '', year: null }
+        ]
+      })
+    )
+    show()
+    expect(await screen.findByText('Text aus: «Ein Buch» (Muster, 2011)')).toBeInTheDocument()
+    expect(
+      screen.getByText('Nur Titel, Autor, Jahr und Zustand: «Ein Artikel»')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Nur Titel, Autor, Jahr und Zustand: Entferntes Werk')
+    ).toBeInTheDocument()
   })
 
   it('mehr als fünf Objekte: erst die Anzahl, die Liste beim Öffnen', async () => {

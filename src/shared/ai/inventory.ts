@@ -172,6 +172,52 @@ export const AI_DATA: readonly AiDataArea[] = [
         columns: ['notes.title', 'notes.title_entity_snapshot', 'notes.entity_map']
       }
     ]
+  },
+  {
+    area: 'Fachliteratur',
+    condition:
+      'Nur Werke, die mit einem freigegebenen Patientendossier oder einem seiner Einträge verknüpft sind; das Leserecht genügt, auch ein früher erteiltes.',
+    items: [
+      {
+        data: 'Titel, Autor und Jahr',
+        read: 'Ja, unverändert',
+        write: null,
+        columns: ['literature_works.title', 'literature_works.author', 'literature_works.year']
+      },
+      {
+        data: 'Text',
+        read: 'Ja, unverändert, ohne Pseudonymisierung und Sperrliste',
+        write: null,
+        columns: ['literature_parts.text']
+      },
+      {
+        data: 'Werk-ID, Umfang, Stand und Zustand',
+        read: 'Ja',
+        write: null,
+        columns: [
+          'literature_works.id',
+          'literature_works.text_gen',
+          'literature_works.word_count',
+          'literature_works.part_count',
+          'literature_works.textless_count',
+          'literature_works.failed_count',
+          'literature_works.build_gen',
+          'literature_works.build_error'
+        ]
+      },
+      {
+        data: 'Verknüpfung mit Patientendossier und Einträgen',
+        read: 'Ja, soweit freigegeben',
+        write: null,
+        columns: ['literature_dossiers.dossier_id', 'literature_sessions.session_id']
+      },
+      {
+        data: 'Originaldatei, Dateiname und Dateiformat',
+        read: null,
+        write: null,
+        columns: ['literature_works.file_name', 'literature_works.format']
+      }
+    ]
   }
 ]
 
@@ -189,7 +235,15 @@ export const AI_SELECTOR_INPUTS: readonly string[] = [
   'notizen_lesen.dossier_id',
   'notizen_lesen.seite',
   'notiz_aendern.notiz_id',
-  'notiz_aendern.stand'
+  'notiz_aendern.stand',
+  'literatur_auflisten.dossier_id',
+  'literatur_auflisten.seite',
+  'literatur_lesen.werk_id',
+  'literatur_lesen.teil',
+  'literatur_lesen.stand',
+  'literatur_durchsuchen.suchtext',
+  'literatur_durchsuchen.dossier_id',
+  'literatur_durchsuchen.werk_id'
 ]
 
 /**
@@ -237,7 +291,24 @@ export const AI_INTERNAL_COLUMNS: readonly string[] = [
   'note_dossiers.note_id',
   'note_dossiers.assigned_at',
   'note_sources.note_id',
-  'note_sources.origin'
+  'note_sources.origin',
+  'literature_works.created_at',
+  'literature_works.updated_at',
+  'literature_works.build_mode',
+  'literature_works.build_queued_at',
+  'literature_works.build_attempts',
+  'literature_works.deleting_at',
+  'literature_parts.id',
+  'literature_parts.work_id',
+  'literature_parts.gen',
+  'literature_parts.ord',
+  'literature_parts.method',
+  'literature_parts.state',
+  'literature_parts.attempts',
+  'literature_dossiers.work_id',
+  'literature_dossiers.linked_at',
+  'literature_sessions.work_id',
+  'literature_sessions.linked_at'
 ]
 
 /** Tabellen, aus denen keine Angabe an eine KI-Anwendung geht. */
@@ -249,14 +320,10 @@ export const AI_UNSHARED_TABLES: readonly string[] = [
   'blocklist',
   'dossier_role_counters',
   'issued_dossier_ids',
-  'literature_dossiers',
   'literature_index',
   'literature_index_text',
-  'literature_parts',
-  'literature_sessions',
   'literature_toc',
   'literature_vectors',
-  'literature_works',
   'model_registry',
   'note_chunks',
   'note_former_dossiers',
@@ -278,12 +345,12 @@ export const AI_UNSHARED_TABLES: readonly string[] = [
 export const AI_DATA_TEXTS = {
   heading: 'Was die KI-Anwendung lesen und ändern kann',
   intro:
-    'Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen. Mit dem Recht zum Schreiben kann sie zudem verdeckte Angaben erraten, etwa einen Namen, indem sie ihn schreibt und wieder liest.',
+    'Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht «lesen und schreiben». Die Pseudonymisierung kann Angaben übersehen. Mit dem Recht zum Schreiben kann sie zudem verdeckte Angaben erraten, etwa einen Namen, indem sie ihn schreibt und wieder liest. Fachliteratur ist nicht pseudonymisiert.',
   columns: { data: 'Angabe', read: 'Lesen', write: 'Ändern' },
   never: 'Nein',
   other:
     'Nie erhält sie ausserdem die Sperrliste als Liste, den Suchverlauf, das Zugriffsprotokoll und andere Verbindungen.',
-  log: 'Therascript führt für jede Verbindung ein Zugriffsprotokoll: Zeit, Aktion und betroffene Einträge, Patientendossiers und Notizen, nie Texte.'
+  log: 'Therascript führt für jede Verbindung ein Zugriffsprotokoll: Zeit, Aktion und betroffene Einträge, Patientendossiers, Notizen und Werke, nie Texte.'
 }
 
 export function renderAiDataMarkdown(): string {
