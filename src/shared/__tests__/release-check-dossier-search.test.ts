@@ -5,6 +5,7 @@ import { pathToFileURL } from 'url'
 import { normalizeSearchText } from '../utils/search-normalize'
 import { SEARCH_MODEL_DIR_NAME } from '../model-catalog'
 import { DOSSIER_PUBLIC_ID_PATTERN } from '../utils/dossier-id'
+import type { SearchDocumentResult } from '../types/Search'
 
 // Release-Prüfung, Epic #192 (scripts/release-check/lib/dossier-search.mjs):
 // die reinen Teile — Seed-Erwartungen, Vergleich, Auswertung der Suche und des
@@ -12,6 +13,9 @@ import { DOSSIER_PUBLIC_ID_PATTERN } from '../utils/dossier-id'
 // Vorversion und ist hier nicht abgedeckt.
 
 const LIB = join(__dirname, '../../../scripts/release-check/lib')
+
+// Treffer in den Attrappen: an den echten Typ gebunden, damit ein umbenanntes Feld auffällt
+type ResultId = Pick<SearchDocumentResult, 'id'>
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let m: any
@@ -229,7 +233,12 @@ describe('Prüfung: Suche über den Bestand', () => {
     dossiers: [],
     truncated: false,
     semantic,
-    results: docs.map((d) => ({ sessionId: d.id, hits: d.kinds.map((kind) => ({ kind })) }))
+    results: docs.map(
+      (d) =>
+        ({ id: d.id, hits: d.kinds.map((kind) => ({ kind })) }) satisfies ResultId & {
+          hits: object[]
+        }
+    )
   })
   const ready = { model: { status: 'ready' }, semantic: 'ready' }
 
@@ -350,7 +359,7 @@ describe('Prüfung: Dossier samt exklusiver Sitzung gelöscht', () => {
   const empty = {
     listedSessionIds: ['andere'],
     dossierSearch: { dossiers: [], results: [] },
-    contentSearch: { dossiers: [], results: [{ sessionId: 'andere' }] },
+    contentSearch: { dossiers: [], results: [{ id: 'andere' }] satisfies ResultId[] },
     dbCounts: { sessions: 0, dossiers: 0, session_dossiers: 0, search_chunks: 0 }
   }
 
@@ -366,8 +375,8 @@ describe('Prüfung: Dossier samt exklusiver Sitzung gelöscht', () => {
       sessionId: 's',
       state: {
         listedSessionIds: ['s'],
-        dossierSearch: { dossiers: [{ id: 'd' }], results: [{ sessionId: 's' }] },
-        contentSearch: { dossiers: [], results: [{ sessionId: 's' }] },
+        dossierSearch: { dossiers: [{ id: 'd' }], results: [{ id: 's' }] satisfies ResultId[] },
+        contentSearch: { dossiers: [], results: [{ id: 's' }] satisfies ResultId[] },
         dbCounts: { sessions: 0, search_chunks: 3, session_dossiers: 1 }
       }
     })
