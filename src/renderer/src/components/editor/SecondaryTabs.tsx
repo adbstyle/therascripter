@@ -113,15 +113,15 @@ export function SecondaryTabs<TId extends string>({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium transition-colors focus-visible:bg-surface-2 focus-visible:outline-none ${
+            className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-sm transition-colors focus-visible:bg-surface-2 focus-visible:outline-none ${
               isActive
-                ? 'text-text-primary'
+                ? 'font-semibold text-text-primary'
                 : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary'
             }`}
           >
             <span>{tab.label}</span>
             {tab.badge != null && tab.badge > 0 && (
-              <span className="shrink-0 rounded-full bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
+              <span className="shrink-0 rounded-full bg-surface-3 px-1.5 py-0.5 text-xs font-normal text-text-secondary">
                 {tab.badge}
               </span>
             )}

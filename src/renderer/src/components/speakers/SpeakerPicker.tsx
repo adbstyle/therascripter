@@ -177,7 +177,7 @@ export function SpeakerPicker({
               <button
                 type="button"
                 onClick={() => setAdding(false)}
-                className="rounded-md px-3 py-1 text-sm font-medium text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="rounded-md px-3 py-1 text-sm text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 Abbrechen
               </button>
@@ -185,7 +185,7 @@ export function SpeakerPicker({
                 type="button"
                 disabled={roleProblem(role) !== null}
                 onClick={submitRole}
-                className="rounded-md bg-primary-solid px-3 py-1 text-sm font-medium text-white hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+                className="rounded-md bg-primary-solid px-3 py-1 text-sm font-semibold text-white hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
               >
                 Hinzufügen
               </button>
@@ -197,7 +197,7 @@ export function SpeakerPicker({
             <button
               type="button"
               onClick={() => void refresh()}
-              className="font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Erneut versuchen
             </button>

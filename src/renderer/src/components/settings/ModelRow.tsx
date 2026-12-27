@@ -31,7 +31,7 @@ export function ModelRowFrame({
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 id={nameId} className="text-sm font-medium text-text-primary">
+            <h4 id={nameId} className="text-sm font-semibold text-text-primary">
               {name}
             </h4>
             {hfRepo && (

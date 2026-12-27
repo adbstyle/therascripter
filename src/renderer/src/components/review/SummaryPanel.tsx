@@ -115,7 +115,7 @@ export function SummaryPanel({ sessionId, entityMap }: Props): React.JSX.Element
             {/* Nachholen ändert die Sitzung — im Klartext nicht verfügbar (#203 AK 8) */}
             {!plain && (
               <button
-                className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-2"
+                className="rounded-md border border-border px-3 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-2"
                 onClick={regenerate}
               >
                 Zusammenfassung erstellen

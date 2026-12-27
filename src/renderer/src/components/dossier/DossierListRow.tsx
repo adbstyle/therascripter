@@ -40,7 +40,7 @@ export const DossierListRow = memo(function DossierListRow({
         onKeyDown={onKeyDown}
         className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_7rem_5.5rem] items-center gap-4 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-surface-1 focus-visible:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <span className="truncate text-sm font-medium text-text-primary">
+        <span className="truncate text-sm font-semibold text-text-primary">
           {dossierListName(dossier)}
         </span>
         <span className="truncate text-xs text-text-secondary">{identification}</span>

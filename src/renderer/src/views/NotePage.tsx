@@ -39,9 +39,9 @@ interface NotePageProps {
 }
 
 const BUTTON =
-  'flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  'flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 const LINK =
-  'text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  'text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
 /**
  * Seite einer Notiz (#265 AK 3–5/7–9): reiner Text mit Autosave und, von Hand

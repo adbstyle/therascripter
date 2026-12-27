@@ -73,7 +73,7 @@ function TypeGroupSection({
   return (
     <div>
       <div className="mb-2 flex items-center gap-2">
-        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${chipStyle}`}>
+        <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${chipStyle}`}>
           {group.label}
         </span>
       </div>
@@ -145,9 +145,7 @@ function IdentityRow({
   return (
     <div className="rounded-lg border border-border bg-surface-0 px-3 py-2">
       <div className="flex items-center justify-between">
-        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${chipStyle}`}>
-          {displayLabel}
-        </span>
+        <span className={`rounded px-1.5 py-0.5 text-xs ${chipStyle}`}>{displayLabel}</span>
         {!readOnly && (
           <div className="flex items-center gap-0.5">
             <button

@@ -34,11 +34,11 @@ export default function Sidebar(): React.JSX.Element {
         type="button"
         onClick={openSearchModal}
         aria-keyshortcuts="Meta+K"
-        className="mb-1 flex items-center gap-2 rounded-md border border-border bg-surface-0 px-2.5 py-1.5 text-left text-[13px] font-medium leading-[18px] text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="mb-1 flex items-center gap-2 rounded-md border border-border bg-surface-0 px-2.5 py-1.5 text-left text-sm leading-[18px] text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
         <span className="flex-1">Suchen</span>
-        <kbd aria-hidden="true" className="font-sans text-[11px] text-text-tertiary">
+        <kbd aria-hidden="true" className="font-sans text-xs text-text-tertiary">
           ⌘K
         </kbd>
       </button>
@@ -113,7 +113,7 @@ function SidebarRow({
         type="button"
         onClick={onClick}
         aria-current={current ? 'page' : undefined}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium leading-[18px] transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm leading-[18px] transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${active ? 'font-semibold' : ''}`}
       >
         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
         <span className="truncate">{label}</span>

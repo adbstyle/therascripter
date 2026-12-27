@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Circle, Loader2 } from 'lucide-react'
+import { Check, Circle, Loader2, TriangleAlert } from 'lucide-react'
 import type {
   ModelDownloadProgress,
   ModelDownloadStatus,
@@ -66,8 +66,12 @@ export default function FirstLaunchScreen({
     return (
       <div className="flex h-full items-center justify-center bg-surface-0">
         <div className="max-w-md text-center">
-          <div className="mb-4 text-4xl">&#9888;</div>
-          <h2 className="mb-2 text-lg font-semibold text-text-primary">
+          <TriangleAlert
+            className="mx-auto mb-4 h-9 w-9 text-warning"
+            strokeWidth={1.5}
+            aria-hidden
+          />
+          <h2 className="mb-2 text-base font-semibold text-text-primary">
             Nicht genügend Speicherplatz
           </h2>
           <p className="mb-4 text-sm text-text-secondary">
@@ -107,7 +111,7 @@ export default function FirstLaunchScreen({
           {/* Header */}
           <div className="mb-8 text-center">
             <AppLogo size={72} className="mx-auto mb-3" />
-            <h1 className="mb-2 text-2xl font-bold text-text-primary">TheraScript</h1>
+            <h1 className="mb-2 text-xl font-semibold text-text-primary">TheraScript</h1>
             <p className="text-sm text-text-secondary">
               Die Verarbeitung findet auf Ihrem Mac statt, Inhalte aus Ihren Sitzungen übermittelt
               TheraScript nie von sich aus. Eine KI-Anwendung, die Sie später selbst verbinden, kann
@@ -116,7 +120,7 @@ export default function FirstLaunchScreen({
               Versionen zu suchen. Nach der Ersteinrichtung funktioniert es auch ohne Internet.
             </p>
             <details className="mt-4 rounded-lg border border-border bg-surface-1 text-left">
-              <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-text-secondary">
+              <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-text-secondary">
                 {AI_DISCLOSURE_HEADING}
               </summary>
               <div className="border-t border-border px-3 py-3">
@@ -158,7 +162,7 @@ export default function FirstLaunchScreen({
                   <div key={model.id} className="mb-3 last:mb-0">
                     <div className="mb-1 flex items-center justify-between">
                       <span
-                        className={`flex items-center gap-1.5 text-sm ${isCurrent ? 'font-medium text-text-primary' : 'text-text-tertiary'}`}
+                        className={`flex items-center gap-1.5 text-sm ${isCurrent ? 'font-semibold text-text-primary' : 'text-text-tertiary'}`}
                       >
                         {isCompleted ? (
                           <Check className="h-4 w-4 text-success" strokeWidth={2.5} aria-hidden />
@@ -223,7 +227,7 @@ export default function FirstLaunchScreen({
           {/* Error state */}
           {isError && (
             <div className="mt-4 rounded-lg border border-error-border bg-error-bg p-4">
-              <p className="mb-2 text-sm font-medium text-error-text-emphasis">
+              <p className="mb-2 text-sm font-semibold text-error-text-emphasis">
                 Download fehlgeschlagen
               </p>
               <p className="mb-3 text-sm text-error-text">{status.error}</p>

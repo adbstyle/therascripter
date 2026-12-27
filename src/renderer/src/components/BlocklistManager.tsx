@@ -138,10 +138,10 @@ export default function BlocklistManager(): React.JSX.Element {
         <table className="w-full table-fixed">
           <thead>
             <tr className="border-b border-border text-left text-xs text-text-secondary">
-              <th className="pb-1.5 pr-3 font-medium">Begriff</th>
-              <th className="w-[124px] pb-1.5 pr-3 font-medium">Typ</th>
-              <th className="w-[92px] pb-1.5 pr-3 font-medium">Erstellt</th>
-              <th className="w-16 pb-1.5">
+              <th className="pb-1.5 pr-3 font-semibold">Begriff</th>
+              <th className="w-[124px] pb-1.5 pr-3 font-semibold">Typ</th>
+              <th className="w-[92px] pb-1.5 pr-3 font-semibold">Erstellt</th>
+              <th className="w-16 pb-1.5 font-semibold">
                 <span className="sr-only">Aktionen</span>
               </th>
             </tr>
@@ -149,7 +149,7 @@ export default function BlocklistManager(): React.JSX.Element {
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id} className="h-10 border-b border-border text-sm">
-                <td className="truncate pr-3 font-medium text-text-primary" title={entry.term}>
+                <td className="truncate pr-3 text-text-primary" title={entry.term}>
                   {entry.term}
                 </td>
                 <td className="pr-3 text-text-secondary">

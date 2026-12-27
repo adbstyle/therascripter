@@ -43,7 +43,7 @@ export function EntryHeader({
         role="img"
         aria-label={kindLabel}
       />
-      <p id={titleId} className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
+      <p id={titleId} className="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary">
         {title}
       </p>
       {children}

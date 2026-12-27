@@ -292,7 +292,7 @@ export function ActionPopover({
               onClick={() => activateMain(item)}
             >
               <span className="flex min-w-0 flex-col">
-                <span className="font-medium text-text-primary">{item.label}</span>
+                <span className="text-text-primary">{item.label}</span>
                 {item.kind === 'action' && item.supporting && (
                   <span className="truncate text-xs text-text-tertiary">{item.supporting}</span>
                 )}

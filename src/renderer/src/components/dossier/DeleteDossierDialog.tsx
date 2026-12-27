@@ -21,11 +21,11 @@ const CHANGED_NOTICE =
   'Inzwischen hat sich geändert, was mitgelöscht würde. Gelöscht wurde nichts — bitte prüfen Sie die aktuellen Angaben.'
 
 const SECONDARY_BUTTON =
-  'rounded-lg px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50'
+  'rounded-lg px-4 py-2 text-sm text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50'
 const PRIMARY_BUTTON =
-  'rounded-lg bg-primary-solid px-4 py-2 text-sm font-medium text-white hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
+  'rounded-lg bg-primary-solid px-4 py-2 text-sm font-semibold text-white hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
 const DESTRUCTIVE_BUTTON =
-  'rounded-lg bg-recording-solid px-4 py-2 text-sm font-medium text-white hover:bg-recording-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50'
+  'rounded-lg bg-recording-solid px-4 py-2 text-sm font-semibold text-white hover:bg-recording-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50'
 
 /**
  * Bestätigung zum Löschen eines Patientendossiers. Lädt die Vorschau beim
@@ -163,7 +163,7 @@ export function DeleteDossierDialog({
           <p className="mb-4 text-sm text-text-secondary">{summary.message}</p>
           {summary.sections.map((section) => (
             <div key={section.heading} className="mb-4">
-              <p className="mb-1 text-xs font-medium text-text-tertiary">{section.heading}</p>
+              <p className="mb-1 text-xs font-semibold text-text-tertiary">{section.heading}</p>
               <ul className="list-inside list-disc text-xs text-text-tertiary">
                 {section.items.map((item) => (
                   <li key={item}>{item}</li>

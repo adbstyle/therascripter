@@ -38,7 +38,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background px-8 text-center">
         <TriangleAlert className="h-10 w-10 text-red-500" strokeWidth={1.5} aria-hidden />
-        <h1 className="text-lg font-semibold text-text-primary">
+        <h1 className="text-base font-semibold text-text-primary">
           Ein unerwarteter Fehler ist aufgetreten
         </h1>
         <p className="max-w-md text-sm text-text-secondary">
@@ -51,7 +51,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <button
           type="button"
           onClick={this.handleReload}
-          className="rounded-lg bg-primary-solid px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          className="rounded-lg bg-primary-solid px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
         >
           Neu laden
         </button>

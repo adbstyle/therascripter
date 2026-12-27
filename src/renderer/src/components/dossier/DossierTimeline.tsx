@@ -231,7 +231,7 @@ export function DossierTimeline({
     >
       {isDragOver && (
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-primary bg-primary-light/80 text-center">
-          <p className="text-lg font-medium text-primary">PDF hier ablegen</p>
+          <p className="text-base font-semibold text-primary">PDF hier ablegen</p>
           <p className="text-sm text-text-secondary">Es wird diesem Patientendossier zugeordnet.</p>
         </div>
       )}
@@ -243,7 +243,7 @@ export function DossierTimeline({
         </p>
       ) : entries.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border-strong px-6 py-8 text-center">
-          <p className="text-sm font-medium text-text-primary">
+          <p className="text-sm font-semibold text-text-primary">
             Noch keine Sitzungen, PDF-Dokumente oder Notizen
           </p>
           <p className="max-w-md text-sm text-text-secondary">
@@ -254,7 +254,7 @@ export function DossierTimeline({
           <button
             type="button"
             onClick={() => navigate({ kind: 'sessions' })}
-            className="text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Zu den Einträgen
           </button>

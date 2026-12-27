@@ -79,7 +79,7 @@ function AccessRow({ access, names }: { access: AiAccess; names: string[] }): Re
       <p className="text-xs text-text-tertiary">
         <time dateTime={access.at}>{TIMESTAMP_SECONDS_FORMAT.format(new Date(access.at))}</time>
       </p>
-      <p className="font-medium text-text-primary">{kind?.label ?? T.otherKind}</p>
+      <p className="font-semibold text-text-primary">{kind?.label ?? T.otherKind}</p>
       <p>{effect}</p>
       {names.length > SHOWN_AT_ONCE ? (
         <>
@@ -88,7 +88,7 @@ function AccessRow({ access, names }: { access: AiAccess; names: string[] }): Re
             aria-expanded={open}
             aria-controls={listId}
             onClick={() => setOpen((value) => !value)}
-            className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {T.counts(entries.length, dossiers.length, notes.length)}
           </button>

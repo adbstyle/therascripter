@@ -37,7 +37,7 @@ export function DossierHeader({
     <div className="@container">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="break-words text-[22px] font-semibold leading-7 text-text-primary">
+          <h1 className="break-words text-xl font-semibold leading-7 text-text-primary">
             {dossierDisplayName(dossier)}
           </h1>
           <span className="text-xs text-text-secondary">

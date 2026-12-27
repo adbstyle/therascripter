@@ -278,7 +278,7 @@ export function AssignDossiersPopover({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-md px-3 py-1 text-sm font-medium text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-md px-3 py-1 text-sm text-primary hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Fertig
         </button>

@@ -11,7 +11,9 @@ export function SectionTitle({
   className?: string
 }): React.JSX.Element {
   return (
-    <h2 className={`text-lg font-semibold leading-7 text-text-primary ${className}`}>{children}</h2>
+    <h2 className={`text-base font-semibold leading-7 text-text-primary ${className}`}>
+      {children}
+    </h2>
   )
 }
 
@@ -34,7 +36,7 @@ export function SettingsRow({
   return (
     <div className={`flex items-center gap-4 border-b border-border py-3.5 ${className}`}>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-text-primary">{label}</div>
+        <div className="text-sm font-semibold text-text-primary">{label}</div>
         {description && (
           <div className="mt-0.5 text-sm text-text-secondary [overflow-wrap:anywhere]">
             {description}
@@ -115,12 +117,14 @@ export function Segmented<T extends string>({
           onClick={() => onChange(id)}
           className={`inline-flex h-7 items-center gap-1.5 rounded-[7px] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             id === value
-              ? 'bg-surface-0 font-medium text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12)] dark:bg-surface-3'
+              ? 'bg-surface-0 font-semibold text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12)] dark:bg-surface-3'
               : 'text-text-secondary hover:text-text-primary'
           }`}
         >
           {Icon && <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />}
-          {text}
+          <span className="weight-stable" data-label={text}>
+            {text}
+          </span>
         </button>
       ))}
     </div>
@@ -156,7 +160,7 @@ export function Disclosure({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex w-full items-center gap-2 rounded py-2.5 text-left text-sm font-medium text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        className="flex w-full items-center gap-2 rounded py-2.5 text-left text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         <Chevron className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
         <span className="min-w-0 flex-1">{title}</span>

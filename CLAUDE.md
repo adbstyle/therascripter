@@ -179,6 +179,7 @@ Dev-Läufe mit dem ausgelieferten Python-Interpreter: `THERASCRIPT_USE_STANDALON
 - **Formatting:** Prettier — no semicolons, single quotes, no trailing commas, 100 char line width, 2-space indent
 - **Unused vars:** Prefix with `_` (ESLint `@typescript-eslint/no-unused-vars` with `^_` pattern)
 - **TypeScript:** Strict mode, separate configs for node (`tsconfig.node.json`) and web (`tsconfig.web.json`)
+- **Typography:** Renderer mit vier Grössen (`text-xs|sm|base|xl`; Editor und Zusammenfassung 14px) und zwei Stärken (`font-normal`, `font-semibold`: gefüllte Knöpfe, Titel, Beschriftungen, Gewähltes; `.weight-stable` verhindert Springen beim Umschalten). Wächter: `src/renderer/src/__tests__/typography.test.ts`
 - **Testing:** Vitest + @testing-library/react + jsdom. Globals enabled (no imports needed for describe/it/expect). Test files: `*.{test,spec}.{ts,tsx}` anywhere in `src/`
 - **Window chrome:** macOS `hiddenInset` title bar with custom drag regions (`.titlebar-drag` / `.titlebar-no-drag` CSS classes)
 
