@@ -27,6 +27,7 @@ import type { SearchModelState } from './Search'
 import type { RecentApi } from './ipc/RecentApi'
 import type { AiApi } from './ipc/AiApi'
 import type { NotesApi } from './ipc/NotesApi'
+import type { LiteratureApi } from './ipc/LiteratureApi'
 
 export interface SessionApi {
   /** #205 — mit den Patientendossiers jeder Sitzung (Plaketten). */
@@ -398,6 +399,8 @@ export interface IpcApi {
   ai: AiApi
   /** Notizen (#265). */
   notes: NotesApi
+  /** Fachliteratur (#278). */
+  literature: LiteratureApi
   pendingEdits: PendingEditsApi
   whatsNew: WhatsNewApi
 }

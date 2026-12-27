@@ -91,6 +91,11 @@ export interface QuitCleanupSteps {
    */
   stopSearchWorker?: () => Promise<void>
   /**
+   * Fachliteratur (#278): abort a running import and the processing step
+   * (bounded), before the database closes. Optional like the worker.
+   */
+  stopLiterature?: () => Promise<void>
+  /**
    * Epic #192: Hintergrund-Downloads (Suchmodell, Cohere Transcribe 2)
    * abbrechen. Sie zählen nicht als Arbeit (WorkGuard) — beim Beenden und vor
    * einem Update-Austausch enden sie hier; der nächste Start setzt am
@@ -107,7 +112,7 @@ export interface QuitCleanupSteps {
  * Reihenfolge des Aufräumens beim Beenden (vorher inline in `before-quit`):
  * zuerst speichert der Renderer ausstehende Änderungen — solange die
  * Datenbank offen ist —, dann der Socket für KI-Anwendungen, Aufnahme,
- * Aufbereitung für die Suche, Suchprozess, Download des Suchmodells,
+ * Aufbereitung für die Suche, Suchprozess, Fachliteratur, Download des Suchmodells,
  * Aufräumdienst, Warteschlange, Tray, zuletzt die Datenbank. Kein Schritt hält die folgenden auf.
  */
 export async function runQuitCleanup(steps: QuitCleanupSteps): Promise<void> {
@@ -131,6 +136,13 @@ export async function runQuitCleanup(steps: QuitCleanupSteps): Promise<void> {
       await steps.stopSearchWorker()
     } catch {
       // Ein hängender Suchprozess darf das Beenden nicht aufhalten
+    }
+  }
+  if (steps.stopLiterature) {
+    try {
+      await steps.stopLiterature()
+    } catch {
+      // Must not keep the app from quitting
     }
   }
   run(steps.stopModelProvisioners)

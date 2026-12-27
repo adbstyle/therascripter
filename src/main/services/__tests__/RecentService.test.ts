@@ -215,6 +215,26 @@ describe('RecentService (#213)', () => {
       expect(recent.list()).toEqual([])
     })
   })
+
+  it('lists an opened work with its current title and drops it once it is removed (#278)', () => {
+    const literature = new LiteratureRepository(db)
+    literature.create({
+      id: 'work-1',
+      format: 'pdf',
+      fileName: 'a.pdf',
+      title: 'Exposure',
+      author: 'Muster',
+      year: 2020
+    })
+    recent.touch({ kind: 'literature', id: 'work-1' })
+    expect(keys(recent.list())).toEqual(['l:Exposure'])
+    literature.updateMeta('work-1', { title: 'Exposition' })
+    expect(keys(recent.list())).toEqual(['l:Exposition'])
+    literature.markDeleting('work-1')
+    expect(recent.list()).toEqual([])
+    recent.touch({ kind: 'literature', id: 'work-1' })
+    expect(recent.list()).toEqual([])
+  })
 })
 
 describe('RecentService auf einer Datenbankdatei (#213 PC 1/2)', () => {

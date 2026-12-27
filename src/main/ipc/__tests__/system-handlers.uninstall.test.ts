@@ -38,6 +38,10 @@ vi.mock('../../search/SearchIndexService', () => ({
   getSearchIndexService: () => ({ stop: indexStop })
 }))
 vi.mock('../../search/searchRuntime', () => ({ getSearchRuntime: () => null }))
+const literatureStop = vi.hoisted(() => vi.fn())
+vi.mock('../../literature/literatureRuntime', () => ({
+  getLiteratureRuntime: () => ({ stop: literatureStop })
+}))
 const stopAiGateway = vi.hoisted(() => vi.fn())
 vi.mock('../../ai/aiRuntime', () => ({ stopAiGateway }))
 
@@ -80,6 +84,21 @@ describe('system:uninstall — Suchdaten (#209 PC 3)', () => {
     // Datenbank, WAL und SHM liegen im Datenverzeichnis — es ist ganz weg
     expect(existsSync(dataDir)).toBe(false)
     expect(quit).toHaveBeenCalled()
+  })
+
+  it('waits for import and processing to stop before the database closes (#278)', async () => {
+    initDatabase()
+    const seen: boolean[] = []
+    literatureStop.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      seen.push(isDatabaseOpen(), existsSync(getDataDir()))
+    })
+    dialogMock.showMessageBox.mockResolvedValue({ response: 1 })
+
+    await handlers.get('system:uninstall')!({})
+
+    expect(seen).toEqual([true, true])
+    expect(isDatabaseOpen()).toBe(false)
   })
 
   it('nennt im Bestätigungsdialog Patientendossiers, Suchindex und letzte Suchanfragen (#204 AK 18)', async () => {

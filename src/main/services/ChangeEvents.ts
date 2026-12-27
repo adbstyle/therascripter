@@ -14,7 +14,12 @@ import type { ExportSources } from './MarkdownExport'
  * MAX_CHANGED_IDS IDs gehen in Teilen hinaus (Schema-Grenze).
  */
 
-type Channel = 'sessions:changed' | 'dossiers:changed' | 'notes:changed' | 'recent:changed'
+type Channel =
+  | 'sessions:changed'
+  | 'dossiers:changed'
+  | 'notes:changed'
+  | 'recent:changed'
+  | 'literature:changed'
 type Sender = (channel: Channel, data: { deletedIds: string[] }) => void
 
 /** Ohne Fenster (Start, Tests ohne Electron) wird still nichts gesendet. */
@@ -142,6 +147,45 @@ export function notifyDossiersChanged(deletedIds: readonly string[] = []): void 
 export function notifyNotesChanged(deletedIds: readonly string[] = []): void {
   if (deletedIds.length > 0) informListeners(noteDeletionListeners, deletedIds)
   enqueue('notes:changed', deletedIds)
+}
+
+const literatureDeletionListeners = new Set<DeletionListener>()
+type WorkListener = (workId: string) => void
+const literatureTextListeners = new Set<WorkListener>()
+const literatureMetaListeners = new Set<WorkListener>()
+
+/** Works of the Fachliteratur changed (#278); `deletedIds` names removed ones. */
+export function notifyLiteratureChanged(deletedIds: readonly string[] = []): void {
+  if (deletedIds.length > 0) informListeners(literatureDeletionListeners, deletedIds)
+  enqueue('literature:changed', deletedIds)
+}
+
+/** Main process only, synchronous: removed works. */
+export function onLiteratureDeleted(listener: DeletionListener): () => void {
+  literatureDeletionListeners.add(listener)
+  return () => literatureDeletionListeners.delete(listener)
+}
+
+/** A work has a newly published text. */
+export function notifyLiteratureTextChanged(workId: string): void {
+  informListeners(literatureTextListeners, workId)
+}
+
+/** Main process only, synchronous. */
+export function onLiteratureTextChanged(listener: WorkListener): () => void {
+  literatureTextListeners.add(listener)
+  return () => literatureTextListeners.delete(listener)
+}
+
+/** Title, author or year of a work changed. */
+export function notifyLiteratureMetaChanged(workId: string): void {
+  informListeners(literatureMetaListeners, workId)
+}
+
+/** Main process only, synchronous. */
+export function onLiteratureMetaChanged(listener: WorkListener): () => void {
+  literatureMetaListeners.add(listener)
+  return () => literatureMetaListeners.delete(listener)
 }
 
 /** «Zuletzt geöffnet» hat sich geändert (#213): geöffnet oder Aufnahme gestartet. */

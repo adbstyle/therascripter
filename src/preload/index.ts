@@ -47,6 +47,7 @@ import { SKIP, createChannel } from './api/channelHub'
 import { pendingEditsApi } from './api/pendingEdits'
 import { aiApi } from './api/ai'
 import { notesApi } from './api/notes'
+import { literatureApi } from './api/literature'
 
 /** Epic #192 — gespeicherte Seitenleiste vor dem ersten Render; im Zweifel eingeblendet. */
 function readInitialSidebarOpen(): boolean {
@@ -291,6 +292,7 @@ const api: IpcApi = {
   recent: recentApi,
   ai: aiApi,
   notes: notesApi,
+  literature: literatureApi,
   pendingEdits: pendingEditsApi,
   whatsNew: {
     state: () => ipcRenderer.invoke('whatsNew:state'),

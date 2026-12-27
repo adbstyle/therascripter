@@ -258,6 +258,19 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
       }),
       onChanged: on('ai.onChanged')
     },
+    literature: {
+      list: vi.fn().mockResolvedValue([]),
+      get: vi.fn().mockResolvedValue(null),
+      text: vi.fn().mockResolvedValue(null),
+      showImportDialog: vi.fn().mockResolvedValue([]),
+      import: vi.fn().mockResolvedValue({ imported: [], failed: [] }),
+      update: vi.fn().mockResolvedValue({ ok: false, reason: 'not-found' }),
+      openOriginal: vi.fn().mockResolvedValue({ ok: true }),
+      delete: vi.fn().mockResolvedValue({ ok: true }),
+      retry: vi.fn().mockResolvedValue({ ok: true }),
+      onChanged: on('literature.onChanged'),
+      onProgress: on('literature.onProgress')
+    },
     notes: {
       list: vi.fn().mockResolvedValue([]),
       get: vi.fn().mockResolvedValue(null),

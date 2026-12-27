@@ -124,15 +124,21 @@ export function createSearchRuntime(
 
 /**
  * Hook vor jedem Task der Warteschlange: Suchprozess beenden und Vektorphase
- * abbrechen; der Task beginnt erst, wenn beides erledigt ist (#209 AK 17).
+ * abbrechen und den laufenden Schritt der Fachliteratur abwarten; der Task
+ * beginnt erst, wenn alles erledigt ist (#209 AK 17, #278).
  * Obergrenze: LineProcess gilt spätestens nach SIGKILL + Frist als beendet.
  */
 export function createBeforeTaskHook(
   rt: Pick<SearchRuntime, 'worker'>,
-  index: { abortVectorPhase: () => Promise<void> }
+  index: { abortVectorPhase: () => Promise<void> },
+  literature: { waitForStep: () => Promise<void> }
 ): () => Promise<void> {
   return async () => {
-    await Promise.all([rt.worker.stop('processing'), index.abortVectorPhase()])
+    await Promise.all([
+      rt.worker.stop('processing'),
+      index.abortVectorPhase(),
+      literature.waitForStep()
+    ])
   }
 }
 

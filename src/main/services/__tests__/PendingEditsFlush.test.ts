@@ -119,6 +119,10 @@ describe('runQuitCleanup', () => {
         await Promise.resolve()
         order.push('worker')
       },
+      stopLiterature: async () => {
+        await Promise.resolve()
+        order.push('literature')
+      },
       stopModelProvisioners: () => order.push('provisioner'),
       stopSourceFileCleanup: () => order.push('cleanup'),
       shutdownTaskQueue: async () => {
@@ -132,6 +136,7 @@ describe('runQuitCleanup', () => {
       'recording',
       'search',
       'worker',
+      'literature',
       'provisioner',
       'cleanup',
       'queue',

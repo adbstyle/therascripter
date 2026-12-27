@@ -127,12 +127,24 @@ describe('search availability', () => {
     const rt = runtime(spawned)
     await rt.worker.ensureStarted('warmup')
     let aborted = false
-    const hook = createBeforeTaskHook(rt, {
-      abortVectorPhase: async () => {
-        aborted = true
-      }
-    })
-    await hook()
+    let endStep = (): void => {}
+    const step = new Promise<void>((resolve) => (endStep = resolve))
+    const hook = createBeforeTaskHook(
+      rt,
+      {
+        abortVectorPhase: async () => {
+          aborted = true
+        }
+      },
+      { waitForStep: () => step }
+    )
+    let resolved = false
+    const done = hook().then(() => (resolved = true))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // #278 PC 4: the session also waits for the running step of the Fachliteratur
+    expect(resolved).toBe(false)
+    endStep()
+    await done
     expect(spawned[0].exitInfo?.stopRequested).toBe(true)
     expect(rt.worker.getState().phase).toBe('stopped')
     expect(aborted).toBe(true)
