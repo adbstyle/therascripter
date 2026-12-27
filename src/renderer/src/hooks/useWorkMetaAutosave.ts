@@ -41,16 +41,31 @@ export function useWorkMetaAutosave(item: LiteratureListItem): WorkMetaAutosave 
   })
   const [values, setValues] = useState<Values>(initial)
   const [yearError, setYearError] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
+  // Pro Feld: das Speichern des einen sagt nichts über das andere
+  const [failedFields, setFailedFields] = useState<ReadonlySet<Field>>(new Set())
   const current = useRef(values)
   const saved = useRef<Values>(values)
   const timers = useRef<Partial<Record<Field, ReturnType<typeof setTimeout>>>>({})
   const queue = useRef(Promise.resolve())
   const discarded = useRef(false)
 
+  function markFailed(field: Field, failed: boolean): void {
+    setFailedFields((fields) => {
+      if (fields.has(field) === failed) return fields
+      const next = new Set(fields)
+      if (failed) next.add(field)
+      else next.delete(field)
+      return next
+    })
+  }
+
   async function send(field: Field): Promise<void> {
     const input = current.current[field]
-    if (discarded.current || input === saved.current[field]) return
+    if (discarded.current) return
+    if (input === saved.current[field]) {
+      markFailed(field, false)
+      return
+    }
     let patch: { author: string } | { year: number | null }
     if (field === 'year') {
       const year = parseYear(input)
@@ -65,10 +80,10 @@ export function useWorkMetaAutosave(item: LiteratureListItem): WorkMetaAutosave 
     try {
       await window.api.literature.update(workId, patch)
       saved.current = { ...saved.current, [field]: input }
-      setFailed(false)
+      markFailed(field, false)
     } catch (error) {
       console.error('[Fachliteratur] Angaben konnten nicht gespeichert werden:', error)
-      setFailed(true)
+      markFailed(field, true)
       toast.error('Autor und Jahr konnten nicht gespeichert werden.')
     }
   }
@@ -100,7 +115,7 @@ export function useWorkMetaAutosave(item: LiteratureListItem): WorkMetaAutosave 
   return {
     values,
     yearError,
-    failed,
+    failed: failedFields.size > 0,
     change: (field, value) => {
       current.current = { ...current.current, [field]: value }
       setValues(current.current)

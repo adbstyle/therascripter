@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { useWorkMetaAutosave } from '../../hooks/useWorkMetaAutosave'
+import type { WorkMetaAutosave } from '../../hooks/useWorkMetaAutosave'
 import { unitName } from '../../utils/literatureFormat'
 import { FULL_TIMESTAMP_FORMAT } from '../../utils/sessionDates'
 import { MAX_LITERATURE_META_CHARS } from '../../../../shared/literature-config'
@@ -18,12 +18,14 @@ const READABILITY = {
 /** Tab «Angaben» der Leseseite (#278 AK 2): Autor und Jahr, darunter Eckdaten. */
 export function WorkMetaFields({
   item,
+  meta,
   authorRef
 }: {
   item: LiteratureListItem
+  /** Gehört der Seite: sie zeigt einen Fehler auch bei ausgeblendeter Leiste. */
+  meta: WorkMetaAutosave
   authorRef?: Ref<HTMLInputElement>
 }): React.JSX.Element {
-  const meta = useWorkMetaAutosave(item)
   const details: [string, string][] = [
     ['Format', item.format.toUpperCase()],
     ['Hinzugefügt', FULL_TIMESTAMP_FORMAT.format(new Date(item.createdAt))]

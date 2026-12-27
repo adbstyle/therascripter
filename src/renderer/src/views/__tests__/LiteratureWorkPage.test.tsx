@@ -153,6 +153,63 @@ describe('LiteratureWorkPage', () => {
     expect(window.api.literature.update).not.toHaveBeenCalled()
   })
 
+  it('zeigt Ungespeichertes auch bei ausgeblendeter Leiste (#290 PC 5)', async () => {
+    const user = userEvent.setup()
+    setup()
+    await reader()
+    const toggle = screen.getByRole('button', { name: 'Übersicht ein-/ausblenden' })
+    const notice = 'Autor und Jahr sind nicht gespeichert.'
+
+    await user.clear(year())
+    await user.type(year(), '201')
+    await user.click(toggle)
+
+    expect(await screen.findByText(notice)).toBeInTheDocument()
+    expect(
+      screen.getByRole('tab', { name: /Angaben \(Nicht gespeichert\)/, hidden: true })
+    ).toBeInTheDocument()
+    await user.click(button('Angaben anzeigen'))
+    expect(screen.queryByText(notice)).toBeNull()
+    expect(year()).toHaveValue('201')
+  })
+
+  it('behält den Fehler eines Felds, wenn das andere gespeichert wird', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const update = vi.fn().mockImplementation(async (_id: string, patch: object) => {
+      if ('author' in patch) throw new Error('x')
+    })
+    setup(makeWork({ author: 'Alt' }), { update })
+    await reader()
+    const message = 'Die Angaben sind noch nicht gespeichert.'
+    const enter = async (field: HTMLElement, value: string): Promise<void> => {
+      await act(async () => {
+        fireEvent.change(field, { target: { value } })
+        fireEvent.blur(field)
+      })
+    }
+
+    await enter(author(), 'Meier')
+    await enter(year(), '2001')
+    expect(update).toHaveBeenLastCalledWith('w1', { year: 2001 })
+    expect(screen.getByText(message)).toBeInTheDocument()
+
+    await enter(author(), 'Alt')
+    expect(screen.queryByText(message)).toBeNull()
+  })
+
+  it('zeigt behaltenen kurzen Text eines nicht lesbaren Werks (D14)', async () => {
+    setup(makeWork({ readability: 'none', textlessCount: 1, partCount: 1 }), {
+      text: vi.fn().mockResolvedValue({
+        ...makeLiteratureText(['Titelblatt']),
+        parts: makeLiteratureText(['Titelblatt']).parts.map((part) => ({ ...part, missing: true }))
+      })
+    })
+
+    expect(within(await reader()).getByText('Titelblatt')).toBeInTheDocument()
+    expect(screen.getByText(/nur bruchstückhaft lesbar/)).toBeInTheDocument()
+    expect(screen.queryByText('Dieses Werk enthält keinen lesbaren Text.')).toBeNull()
+  })
+
   it('speichert den Titel', async () => {
     setup()
     await reader()

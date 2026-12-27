@@ -141,19 +141,26 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
   // Eigene Sperre: das Kopieren vieler Bücher hält keinen PDF-Import auf
   const importingLiteratureRef = useRef(false)
   const [isImportingLiterature, setIsImportingLiterature] = useState(false)
+  // Während eines Imports abgelegte Dateien: der laufende nimmt sie mit
+  const literatureQueue = useRef<string[]>([])
   const importLiterature = useCallback(
     async (filePaths?: string[]) => {
-      if (importingLiteratureRef.current) return
+      const queue = literatureQueue.current
+      if (importingLiteratureRef.current) {
+        queue.push(...(filePaths ?? []))
+        return
+      }
       importingLiteratureRef.current = true
       try {
-        const paths = filePaths ?? (await window.api.literature.showImportDialog())
-        if (paths.length === 0) return
+        const chosen = filePaths ?? (await window.api.literature.showImportDialog())
+        for (const path of chosen) queue.push(path)
+        if (queue.length === 0) return
         setIsImportingLiterature(true)
         const startEntry = currentEntry.current
         const result: LiteratureImportResult = { imported: [], failed: [] }
-        for (let start = 0; start < paths.length; start += MAX_LITERATURE_IMPORT_FILES) {
+        while (queue.length > 0) {
           const part = await window.api.literature.import(
-            paths.slice(start, start + MAX_LITERATURE_IMPORT_FILES)
+            queue.splice(0, MAX_LITERATURE_IMPORT_FILES)
           )
           result.imported.push(...part.imported)
           result.failed.push(...part.failed)
@@ -174,6 +181,8 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
         console.error('[Fachliteratur] Hinzufügen fehlgeschlagen:', error)
         toast.error(LITERATURE_IMPORT_FAILED)
       } finally {
+        // Nach einem Fehler nichts in den nächsten Import mitschleppen
+        queue.length = 0
         importingLiteratureRef.current = false
         setIsImportingLiterature(false)
       }

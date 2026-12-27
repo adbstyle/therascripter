@@ -239,4 +239,28 @@ describe('LiteraturePage', () => {
     expect(window.api.literature.delete).toHaveBeenCalledWith('w1')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
+
+  it('nimmt während eines Imports abgelegte Dateien danach mit', async () => {
+    let finish = (): void => {}
+    const importFiles = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ imported: [], failed: [] })
+          })
+      )
+      .mockResolvedValue({ imported: [], failed: [{ fileName: 'b.txt', reason: 'Kein PDF' }] })
+    setup({ import: importFiles })
+    await screen.findByText('Noch keine Fachliteratur')
+
+    drop(['a.pdf'])
+    await waitFor(() => expect(importFiles).toHaveBeenCalledTimes(1))
+    drop(['b.txt'])
+    expect(importFiles).toHaveBeenCalledTimes(1)
+    await act(async () => finish())
+
+    await waitFor(() => expect(importFiles).toHaveBeenLastCalledWith(['/x/b.txt']))
+    expect(await screen.findByText('b.txt')).toBeInTheDocument()
+  })
 })

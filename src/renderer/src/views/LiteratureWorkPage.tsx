@@ -18,6 +18,7 @@ import { useLiteratureText } from '../hooks/useLiteratureText'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useSidePanel } from '../hooks/useSidePanel'
 import { useToast } from '../hooks/useToast'
+import { useWorkMetaAutosave } from '../hooks/useWorkMetaAutosave'
 import { isModalDialogOpen, useNavigation } from '../navigation/navigation'
 import { useOwnScrollRestoration } from '../navigation/useScrollRestoration'
 import { blockIndexAt, blocksPlainText, buildReaderBlocks } from '../utils/literatureBlocks'
@@ -47,7 +48,7 @@ export default function LiteratureWorkPage({ workId }: { workId: string }): Reac
     null
   )
 
-  if (work.data) return <Reader work={work.data} />
+  if (work.data) return <Reader key={work.data.id} work={work.data} />
 
   return (
     <PageContainer>
@@ -79,6 +80,9 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
   const restoration = useOwnScrollRestoration()
   const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
     useSidePanel()
+  const meta = useWorkMetaAutosave(work)
+  // #290 PC 5 — Ungespeichertes bleibt auch bei ausgeblendeter Leiste sichtbar
+  const unsaved = meta.failed || meta.yearError !== null
 
   // Erste sichtbare Stelle vor einem neuen Text, damit der Leser dort bleibt
   const place = useRef<{ part: number; offset: number } | null>(null)
@@ -209,7 +213,8 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
   )
 
   function body(): React.JSX.Element {
-    if (work.textGen === 0 || (work.readability === 'none' && ready)) {
+    // D14 — behaltener kurzer Text wird auch bei «nicht lesbar» gezeigt
+    if (work.textGen === 0 || (work.readability === 'none' && ready && text && !hasText)) {
       return (
         <div className={`${COLUMN} flex flex-col items-start gap-3 py-6`}>
           {work.readability === 'none' && ready ? (
@@ -263,12 +268,18 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
               <WorkStatus item={work} className="w-full" />
             </div>
           ) : (
-            work.readability === 'partial' && (
+            (work.readability === 'partial' || work.readability === 'none') && (
               <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border-strong bg-surface-1 px-3 py-2">
                 <p className="text-sm text-text-secondary">
-                  {missing.toLocaleString('de-CH')} von {work.partCount.toLocaleString('de-CH')}{' '}
-                  {unitNameDative(work.format, work.partCount)} {missing === 1 ? 'ist' : 'sind'}{' '}
-                  ohne Text. Sie finden sie in der Originaldatei.
+                  {work.readability === 'none' ? (
+                    'Dieses Werk ist nur bruchstückhaft lesbar. Den ganzen Inhalt finden Sie in der Originaldatei.'
+                  ) : (
+                    <>
+                      {missing.toLocaleString('de-CH')} von {work.partCount.toLocaleString('de-CH')}{' '}
+                      {unitNameDative(work.format, work.partCount)} {missing === 1 ? 'ist' : 'sind'}{' '}
+                      ohne Text. Sie finden sie in der Originaldatei.
+                    </>
+                  )}
                 </p>
                 <button type="button" onClick={() => void openOriginal()} className={LINK}>
                   Original öffnen
@@ -349,6 +360,21 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
               </button>
             }
           />
+          {unsaved && !panelShown && (
+            <div
+              role="alert"
+              className="mx-6 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-error-border bg-error-bg px-3 py-2 text-sm text-error-text-emphasis"
+            >
+              <p>Autor und Jahr sind nicht gespeichert.</p>
+              <button
+                type="button"
+                onClick={togglePanel}
+                className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                Angaben anzeigen
+              </button>
+            </div>
+          )}
           {body()}
           <p role="status" className="sr-only">
             {announcement}
@@ -367,7 +393,8 @@ function Reader({ work }: { work: LiteratureListItem }): React.JSX.Element {
               {
                 id: 'details',
                 label: 'Angaben',
-                content: <WorkMetaFields item={work} authorRef={authorRef} />
+                alert: unsaved ? 'Nicht gespeichert' : undefined,
+                content: <WorkMetaFields item={work} meta={meta} authorRef={authorRef} />
               }
             ]}
           />
