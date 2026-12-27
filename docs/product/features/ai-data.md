@@ -22,10 +22,12 @@ Gilt nur für freigegebene Patientendossiers. Ändern kann sie nur mit dem Recht
 | Transkript und Text der Dokumente | Ja, pseudonymisiert | Einzelne Stellen korrigieren | `sessions.anonymized_path` |
 | Titel | Nein | Neu setzen | `sessions.title`, `sessions.title_plain` |
 | Zuordnung zu Patientendossiers | Ja, soweit freigegeben | Zuordnen und lösen | `session_dossiers.dossier_id` |
-| Rollen der Sprecher | Ja, selbst benannte pseudonymisiert | Nein | `dossier_people.role`, `dossier_people.number`, `session_speakers.person_id` |
+| Rollen der Sprecher | Ja, selbst benannte pseudonymisiert | Nur beim Lösen einer Zuordnung: Die Sprecher dieses Patientendossiers gehen verloren | `dossier_people.role`, `dossier_people.number`, `session_speakers.person_id`, `session_therapists.speaker_key` |
 | Tonaufnahme, Original-PDF, Text vor der Pseudonymisierung und die ersetzten Angaben | Nein | Nein | `sessions.audio_path`, `sessions.pdf_path`, `sessions.transcript_path`, `sessions.diarization_path`, `sessions.aligned_transcript_path`, `sessions.extracted_path`, `sessions.entity_map`, `sessions.title_entity_snapshot`, `sessions.summary_entity_snapshot`, `sessions.summary_plain` |
 
 ## Notizen
+
+Lesbar nur mit Leserecht auf alle Patientendossiers der Notiz, änderbar nur mit Schreibrecht auf alle; ohne Patientendossier nie. Eine selbst geschriebene oder geänderte Notiz ist erst nach der Pseudonymisierung lesbar. Was die KI-Anwendung schreibt, pseudonymisiert Therascript nicht.
 
 | Angabe | Lesen | Ändern | Quelle in der Datenbank |
 | --- | --- | --- | --- |

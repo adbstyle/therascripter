@@ -66,4 +66,4 @@ See [security.md](../architecture/security.md) «AI connections».
 
 ## What the AI application can read and change
 
-The list per piece of data is in [ai-data.md](ai-data.md) and on the settings page. Both are built from `src/shared/ai/inventory.ts`. `aiInventory.test.ts` fails when a database column, a tool input or the content of a tool answer no longer matches it.
+The list per piece of data is in [ai-data.md](ai-data.md) and on the settings page. Both are built from `src/shared/ai/inventory.ts`. `aiInventory.test.ts` fails when a database column or a tool input is not classified, when a column not listed as readable shows up in a tool answer, or when the answers to its sample data change. A value that the app computes from several columns is only caught by the last check.

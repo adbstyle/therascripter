@@ -16,9 +16,18 @@ export interface AiDataItem {
   columns: readonly string[]
   /** `werkzeug.angabe`, mit der die KI-Anwendung die Angabe ändert. */
   inputs?: readonly string[]
+  /** Ändert sich nur als Folge einer anderen Änderung, ohne eigene Angabe. */
+  indirect?: true
 }
 
-export const AI_DATA: readonly { area: string; items: readonly AiDataItem[] }[] = [
+export interface AiDataArea {
+  area: string
+  /** Gilt für alle Zeilen des Bereichs. */
+  condition?: string
+  items: readonly AiDataItem[]
+}
+
+export const AI_DATA: readonly AiDataArea[] = [
   {
     area: 'Patientendossier',
     items: [
@@ -92,8 +101,15 @@ export const AI_DATA: readonly { area: string; items: readonly AiDataItem[] }[] 
       {
         data: 'Rollen der Sprecher',
         read: 'Ja, selbst benannte pseudonymisiert',
-        write: null,
-        columns: ['dossier_people.role', 'dossier_people.number', 'session_speakers.person_id']
+        write:
+          'Nur beim Lösen einer Zuordnung: Die Sprecher dieses Patientendossiers gehen verloren',
+        indirect: true,
+        columns: [
+          'dossier_people.role',
+          'dossier_people.number',
+          'session_speakers.person_id',
+          'session_therapists.speaker_key'
+        ]
       },
       {
         data: 'Tonaufnahme, Original-PDF, Text vor der Pseudonymisierung und die ersetzten Angaben',
@@ -116,6 +132,8 @@ export const AI_DATA: readonly { area: string; items: readonly AiDataItem[] }[] 
   },
   {
     area: 'Notizen',
+    condition:
+      'Lesbar nur mit Leserecht auf alle Patientendossiers der Notiz, änderbar nur mit Schreibrecht auf alle; ohne Patientendossier nie. Eine selbst geschriebene oder geänderte Notiz ist erst nach der Pseudonymisierung lesbar. Was die KI-Anwendung schreibt, pseudonymisiert Therascript nicht.',
     items: [
       {
         data: 'Text',
@@ -196,6 +214,8 @@ export const AI_INTERNAL_COLUMNS: readonly string[] = [
   'sessions.search_rev',
   'session_dossiers.session_id',
   'session_dossiers.assigned_at',
+  'session_therapists.session_id',
+  'session_therapists.source',
   'dossier_people.id',
   'dossier_people.dossier_id',
   'dossier_people.is_owner',
@@ -240,7 +260,6 @@ export const AI_UNSHARED_TABLES: readonly string[] = [
   'search_fts_idx',
   'search_index_state',
   'search_recent_queries',
-  'session_therapists',
   'sqlite_sequence',
   'task_queue'
 ]
@@ -258,10 +277,11 @@ export const AI_DATA_TEXTS = {
 
 export function renderAiDataMarkdown(): string {
   const { columns, never } = AI_DATA_TEXTS
-  const tables = AI_DATA.map(({ area, items }) =>
+  const tables = AI_DATA.map(({ area, condition, items }) =>
     [
       `## ${area}`,
       '',
+      ...(condition ? [condition, ''] : []),
       `| ${columns.data} | ${columns.read} | ${columns.write} | Quelle in der Datenbank |`,
       '| --- | --- | --- | --- |',
       ...items.map(

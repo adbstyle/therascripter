@@ -30,6 +30,91 @@ import { applyTestSchema } from '../../db/__tests__/test-utils'
 
 const items = AI_DATA.flatMap((group) => group.items)
 
+/**
+ * Spalten, die ein Wort nicht tragen können, weil die Werkzeuge danach filtern
+ * oder verbinden. Alles andere, was nicht als lesbar geführt ist, bekommt eines.
+ */
+const STRUCTURAL = new Set([
+  'status',
+  'type',
+  'deleting_at',
+  'unchecked',
+  'can_write',
+  'client',
+  'speaker_key',
+  'entity_map',
+  'title_entity_snapshot',
+  'summary_entity_snapshot'
+])
+
+/**
+ * Füllt jede nicht als lesbar geführte Spalte aller Tabellen mit einem Wort, das
+ * nur sie trägt. Leere Tabellen bekommen eine Zeile. Die Liste folgt dem Schema,
+ * eine neue Spalte ist damit von selbst dabei.
+ */
+function fillWithMarkers(
+  db: Database.Database,
+  links: Record<string, string>
+): [string, string[]][] {
+  db.pragma('foreign_keys = OFF')
+  db.pragma('ignore_check_constraints = ON')
+  const readable = new Set(
+    items.filter((item) => item.read !== null).flatMap((item) => item.columns)
+  )
+  const tables = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+    .pluck()
+    .all()
+    .filter((name) => !String(name).startsWith('sqlite_') && !String(name).startsWith('search_fts'))
+  const markers: [string, string[]][] = []
+  let n = 0
+  for (const table of tables as string[]) {
+    const columns = db.pragma(`table_info(${table})`) as {
+      name: string
+      type: string
+      pk: number
+    }[]
+    const values: Record<string, string | number> = {}
+    for (const { name, type, pk } of columns) {
+      const column = `${table}.${name}`
+      if (readable.has(column) || STRUCTURAL.has(name)) continue
+      if (name === 'id' || name === 'client' || Object.hasOwn(links, name) || pk > 0) continue
+      if (name.endsWith('_id') && name !== 'external_id' && name !== 'model_id') continue
+      n += 1
+      const number = 9_000_000 + n
+      if (type === 'INTEGER' || type === 'REAL') {
+        values[name] = number
+        markers.push([column, [String(number)]])
+      } else if (name.endsWith('_at') || name.endsWith('_date')) {
+        const year = 1700 + n
+        values[name] = `${year}-11-13`
+        markers.push([column, [`${year}-11-13`, `13.11.${year}`]])
+      } else {
+        values[name] = `Qq${number}`
+        markers.push([column, [`Qq${number}`]])
+      }
+    }
+    const names = Object.keys(values)
+    if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get() === undefined) {
+      const row: Record<string, string | number> = {}
+      for (const { name, type } of columns) {
+        row[name] = values[name] ?? links[name] ?? (type === 'INTEGER' ? 1 : `zeile-${table}`)
+      }
+      const all = Object.keys(row)
+      db.prepare(
+        `INSERT INTO ${table} (${all.join(', ')}) VALUES (${all.map(() => '?').join(', ')})`
+      ).run(...all.map((name) => row[name]))
+    } else if (names.length > 0) {
+      db.prepare(`UPDATE ${table} SET ${names.map((name) => `${name} = ?`).join(', ')}`).run(
+        ...names.map((name) => values[name])
+      )
+    }
+  }
+  db.pragma('ignore_check_constraints = OFF')
+  db.pragma('foreign_keys = ON')
+  return markers
+}
+
 function openDatabase(): Database.Database {
   const db = new Database(':memory:')
   db.pragma('foreign_keys = ON')
@@ -64,7 +149,9 @@ describe('Buchführung der KI-Verbindung', () => {
     )
     expect([...listed].sort()).toEqual(declared.sort())
     // Was ändert, steht unter «Ändern»
-    for (const item of items) expect(item.write === null).toBe(item.inputs === undefined)
+    for (const item of items) {
+      expect(item.write !== null, item.data).toBe(Boolean(item.inputs ?? item.indirect))
+    }
   })
 
   it('gibt genau die als lesbar geführten Texte heraus', async () => {
@@ -100,77 +187,56 @@ describe('Buchführung der KI-Verbindung', () => {
                   attrs: { entityId: 'e1', type: 'PERSON', number: 1, original: 'Zzersetzt' }
                 }
               ]
+            },
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'speakerLabel', attrs: { speaker: 'B', label: 'Person B' } },
+                { type: 'text', text: ' Ja.' }
+              ]
             }
           ]
         })
       )
-      sessions.update(session.id, { status: 'review', anonymizedPath: path })
+      sessions.update(session.id, {
+        status: 'review',
+        anonymizedPath: path,
+        summary: 'Zzfassung'
+      })
+      db.prepare("UPDATE dossiers SET diagnoses = 'Zzdiagnose', medication = 'Zzmedikament'").run()
+      db.prepare('UPDATE sessions SET entity_map = ?').run(
+        JSON.stringify({ 'PERSON:1': { type: 'PERSON', number: 1, original: 'Zzersetzt' } })
+      )
       new SessionDossierRepository(db).assign(session.id, dossier.id, new Date().toISOString())
       const speaker = new SessionSpeakerService(db).assign({
         sessionId: session.id,
         dossierId: dossier.id,
         speakerKey: 'A',
-        speakerKeys: ['A'],
+        speakerKeys: ['A', 'B'],
         target: { kind: 'newPerson', role: 'Zzrolle' }
       })
       expect(speaker.ok).toBe(true)
 
+      const therapist = new SessionSpeakerService(db).assign({
+        sessionId: session.id,
+        dossierId: dossier.id,
+        speakerKey: 'B',
+        speakerKeys: ['A', 'B'],
+        target: { kind: 'self' }
+      })
+      expect(therapist.ok).toBe(true)
+
       const notes = new NoteService(db)
       const note = notes.create(dossier.id)
       if (!note) throw new Error('Notiz fehlt')
+      db.prepare("UPDATE notes SET text = 'Zznotiztext', unchecked = 0").run()
 
-      // Jede Textspalte bekommt ein Wort, das nur sie trägt
-      const markers: Record<string, string> = {
-        'dossiers.first_name': 'Zzvorname',
-        'dossiers.last_name': 'Zznachname',
-        'dossiers.external_id': 'Zzkennung',
-        'dossiers.note': 'Zzstammnotiz',
-        'dossiers.diagnoses': 'Zzdiagnose',
-        'dossiers.medication': 'Zzmedikament',
-        'sessions.title': 'Zztitel',
-        'sessions.title_plain': 'Zzklartitel',
-        'sessions.summary': 'Zzfassung',
-        'sessions.summary_plain': 'Zzklarfassung',
-        'sessions.anonymized_path': 'Zztranskript',
-        'sessions.audio_path': 'Zztonspur',
-        'sessions.pdf_path': 'Zzoriginal',
-        'sessions.transcript_path': 'Zzrohtext',
-        'sessions.entity_map': 'Zzersetzt',
-        'notes.text': 'Zznotiztext',
-        'notes.title': 'Zznotiztitel',
-        'dossier_people.role': 'Zzrolle'
-      }
-      const set = (column: string, value = markers[column]): void => {
-        const [table, name] = column.split('.')
-        const id = table === 'dossiers' ? dossier.id : table === 'notes' ? note.id : session.id
-        db.prepare(`UPDATE ${table} SET ${name} = ? WHERE id = ?`).run(value, id)
-      }
-      db.prepare('UPDATE dossiers SET external_id = ?, external_id_norm = ? WHERE id = ?').run(
-        markers['dossiers.external_id'],
-        markers['dossiers.external_id'],
-        dossier.id
-      )
-      for (const column of [
-        'dossiers.note',
-        'dossiers.diagnoses',
-        'dossiers.medication',
-        'sessions.title',
-        'sessions.title_plain',
-        'sessions.summary',
-        'sessions.summary_plain',
-        'sessions.audio_path',
-        'sessions.pdf_path',
-        'sessions.transcript_path',
-        'notes.title',
-        'notes.text'
-      ]) {
-        set(column)
-      }
-      set(
-        'sessions.entity_map',
-        JSON.stringify({ 'PERSON:1': { type: 'PERSON', number: 1, original: 'Zzersetzt' } })
-      )
-      db.prepare('UPDATE notes SET unchecked = 0').run()
+      const markers = fillWithMarkers(db, {
+        session_id: session.id,
+        dossier_id: dossier.id,
+        note_id: note.id,
+        connection_id: accepted.connection.id
+      })
 
       const reader = new AiReadService(db)
       const context: AiToolContext = {
@@ -205,12 +271,31 @@ describe('Buchführung der KI-Verbindung', () => {
         answers += `${result.text}\n`
       }
 
-      const readable = new Set(
-        items.filter((item) => item.read !== null).flatMap((item) => item.columns)
-      )
-      for (const [column, marker] of Object.entries(markers)) {
-        expect(answers.includes(marker), column).toBe(readable.has(column))
+      for (const [column, seen] of markers) {
+        for (const marker of seen) expect(answers.includes(marker), column).toBe(false)
       }
+      // Was als lesbar geführt ist, kommt an
+      for (const sent of [
+        'Zztranskript',
+        'Zzfassung',
+        'Zzdiagnose',
+        'Zzmedikament',
+        'Zzrolle',
+        'Therapeut:in 1',
+        'Zznotiztext'
+      ]) {
+        expect(answers, sent).toContain(sent)
+      }
+      expect(answers).not.toContain('Zzersetzt')
+      // Jede neue Zeile in einer Antwort fällt hier auf
+      await expect(
+        answers
+          .replaceAll(session.id, '<eintrag>')
+          .replaceAll(note.id, '<notiz>')
+          .replaceAll(dossier.publicId, '<dossier>')
+          .replace(/\d{2}\.\d{2}\.\d{4}/g, '<datum>')
+          .replace(/Stand: \S+/g, 'Stand: <stand>')
+      ).toMatchFileSnapshot('./aiInventory.answers.txt')
     } finally {
       db.close()
       rmSync(dir, { recursive: true, force: true })
