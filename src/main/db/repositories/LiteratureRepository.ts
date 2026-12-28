@@ -184,9 +184,10 @@ export class LiteratureRepository {
 
   /**
    * Counts an attempt to open the file, before it happens: a file that takes
-   * the app down is given up. false: given up now (or the build is gone).
+   * the app down is given up. Returns the number of this attempt, above 1 when
+   * an earlier one was never released; 0: given up now (or the build is gone).
    */
-  claimOpen(id: string, gen: number): boolean {
+  claimOpen(id: string, gen: number): number {
     return this.db.transaction(() => {
       const claimed = this.db
         .prepare(
@@ -194,9 +195,14 @@ export class LiteratureRepository {
            WHERE id = ? AND build_gen = ? AND deleting_at IS NULL AND build_attempts < ?`
         )
         .run(id, gen, LITERATURE_MAX_ATTEMPTS).changes
-      if (claimed > 0) return true
+      if (claimed > 0) {
+        return this.db
+          .prepare('SELECT build_attempts FROM literature_works WHERE id = ?')
+          .pluck()
+          .get(id) as number
+      }
       this.failBuild(id, gen, 'crashed')
-      return false
+      return 0
     })()
   }
 
@@ -239,6 +245,15 @@ export class LiteratureRepository {
     this.db.transaction(() => {
       if (this.isBuilding(id, gen)) this.writeToc(id, gen, entries)
     })()
+  }
+
+  /** Leaves the bookmarks to one later attempt, after the text is published. */
+  deferToc(id: string): void {
+    this.db
+      .prepare(
+        `UPDATE literature_works SET toc_attempts_left = 1 WHERE id = ? AND deleting_at IS NULL`
+      )
+      .run(id)
   }
 
   /** The oldest published PDF whose bookmarks are still to be read (#303). */

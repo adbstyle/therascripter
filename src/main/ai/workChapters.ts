@@ -21,6 +21,9 @@ export interface WorkChapter {
   start: number
   /** Exklusiv. */
   end: number
+  /** Teile, die es umfasst, auch solche ohne Text (`ord`, beide inklusiv). */
+  firstPart: number
+  lastPart: number
 }
 
 function paragraphStarts(text: string): number[] {
@@ -71,6 +74,7 @@ export function buildChapters(
     const parent = open.at(-1) ?? null
     open.push(index)
     let end = reading.text.length
+    let lastPart = Math.max(part, parts.at(-1)?.ord ?? part)
     for (let next = index + 1; next < toc.length; next++) {
       const other = toc[next]
       if (other.level > level) continue
@@ -78,16 +82,48 @@ export function buildChapters(
       if (format === 'pdf') {
         if (other.part < part) continue
         end = endOfPage(other.part)
+        lastPart = other.part
         break
       }
       // Am selben Ort stehende Überschriften beenden sich nicht gegenseitig
       if (other.part > part || (other.part === part && other.para > para)) {
         end = positions[next]
+        lastPart = Math.max(part, other.para > 0 ? other.part : other.part - 1)
         break
       }
     }
-    return { number: index + 1, level, title, parent, start: positions[index], end }
+    const start = positions[index]
+    return { number: index + 1, level, title, parent, start, end, firstPart: part, lastPart }
   })
+}
+
+/** Teile ohne erkannten Text, die das Kapitel umfasst. */
+export function missingInChapter(
+  parts: readonly ReadingPart[],
+  { firstPart, lastPart }: WorkChapter
+): number {
+  return parts.filter((p) => p.missing && p.ord >= firstPart && p.ord <= lastPart).length
+}
+
+/**
+ * Teile ohne erkannten Text im Bereich `from..to` des Lesetexts. Ein Teil ganz
+ * ohne Text liegt dort, wo der nächste Text beginnt, am Ende des Werks beim
+ * letzten Bereich; so zählt ihn von anschliessenden Bereichen genau einer.
+ */
+export function missingWithin(
+  parts: readonly ReadingPart[],
+  reading: { text: string; starts: readonly ReadingStart[] },
+  from: number,
+  to: number
+): number {
+  const byOrd = new Map(reading.starts.map((start) => [start.ord, start]))
+  return parts.filter(({ ord, missing }) => {
+    if (!missing) return false
+    const own = byOrd.get(ord)
+    if (own) return own.at < to && own.at + own.length > from
+    const at = nextStart(reading.starts, ord) ?? reading.text.length
+    return from <= at && (at < to || to === reading.text.length)
+  }).length
 }
 
 /** Die tiefsten Kapitel an einer Stelle; mehrere sind möglich. */

@@ -208,7 +208,8 @@ export const AI_DATA: readonly AiDataArea[] = [
           'literature_works.textless_count',
           'literature_works.failed_count',
           'literature_works.build_gen',
-          'literature_works.build_error'
+          'literature_works.build_error',
+          'literature_works.toc_attempts_left'
         ]
       },
       {
@@ -311,7 +312,6 @@ export const AI_INTERNAL_COLUMNS: readonly string[] = [
   'literature_works.build_queued_at',
   'literature_works.build_attempts',
   'literature_works.deleting_at',
-  'literature_works.toc_attempts_left',
   'literature_parts.id',
   'literature_parts.work_id',
   'literature_parts.gen',

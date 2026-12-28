@@ -2,7 +2,7 @@ import { setImmediate as yieldToApp } from 'timers/promises'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { LiteratureTocEntry } from '../../../shared/types/Literature'
 import { abortable } from '../../utils/abortable'
-import { MAX_TOC_ENTRIES, MAX_TOC_LEVEL, tocTitle } from './toc'
+import { MAX_TOC_ENTRIES, promotedLevels, tocTitle } from './toc'
 
 /** The table of contents of a PDF: its bookmarks, each pointing at a page. */
 
@@ -57,8 +57,12 @@ function flatten(outline: OutlineItem[]): Bookmark[] {
       stack.pop()
       continue
     }
-    const level = Math.min(stack.length, MAX_TOC_LEVEL)
-    bookmarks.push({ level, title: tocTitle(item.title), dest: item.dest, parent: frame.parent })
+    bookmarks.push({
+      level: stack.length,
+      title: tocTitle(item.title),
+      dest: item.dest,
+      parent: frame.parent
+    })
     stack.push({ items: item.items, next: 0, parent: bookmarks.length - 1 })
   }
   return bookmarks
@@ -66,7 +70,7 @@ function flatten(outline: OutlineItem[]): Bookmark[] {
 
 /**
  * Bookmarks become pages. Entries without title or target are dropped, their
- * children stay; a heading without target takes the one of its first child that
+ * children stay and move up; a heading without target takes the one of its first child that
  * has one. A target that is broken or leads elsewhere is no target. Empty if
  * all entries point at the same place, which says nothing.
  */
@@ -90,11 +94,13 @@ export async function readPdfOutline(
     const key = `${num} ${gen}`
     let index = pages.get(key)
     if (index === undefined) {
-      index = await abortable<number>(
+      const found = await abortable<number>(
         doc.getPageIndex({ num: num as number, gen: gen as number }),
         signal
       ).catch(() => null)
       signal.throwIfAborted()
+      // A wrong /Count in the page tree gives pages that do not exist
+      index = found === null ? null : await pageOf(found)
       pages.set(key, index)
     }
     return index
@@ -135,11 +141,13 @@ export async function readPdfOutline(
 
   const entries: LiteratureTocEntry[] = []
   const places = new Set<string>()
-  for (const [index, { level, title }] of bookmarks.entries()) {
+  const dropped = (index: number): boolean => bookmarks[index].title === '' || !targets[index]
+  const levels = promotedLevels(bookmarks.map(({ level }, i) => ({ level, dropped: dropped(i) })))
+  for (const [index, { title }] of bookmarks.entries()) {
     const target = targets[index]
-    if (title === '' || !target) continue
+    if (dropped(index) || !target) continue
     places.add(target.place)
-    entries.push({ level, title, part: target.part, para: 0 })
+    entries.push({ level: levels[index], title, part: target.part, para: 0 })
   }
   return places.size < 2 ? [] : entries
 }

@@ -93,12 +93,17 @@ describe('LiteratureProcessor', () => {
     vi.restoreAllMocks()
   })
 
-  function add(id: string, pages: Page[], at = '2026-01-01T00:00:00Z'): void {
+  function add(
+    id: string,
+    pages: Page[],
+    at = '2026-01-01T00:00:00Z',
+    format: 'pdf' | 'epub' = 'pdf'
+  ): void {
     mkdirSync(join(dir, id), { recursive: true })
     writeFileSync(join(dir, id, `${id}.pdf`), 'x')
     files.set(id, pages)
     repo.create(
-      { id, format: 'pdf', fileName: `${id}.pdf`, title: id, author: 'A', year: 2000 },
+      { id, format, fileName: `${id}.pdf`, title: id, author: 'A', year: 2000 },
       new Date(at)
     )
   }
@@ -835,6 +840,49 @@ describe('LiteratureProcessor', () => {
       await vi.waitFor(() => expect(published('w1')).toEqual(chapters))
       expect(repo.get('w1')!.textGen).toBe(2)
       expect(left('w1')).toBe(0)
+    })
+
+    it('liest nach einem Versuch ohne Ende die Lesezeichen erst nach dem Text', async () => {
+      add('w1', [text('eins')])
+      // Der erste Versuch hing: gezählt, nie freigegeben
+      expect(repo.claimOpen('w1', 1)).toBe(1)
+      const reads: number[] = []
+      toc = async () => {
+        reads.push(repo.get('w1')!.textGen)
+        return chapters
+      }
+      start()
+      await vi.waitFor(() => expect(published('w1')).toEqual(chapters))
+      // Nur der Nachtrag liest, als der Text schon veröffentlicht war
+      expect(reads).toEqual([1])
+      expect(left('w1')).toBe(0)
+      expect(texts('w1')).toEqual(['eins'])
+    })
+
+    it('behält den Text, wenn auch der Nachtrag nie endet', async () => {
+      add('w1', [text('eins')])
+      repo.claimOpen('w1', 1)
+      const never = gate<LiteratureTocEntry[]>()
+      toc = () => never.wait(new AbortController().signal)
+      start()
+      await done('w1')
+      await vi.waitFor(() => expect(left('w1')).toBe(0))
+      expect(texts('w1')).toEqual(['eins'])
+      never.release([])
+    })
+
+    it('liest bei einem EPUB auch im zweiten Versuch beim Bauen', async () => {
+      add('w1', [text('eins')], undefined, 'epub')
+      repo.claimOpen('w1', 1)
+      const reads: number[] = []
+      toc = async () => {
+        reads.push(repo.get('w1')!.textGen)
+        return chapters
+      }
+      start()
+      await done('w1')
+      expect(reads).toEqual([0])
+      expect(published('w1')).toEqual(chapters)
     })
 
     it('schreibt nicht in einen inzwischen ersetzten Text', () => {

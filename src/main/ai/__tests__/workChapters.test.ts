@@ -9,6 +9,8 @@ import {
   chaptersAt,
   chaptersIn,
   chapterWords,
+  missingInChapter,
+  missingWithin,
   type WorkChapter
 } from '../workChapters'
 
@@ -180,6 +182,38 @@ describe('Kapitel eines Werks (#302)', () => {
         ['Ein Bei-', 'spiel hier.', 'Dann.']
       )
       expect(of('A')).toBe('Ein Beispiel hier.')
+    })
+  })
+
+  describe('Teile ohne erkannten Text', () => {
+    // 0 und 2 haben keinen Text, 4 nur einen kurzen Rest, 5 nichts mehr
+    const parts = ['', 'eins', '', 'drei', 'Rest', ''].map((text, ord) => ({
+      ord,
+      text,
+      missing: ord === 0 || ord === 2 || ord >= 4
+    }))
+    const reading = buildReadingText(parts, 'pdf')
+
+    it('zählen je Kapitel nach ihrer Lage unter den Teilen', () => {
+      const count = (format: 'pdf' | 'epub'): number[] => {
+        const toc = [entry(1, 'A', 0), entry(1, 'B', 2), entry(1, 'C', 3)]
+        return buildChapters(toc, parts, reading, format).map((c) => missingInChapter(parts, c))
+      }
+      // PDF: die Grenzseite gehört zu beiden
+      expect(count('pdf')).toEqual([2, 1, 2])
+      expect(count('epub')).toEqual([1, 1, 2])
+    })
+
+    it('zählen in anschliessenden Bereichen genau einmal', () => {
+      const cuts = [
+        0,
+        reading.text.indexOf('drei'),
+        reading.text.indexOf('Rest'),
+        reading.text.length
+      ]
+      const counts = cuts.slice(1).map((to, i) => missingWithin(parts, reading, cuts[i], to))
+      expect(counts).toEqual([1, 1, 2])
+      expect(missingWithin(parts, reading, 0, reading.text.length)).toBe(4)
     })
   })
 })

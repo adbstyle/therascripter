@@ -39,6 +39,7 @@ export interface LiteratureProcessorDeps {
     | 'hasParts'
     | 'waitsForRecognition'
     | 'claimOpen'
+    | 'deferToc'
     | 'releaseOpen'
     | 'startBuild'
     | 'setToc'
@@ -257,7 +258,8 @@ export class LiteratureProcessor {
     const { repository } = this.deps
     const reader = this.deps.getReader(work.format)
     if (!reader) return this.fail(work.id, gen, 'damaged')
-    if (!repository.claimOpen(work.id, gen)) {
+    const attempt = repository.claimOpen(work.id, gen)
+    if (!attempt) {
       this.deps.onChanged()
       return 'again'
     }
@@ -274,7 +276,9 @@ export class LiteratureProcessor {
       // As long as no part is finished, and before a new build gets its parts:
       // recognition opens the file only once, a quit must not lose it.
       if (repository.progress(work.id, gen).done === 0) {
-        await this.readToc(work.id, gen, file, signal)
+        // Bookmarks that hung or took down the app must not cost the text
+        if (work.format === 'pdf' && attempt > 1) repository.deferToc(work.id)
+        else await this.readToc(work.id, gen, file, signal)
       }
       if (isNew) {
         const method = work.buildMode === 'ocr' ? 'ocr' : 'text'

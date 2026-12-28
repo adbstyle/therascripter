@@ -43,6 +43,8 @@ export interface AiWorkRow {
   failedCount: number
   building: boolean
   buildError: LiteratureBuildError | null
+  /** Lesezeichen eines PDF aus dem Bestand sind noch nicht gelesen (#303). */
+  tocPending: boolean
 }
 
 /** Dossiers, die diese Verbindung lesen darf; `d` ist das Dossier. */
@@ -259,15 +261,17 @@ export class AiReadRepository {
         `SELECT w.id, w.title, w.author, w.year, w.format, w.text_gen AS textGen,
            w.word_count AS wordCount, w.textless_count AS textlessCount,
            w.failed_count AS failedCount, w.build_gen IS NOT NULL AS building,
-           w.build_error AS buildError
+           w.build_error AS buildError, w.toc_attempts_left > 0 AS tocPending
          FROM literature_works w
          WHERE w.id = ? AND w.deleting_at IS NULL AND EXISTS (
            SELECT 1 FROM ${READABLE}
            JOIN literature_in_dossiers l ON l.dossier_id = a.dossier_id
            WHERE a.connection_id = ? AND l.work_id = w.id)`
       )
-      .get(workId, connectionId) as (Omit<AiWorkRow, 'building'> & { building: number }) | undefined
-    return row ? { ...row, building: row.building === 1 } : null
+      .get(workId, connectionId) as
+      | (Omit<AiWorkRow, 'building' | 'tocPending'> & { building: number; tocPending: number })
+      | undefined
+    return row ? { ...row, building: row.building === 1, tocPending: row.tocPending === 1 } : null
   }
 
   /**

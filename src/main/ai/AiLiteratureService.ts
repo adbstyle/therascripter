@@ -24,6 +24,8 @@ import {
   chaptersIn,
   chapterWords,
   LONG_WORK_WORDS,
+  missingInChapter,
+  missingWithin,
   type WorkChapter
 } from './workChapters'
 import { placeWindow, type PlaceDirection } from './workWindow'
@@ -43,6 +45,8 @@ export const LITERATURE_HITS = 15
 export const LITERATURE_HITS_PER_WORK = 3
 export const LITERATURE_HITS_IN_WORK = 10
 export const SECTION_MAX_CHARS = 2000
+/** Mehr Kapitelanfänge in einem Text werden nicht einzeln genannt. */
+export const CHAPTER_STARTS_PER_PLACE = 10
 /** Einträge je Seite; mit dem Kopf bleibt die Antwort unter 3'000 Wörtern (#302 NFR 1). */
 export const TOC_PAGE_WORDS = 2300
 
@@ -93,7 +97,12 @@ export interface AiTocEntry {
   level: number
   title: string
   words: number
+  /** Teilen davon fehlt der erkannte Text. */
+  incomplete: boolean
 }
+
+/** «Ab Stelle `at`» beginnt dieses Kapitel. */
+export type AiChapterStart = AiChapterRef & { at: number }
 
 export type AiWorkToc =
   | {
@@ -103,9 +112,12 @@ export type AiWorkToc =
       seite: number
       seiten: number
       chapters: AiTocEntry[]
+      /** Wörter vor dem ersten Kapitel; nur auf Seite 1. */
+      before: number
     }
   | AiWorkRefusal
   | { kind: 'no-chapters' }
+  | { kind: 'chapters-pending' }
   | { kind: 'no-such-page'; last: number }
 
 export type AiWorkSelection =
@@ -122,6 +134,8 @@ export type AiWorkRead =
       teil: number
       teile: number
       text: string
+      /** Teile ohne erkannten Text in diesem Bereich. */
+      missing: number
     }
   | {
       kind: 'chapter'
@@ -131,12 +145,21 @@ export type AiWorkRead =
       teil: number
       teile: number
       text: string
+      missing: number
     }
   | {
       kind: 'place'
       head: AiWorkHead
       stand: string
+      /** Kapitel am Anfang des Texts. */
       chapters: AiChapterRef[]
+      /** Der Text beginnt in keinem Kapitel eines Werks mit Verzeichnis. */
+      outside: boolean
+      /** Kapitel, die im Text beginnen. */
+      starts: AiChapterStart[]
+      /** Verlangte Stelle, wenn der Text nicht mit ihr beginnt oder endet. */
+      at: number | null
+      missing: number
       from: number
       to: number
       /** Ob davor bzw. danach noch Text steht. */
@@ -144,10 +167,19 @@ export type AiWorkRead =
       after: boolean
       text: string
     }
-  | { kind: 'overview'; head: AiWorkHead; stand: string; chapters: number; teile: number }
+  | {
+      kind: 'overview'
+      head: AiWorkHead
+      stand: string
+      chapters: number
+      /** Das Verzeichnis wird noch eingelesen. */
+      pending: boolean
+      teile: number
+    }
   | AiWorkRefusal
   | { kind: 'no-such-part'; last: number }
   | { kind: 'no-chapters' }
+  | { kind: 'chapters-pending' }
   | { kind: 'no-such-chapter'; last: number }
   | { kind: 'empty-chapter' }
   | { kind: 'no-such-place' }
@@ -173,6 +205,8 @@ export interface AiLiteraturePlace {
   /** Beginn im Lesetext, für `literatur_lesen` mit `stelle`. */
   at: number
   chapters: AiChapterRef[]
+  /** Die Stelle liegt in keinem Kapitel eines Werks mit Verzeichnis. */
+  outside: boolean
   kind: 'exact' | 'semantic'
   text: string
 }
@@ -218,6 +252,13 @@ function cutSection(text: string, start: number, end: number): string {
   const cut = text.slice(from, stop)
   return `${from > 0 ? '…' : ''}${cut}${stop < text.length ? '…' : ''}`
 }
+
+const noChapters = (row: AiWorkRow): { kind: 'no-chapters' | 'chapters-pending' } => ({
+  kind: row.tocPending ? 'chapters-pending' : 'no-chapters'
+})
+
+const isOutside = (chapters: WorkChapter[], position: number): boolean =>
+  chapters.length > 0 && chaptersAt(chapters, position).length === 0
 
 const chapterRefs = (chapters: WorkChapter[], found: WorkChapter[]): AiChapterRef[] =>
   found.map((chapter) => ({ number: chapter.number, path: chapterPath(chapters, chapter) }))
@@ -267,13 +308,15 @@ export class AiLiteratureService {
     const { row, head } = work
     const reading = this.reading(row)
     const chapters = this.chapters(row, reading)
-    if (chapters.length === 0) return { kind: 'no-chapters' }
+    if (chapters.length === 0) return noChapters(row)
     const words = chapterWords(reading.text, chapters)
+    const gaps = reading.parts.filter((part) => part.missing)
     const pages: AiTocEntry[][] = [[]]
     let used = 0
     let chars = 0
     for (const [i, { number, level, title }] of chapters.entries()) {
-      const entry = { number, level, title, words: words[i] }
+      const incomplete = missingInChapter(gaps, chapters[i]) > 0
+      const entry = { number, level, title, words: words[i], incomplete }
       const line = tocLine(entry)
       const size = countWords(line)
       // Die Zeichengrenze greift bei Titeln ohne Leerzeichen
@@ -288,13 +331,15 @@ export class AiLiteratureService {
       used += size
     }
     if (seite > pages.length) return { kind: 'no-such-page', last: pages.length }
+    const first = chapters.reduce((at, c) => Math.min(at, c.start), reading.text.length)
     return {
       kind: 'toc',
       head,
       stand: String(row.textGen),
       seite,
       seiten: pages.length,
-      chapters: pages[seite - 1]
+      chapters: pages[seite - 1],
+      before: seite === 1 ? countWords(reading.text.slice(0, first)) : 0
     }
   }
 
@@ -314,24 +359,27 @@ export class AiLiteratureService {
       const pages = paginate(reading.text, ENTRY_PAGE_CHARS)
       if (!selection.explicit && head.words > LONG_WORK_WORDS) {
         const chapters = this.literature.tocOf(row.id, row.textGen).length
-        return { kind: 'overview', head, stand: current, chapters, teile: pages.length }
+        const pending = chapters === 0 && row.tocPending
+        return { kind: 'overview', head, stand: current, chapters, pending, teile: pages.length }
       }
       const { teil } = selection
       if (teil > pages.length) return { kind: 'no-such-part', last: pages.length }
+      const from = pages.slice(0, teil - 1).reduce((sum, page) => sum + page.length, 0)
       return {
         kind: 'text',
         head,
         stand: current,
         teil,
         teile: pages.length,
-        text: pages[teil - 1]
+        text: pages[teil - 1],
+        missing: missingWithin(reading.parts, reading, from, from + pages[teil - 1].length)
       }
     }
 
     const chapters = this.chapters(row, reading)
     if (selection.kind === 'chapter') {
       const { number, teil } = selection
-      if (chapters.length === 0) return { kind: 'no-chapters' }
+      if (chapters.length === 0) return noChapters(row)
       const chapter = chapters[number - 1]
       if (!chapter) return { kind: 'no-such-chapter', last: chapters.length }
       const text = reading.text.slice(chapter.start, chapter.end).trimEnd()
@@ -345,7 +393,8 @@ export class AiLiteratureService {
         chapter: { number, path: chapterPath(chapters, chapter) },
         teil,
         teile: pages.length,
-        text: pages[teil - 1]
+        text: pages[teil - 1],
+        missing: missingInChapter(reading.parts, chapter)
       }
     }
 
@@ -353,13 +402,23 @@ export class AiLiteratureService {
     if (at > reading.text.length) return { kind: 'no-such-place' }
     const { start, end } = placeWindow(reading.text, at, direction)
     if (start >= end) return { kind: 'no-such-place' }
-    // Davor endet das Fenster an der Stelle: es gilt das Kapitel seines Endes
-    const position = direction === 'before' ? end - 1 : Math.min(at, reading.text.length - 1)
+    const inside = chapters
+      .filter((c) => c.start > start && c.start < end && c.start < c.end)
+      .sort((a, b) => a.start - b.start || a.number - b.number)
+      .slice(0, CHAPTER_STARTS_PER_PLACE + 1)
     return {
       kind: 'place',
       head,
       stand: current,
-      chapters: chapterRefs(chapters, chaptersAt(chapters, position)),
+      chapters: chapterRefs(chapters, chaptersAt(chapters, start)),
+      outside: isOutside(chapters, start),
+      starts: inside.map((chapter) => ({
+        at: chapter.start,
+        number: chapter.number,
+        path: chapterPath(chapters, chapter)
+      })),
+      at: direction === 'around' && at !== start ? at : null,
+      missing: missingWithin(reading.parts, reading, start, end),
       from: start,
       to: end,
       before: start > 0,
@@ -460,6 +519,7 @@ export class AiLiteratureService {
           reading.chapters,
           chaptersIn(reading.chapters, start, Math.min(end, start + SECTION_MAX_CHARS))
         ),
+        outside: isOutside(reading.chapters, start),
         kind: hit.kind,
         text: cutSection(reading.text, start, end)
       })

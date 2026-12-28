@@ -198,6 +198,8 @@ export const AI_TOOL_TEXTS = {
     'Der Text dieses Werks hat sich seit dem Lesen geändert; Stellen und Kapitelnummern gelten nicht mehr. Inhaltsverzeichnis oder Suche neu abrufen, Text ohne stand ab Teil 1 neu lesen.',
   noChapters:
     'Dieses Werk hat kein Inhaltsverzeichnis. literatur_durchsuchen mit werk_id findet Textstellen.',
+  chaptersPending:
+    'Therascript liest das Inhaltsverzeichnis dieses Werks noch ein. Später nochmals versuchen; literatur_durchsuchen mit werk_id findet Textstellen.',
   noSuchChapter: (last: number) => `Dieses Kapitel gibt es nicht. Letzte Nummer: ${last}.`,
   emptyChapter: 'Dieses Kapitel enthält keinen erkannten Text.',
   noSuchPlace: 'An dieser Stelle gibt es in dieser Richtung keinen Text.',
@@ -438,6 +440,8 @@ function workAnswer(result: WorkResult, id: string): Answer {
       return failed(AI_TOOL_TEXTS.workStale, named)
     case 'no-such-part':
       return failed(AI_TOOL_TEXTS.noSuchPart(result.last), named)
+    case 'chapters-pending':
+      return failed(AI_TOOL_TEXTS.chaptersPending, named)
     case 'no-such-page':
       return failed(AI_TOOL_TEXTS.noSuchPage(result.last), named)
     case 'no-chapters':

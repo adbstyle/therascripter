@@ -66,7 +66,7 @@ describe('Antworttexte zur Fachliteratur (#284)', () => {
           {
             ...work(),
             stand: '1',
-            places: [{ at: 3, chapters: [], kind: 'semantic', text: 'a\nb' }]
+            places: [{ at: 3, chapters: [], outside: false, kind: 'semantic', text: 'a\nb' }]
           }
         ]
       })
@@ -83,7 +83,8 @@ describe('Antworttexte zur Fachliteratur (#284)', () => {
       stand: '1',
       teil: 1,
       teile: 2,
-      text: 'Text'
+      text: 'Text',
+      missing: 0
     })
     expect(read).toContain(
       'Teil 1 von 2. Weiter mit literatur_lesen, ganzes_werk true, teil 2 und stand 1.'
@@ -99,7 +100,13 @@ describe('Antworttexte zur Fachliteratur (#284)', () => {
       total: 1,
       incomplete: 0,
       semantic: 'complete',
-      works: [{ ...work(), stand: '1', places: [{ at: 0, chapters, kind: 'exact', text: 'a' }] }]
+      works: [
+        {
+          ...work(),
+          stand: '1',
+          places: [{ at: 0, chapters, outside: false, kind: 'exact', text: 'a' }]
+        }
+      ]
     })
     expect(text).toContain(`Kapitel 1 (Teil > ${'x'.repeat(98)}…) oder Kapitel 2`)
     expect(text).toContain('…) und weitere, Wortlaut: a')

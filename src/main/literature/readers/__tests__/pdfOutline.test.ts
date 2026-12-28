@@ -99,7 +99,39 @@ describe('readPdfOutline (#303)', () => {
         { title: 'Zahl', raw: '/Dest [3 /Fit]' },
         { title: 'Aktion', raw: '/A << /S /GoTo /D [2 /Fit] >>' }
       ])
-    ).toEqual([entry(1, 'Gut', 0), entry(2, 'Kind', 1), entry(1, 'Zahl', 3), entry(1, 'Aktion', 2)])
+    ).toEqual([entry(1, 'Gut', 0), entry(1, 'Kind', 1), entry(1, 'Zahl', 3), entry(1, 'Aktion', 2)])
+  })
+
+  it('moves what stood below dropped entries up, one level per dropped ancestor', async () => {
+    expect(
+      await tocOf([
+        { title: 'Eins', page: 0 },
+        {
+          title: '',
+          page: 1,
+          items: [
+            { title: '', items: [{ title: 'Tief', page: 2, items: [{ title: 'Kind', page: 3 }] }] },
+            { title: 'Daneben', page: 3 }
+          ]
+        }
+      ])
+    ).toEqual([
+      entry(1, 'Eins', 0),
+      entry(1, 'Tief', 2),
+      entry(2, 'Kind', 3),
+      entry(1, 'Daneben', 3)
+    ])
+  })
+
+  it('takes a page beyond the document for no target, as of a wrong page count', async () => {
+    const ref = (num: number): unknown[] => [{ num, gen: 0 }, { name: 'Fit' }]
+    const doc = {
+      numPages: 3,
+      getOutline: async () =>
+        [1, 2, 3, 4].map((num) => ({ title: `K${num}`, dest: ref(num), items: [] })),
+      getPageIndex: async ({ num }: { num: number }) => [0, 3, -1, 2][num - 1]
+    } as unknown as PDFDocumentProxy
+    expect(await readPdfOutline(doc, signal())).toEqual([entry(1, 'K1', 0), entry(1, 'K4', 2)])
   })
 
   it('limits the level to 9', async () => {

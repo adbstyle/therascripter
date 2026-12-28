@@ -1,14 +1,15 @@
-import type {
-  AiChapterRef,
-  AiLiteratureResult,
-  AiSemanticStatus,
-  AiTocEntry,
-  AiWorkHead,
-  AiWorkItem,
-  AiWorkPage,
-  AiWorkRead,
-  AiWorkState,
-  AiWorkToc
+import {
+  CHAPTER_STARTS_PER_PLACE,
+  type AiChapterRef,
+  type AiLiteratureResult,
+  type AiSemanticStatus,
+  type AiTocEntry,
+  type AiWorkHead,
+  type AiWorkItem,
+  type AiWorkPage,
+  type AiWorkRead,
+  type AiWorkState,
+  type AiWorkToc
 } from './AiLiteratureService'
 import { pageLine } from './aiReadFormat'
 import { LONG_WORK_WORDS } from './workChapters'
@@ -129,19 +130,28 @@ function chapterNames(chapters: AiChapterRef[]): string {
   return chapters.length > CHAPTERS_PER_PLACE ? `${named} und weitere` : named
 }
 
+const OUTSIDE = 'ausserhalb der Kapitel'
+
+function missingLine(missing: number): string[] {
+  if (missing === 0) return []
+  const what = missing === 1 ? '1 Seite oder 1 Abschnitt' : `${missing} Seiten oder Abschnitten`
+  return [`In diesem Bereich fehlt der Text von ${what}.`]
+}
+
 /** Kopf jeder Antwort mit Inhalt oder Umfang eines Werks. */
 function workLines(head: AiWorkHead, stand: string): string[] {
   return [...headLines(head), `Stand: ${stand}`, stateLine(head.state), AI_LITERATURE_NOTE]
 }
 
 /** Eine Zeile des Inhaltsverzeichnisses, zwei Leerzeichen je Ebene. */
-export function tocLine({ number, level, title, words }: AiTocEntry): string {
-  const size = words === 0 ? 'kein Text' : roughWords(words)
+export function tocLine({ number, level, title, words, incomplete }: AiTocEntry): string {
+  const rough = `${roughWords(words)}${incomplete ? ', unvollständig' : ''}`
+  const size = words === 0 ? 'kein Text' : rough
   return `${'  '.repeat(level - 1)}${number}. ${oneLine(title)} (${size})`
 }
 
 export function formatWorkToc(toc: Extract<AiWorkToc, { kind: 'toc' }>): string {
-  const { head, stand, seite, seiten, chapters } = toc
+  const { head, stand, seite, seiten, chapters, before } = toc
   const next =
     seite < seiten
       ? ` Weiter mit literatur_inhaltsverzeichnis, seite ${seite + 1} und stand ${stand}.`
@@ -150,7 +160,12 @@ export function formatWorkToc(toc: Extract<AiWorkToc, { kind: 'toc' }>): string 
     ...workLines(head, stand),
     ...sizeLine(head),
     ...(seiten > 1 ? [`Seite ${seite} von ${seiten}.${next}`] : []),
-    'Ein Kapitel lesen: literatur_lesen mit kapitel (Nummer) und stand. Der Umfang eines Kapitels schliesst seine Unterkapitel ein.'
+    'Ein Kapitel lesen: literatur_lesen mit kapitel (Nummer) und stand. Der Umfang eines Kapitels schliesst seine Unterkapitel ein.',
+    ...(before > 0
+      ? [
+          `Vor dem ersten Kapitel: ${roughWords(before)}, literatur_lesen mit stelle 0, richtung danach und stand ${stand}.`
+        ]
+      : [])
   ]
   return `${lines.join('\n')}\n\n${chapters.map(tocLine).join('\n')}`
 }
@@ -167,30 +182,42 @@ function partLine(teil: number, teile: number, selection: string, stand: string)
 type Read<K> = Extract<AiWorkRead, { kind: K }>
 
 export function formatWorkText(read: Read<'text'>): string {
-  const { head, stand, teil, teile, text } = read
+  const { head, stand, teil, teile, text, missing } = read
   const whole = head.words > LONG_WORK_WORDS ? 'ganzes_werk true, ' : ''
-  const lines = [...workLines(head, stand), ...partLine(teil, teile, whole, stand)]
+  const lines = [
+    ...workLines(head, stand),
+    ...missingLine(missing),
+    ...partLine(teil, teile, whole, stand)
+  ]
   return `${lines.join('\n')}\n\n${text}`
 }
 
 export function formatWorkChapter(read: Read<'chapter'>): string {
-  const { head, stand, chapter, teil, teile, text } = read
+  const { head, stand, chapter, teil, teile, text, missing } = read
   const lines = [
     ...workLines(head, stand),
     `Kapitel ${chapter.number}: ${pathOf(chapter)}`,
+    ...missingLine(missing),
     ...partLine(teil, teile, `kapitel ${chapter.number}, `, stand)
   ]
   return `${lines.join('\n')}\n\n${text}`
 }
 
 export function formatWorkPlace(read: Read<'place'>): string {
-  const { head, stand, chapters, from, to, before, after, text } = read
+  const { head, stand, chapters, outside, starts, at, missing } = read
+  const { from, to, before, after, text } = read
   const further = (at: number, direction: string): string =>
     `literatur_lesen mit stelle ${at}, richtung ${direction} und stand ${stand}.`
   const lines = [
     ...workLines(head, stand),
-    ...(chapters.length > 0 ? [chapterNames(chapters)] : []),
+    ...(chapters.length > 0 ? [chapterNames(chapters)] : outside ? [OUTSIDE] : []),
     `Text von Stelle ${from} bis ${to}.`,
+    ...starts
+      .slice(0, CHAPTER_STARTS_PER_PLACE)
+      .map((start) => `Ab Stelle ${start.at}: ${chapterNames([start])}`),
+    ...(starts.length > CHAPTER_STARTS_PER_PLACE ? ['und weitere'] : []),
+    ...(at === null ? [] : [`Angefragte Stelle: ${at}.`]),
+    ...missingLine(missing),
     ...(before ? [`Davor: ${further(from, 'davor')}`] : []),
     ...(after ? [`Danach: ${further(to, 'danach')}`] : [])
   ]
@@ -199,11 +226,14 @@ export function formatWorkPlace(read: Read<'place'>): string {
 
 /** Statt Text eines langen Werks: Umfang und Wege. Weder Text noch Kapiteltitel. */
 export function formatWorkOverview(read: Read<'overview'>): string {
-  const { head, stand, chapters, teile } = read
+  const { head, stand, chapters, pending, teile } = read
+  const without = pending
+    ? 'Therascript liest das Inhaltsverzeichnis noch ein. Später nochmals versuchen.'
+    : 'Dieses Werk hat kein Inhaltsverzeichnis.'
   const toc =
     chapters > 0
       ? `Inhaltsverzeichnis mit ${chapters === 1 ? '1 Eintrag' : `${chapters} Einträgen`}: literatur_inhaltsverzeichnis mit werk_id, danach literatur_lesen mit kapitel und stand ${stand}.`
-      : 'Dieses Werk hat kein Inhaltsverzeichnis.'
+      : without
   return [
     ...headLines(head),
     `Stand: ${stand}`,
@@ -238,8 +268,11 @@ export function formatLiteratureSearch(result: AiLiteratureResult): string {
     [
       ...headLines(work),
       `Stand: ${work.stand}`,
-      ...work.places.map(({ at, chapters, kind, text }) => {
-        const where = chapters.length > 0 ? `, ${chapterNames(chapters)}` : ''
+      ...work.places.map(({ at, chapters, outside, kind, text }) => {
+        const names = [outside ? OUTSIDE : '', chapterNames(chapters)]
+          .filter(Boolean)
+          .join(' oder ')
+        const where = names ? `, ${names}` : ''
         return `- Stelle ${at}${where}, ${kind === 'exact' ? 'Wortlaut' : 'nach Bedeutung'}: ${oneLine(text)}`
       })
     ].join('\n')

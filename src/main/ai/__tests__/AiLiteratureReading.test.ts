@@ -287,6 +287,80 @@ describe('Gezielt lesen in grossen Werken (#302)', () => {
     expect(second.text).not.toMatch(/PDF/i)
   })
 
+  const lose = (...ords: number[]): void => {
+    for (const ord of ords) {
+      db.prepare("UPDATE literature_parts SET state = 'empty' WHERE ord = ?").run(ord)
+    }
+  }
+  const head = ({ text }: AiToolResult): string => text.slice(0, text.indexOf('\n\n'))
+
+  it('eine Stelle nennt das Kapitel am Anfang und jedes, das im Text beginnt', async () => {
+    const pages = bookPages(14, 60)
+    addBook(
+      pages,
+      Array.from({ length: 13 }, (_, i) => chapter(1, `K${i + 1}`, i + 1))
+    )
+    const whole = readingText(pages)
+    const start = (i: number): number => whole.indexOf(`s${i}w0 `)
+
+    const all = head(await read({ stelle: start(5), stand: '1' }))
+    expect(all).toContain(`ausserhalb der Kapitel\nText von Stelle 0 bis ${whole.length}.\n`)
+    expect(all).toContain(`Ab Stelle ${start(1)}: Kapitel 1 (K1)\n`)
+    expect(all).toContain(`Ab Stelle ${start(10)}: Kapitel 10 (K10)\nund weitere\n`)
+    expect(all).not.toContain('(K11)')
+    expect(all).toContain(`Angefragte Stelle: ${start(5)}.`)
+
+    const after = head(await read({ stelle: start(12), richtung: 'danach', stand: '1' }))
+    expect(after).toMatch(/Kapitel 11 \(K11\) oder Kapitel 12 \(K12\)\nText von Stelle/)
+    expect(after).toContain(`Ab Stelle ${start(13)}: Kapitel 13 (K13)`)
+    expect(after).not.toContain('Angefragte Stelle')
+
+    const before = head(await read({ stelle: start(2), richtung: 'davor', stand: '1' }))
+    expect(before).toContain('ausserhalb der Kapitel\nText von Stelle 0')
+    expect(before).toContain(`Ab Stelle ${start(1)}: Kapitel 1 (K1)`)
+    expect(before).not.toContain('(K2)')
+  })
+
+  it('Text vor dem ersten Kapitel steht im Verzeichnis und heisst bei Treffern so', async () => {
+    const pages = [`Ankerwort ${page(0, 4000)}.`, page(1, 100)]
+    addBook(pages, [chapter(1, 'Erstes', 1)])
+    expect((await toc()).text).toContain(
+      "Vor dem ersten Kapitel: rund 4'000 Wörter, literatur_lesen mit stelle 0, richtung danach und stand 1."
+    )
+    await indexLiterature(db)
+    const found = await callAiTool(context, 'literatur_durchsuchen', { suchtext: 'Ankerwort' })
+    expect(found.text).toContain('- Stelle 0, ausserhalb der Kapitel, Wortlaut: ')
+  })
+
+  it('fehlende Seiten werden gezählt, der Text bleibt', async () => {
+    addBook(['Eins.', '', 'Drei.', ''], [chapter(1, 'A', 0), chapter(1, 'B', 2)])
+    const unchanged = body(await read())
+    lose(1, 3)
+    const two = 'In diesem Bereich fehlt der Text von 2 Seiten oder Abschnitten.'
+    const one = 'In diesem Bereich fehlt der Text von 1 Seite oder 1 Abschnitt.'
+    const whole = await read()
+    expect(head(whole)).toContain(two)
+    expect(body(whole)).toBe(unchanged)
+    expect(head(await read({ kapitel: 1, stand: '1' }))).toContain(one)
+    expect(head(await read({ kapitel: 2, stand: '1' }))).toContain(one)
+    expect(head(await read({ stelle: 0, stand: '1' }))).toContain(two)
+    expect((await toc()).text).toContain(
+      '1. A (rund 2 Wörter, unvollständig)\n2. B (rund 1 Wort, unvollständig)'
+    )
+  })
+
+  it('PDF aus dem Bestand: das Verzeichnis wird noch eingelesen', async () => {
+    addBook(bookPages(67, 300))
+    db.prepare('UPDATE literature_works SET toc_attempts_left = 2').run()
+    for (const answer of [await toc(), await read({ kapitel: 1, stand: '1' })]) {
+      expect(answer).toEqual({ isError: true, text: AI_TOOL_TEXTS.chaptersPending })
+      expect(lastLog()).toEqual({ workInfos: ['buch'] })
+    }
+    const overview = await read()
+    expect(overview.text).toContain('liest das Inhaltsverzeichnis noch ein')
+    expect(overview.text).not.toContain('hat kein Inhaltsverzeichnis')
+  })
+
   it('ein entferntes Werk hat kein Verzeichnis mehr', async () => {
     addBook(['eins'], [chapter(1, 'A', 0)])
     new LiteratureRepository(db).markDeleting('buch')

@@ -34,8 +34,8 @@ describe('table of contents', () => {
       { level: 1, title: 'Teil I', part: 0, para: 0 },
       { level: 2, title: 'Erstes Kapitel', part: 0, para: 0 },
       { level: 2, title: 'Zweites Kapitel', part: 1, para: 1 },
-      // The parent points outside the book, the child stays; unknown anchor
-      { level: 2, title: 'Kind', part: 1, para: 0 }
+      // The parent points outside the book, the child stays and moves up; unknown anchor
+      { level: 1, title: 'Kind', part: 1, para: 0 }
     ])
     expect(parse).toHaveBeenCalledOnce()
   })
