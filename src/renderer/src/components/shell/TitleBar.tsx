@@ -10,6 +10,9 @@ import { RECONCILE_HINT, useShellHints } from '../../hooks/useShellHints'
 import { PlainViewDot, ReconcileDot, RecordingDot, UpdateChip } from './ShellHints'
 import { tooltip } from '../tooltip/tooltip'
 
+/** Unter dieser Breite der Seitenleiste rücken Knöpfe und Umschalter zusammen (Platz bis 200 px). */
+const COMPACT_BELOW_PX = 248
+
 interface TitleBarProps {
   /** `minimal`: nur die Wortmarke (Ersteinrichtung, Ladezustand). */
   variant?: 'full' | 'minimal'
@@ -31,6 +34,7 @@ export default function TitleBar({
 }: TitleBarProps): React.JSX.Element {
   const sidebarWidth = usePanelWidth('sidebar')
   const overSidebar = variant === 'full' && sidebarOpen
+  const compact = overSidebar && sidebarWidth < COMPACT_BELOW_PX
 
   return (
     <div
@@ -48,17 +52,21 @@ export default function TitleBar({
       )}
       {/* So breit wie die Seitenleiste; pr = deren Innenabstand (8 px) plus Rahmen */}
       <div
-        className="relative z-10 flex shrink-0 items-center gap-1 pl-3 pr-[9px]"
+        className="relative z-10 flex shrink-0 items-center pl-3 pr-[9px]"
         style={{ minWidth: overSidebar ? sidebarWidth : undefined }}
       >
         {/* Ampeln des Fensters (hiddenInset, trafficLightPosition in main/index.ts) */}
-        <span className="w-16 shrink-0" aria-hidden />
+        <span className="w-[68px] shrink-0" aria-hidden />
         {variant === 'full' && (
-          <NavigationButtons sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} />
+          <NavigationButtons
+            sidebarOpen={sidebarOpen}
+            onToggleSidebar={onToggleSidebar}
+            compact={compact}
+          />
         )}
         {overSidebar && (
-          <div className="ml-auto">
-            <ViewModeToggle />
+          <div className={compact ? 'ml-auto' : 'ml-auto pl-1'}>
+            <ViewModeToggle compact={compact} />
           </div>
         )}
       </div>
@@ -82,8 +90,11 @@ export default function TitleBar({
 
 function NavigationButtons({
   sidebarOpen,
-  onToggleSidebar
-}: Pick<TitleBarProps, 'sidebarOpen' | 'onToggleSidebar'>): React.JSX.Element {
+  onToggleSidebar,
+  compact
+}: Pick<TitleBarProps, 'sidebarOpen' | 'onToggleSidebar'> & {
+  compact: boolean
+}): React.JSX.Element {
   const { canBack, canForward, back, forward } = useNavigation()
   const { reconcilePending } = useShellHints()
   // Die Seite unter dem Einstellungsfenster wird nicht durchgeblättert
@@ -104,9 +115,10 @@ function NavigationButtons({
   const dot = sidebarOpen ? undefined : isRecording ? 'recording' : reconcilePending && 'reconcile'
 
   return (
-    <div className="flex items-center gap-0.5">
+    <div className={`flex items-center ${compact ? '' : 'gap-0.5'}`}>
       <TitleBarButton
         icon={PanelLeft}
+        widthClass={compact ? 'w-[22px]' : 'w-[30px]'}
         label={hints.length > 0 ? `Seitenleiste — ${hints.join(', ')}` : 'Seitenleiste'}
         tooltip="Seitenleiste ein-/ausblenden"
         shortcut="⌃⌘S"
@@ -118,6 +130,7 @@ function NavigationButtons({
       />
       <TitleBarButton
         icon={ChevronLeft}
+        widthClass={compact ? 'w-5' : 'w-[30px]'}
         label="Zurück"
         shortcut="⌘["
         keyShortcuts="Meta+["
@@ -126,6 +139,7 @@ function NavigationButtons({
       />
       <TitleBarButton
         icon={ChevronRight}
+        widthClass={compact ? 'w-5' : 'w-[30px]'}
         label="Vorwärts"
         shortcut="⌘]"
         keyShortcuts="Meta+]"
@@ -143,6 +157,7 @@ function CollapsedUpdateChip(): React.JSX.Element | null {
 
 interface TitleBarButtonProps {
   icon: LucideIcon
+  widthClass: string
   label: string
   /** Tooltip, falls er vom Namen abweicht (ohne Kürzel). */
   tooltip?: string
@@ -158,6 +173,7 @@ interface TitleBarButtonProps {
 
 function TitleBarButton({
   icon: Icon,
+  widthClass,
   label,
   tooltip: tooltipText,
   shortcut,
@@ -177,7 +193,7 @@ function TitleBarButton({
       aria-pressed={pressed}
       aria-keyshortcuts={keyShortcuts}
       {...tooltip(tooltipText ?? label, shortcut)}
-      className={`titlebar-no-drag inline-flex h-[30px] w-[30px] items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-40 ${
+      className={`titlebar-no-drag inline-flex h-[30px] ${widthClass} items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-40 ${
         pressed ? 'bg-surface-2' : ''
       }`}
     >

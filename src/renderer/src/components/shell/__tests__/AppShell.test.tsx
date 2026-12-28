@@ -770,6 +770,17 @@ describe('AppShell — Breite der Seitenleiste', () => {
     expect(zone).toHaveStyle({ minWidth: `${DEFAULT + 40}px` })
   })
 
+  it('rückt Knöpfe und Umschalter erst unter der Standardbreite zusammen', async () => {
+    await open()
+    const plain = screen.getByRole('button', { name: 'Klartext' })
+    const back = screen.getByRole('button', { name: 'Zurück' })
+    expect(plain).toHaveClass('w-[28px]')
+    expect(back).toHaveClass('w-[30px]')
+    drag(500, 480)
+    expect(plain).toHaveClass('w-[22px]')
+    expect(back).toHaveClass('w-5')
+  })
+
   it('wird nach rechts breiter, bleibt in den Grenzen und speichert einmal je Zug', async () => {
     await open()
     drag(500, 540)
