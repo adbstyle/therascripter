@@ -66,8 +66,7 @@ Marks a point in time within the audio transcript, anchoring text to the origina
 Sessions, PDF documents and notes share one header (`components/review/ItemHeader.tsx`), full width, with no close button (back: ‹, ⌘[ or Esc). Notes: [notes.md](notes.md).
 
 - **Row 1:** kind icon (microphone, document), title (editable, starts at 56 px like row 2), then the buttons:
-  - **Copy** («Pseudonymisiert kopieren» / «Klartext kopieren»): see Clipboard Export. Both copy buttons take the warning colors of the view toggle in the Klartext view.
-  - **Copy as file** («Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren», #246): see Markdown File Export.
+  - **Copy** (split button, group «Kopieren»): the left half («Pseudonymisiert kopieren» / «Klartext kopieren») copies the text at once, see Clipboard Export. The arrow «Kopieroptionen» opens a menu with the same text copy and «Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren» (#246, see Markdown File Export). Both halves take the warning colors of the view toggle in the Klartext view.
   - **Delete** («Eintrag löschen»): confirmation dialog, then back.
   - **«Übersicht ein-/ausblenden»**: the right side panel; laid over the content when the window is narrow.
 - **Row 2:** date (recordings: date and time, not clickable; PDFs: document date, click to change), dossiers, «+ Zuordnen» and «Sprechernamen aus: …» (only with speakers and several dossiers, see [Speakers](#speakers-257)).
@@ -132,7 +131,7 @@ The user assigns each speaker of a transcript to a person; rules in [patient-dos
 
 ## Clipboard Export
 
-The copy button in the header exports the full document in the chosen view as plain text to the system clipboard via the `review:exportClipboard` IPC channel (which calls `clipboard.writeText` in the main process).
+Copying the text (left half of the header's copy button, or its menu entry) exports the full document in the chosen view as plain text to the system clipboard via the `review:exportClipboard` IPC channel (which calls `clipboard.writeText` in the main process).
 
 The serialization logic (`serializeDocument`) converts the TipTap JSON document to plain text:
 - **Placeholder chips** become their bracket notation: `[PERSON 1]`, `[ORT 2]`, etc. — in the Klartext view their `original` (`chips: 'original'` option of the walker; token where no original is stored).

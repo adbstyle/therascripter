@@ -12,6 +12,7 @@ import { makeNote } from '../../test/noteFixtures'
 import { resetNoteDrafts } from '../../stores/noteDrafts'
 import type { Note } from '../../../../shared/types/Note'
 import { PageScrollContext } from '../../navigation/useScrollRestoration'
+import { chooseCopyOption } from '../../test/copyMenu'
 
 const onBack = vi.fn()
 
@@ -307,12 +308,16 @@ describe('NotePage (#265)', () => {
     const title = screen.getByRole('heading', { name: 'Titel bearbeiten' })
     expect(title).toHaveTextContent('[PERSON 1] kommt')
     expect(screen.getByRole('button', { name: 'Text kopieren' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Text als Datei kopieren' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Kopieroptionen' }))
+    expect(screen.getByRole('menuitem', { name: 'Text als Datei kopieren' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pseudonymisiert/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /Pseudonymisiert/ })).toBeNull()
     act(() => setViewMode('plain'))
     expect(screen.getByRole('heading', { name: 'Anna kommt' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Titel bearbeiten' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Klartext als Datei kopieren' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: 'Klartext als Datei kopieren' })
+    ).toBeInTheDocument()
   })
 
   it('speichert einen eigenen Titel; geleert gilt wieder die erste Zeile', async () => {
@@ -368,9 +373,9 @@ describe('NotePage (#265)', () => {
   })
 
   it('kopiert die Notiz als Datei in der gewählten Ansicht', async () => {
-    const { user } = renderNote(chipNote())
+    renderNote(chipNote())
     await textField()
-    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert als Datei kopieren' }))
+    chooseCopyOption('Pseudonymisiert als Datei kopieren')
     await waitFor(() => expect(window.api.notes.exportMarkdownFile).toHaveBeenCalled())
     const [noteId, fileName, markdown] = vi.mocked(window.api.notes.exportMarkdownFile).mock
       .calls[0]

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
@@ -68,6 +68,19 @@ describe('App', () => {
   })
 })
 
+describe('App — Kopf von «Einträge»', () => {
+  it('zeigt Notiz, PDF-Import und Aufnahme nur als Symbol mit Tooltip', async () => {
+    renderApp()
+
+    const main = await screen.findByRole('main')
+    for (const name of ['Neue Notiz', 'PDF importieren', 'Aufnahme starten']) {
+      const button = within(main).getByRole('button', { name })
+      expect(button.textContent).toBe('')
+      expect(button.dataset.tooltip).toBe(name)
+    }
+  })
+})
+
 describe('App — Navigation während der Aufnahme', () => {
   it('bleibt während der Aufnahme navigierbar, nur «Aufnahme starten» ruht', async () => {
     mockRecordingState.isRecording = true
@@ -75,8 +88,8 @@ describe('App — Navigation während der Aufnahme', () => {
 
     await screen.findByRole('navigation', { name: 'Seitenleiste' })
     expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeEnabled()
-    expect(screen.getByText('PDF importieren')).toBeInTheDocument()
-    expect(screen.queryByText('Aufnahme starten')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'PDF importieren' })).not.toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Aufnahme starten' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Aufnahme läuft bereits' })).toBeDisabled()
   })
 
@@ -128,7 +141,7 @@ describe('App — Mikrofon-Berechtigung (Issue #161)', () => {
     renderApp()
 
     await waitFor(() => expect(window.api.microphone.getState).toHaveBeenCalled())
-    await screen.findByText('PDF importieren')
+    await screen.findAllByRole('button', { name: 'PDF importieren' })
     expect(
       screen.queryByText(/braucht Therascript die Mikrofon-Berechtigung/)
     ).not.toBeInTheDocument()
@@ -157,7 +170,7 @@ describe('App — blockierte Werkzeuge (Issue #168)', () => {
     window.api.toolHealth.getState = vi.fn().mockResolvedValue(blocked)
     renderApp()
     await waitFor(() => expect(window.api.toolHealth.getState).toHaveBeenCalled())
-    await screen.findByText('PDF importieren')
+    await screen.findAllByRole('button', { name: 'PDF importieren' })
     expect(screen.queryByText(/Betroffen:/)).not.toBeInTheDocument()
   })
 })

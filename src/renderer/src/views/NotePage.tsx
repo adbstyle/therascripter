@@ -12,7 +12,7 @@ import { resolvePlaceholders } from '../../../shared/utils/resolvePlaceholders'
 import { EditableSessionTitle } from '../components/review/EditableSessionTitle'
 import { PageContainer } from '../components/shell/PageHeader'
 import {
-  CopyButtons,
+  CopySplitButton,
   DeleteButton,
   HeaderIconButton,
   ItemHeader,
@@ -288,7 +288,7 @@ export default function NotePage({
                     if (!busy) withFocus(pseudonymization.start)
                   }}
                 />
-                <CopyButtons
+                <CopySplitButton
                   viewMode={viewMode}
                   textLabel={copyLabel}
                   onCopyText={() => void copy()}

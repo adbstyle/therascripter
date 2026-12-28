@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
-import { FileDown, FileText, Mic, MoreHorizontal, NotebookPen, Search, Trash2 } from 'lucide-react'
-import { useClickOutside } from '../../hooks/useClickOutside'
+import { useCallback, useRef, useState } from 'react'
+import { FileDown, FileText, MoreHorizontal, NotebookPen, Search, Trash2 } from 'lucide-react'
 import { useNavigation } from '../../navigation/navigation'
 import { useToast } from '../../hooks/useToast'
 import { useRecordingState } from '../../contexts/recording'
@@ -11,6 +9,8 @@ import { discardDossierDraft, hasUnsavedDossierChanges } from '../../stores/doss
 import { copyButtonClass, fileCopyLabel } from '../../utils/copyButton'
 import { useViewMode } from '../../viewMode/useViewMode'
 import { getViewMode } from '../../viewMode/viewModeStore'
+import { useMenu } from '../common/useMenu'
+import { HeaderIconButton, RecordIconButton } from '../review/ItemHeader'
 import { DeleteDossierDialog } from './DeleteDossierDialog'
 import { tooltip } from '../tooltip/tooltip'
 
@@ -34,34 +34,15 @@ export function DossierHeaderActions({
   dossierId,
   dossierName
 }: DossierHeaderActionsProps): React.JSX.Element {
-  const [menuOpen, setMenuOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const copyingRef = useRef(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const itemRef = useRef<HTMLButtonElement>(null)
   const { navigate } = useNavigation()
   const toast = useToast()
   const viewMode = useViewMode()
   const { isRecording } = useRecordingState()
   const { startRecording, importPdfs, createNote, isImporting } = useWorkspaceActions()
 
-  const closeMenu = useCallback(() => setMenuOpen(false), [])
-  useClickOutside(menuRef, closeMenu)
-
-  useEffect(() => {
-    if (menuOpen) itemRef.current?.focus()
-  }, [menuOpen])
-
-  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === 'Escape') {
-      event.stopPropagation()
-      setMenuOpen(false)
-      triggerRef.current?.focus()
-    } else if (event.key === 'Tab') {
-      setMenuOpen(false)
-    }
-  }
+  const { open: menuOpen, rootRef: menuRef, triggerRef, toggle, choose, onKeyDown } = useMenu()
 
   /** #247 — das Dossier als Markdown-Datei in die Zwischenablage, in der Ansicht beim Klick. */
   async function copyAsFile(): Promise<void> {
@@ -83,13 +64,6 @@ export function DossierHeaderActions({
     } finally {
       copyingRef.current = false
     }
-  }
-
-  function askDelete(): void {
-    // Der Dialog gibt den Fokus beim Schliessen an «Weitere Aktionen» zurück
-    triggerRef.current?.focus()
-    setMenuOpen(false)
-    setDeleting(true)
   }
 
   const onDeleted = useCallback(() => {
@@ -123,38 +97,21 @@ export function DossierHeaderActions({
       >
         <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
       </button>
-      <button
-        type="button"
+      <HeaderIconButton
+        label="Neue Notiz"
+        icon={NotebookPen}
         onClick={() => void createNote({ dossierId })}
-        aria-label="Neue Notiz"
-        {...tooltip('Neue Notiz')}
-        className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @min-[48rem]:px-3"
-      >
-        <NotebookPen className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-        <span className="hidden @min-[48rem]:inline">Neue Notiz</span>
-      </button>
-      <button
-        type="button"
+      />
+      <HeaderIconButton
+        label="PDF importieren"
+        icon={FileText}
         onClick={() => void importPdfs(undefined, { dossierId, dossierName })}
         disabled={isImporting}
-        aria-label="PDF importieren"
-        {...tooltip('PDF importieren')}
-        className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border-strong bg-surface-0 px-2.5 @min-[48rem]:px-3 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
-      >
-        <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-        <span className="hidden @min-[48rem]:inline">PDF importieren</span>
-      </button>
+      />
       {!isRecording && (
-        <button
-          type="button"
-          onClick={() => void startRecording({ dossierId, dossierName })}
-          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-recording-solid px-3.5 py-[7px] text-sm font-semibold text-white transition-colors hover:bg-recording-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-        >
-          <Mic className="h-4 w-4" strokeWidth={2} aria-hidden />
-          Aufnahme starten
-        </button>
+        <RecordIconButton onClick={() => void startRecording({ dossierId, dossierName })} />
       )}
-      <div ref={menuRef} className="relative" onKeyDown={onMenuKeyDown}>
+      <div ref={menuRef} className="relative" onKeyDown={onKeyDown}>
         <button
           ref={triggerRef}
           type="button"
@@ -162,7 +119,7 @@ export function DossierHeaderActions({
           {...tooltip('Weitere Aktionen')}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
+          onClick={toggle}
           className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden />
@@ -174,10 +131,9 @@ export function DossierHeaderActions({
             className="absolute right-0 top-full z-30 mt-1 min-w-[220px] rounded-lg border border-border bg-surface-0 p-1 shadow-lg"
           >
             <button
-              ref={itemRef}
               type="button"
               role="menuitem"
-              onClick={askDelete}
+              onClick={() => choose(() => setDeleting(true))}
               className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-error-text hover:bg-error-bg focus-visible:bg-error-bg focus-visible:outline-none"
             >
               <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden />

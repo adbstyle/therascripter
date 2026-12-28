@@ -1,6 +1,15 @@
 import type { ReactNode, Ref } from 'react'
-import { ClipboardCopy, FileDown, PanelRight, Trash2, type LucideIcon } from 'lucide-react'
-import { copyButtonClass } from '../../utils/copyButton'
+import {
+  ChevronDown,
+  ClipboardCopy,
+  FileDown,
+  Mic,
+  PanelRight,
+  Trash2,
+  type LucideIcon
+} from 'lucide-react'
+import { useMenu } from '../common/useMenu'
+import { copyButtonColors } from '../../utils/copyButton'
 import type { ViewMode } from '../../../../shared/types/ViewMode'
 import { tooltip } from '../tooltip/tooltip'
 
@@ -48,7 +57,7 @@ export function ItemHeader({
   )
 }
 
-interface CopyButtonsProps {
+interface CopySplitButtonProps {
   viewMode: ViewMode
   textLabel: string
   onCopyText: () => void
@@ -56,32 +65,71 @@ interface CopyButtonsProps {
   onCopyFile: () => void
 }
 
+const COPY_HALF =
+  'relative flex h-9 shrink-0 items-center justify-center border transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+const COPY_ITEM =
+  'flex w-full items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm text-text-primary hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none'
+
 /**
- * Beide Kopier-Knöpfe nur als Symbol. Die Ansicht bleibt erkennbar — Name im
- * Tooltip und Screenreader, in Klartext zusätzlich die Warnfarbe.
+ * Geteilter Knopf: links den Text sofort kopieren, rechts das Menü mit Text und
+ * Datei. Die Ansicht bleibt erkennbar — Name im Tooltip und Screenreader, in
+ * Klartext zusätzlich die Warnfarbe.
  */
-export function CopyButtons(props: CopyButtonsProps): React.JSX.Element {
+export function CopySplitButton(props: CopySplitButtonProps): React.JSX.Element {
+  const { open, rootRef, triggerRef, toggle, choose, onKeyDown } = useMenu()
+  const half = `${COPY_HALF} ${copyButtonColors(props.viewMode)}`
   return (
-    <>
+    <div role="group" aria-label="Kopieren" className="flex shrink-0">
       <button
         type="button"
-        className={copyButtonClass(props.viewMode)}
+        className={`${half} w-9 rounded-l-lg`}
         onClick={props.onCopyText}
         aria-label={props.textLabel}
         {...tooltip(props.textLabel)}
       >
         <ClipboardCopy className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
       </button>
-      <button
-        type="button"
-        className={copyButtonClass(props.viewMode)}
-        onClick={props.onCopyFile}
-        aria-label={props.fileLabel}
-        {...tooltip(props.fileLabel)}
-      >
-        <FileDown className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-      </button>
-    </>
+      <div ref={rootRef} className="relative" onKeyDown={onKeyDown}>
+        <button
+          ref={triggerRef}
+          type="button"
+          className={`${half} w-7 rounded-r-lg border-l-0`}
+          onClick={toggle}
+          aria-label="Kopieroptionen"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          {...tooltip('Kopieroptionen')}
+        >
+          <ChevronDown className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
+        </button>
+        {open && (
+          <div
+            role="menu"
+            aria-label="Kopieroptionen"
+            className="absolute right-0 top-full z-30 mt-1 w-max rounded-lg border border-border bg-surface-0 p-1 shadow-lg"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className={COPY_ITEM}
+              onClick={() => choose(props.onCopyText)}
+            >
+              <ClipboardCopy className="h-4 w-4" strokeWidth={2} aria-hidden />
+              {props.textLabel}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={COPY_ITEM}
+              onClick={() => choose(props.onCopyFile)}
+            >
+              <FileDown className="h-4 w-4" strokeWidth={2} aria-hidden />
+              {props.fileLabel}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -114,6 +162,21 @@ export function HeaderIconButton({
       {...tooltip(label)}
     >
       <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+    </button>
+  )
+}
+
+/** «Aufnahme starten» nur als Symbol, gefüllt in der Aufnahmefarbe. */
+export function RecordIconButton({ onClick }: { onClick: () => void }): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-recording-solid text-white transition-colors hover:bg-recording-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      onClick={onClick}
+      aria-label="Aufnahme starten"
+      {...tooltip('Aufnahme starten')}
+    >
+      <Mic className="h-4 w-4" strokeWidth={2} aria-hidden />
     </button>
   )
 }
