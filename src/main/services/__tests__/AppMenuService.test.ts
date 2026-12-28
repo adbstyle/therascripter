@@ -45,6 +45,17 @@ describe('AppMenuService — «Gehe zu» (Epic #192)', () => {
     )
   })
 
+  it('sendet «Auf der Seite suchen …» (⌘F) als nav:command find', () => {
+    const onNavCommand = vi.fn()
+    const onShowWindow = vi.fn()
+    initAppMenu({ onOpenSettings: vi.fn(), onNavCommand, onShowWindow })
+    const find = findItem('Auf der Seite suchen …')
+    expect(find.accelerator).toBe('Command+F')
+    ;(find.click as () => void)()
+    expect(onNavCommand.mock.calls).toEqual([['find']])
+    expect(onShowWindow).toHaveBeenCalledTimes(1)
+  })
+
   it('sendet Zurück (⌘[), Vorwärts (⌘]) und Seitenleiste (⌃⌘S) als nav:command', () => {
     const onNavCommand = vi.fn()
     initAppMenu({ onOpenSettings: vi.fn(), onNavCommand })

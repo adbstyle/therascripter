@@ -40,6 +40,7 @@ export function PageScroll({
       <main
         ref={setElement}
         data-testid="page-scroll"
+        data-page-root
         onScroll={(e) => positions.set(entryId, e.currentTarget.scrollTop)}
         className="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
       >
