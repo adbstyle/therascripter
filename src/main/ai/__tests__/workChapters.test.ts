@@ -22,11 +22,12 @@ const entry = (level: number, title: string, at: number, para = 0): LiteratureTo
 
 function build(
   toc: LiteratureTocEntry[],
-  texts: string[]
+  texts: string[],
+  format: 'pdf' | 'epub' = 'epub'
 ): { text: string; chapters: WorkChapter[]; of: (title: string) => string } {
   const parts = texts.map((text, ord) => part(ord, text))
-  const reading = buildReadingText(parts, 'epub')
-  const chapters = buildChapters(toc, parts, reading)
+  const reading = buildReadingText(parts, format)
+  const chapters = buildChapters(toc, parts, reading, format)
   return {
     text: reading.text,
     chapters,
@@ -106,7 +107,7 @@ describe('Kapitel eines Werks (#302)', () => {
   it('über eine getrennte Silbe am Seitenende', () => {
     const parts = [part(0, 'Ein Bei-'), part(1, 'spiel hier')]
     const reading = buildReadingText(parts, 'pdf')
-    const [a, b] = buildChapters([entry(1, 'A', 0), entry(1, 'B', 1)], parts, reading)
+    const [a, b] = buildChapters([entry(1, 'A', 0), entry(1, 'B', 1)], parts, reading, 'epub')
     expect(reading.text.slice(a.start, a.end) + reading.text.slice(b.start, b.end)).toBe(
       reading.text
     )
@@ -122,7 +123,7 @@ describe('Kapitel eines Werks (#302)', () => {
     const parts = texts.map((text, ord) => part(ord, text))
     const reading = buildReadingText(parts, 'pdf')
     const started = performance.now()
-    const chapters = buildChapters(toc, parts, reading)
+    const chapters = buildChapters(toc, parts, reading, 'pdf')
     const words = chapterWords(reading.text, chapters)
     for (let i = 0; i < 15; i++) chaptersAt(chapters, i * 50_000)
     const elapsed = performance.now() - started
@@ -130,5 +131,55 @@ describe('Kapitel eines Werks (#302)', () => {
     expect(countWords(reading.text)).toBe(250_000)
     expect(words).toHaveLength(5000)
     expect(elapsed).toBeLessThan(2000)
+  })
+
+  describe('PDF: ein Eintrag kennt nur die Seite (#303)', () => {
+    const pdf = (toc: LiteratureTocEntry[], texts: string[]): ReturnType<typeof build> =>
+      build(toc, texts, 'pdf')
+
+    it('ein Kapitel reicht bis zum Ende der Seite, auf der das nächste beginnt', () => {
+      const { of, chapters, text } = pdf(
+        [entry(1, 'A', 0), entry(1, 'B', 2), entry(1, 'C', 3)],
+        ['Eins.', 'Zwei.', 'Ende von A. Beginn B.', 'Drei.']
+      )
+      expect(of('A')).toBe('Eins.\nZwei.\nEnde von A. Beginn B.')
+      expect(of('B')).toBe('Ende von A. Beginn B.\nDrei.')
+      expect(of('C')).toBe('Drei.')
+      expect(titlesAt(chapters, text.indexOf('Ende'))).toEqual(['A', 'B'])
+      expect(titlesAt(chapters, text.indexOf('Zwei'))).toEqual(['A'])
+    })
+
+    it('zwei Unterkapitel auf derselben Seite: das erste endet mit ihr', () => {
+      const { of } = pdf(
+        [entry(1, '1', 0), entry(2, '1.1', 0), entry(2, '1.2', 0), entry(1, '2', 2)],
+        ['Beide.', 'Weiter.', 'Zwei.']
+      )
+      expect(of('1.1')).toBe('Beide.')
+      expect(of('1.2')).toBe('Beide.\nWeiter.\nZwei.')
+      expect(of('1')).toBe('Beide.\nWeiter.\nZwei.')
+      expect(of('2')).toBe('Zwei.')
+    })
+
+    it('Grenzseite ohne Text: bis zum nächsten Teil mit Text', () => {
+      const { of } = pdf([entry(1, 'A', 0), entry(1, 'B', 1)], ['Eins.', '', 'Zwei.'])
+      expect(of('A')).toBe('Eins.')
+      expect(of('B')).toBe('Zwei.')
+    })
+
+    it('unsortiert: ein Eintrag auf einer früheren Seite beendet nichts', () => {
+      const { of } = pdf(
+        [entry(1, 'Spät', 1), entry(1, 'Früh', 0), entry(1, 'Ende', 2)],
+        ['Eins.', 'Zwei.', 'Drei.']
+      )
+      expect(of('Spät')).toBe('Zwei.\nDrei.')
+    })
+
+    it('die getrennte Silbe am Seitenende bleibt beim Kapitel', () => {
+      const { of } = pdf(
+        [entry(1, 'A', 0), entry(1, 'B', 1), entry(1, 'C', 2)],
+        ['Ein Bei-', 'spiel hier.', 'Dann.']
+      )
+      expect(of('A')).toBe('Ein Beispiel hier.')
+    })
   })
 })

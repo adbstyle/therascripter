@@ -412,6 +412,51 @@ describe('LiteratureWorkPage: E-Book (#286)', () => {
     expect(screen.getByRole('tab', { name: 'Angaben' })).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('zeigt den Inhalt eines PDF und springt auf eine Seite ohne Text (#303)', async () => {
+    const user = userEvent.setup()
+    setup(makeWork({ hasToc: true, readability: 'partial', textlessCount: 1 }), {
+      text: vi.fn().mockResolvedValue(
+        makeLiteratureText(['Anfang.', '', 'Ende.'], {
+          toc: [
+            { level: 1, title: 'Bildseite', part: 1, para: 0 },
+            { level: 1, title: 'Schluss', part: 2, para: 0 }
+          ]
+        })
+      )
+    })
+    await reader()
+
+    await user.click(button('Schluss'))
+    expect(screen.getByText('Ende.')).toHaveFocus()
+    await user.click(button('Bildseite'))
+    expect(screen.getByRole('note')).toHaveFocus()
+  })
+
+  it('nimmt ein nachgetragenes Verzeichnis auf, ohne die Leseseite zu bewegen (#303)', async () => {
+    const before = makeLiteratureText(['Anfang.', 'Ende.'])
+    const toc = [{ level: 1, title: 'Schluss', part: 1, para: 0 }]
+    setup(makeWork(), {
+      text: vi
+        .fn()
+        .mockResolvedValueOnce(before)
+        .mockResolvedValue({ ...before, toc })
+    })
+    const region = await reader()
+    const paragraph = screen.getByText('Ende.')
+    region.scrollTop = 120
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+
+    vi.mocked(window.api.literature.get).mockResolvedValue(makeWork({ hasToc: true }))
+    act(() => emitApiEvent(window.api, 'literature.onChanged', { deletedIds: [] }))
+
+    expect(await screen.findByRole('tab', { name: 'Inhalt' })).toBeInTheDocument()
+    expect(window.api.literature.text).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Ende.')).toBe(paragraph)
+    expect(region.scrollTop).toBe(120)
+    expect(rect).not.toHaveBeenCalled()
+    rect.mockRestore()
+  })
+
   it.each([
     [1, '1 von 4 Abschnitten ist ohne Text, zum Beispiel weil er nur Bilder enthält.'],
     [2, '2 von 4 Abschnitten sind ohne Text, zum Beispiel weil sie nur Bilder enthalten.']

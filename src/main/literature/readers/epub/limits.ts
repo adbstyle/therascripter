@@ -19,7 +19,6 @@ export const MAX_TEXT_CHARS = 20_000_000
 export const MAX_BLOCKS = 200_000
 /** Container and encryption description. */
 export const MAX_META_BYTES = 4 * 1024 * 1024
-export const MAX_TOC_ENTRIES = 5_000
 /** Nested elements; the parser takes quadratic time on deeper nesting. */
 export const MAX_DEPTH = 1_000
 /**

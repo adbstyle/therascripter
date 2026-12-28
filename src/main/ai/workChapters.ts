@@ -1,4 +1,4 @@
-import type { LiteratureTocEntry } from '../../shared/types/Literature'
+import type { LiteratureFormat, LiteratureTocEntry } from '../../shared/types/Literature'
 import type { ReadingPart, ReadingStart } from '../../shared/utils/literatureReading'
 import { countWords } from '../../shared/utils/literatureText'
 
@@ -44,7 +44,8 @@ function nextStart(starts: readonly ReadingStart[], ord: number): number | null 
 export function buildChapters(
   toc: readonly LiteratureTocEntry[],
   parts: readonly ReadingPart[],
-  reading: { text: string; starts: readonly ReadingStart[] }
+  reading: { text: string; starts: readonly ReadingStart[] },
+  format: LiteratureFormat
 ): WorkChapter[] {
   const texts = new Map(parts.map((part) => [part.ord, part.text]))
   const byOrd = new Map(reading.starts.map((start) => [start.ord, start]))
@@ -57,6 +58,11 @@ export function buildChapters(
     const offset = offsets[Math.min(Math.max(para, 0), offsets.length - 1)]
     return start.at + Math.min(offset, start.length)
   }
+  // Ohne Text auf der Seite: Anfang des nächsten Teils mit Text
+  const endOfPage = (ord: number): number => {
+    const start = byOrd.get(ord)
+    return start ? start.at + start.length : (nextStart(reading.starts, ord) ?? reading.text.length)
+  }
 
   const positions = toc.map(positionOf)
   const open: number[] = []
@@ -67,11 +73,15 @@ export function buildChapters(
     let end = reading.text.length
     for (let next = index + 1; next < toc.length; next++) {
       const other = toc[next]
+      if (other.level > level) continue
+      // PDF: nur die Seite ist bekannt, sie gehört deshalb noch ganz dazu
+      if (format === 'pdf') {
+        if (other.part < part) continue
+        end = endOfPage(other.part)
+        break
+      }
       // Am selben Ort stehende Überschriften beenden sich nicht gegenseitig
-      if (
-        other.level <= level &&
-        (other.part > part || (other.part === part && other.para > para))
-      ) {
+      if (other.part > part || (other.part === part && other.para > para)) {
         end = positions[next]
         break
       }

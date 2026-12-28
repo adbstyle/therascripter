@@ -37,7 +37,7 @@ export type PartContent =
 export interface OpenLiteratureFile {
   readonly partCount: number
   readPart(ord: number, signal: AbortSignal): Promise<PartContent>
-  /** Empty for a PDF. */
+  /** From the bookmarks of a PDF or the navigation of an EPUB; empty without one. */
   readToc(signal: AbortSignal): Promise<LiteratureTocEntry[]>
   /** Idempotent. */
   close(): void

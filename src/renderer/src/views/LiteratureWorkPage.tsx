@@ -162,7 +162,7 @@ function Reader({
   // Erste sichtbare Stelle vor einem neuen Text, damit der Leser dort bleibt
   const place = useRef<{ part: number; offset: number } | null>(null)
   const blocksRef = useRef<ReturnType<typeof buildReaderBlocks>>([])
-  const { text, failed } = useLiteratureText(work.id, work.textGen, () => {
+  const { text, failed } = useLiteratureText(work.id, work.textGen, work.hasToc, () => {
     const element = scroller.current
     if (!element) return
     const top = element.getBoundingClientRect().top
@@ -175,9 +175,10 @@ function Reader({
       place.current = { part: segment.part, offset: segment.start }
     }
   })
+  const parts = text?.parts
   const blocks = useMemo(
-    () => (text ? buildReaderBlocks(text.parts, work.format) : []),
-    [text, work.format]
+    () => (parts ? buildReaderBlocks(parts, work.format) : []),
+    [parts, work.format]
   )
   useLayoutEffect(() => {
     blocksRef.current = blocks

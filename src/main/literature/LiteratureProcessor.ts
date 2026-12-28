@@ -42,6 +42,10 @@ export interface LiteratureProcessorDeps {
     | 'releaseOpen'
     | 'startBuild'
     | 'setToc'
+    | 'nextWithoutToc'
+    | 'claimToc'
+    | 'releaseToc'
+    | 'fillToc'
     | 'claimNextPart'
     | 'releasePart'
     | 'finishPart'
@@ -204,7 +208,8 @@ export class LiteratureProcessor {
     const work = repository.nextWork(ocrAllowed)
     if (!work || work.buildGen === null) {
       if (!repository.nextWork(true)) this.closeFile()
-      return 'idle'
+      const bare = repository.nextWithoutToc()
+      return bare ? this.addToc(bare) : 'idle'
     }
 
     const controller = new AbortController()
@@ -220,7 +225,7 @@ export class LiteratureProcessor {
     if (!existsSync(path)) return this.fail(work.id, gen, 'file-missing')
     // With a page count from the published text, recognition needs no reader.
     if (total === 0 && work.buildMode === 'ocr' && work.partCount > 0) {
-      repository.startBuild(work.id, gen, work.partCount, 'ocr')
+      repository.startBuild(work.id, gen, work.partCount, 'ocr', work.textGen)
       this.deps.onChanged()
       return 'again'
     }
@@ -261,18 +266,20 @@ export class LiteratureProcessor {
     try {
       file = await reader.open(path, signal)
       signal.throwIfAborted()
-      if (!repository.hasParts(work.id, gen)) {
-        if (file.partCount === 0) {
-          file.close()
-          return this.fail(work.id, gen, 'damaged')
-        }
+      const isNew = !repository.hasParts(work.id, gen)
+      if (isNew && file.partCount === 0) {
+        file.close()
+        return this.fail(work.id, gen, 'damaged')
+      }
+      // As long as no part is finished, and before a new build gets its parts:
+      // recognition opens the file only once, a quit must not lose it.
+      if (repository.progress(work.id, gen).done === 0) {
+        await this.readToc(work.id, gen, file, signal)
+      }
+      if (isNew) {
         const method = work.buildMode === 'ocr' ? 'ocr' : 'text'
         repository.startBuild(work.id, gen, file.partCount, method)
         this.deps.onChanged()
-      }
-      // As long as no part is finished, so that a quit does not lose it.
-      if (work.buildMode === 'auto' && repository.progress(work.id, gen).done === 0) {
-        await this.readToc(work.id, gen, file, signal)
       }
       repository.releaseOpen(work.id, gen)
     } catch (error) {
@@ -311,6 +318,42 @@ export class LiteratureProcessor {
       if (signal.aborted) throw error
       console.warn(`[Literature] No table of contents (${workId}, ${errorCode(error)})`)
     }
+  }
+
+  /**
+   * Reads the bookmarks of a PDF that was built without them (#303). Text,
+   * index and state of the work stay as they are.
+   */
+  private async addToc({ id, format, fileName, textGen }: LiteratureWork): Promise<StepOutcome> {
+    const { repository } = this.deps
+    this.closeFile()
+    if (!repository.claimToc(id)) return 'idle'
+    const controller = new AbortController()
+    this.abort = { workId: id, controller }
+    this.clearIdleTimer()
+    const { signal } = controller
+
+    let file: OpenLiteratureFile | null = null
+    try {
+      const reader = this.deps.getReader(format)
+      if (!reader) throw new LiteratureFileError('damaged')
+      const path = literatureFilePath({ id, fileName }, this.deps.literatureDir)
+      file = await reader.open(path, signal)
+      const toc = await file.readToc(signal)
+      signal.throwIfAborted()
+      if (!repository.fillToc(id, textGen, toc)) repository.releaseToc(id)
+      else if (toc.length > 0) this.deps.onChanged()
+    } catch (error) {
+      if (signal.aborted) {
+        repository.releaseToc(id)
+      } else {
+        console.warn(`[Literature] No table of contents (${id}, ${errorCode(error)})`)
+        repository.fillToc(id, textGen, [])
+      }
+    } finally {
+      file?.close()
+    }
+    return 'again'
   }
 
   private async runPart(
@@ -421,13 +464,18 @@ export class LiteratureProcessor {
 
   private armIdleTimer(): void {
     if (this.stopped || this.idleTimer) return
-    if (!this.cached && !this.deps.repository.nextWork(true)) return
+    if (!this.cached && !this.hasWaiting()) return
     this.idleTimer = setTimeout(() => {
       this.idleTimer = null
       this.closeFile()
-      if (this.deps.repository.nextWork(true)) this.wake()
+      if (this.hasWaiting()) this.wake()
     }, IDLE_MS)
     this.idleTimer.unref?.()
+  }
+
+  private hasWaiting(): boolean {
+    const { repository } = this.deps
+    return repository.nextWork(true) !== null || repository.nextWithoutToc() !== null
   }
 
   private clearIdleTimer(): void {

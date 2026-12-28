@@ -98,6 +98,8 @@ export interface LiteratureListItem extends LiteratureRef {
   textlessCount: number
   failedCount: number
   wordCount: number
+  /** The published text has a table of contents; it may follow later (#303). */
+  hasToc: boolean
   dossiers: DossierRef[]
   entries: LiteratureLinkedEntry[]
 }

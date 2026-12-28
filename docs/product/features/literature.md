@@ -28,9 +28,18 @@ EPUB 2 and 3 are read with `readers/epub/`. A part is one document of the readin
 - **Refused** is copy protection (Adobe, Apple, Readium LCP, encrypted or scrambled documents). Books with disguised embedded fonts only are readable. Every document is read once when the file is added, so damage shows then.
 - **Left out** of the text: the table of contents page, printed page numbers, hidden elements, scripts, ruby readings and the alternative texts of images.
 - **Parts without text:** a part with pictures only makes the work partly readable, except before the first part with text (cover, title page).
-- **Table of contents:** from the navigation document, otherwise from the NCX, shown in the first tab «Inhalt» of the side panel (`WorkTocPanel`). A click scrolls to the place without a history entry. A book without either has no tab; none is guessed from headings.
-- **Limits** (`limits.ts`): 50,000 archive entries, 16 MiB per document, 128 MiB for all documents of the reading order, 5,000 documents, 20 million characters of extracted text and 200,000 paragraphs per book (checked at import, which parses every document), 5,000 table of contents entries, 1,000 nested elements.
+- **Table of contents:** from the navigation document, otherwise from the NCX, shown in the first tab «Inhalt» of the side panel (`WorkTocPanel`). A click scrolls to the place without a history entry. A book without either has no tab; none is guessed from headings. For PDFs see [Bookmarks of a PDF](#bookmarks-of-a-pdf).
+- **Limits** (`limits.ts`): 50,000 archive entries, 16 MiB per document, 128 MiB for all documents of the reading order, 5,000 documents, 20 million characters of extracted text and 200,000 paragraphs per book (checked at import, which parses every document), 1,000 nested elements. A table of contents has at most 5,000 entries and nine levels, as for PDFs (`readers/toc.ts`).
 - **Original:** the app «Bücher» makes its own copy when it opens the file, depending on its settings also in iCloud. Therascript cannot remove that copy, which the tab «Angaben» and the remove dialog say.
+
+## Bookmarks of a PDF
+
+The bookmarks of a PDF become its table of contents (`readers/pdfOutline.ts`, #303), shown in the same tab «Inhalt». Each entry knows its page only, so a click scrolls to the start of the page, or to the notice of the gap if the page has no text.
+
+- An entry without title or without a target inside the file is left out, its children stay. A heading without target takes the one of its first child that has one.
+- Bookmarks that all point at the same place count as none. Nothing is guessed from headings.
+- **Works added before** (migration 033) are filled in one at a time, only when there is nothing to build and neither a recording nor a session is being processed. Text, search index and state of the work stay as they are; the tab appears on the open page without moving it. A file that is missing or unreadable is given up silently, as is one that took the app down twice.
+- **Limits:** pdfjs reads the whole outline in one synchronous piece (about 50–80 ms for 5,000 bookmarks). It never answers for bookmarks nested some thousand levels deep; after 30 s the work counts as having none.
 
 ## Reading and editing
 
@@ -53,7 +62,7 @@ A connected AI application that may read a patient dossier can list, read and se
 
 **Targeted reading (#302).** Large works need not be read in full (`main/ai/workChapters.ts`, `workWindow.ts`):
 
-- `literatur_inhaltsverzeichnis` numbers the entries of the table of contents and gives the size of each, subchapters included. A chapter ends where the next entry of the same or a higher level starts, so its first and last lines can hold text of its neighbours. Only EPUB files have a table of contents; nothing is derived from the text of other works.
+- `literatur_inhaltsverzeichnis` numbers the entries of the table of contents and gives the size of each, subchapters included. In an EPUB a chapter ends where the next entry of the same or a higher level starts. In a PDF, where an entry knows its page only, it ends with the page on which that next entry starts, so no text of its own is missing. Either way the first and last lines can hold text of its neighbours. EPUB files and PDFs with bookmarks have a table of contents; nothing is derived from the text of other works.
 - `literatur_lesen` with `kapitel` reads one chapter. With `stelle` it reads at most 1,000 words around a place, 400 before and 600 after; `richtung` `davor` or `danach` continues without gap or overlap. A search hit names its place and its chapters (more than one if the section found reaches over a chapter border).
 - A work of more than 20,000 words read without a selection gives only its size and these ways; `ganzes_werk` asks for the whole text.
 - Chapter numbers and places belong to one version of the text, so both require `stand`.

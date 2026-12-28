@@ -265,6 +265,7 @@ export class LiteratureService {
       textlessCount,
       failedCount,
       wordCount,
+      hasToc: work.hasToc === 1,
       dossiers: links.dossiers.get(id) ?? [],
       entries: links.entries.get(id) ?? []
     }

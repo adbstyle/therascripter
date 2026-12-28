@@ -30,6 +30,7 @@ import noteTitle from './029-note-title.sql?raw'
 import noteProcessing from './030-note-processing.sql?raw'
 import literature from './031_literature.sql?raw'
 import literatureSearch from './032_literature-search.sql?raw'
+import literaturePdfToc from './033_literature-pdf-toc.sql?raw'
 
 // REGEL für Table-Rebuild-Migrationen (CREATE new → DROP old → RENAME):
 // Der Migration-Runner läuft mit PRAGMA foreign_keys = ON. Ein
@@ -105,5 +106,6 @@ export const migrations: Migration[] = [
   { version: 29, sql: noteTitle },
   { version: 30, sql: noteProcessing },
   { version: 31, sql: literature },
-  { version: 32, sql: literatureSearch }
+  { version: 32, sql: literatureSearch },
+  { version: 33, sql: literaturePdfToc }
 ]

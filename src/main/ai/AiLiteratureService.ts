@@ -497,6 +497,7 @@ export class AiLiteratureService {
   }
 
   private chapters(row: AiWorkRow, reading: Reading): WorkChapter[] {
-    return buildChapters(this.literature.tocOf(row.id, row.textGen), reading.parts, reading)
+    const toc = this.literature.tocOf(row.id, row.textGen)
+    return buildChapters(toc, reading.parts, reading, row.format)
   }
 }

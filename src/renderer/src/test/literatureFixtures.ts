@@ -23,6 +23,7 @@ export function makeWork(overrides: Partial<LiteratureListItem> = {}): Literatur
     textlessCount: 0,
     failedCount: 0,
     wordCount: 4200,
+    hasToc: false,
     dossiers: [],
     entries: [],
     ...overrides

@@ -5,6 +5,7 @@ import { abortable } from '../../utils/abortable'
 import { openPdfDocument, releasePdfDocument } from '../../utils/pdfjs-loader'
 import { TEXT_PAGE_THRESHOLD } from '../../utils/pdf-text-join'
 import { pdfMetadata } from './pdfMetadata'
+import { readPdfOutline } from './pdfOutline'
 import { pageParagraphs } from './pdfPageText'
 import { LiteratureFileError, type LiteratureReader, type PartContent } from './types'
 
@@ -96,7 +97,7 @@ export const pdfReader: LiteratureReader = {
     return {
       partCount,
       readPart: (ord, partSignal) => readPage(doc, ord, partSignal),
-      readToc: async () => [],
+      readToc: (tocSignal) => readPdfOutline(doc, tocSignal),
       close() {
         if (closed) return
         closed = true

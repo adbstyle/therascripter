@@ -25,6 +25,8 @@ export interface LiteratureWork extends LiteratureRef {
   buildGen: number | null
   buildMode: LiteratureBuildMode
   buildError: LiteratureBuildError | null
+  /** 1: the published text has a table of contents. */
+  hasToc: number
 }
 
 export interface NewLiteratureWork {
@@ -58,7 +60,8 @@ const COLUMNS = `w.id, w.format, w.file_name AS fileName, w.title, w.author, w.y
   w.created_at AS createdAt, w.updated_at AS updatedAt, w.text_gen AS textGen,
   w.part_count AS partCount, w.textless_count AS textlessCount,
   w.failed_count AS failedCount, w.word_count AS wordCount, w.build_gen AS buildGen,
-  w.build_mode AS buildMode, w.build_error AS buildError`
+  w.build_mode AS buildMode, w.build_error AS buildError,
+  EXISTS (SELECT 1 FROM literature_toc t WHERE t.work_id = w.id AND t.gen = w.text_gen) AS hasToc`
 
 const PART_COLUMNS = `id, work_id AS workId, gen, ord, method, state, attempts, text`
 
@@ -207,8 +210,18 @@ export class LiteratureRepository {
       .run(id, gen)
   }
 
-  /** Creates the pending parts of a build in one transaction. */
-  startBuild(id: string, gen: number, partCount: number, method: LiteraturePartMethod): boolean {
+  /**
+   * Creates the pending parts of a build in one transaction. `tocFrom` keeps
+   * the table of contents of that generation, for a build that never opens the
+   * file.
+   */
+  startBuild(
+    id: string,
+    gen: number,
+    partCount: number,
+    method: LiteraturePartMethod,
+    tocFrom?: number
+  ): boolean {
     return this.db.transaction(() => {
       if (!this.isBuilding(id, gen)) return false
       const insert = this.db.prepare(
@@ -217,21 +230,67 @@ export class LiteratureRepository {
       )
       for (let ord = 0; ord < partCount; ord++) insert.run(id, gen, ord, method)
       this.db.prepare('UPDATE literature_works SET build_attempts = 0 WHERE id = ?').run(id)
+      if (tocFrom !== undefined) this.copyToc(id, tocFrom, gen)
       return true
     })()
   }
 
   setToc(id: string, gen: number, entries: LiteratureTocEntry[]): void {
     this.db.transaction(() => {
-      if (!this.isBuilding(id, gen)) return
-      this.db.prepare('DELETE FROM literature_toc WHERE work_id = ? AND gen = ?').run(id, gen)
-      const insert = this.db.prepare(
-        `INSERT INTO literature_toc (work_id, gen, ord, level, title, part, para)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      if (this.isBuilding(id, gen)) this.writeToc(id, gen, entries)
+    })()
+  }
+
+  /** The oldest published PDF whose bookmarks are still to be read (#303). */
+  nextWithoutToc(): LiteratureWork | null {
+    const row = this.db
+      .prepare(
+        `SELECT ${COLUMNS} FROM literature_works w
+         WHERE w.toc_attempts_left > 0 AND w.format = 'pdf' AND w.text_gen > 0
+           AND w.build_gen IS NULL AND w.deleting_at IS NULL
+         ORDER BY w.created_at, w.id LIMIT 1`
       )
-      entries.forEach((entry, ord) =>
-        insert.run(id, gen, ord, entry.level, entry.title, entry.part, entry.para)
+      .get() as LiteratureWork | undefined
+    return row ?? null
+  }
+
+  /** Counts an attempt to read the bookmarks, before the file is opened. */
+  claimToc(id: string): boolean {
+    return (
+      this.db
+        .prepare(
+          `UPDATE literature_works SET toc_attempts_left = toc_attempts_left - 1
+           WHERE id = ? AND toc_attempts_left > 0 AND deleting_at IS NULL`
+        )
+        .run(id).changes > 0
+    )
+  }
+
+  /** Takes that attempt back after an intended abort. */
+  releaseToc(id: string): void {
+    this.db
+      .prepare(
+        `UPDATE literature_works SET toc_attempts_left = toc_attempts_left + 1
+         WHERE id = ? AND deleting_at IS NULL`
       )
+      .run(id)
+  }
+
+  /**
+   * Adds the table of contents to the published text, unless that was replaced
+   * meanwhile or is being replaced. No further attempt follows.
+   */
+  fillToc(id: string, gen: number, entries: LiteratureTocEntry[]): boolean {
+    return this.db.transaction(() => {
+      const current = this.db
+        .prepare(
+          `SELECT 1 FROM literature_works
+           WHERE id = ? AND text_gen = ? AND build_gen IS NULL AND deleting_at IS NULL`
+        )
+        .get(id, gen)
+      if (!current) return false
+      this.writeToc(id, gen, entries)
+      return true
     })()
   }
 
@@ -433,13 +492,7 @@ export class LiteratureRepository {
            FROM literature_parts WHERE work_id = ? AND gen = ?`
         )
         .run(gen, work.buildMode, id, work.textGen)
-      this.db
-        .prepare(
-          `INSERT INTO literature_toc (work_id, gen, ord, level, title, part, para)
-           SELECT work_id, ?, ord, level, title, part, para
-           FROM literature_toc WHERE work_id = ? AND gen = ?`
-        )
-        .run(gen, id, work.textGen)
+      this.copyToc(id, work.textGen, gen)
       return gen
     })()
   }
@@ -502,6 +555,29 @@ export class LiteratureRepository {
   /** Last step of deleting; the cascade takes text and table of contents. */
   finishDeletion(id: string): void {
     this.db.prepare('DELETE FROM literature_works WHERE id = ? AND deleting_at IS NOT NULL').run(id)
+  }
+
+  /** Inside a transaction. */
+  private writeToc(id: string, gen: number, entries: LiteratureTocEntry[]): void {
+    this.db.prepare('DELETE FROM literature_toc WHERE work_id = ? AND gen = ?').run(id, gen)
+    const insert = this.db.prepare(
+      `INSERT INTO literature_toc (work_id, gen, ord, level, title, part, para)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    entries.forEach((entry, ord) =>
+      insert.run(id, gen, ord, entry.level, entry.title, entry.part, entry.para)
+    )
+    this.db.prepare('UPDATE literature_works SET toc_attempts_left = 0 WHERE id = ?').run(id)
+  }
+
+  private copyToc(id: string, from: number, to: number): void {
+    this.db
+      .prepare(
+        `INSERT INTO literature_toc (work_id, gen, ord, level, title, part, para)
+         SELECT work_id, ?, ord, level, title, part, para
+         FROM literature_toc WHERE work_id = ? AND gen = ?`
+      )
+      .run(to, id, from)
   }
 
   private isBuilding(id: string, gen: number): boolean {

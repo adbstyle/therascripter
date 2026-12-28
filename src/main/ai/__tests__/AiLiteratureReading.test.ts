@@ -107,7 +107,7 @@ describe('Gezielt lesen in grossen Werken (#302)', () => {
     const answer = await toc()
     expect(answer.isError).toBe(false)
     expect(answer.text).toContain(
-      '1. Teil I (rund 900 Wörter)\n  2. Methoden (rund 300 Wörter)\n  3. Ergebnisse (rund 300 Wörter)\n4. Teil II (rund 600 Wörter)'
+      "1. Teil I (rund 1'200 Wörter)\n  2. Methoden (rund 600 Wörter)\n  3. Ergebnisse (rund 600 Wörter)\n4. Teil II (rund 600 Wörter)"
     )
     expect(answer.text).not.toContain('s0w0')
     expect(lastLog()).toEqual({ works: ['buch'] })
@@ -138,10 +138,10 @@ describe('Gezielt lesen in grossen Werken (#302)', () => {
     const pages = bookPages(5)
     addBook(pages, chapters)
     const whole = await read({ kapitel: 1, stand: '1' })
-    // Ohne Satzzeichen läuft der Absatz über die Seiten weiter
-    expect(body(whole)).toBe(readingText(pages.slice(0, 3)))
+    // PDF: die Grenzseite gehört dazu; ohne Satzzeichen läuft der Absatz weiter
+    expect(body(whole)).toBe(readingText(pages.slice(0, 4)))
     const sub = await read({ kapitel: 2, stand: '1' })
-    expect(body(sub)).toBe(pages[1])
+    expect(body(sub)).toBe(readingText(pages.slice(1, 3)))
     expect(sub.text).toContain('Kapitel 2: Teil I > Methoden')
     expect(lastLog()).toEqual({ works: ['buch'] })
   })
@@ -270,6 +270,21 @@ describe('Gezielt lesen in grossen Werken (#302)', () => {
       expect(answer).toEqual({ isError: true, text: AI_TOOL_TEXTS.workNotFound })
       expect(lastLog()).toEqual({})
     }
+  })
+
+  it('PDF: Verzeichnis und Kapitel, die Grenzseite gehört zu beiden (#303)', async () => {
+    addBook(
+      ['Anfang eins.', 'Ende eins. Beginn zwei.', 'Rest zwei.'],
+      [chapter(1, 'Eins', 0), chapter(1, 'Zwei', 1)]
+    )
+    expect((await toc()).text).toContain('1. Eins (rund 6 Wörter)\n2. Zwei (rund 6 Wörter)')
+    expect(body(await read({ kapitel: 1, stand: '1' }))).toContain(
+      'Anfang eins.\nEnde eins. Beginn zwei.'
+    )
+    expect(body(await read({ kapitel: 1, stand: '1' }))).not.toContain('Rest')
+    const second = await read({ kapitel: 2, stand: '1' })
+    expect(body(second)).toContain('Ende eins. Beginn zwei.\nRest zwei.')
+    expect(second.text).not.toMatch(/PDF/i)
   })
 
   it('ein entferntes Werk hat kein Verzeichnis mehr', async () => {

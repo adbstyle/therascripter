@@ -626,6 +626,225 @@ describe('LiteratureProcessor', () => {
     expect(logs).not.toContain(dir)
   })
 
+  describe('Inhaltsverzeichnis eines PDF (#303)', () => {
+    const chapters = [
+      { level: 1, title: 'Eins', part: 0, para: 0 },
+      { level: 1, title: 'Zwei', part: 1, para: 0 }
+    ]
+    const left = (id: string): number =>
+      db
+        .prepare('SELECT toc_attempts_left FROM literature_works WHERE id = ?')
+        .pluck()
+        .get(id) as number
+    const published = (id: string): LiteratureTocEntry[] => repo.tocOf(id, repo.get(id)!.textGen)
+
+    /** A work as an earlier version published it: text, no table of contents. */
+    function legacy(id: string, at?: string): void {
+      add(id, [text('eins'), text('zwei')], at)
+      repo.startBuild(id, 1, 2, 'text')
+      for (let ord = 0; ord < 2; ord++) {
+        const part = repo.claimNextPart(id, 1, ['text'])!
+        repo.finishPart(part, { state: 'done', text: `Seite ${ord}` })
+      }
+      repo.publish(id, new Date('2026-01-01T00:00:00Z'))
+      db.prepare('UPDATE literature_works SET toc_attempts_left = 2 WHERE id = ?').run(id)
+    }
+
+    it('entsteht beim Bauen aus den Lesezeichen der Datei', async () => {
+      add('w1', [])
+      const line = 'Ein Satz, der lang genug ist, damit die Seite als Text gilt und nicht als Scan.'
+      writeFileSync(
+        join(dir, 'w1', 'w1.pdf'),
+        makePdf([[{ text: line, y: 500 }], [{ text: line, y: 500 }]], {
+          outline: [
+            { title: 'Eins', page: 0 },
+            { title: 'Zwei', page: 1 }
+          ]
+        })
+      )
+      start({ getReader: () => pdfReader })
+      await done('w1')
+      expect(published('w1')).toEqual(chapters)
+      expect(repo.get('w1')!.hasToc).toBe(1)
+    })
+
+    it('entsteht auch bei der Texterkennung eines noch nicht gelesenen PDF', async () => {
+      toc = async () => chapters
+      add('w1', [scan(), scan()])
+      repo.queueBuild('w1', 'ocr')
+      start({ recognizer: recognizer() })
+      await done('w1')
+      expect(published('w1')).toEqual(chapters)
+    })
+
+    it('geht bei einem Neustart während des Lesens nicht verloren (nur Erkennung)', async () => {
+      const pending = gate<LiteratureTocEntry[]>()
+      toc = () => pending.wait(new AbortController().signal)
+      add('w1', [scan()])
+      repo.queueBuild('w1', 'ocr')
+      const processor = start({ recognizer: recognizer() })
+      await logged('open w1')
+      const stopped = processor.stop()
+      pending.release([])
+      await stopped
+      toc = async () => chapters
+      start({ recognizer: recognizer() })
+      await done('w1')
+      expect(published('w1')).toEqual(chapters)
+    })
+
+    it('bleibt bei «Texterkennung neu starten», ohne die Datei zu öffnen', async () => {
+      toc = async () => chapters
+      add('w1', [text('eins'), text('zwei')])
+      const processor = start({ recognizer: recognizer() })
+      await done('w1')
+      log.length = 0
+      repo.queueBuild('w1', 'ocr')
+      processor.wake()
+      await done('w1')
+      expect(log).toEqual(['ocr w1 0', 'ocr w1 1'])
+      expect(published('w1')).toEqual(chapters)
+    })
+
+    it('wird im Bestand nachgetragen, Text und Stand bleiben', async () => {
+      legacy('w1')
+      const before = db.prepare('SELECT * FROM literature_works').get() as Record<string, unknown>
+      const parts = db.prepare('SELECT * FROM literature_parts').all()
+      toc = async () => chapters
+      const changed = vi.fn()
+      const newTexts: string[] = []
+      const processor = start({
+        onChanged: changed,
+        onTextChanged: (id) => newTexts.push(id)
+      })
+      await vi.waitFor(() => expect(published('w1')).toEqual(chapters))
+      expect(changed).toHaveBeenCalledTimes(1)
+      expect(db.prepare('SELECT * FROM literature_works').get()).toEqual({
+        ...before,
+        toc_attempts_left: 0
+      })
+      expect(db.prepare('SELECT * FROM literature_parts').all()).toEqual(parts)
+      expect(newTexts).toEqual([])
+      expect(processor.stateOf(repo.get('w1')!)).toEqual({ state: 'ready' })
+      expect(open.size).toBe(0)
+    })
+
+    it('versucht es bei einem PDF ohne Lesezeichen nur einmal', async () => {
+      legacy('w1')
+      const changed = vi.fn()
+      const processor = start({ onChanged: changed })
+      await vi.waitFor(() => expect(left('w1')).toBe(0))
+      processor.wake()
+      await settle()
+      expect(log).toEqual(['open w1'])
+      expect(changed).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['fehlt', () => rmSync(join(dir, 'w1'), { recursive: true })],
+      ['ist unlesbar', () => (openError = new LiteratureFileError('damaged'))]
+    ])('gibt still auf, wenn die Originaldatei %s', async (_name, breakFile) => {
+      legacy('w1')
+      breakFile()
+      if (!openError) openError = new LiteratureFileError('not-found')
+      const changed = vi.fn()
+      start({ onChanged: changed })
+      await vi.waitFor(() => expect(left('w1')).toBe(0))
+      expect(repo.get('w1')).toMatchObject({ buildError: null, textGen: 1 })
+      expect(changed).not.toHaveBeenCalled()
+    })
+
+    it('gibt nach zwei Abstürzen auf', async () => {
+      legacy('w1')
+      // Ein Absturz: gezählt, nie zurückgenommen
+      expect(repo.claimToc('w1')).toBe(true)
+      expect(repo.claimToc('w1')).toBe(true)
+      toc = async () => chapters
+      start()
+      await settle()
+      expect(log).toEqual([])
+      expect(published('w1')).toEqual([])
+    })
+
+    it.each([
+      ['einer Aufnahme', () => (recording = true), () => (recording = false)],
+      ['einer Verarbeitung', () => (busy = true), () => (busy = false)]
+    ])('wartet während %s', async (_name, block, free) => {
+      legacy('w1')
+      toc = async () => chapters
+      block()
+      const processor = start()
+      await settle()
+      expect(log).toEqual([])
+      expect(left('w1')).toBe(2)
+      free()
+      processor.wake()
+      await vi.waitFor(() => expect(published('w1')).toEqual(chapters))
+    })
+
+    it('kommt erst nach allem, was zu bauen ist', async () => {
+      legacy('old')
+      add('new', [text('neu')], '2026-02-01T00:00:00Z')
+      start()
+      await vi.waitFor(() => expect(left('old')).toBe(0))
+      expect(log).toEqual(['open new', 'read new 0', 'open old'])
+    })
+
+    it('zählt den Versuch nicht, wenn die App währenddessen beendet wird', async () => {
+      legacy('w1')
+      const pending = gate<LiteratureTocEntry[]>()
+      toc = () => pending.wait(new AbortController().signal)
+      const processor = start()
+      await logged('open w1')
+      const stopped = processor.stop()
+      pending.release(chapters)
+      await stopped
+      expect(left('w1')).toBe(2)
+      expect(published('w1')).toEqual([])
+      expect(open.size).toBe(0)
+      toc = async () => chapters
+      start()
+      await vi.waitFor(() => expect(published('w1')).toEqual(chapters))
+    })
+
+    it('schreibt nichts, wenn das Werk währenddessen gelöscht wird', async () => {
+      legacy('w1')
+      const pending = gate<LiteratureTocEntry[]>()
+      toc = () => pending.wait(new AbortController().signal)
+      const processor = start()
+      await logged('open w1')
+      repo.markDeleting('w1')
+      processor.abortWork('w1')
+      pending.release(chapters)
+      await settle()
+      expect(db.prepare('SELECT COUNT(*) FROM literature_toc').pluck().get()).toBe(0)
+      expect(open.size).toBe(0)
+    })
+
+    it('weicht «Texterkennung neu starten» und kommt danach wieder', async () => {
+      legacy('w1')
+      const pending = gate<LiteratureTocEntry[]>()
+      toc = () => pending.wait(new AbortController().signal)
+      const processor = start({ recognizer: recognizer() })
+      await logged('open w1')
+      processor.abortWork('w1')
+      repo.queueBuild('w1', 'ocr')
+      toc = async () => chapters
+      processor.wake()
+      pending.release([])
+      await vi.waitFor(() => expect(published('w1')).toEqual(chapters))
+      expect(repo.get('w1')!.textGen).toBe(2)
+      expect(left('w1')).toBe(0)
+    })
+
+    it('schreibt nicht in einen inzwischen ersetzten Text', () => {
+      legacy('w1')
+      repo.queueBuild('w1', 'ocr')
+      expect(repo.fillToc('w1', 1, chapters)).toBe(false)
+      expect(left('w1')).toBe(2)
+    })
+  })
+
   it('zählt nie als Arbeit', async () => {
     const queue = new TaskQueueService(db)
     work.queue = queue

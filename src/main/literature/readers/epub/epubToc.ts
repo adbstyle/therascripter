@@ -1,13 +1,10 @@
 import { setImmediate as yieldToApp } from 'timers/promises'
-import { MAX_LITERATURE_META_CHARS } from '../../../../shared/literature-config'
 import type { LiteratureTocEntry } from '../../../../shared/types/Literature'
-import { oneLineText, tokens } from './epubContent'
+import { MAX_TOC_ENTRIES, MAX_TOC_LEVEL, tocTitle } from '../toc'
+import { tokens } from './epubContent'
 import { parseXhtml, parseXml, resolveHref, type EpubHref } from './epubXml'
-import { MAX_TOC_ENTRIES } from './limits'
 
 /** The table of contents: navigation document of EPUB 3 or NCX of EPUB 2. */
-
-const MAX_LEVEL = 9
 
 export interface EpubTocLink {
   level: number
@@ -15,9 +12,6 @@ export interface EpubTocLink {
   /** null for a heading without link. */
   href: EpubHref | null
 }
-
-const tocTitle = (raw: string): string =>
-  oneLineText(raw).slice(0, MAX_LITERATURE_META_CHARS).trim()
 
 /** The `nav` of type `toc` of the navigation document. */
 export async function readNav(
@@ -47,7 +41,7 @@ export async function readNav(
         } else if (name === 'li' && level > 0) {
           let link: EpubTocLink | null = null
           if (links.length < MAX_TOC_ENTRIES) {
-            link = { level: Math.min(level, MAX_LEVEL), title: '', href: null }
+            link = { level: Math.min(level, MAX_TOC_LEVEL), title: '', href: null }
             links.push(link)
           }
           stack.push({ text: '', link })
@@ -99,7 +93,7 @@ export async function readNcx(
         if (name === 'navPoint') {
           let link: EpubTocLink | null = null
           if (links.length < MAX_TOC_ENTRIES) {
-            link = { level: Math.min(points.length + 1, MAX_LEVEL), title: '', href: null }
+            link = { level: Math.min(points.length + 1, MAX_TOC_LEVEL), title: '', href: null }
             links.push(link)
           }
           points.push(link)
