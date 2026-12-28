@@ -17,10 +17,11 @@ import { useAiRequestNavigation } from '../../hooks/useAiRequestNavigation'
 import { pruneScrollPositions } from '../../navigation/useScrollRestoration'
 
 /**
- * App-Shell (Epic #192): Titelleiste über der ganzen Breite, darunter
- * Seitenleiste und Inhaltsspalte. Die Inhaltsspalte trägt die Hinweise und den
- * einzigen Scroll-Container. Jedes Glied der
- * Flex-Kette bis zum Scroll-Container braucht `min-h-0`, sonst wächst der
+ * App-Shell (Epic #192): Seitenleiste und Inhaltsspalte. Bei offener
+ * Seitenleiste liegt die Kopfzeile nur über ihr und die Inhaltsspalte beginnt am
+ * oberen Fensterrand; eingeklappt steht sie als Zeile über der ganzen Breite.
+ * Die Inhaltsspalte trägt die Hinweise und den einzigen Scroll-Container. Jedes
+ * Glied der Flex-Kette bis zum Scroll-Container braucht `min-h-0`, sonst wächst der
  * Inhalt über das Fenster hinaus, statt zu scrollen.
  */
 export default function AppShell(): React.JSX.Element {
@@ -67,11 +68,23 @@ export default function AppShell(): React.JSX.Element {
     !microphone.hint
 
   return (
-    <div className="flex h-screen flex-col bg-surface-0">
+    <div className="relative flex h-screen flex-col bg-surface-0">
+      {/* Zieht das Fenster über der Inhaltsspalte; 16 px, so viel Abstand haben die
+          Seitenköpfe mindestens über ihren Knöpfen. Muss im DOM vor allem anderen
+          stehen: macOS schneidet Löcher nur mit späteren `no-drag`-Elementen,
+          z-index zählt nicht */}
+      {sidebarOpen && (
+        <div
+          aria-hidden
+          className="titlebar-drag pointer-events-none absolute inset-x-0 top-0 h-4"
+          data-testid="window-drag-strip"
+        />
+      )}
       <TitleBar sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} />
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && <Sidebar onCollapse={collapseSidebar} />}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* pt-11: beim Ziehen zugeklappt steht die Seite schon so wie nach dem Loslassen */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col [[data-collapsed]+&]:pt-11">
           {/* Von macOS blockierte Werkzeuge (Issue #168) — nie während einer Aufnahme */}
           {toolsHintShown && toolHealth.state && (
             <ToolsBlockedBanner

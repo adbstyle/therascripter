@@ -11,18 +11,18 @@ import { PlainViewDot, ReconcileDot, RecordingDot, UpdateChip } from './ShellHin
 import { tooltip } from '../tooltip/tooltip'
 
 interface TitleBarProps {
-  /** `minimal`: nur die Wortmarke (Ersteinrichtung, Ladezustand). */
+  /** `minimal`: nur die leere Zieh-Zeile (Ersteinrichtung, Ladezustand). */
   variant?: 'full' | 'minimal'
   sidebarOpen?: boolean
   onToggleSidebar?: () => void
 }
 
 /**
- * Titelleiste (Epic #192): Platz für die Ampeln, Seitenleisten-Knopf, ‹ ›,
- * die Ansicht (#203) bündig am rechten Rand der Seitenleiste, Wortmarke in der
- * Mitte. Eingeklappt fehlt die Ansicht, rechts steht dann der Update-Hinweis.
- * Die ganze Leiste zieht das Fenster (`titlebar-drag`), jeder Knopf ist davon
- * ausgenommen.
+ * Kopfzeile (Epic #192): Platz für die Ampeln, Seitenleisten-Knopf, ‹ › und
+ * die Ansicht (#203). Bei offener Seitenleiste ist sie nur deren Kopf und liegt
+ * darüber, die Inhaltsspalte beginnt ganz oben. Eingeklappt ist sie eine Zeile
+ * über die ganze Breite, ohne Ansicht, rechts mit dem Update-Hinweis. Sie zieht
+ * das Fenster (`titlebar-drag`), jeder Knopf ist davon ausgenommen.
  */
 export default function TitleBar({
   variant = 'full',
@@ -30,49 +30,32 @@ export default function TitleBar({
   onToggleSidebar
 }: TitleBarProps): React.JSX.Element {
   const sidebarWidth = usePanelWidth('sidebar')
-  const overSidebar = variant === 'full' && sidebarOpen
+  const full = variant === 'full'
+  const overSidebar = full && sidebarOpen
+  // Die untere Linie bleibt als Rahmen bestehen, damit die Knöpfe gleich hoch sitzen.
+  // pr über der Seitenleiste = deren Innenabstand (8 px), dazu der rechte Rahmen
+  const layout = overSidebar
+    ? 'absolute left-0 top-0 z-10 border-b border-r border-border border-b-transparent bg-surface-1 pr-2'
+    : `shrink-0 bg-surface-0 pr-3 ${full ? 'border-b border-border' : ''}`
 
   return (
     <div
-      className="titlebar-drag relative flex h-11 shrink-0 select-none items-center border-b border-border bg-surface-0 pr-3"
+      className={`titlebar-drag flex h-11 select-none items-center gap-1 pl-3 ${layout}`}
+      style={overSidebar ? { width: sidebarWidth } : undefined}
       role="banner"
       aria-label="TheraScript"
     >
-      {/* Die Seitenleiste reicht bis zum oberen Fensterrand: ihre Fläche und Kante, ohne Trennlinie */}
+      {/* Ampeln des Fensters (hiddenInset, trafficLightPosition in main/index.ts) */}
+      <span className="w-16 shrink-0" aria-hidden />
+      {full && <NavigationButtons sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} />}
       {overSidebar && (
-        <span
-          className="absolute -bottom-px left-0 top-0 border-r border-border bg-surface-1"
-          style={{ width: sidebarWidth }}
-          aria-hidden
-        />
+        <div className="ml-auto">
+          <ViewModeToggle />
+        </div>
       )}
-      {/* So breit wie die Seitenleiste; pr = deren Innenabstand (8 px) plus Rahmen */}
-      <div
-        className="relative z-10 flex shrink-0 items-center gap-1 pl-3 pr-[9px]"
-        style={{ minWidth: overSidebar ? sidebarWidth : undefined }}
-      >
-        {/* Ampeln des Fensters (hiddenInset, trafficLightPosition in main/index.ts) */}
-        <span className="w-16 shrink-0" aria-hidden />
-        {variant === 'full' && (
-          <NavigationButtons sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} />
-        )}
-        {overSidebar && (
-          <div className="ml-auto">
-            <ViewModeToggle />
-          </div>
-        )}
-      </div>
-      {/* Fenstermittig, weicht aber einer breiten Seitenleiste im schmalen Fenster aus */}
-      <span
-        className="pointer-events-none absolute -translate-x-1/2 whitespace-nowrap text-sm font-semibold tracking-tight text-text-primary"
-        style={{ left: overSidebar ? `max(50%, ${sidebarWidth + 48}px)` : '50%' }}
-        aria-hidden
-      >
-        TheraScript
-      </span>
       {/* Eingeklappt: der Update-Hinweis aus dem Fuss der Seitenleiste wandert hierher */}
-      {variant === 'full' && !sidebarOpen && (
-        <div className="relative ml-auto">
+      {full && !sidebarOpen && (
+        <div className="ml-auto">
           <CollapsedUpdateChip />
         </div>
       )}

@@ -169,7 +169,7 @@ type Route =
 |---|---|
 | `modelsReady === null` | Title bar (`minimal`) and an empty area |
 | `modelsReady === false` | Title bar (`minimal`) + `FirstLaunchScreen` — no sidebar, no navigation |
-| otherwise | `AppShell`: `TitleBar` (sidebar button, ‹ ›, view toggle above the sidebar, wordmark) above `Sidebar` + content column (banners, `PageScroll` → `RouteView`) |
+| otherwise | `AppShell`: `Sidebar` with `TitleBar` as its head (sidebar button, ‹ ›, view toggle) + content column (banners, `PageScroll` → `RouteView`) from the top of the window; with the sidebar collapsed, `TitleBar` is a row above the content column |
 | route `sessions` | `SessionsPage` (`PageHeader` with «PDF importieren» / «Aufnahme starten», `ConsentBanner`, `SessionDashboard`) |
 | route `session` | `ReviewEditor` (own header, scrolls internally; no close button — Esc, ‹ or ⌘[ go back) |
 | route `dossiers` | `DossiersPage` (heading with count and «Neues Patientendossier», name filter, list sorted by last name; empty state with instructions) |

@@ -49,12 +49,13 @@ export function SidePanelFrame({
   if (animating && resizing) setAnimating(false)
 
   return (
+    // no-drag: Tabs und Schliessen-Knopf beginnen am oberen Fensterrand (Zieh-Streifen)
     <div
       ref={ref}
       className={
         overlay
-          ? `absolute inset-y-0 right-0 z-30 overflow-hidden shadow-xl ${isOpen ? '' : 'hidden'}`
-          : `relative flex-shrink-0 overflow-hidden ${
+          ? `titlebar-no-drag absolute inset-y-0 right-0 z-30 overflow-hidden shadow-xl ${isOpen ? '' : 'hidden'}`
+          : `titlebar-no-drag relative flex-shrink-0 overflow-hidden ${
               animating ? 'transition-[width] duration-200 ease-in-out' : ''
             }`
       }

@@ -26,11 +26,13 @@ export default function SidebarFrame({
   })
 
   return (
+    // pt-11: Platz für die Kopfzeile (TitleBar), die darüber liegt.
     // Beim Zuklappen im Zug bleiben Rahmen und Griff stehen (Pointer Capture)
     <div
       ref={ref}
-      className="relative flex min-h-0 shrink-0"
+      className="relative flex min-h-0 shrink-0 bg-surface-1 pt-11"
       style={{ width: collapsed ? 0 : width }}
+      data-collapsed={collapsed || undefined}
     >
       <nav
         aria-label="Seitenleiste"

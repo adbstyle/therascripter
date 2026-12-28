@@ -187,6 +187,48 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     }
   })
 
+  it('zeigt keine Wortmarke', async () => {
+    renderShell()
+    const banner = await screen.findByRole('banner', { name: 'TheraScript' })
+    expect(banner).not.toHaveTextContent('TheraScript')
+  })
+
+  it('lässt die Inhaltsspalte bei offener Seitenleiste ganz oben beginnen', async () => {
+    renderShell()
+    const banner = await screen.findByRole('banner', { name: 'TheraScript' })
+    const strip = screen.getByTestId('window-drag-strip')
+    expect(strip).toHaveClass('titlebar-drag', 'pointer-events-none', 'h-4')
+    // Nur so schneiden die no-drag-Elemente Löcher in den Streifen
+    expect(strip.compareDocumentPosition(banner)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    // Die Kopfzeile liegt über der Seitenleiste und schiebt nichts nach unten
+    expect(banner).toHaveClass('absolute')
+    expect(banner).toHaveStyle({ width: `${PANEL_WIDTHS.sidebar.default}px` })
+  })
+
+  it('stellt die Kopfzeile eingeklappt über die Seite, ohne Zieh-Streifen', async () => {
+    window.api = createMockApi({ nav: { initialSidebarOpen: false } })
+    renderShell()
+    const banner = await screen.findByRole('banner', { name: 'TheraScript' })
+    expect(screen.queryByTestId('window-drag-strip')).not.toBeInTheDocument()
+    expect(banner).not.toHaveClass('absolute')
+    expect(banner).toHaveClass('shrink-0')
+    expect(banner.compareDocumentPosition(screen.getByTestId('page-scroll'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+  })
+
+  it('behält beim Umschalten denselben Knopf samt Fokus', async () => {
+    const user = userEvent.setup()
+    renderShell()
+    const button = await screen.findByRole('button', { name: 'Seitenleiste' })
+    for (const pressed of ['false', 'true']) {
+      await user.click(button)
+      expect(button).toHaveAttribute('aria-pressed', pressed)
+      expect(screen.getByRole('button', { name: 'Seitenleiste' })).toBe(button)
+      expect(button).toHaveFocus()
+    }
+  })
+
   it('hält die min-h-0-Flex-Kette bis zum einzigen Scroll-Container', async () => {
     renderShell()
     const scroll = await screen.findByTestId('page-scroll')
@@ -764,10 +806,10 @@ describe('AppShell — Breite der Seitenleiste', () => {
 
   it('führt den Umschalter der Titelleiste mit der gezogenen Breite mit', async () => {
     await open()
-    const zone = screen.getByRole('group', { name: 'Ansicht' }).parentElement!.parentElement!
-    expect(zone).toHaveStyle({ minWidth: `${DEFAULT}px` })
+    const zone = screen.getByRole('banner', { name: 'TheraScript' })
+    expect(zone).toHaveStyle({ width: `${DEFAULT}px` })
     drag(500, 540)
-    expect(zone).toHaveStyle({ minWidth: `${DEFAULT + 40}px` })
+    expect(zone).toHaveStyle({ width: `${DEFAULT + 40}px` })
   })
 
   it('wird nach rechts breiter, bleibt in den Grenzen und speichert einmal je Zug', async () => {
@@ -796,10 +838,14 @@ describe('AppShell — Breite der Seitenleiste', () => {
     expectWidth(MIN)
     pull(MIN / 2 - 1)
     expect(frame()).toHaveStyle({ width: '0px' })
+    // Daran hängt, dass die Seite unter der Kopfzeile wegrückt
+    expect(frame()).toHaveAttribute('data-collapsed', 'true')
+    expect(frame().nextElementSibling).toHaveClass('[[data-collapsed]+&]:pt-11')
     expect(nav()).toHaveAttribute('inert')
     expect(handle()).toBe(element)
     pull(MIN / 2)
     expectWidth(MIN)
+    expect(frame()).not.toHaveAttribute('data-collapsed')
     expect(nav()).not.toHaveAttribute('inert')
     pointer('pointerup', 500)
     expect(saved()).toEqual([['sidebarWidth', MIN]])
