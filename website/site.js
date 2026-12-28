@@ -52,25 +52,31 @@ if (tabs) {
     }
   }
 
+  let clicked = null
   tabs.addEventListener('click', (event) => {
     const summary = event.target.closest('.tabs > details > summary')
     if (!summary) return
-    if (wide.matches) {
-      if (summary.parentElement.open) event.preventDefault()
-      return
-    }
-    // Schmal: Schliesst sich darüber ein Eintrag, rutscht der gewählte sonst aus dem Bild.
-    requestAnimationFrame(() => {
-      if (summary.getBoundingClientRect().top < 0) summary.scrollIntoView()
-    })
+    if (!summary.parentElement.open) clicked = summary
+    else if (wide.matches) event.preventDefault()
   })
-  // Ältere Browser kennen <details name> nicht und liessen mehrere Einträge offen.
+
+  // Schliesst sich darüber ein Eintrag, rutscht der gewählte sonst hinter den Kopf.
+  const keepInView = (summary) => {
+    const headerBottom = document.querySelector('.site-header').getBoundingClientRect().bottom
+    if (summary.getBoundingClientRect().top < headerBottom) summary.scrollIntoView()
+  }
+
   tabs.querySelectorAll(':scope > details').forEach((entry) => {
     entry.addEventListener('toggle', () => {
       if (!entry.open) return
+      // Ältere Browser kennen <details name> nicht und liessen mehrere Einträge offen.
       tabs.querySelectorAll(':scope > details[open]').forEach((other) => {
         if (other !== entry) other.open = false
       })
+      if (clicked?.parentElement !== entry) return
+      const summary = clicked
+      clicked = null
+      requestAnimationFrame(() => keepInView(summary))
     })
   })
   wide.addEventListener('change', keepOneOpen)
