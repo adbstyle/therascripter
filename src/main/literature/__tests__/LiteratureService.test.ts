@@ -167,6 +167,14 @@ describe('LiteratureService (#278)', () => {
     expect(service.get('nope')).toBeNull()
   })
 
+  it('says whether the published text has a table of contents (#303)', () => {
+    add('w1')
+    expect(service.get('w1')!.hasToc).toBe(false)
+    repository.fillToc('w1', 1, [{ level: 1, title: 'Eins', part: 0, para: 0 }])
+    expect(service.list()[0].hasToc).toBe(true)
+    expect(service.text('w1')!.toc).toHaveLength(1)
+  })
+
   it('trims edits and takes the file name for an empty title', () => {
     add('w1')
     const changed: string[] = []

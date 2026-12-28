@@ -90,6 +90,7 @@ export default function LiteratureSearchPage({
 
   return (
     <ScopedSearchPage
+      title={single ? 'Im Werk suchen' : 'Bibliothek durchsuchen'}
       search={search}
       options={options}
       listId={listId}
@@ -100,9 +101,6 @@ export default function LiteratureSearchPage({
       header={
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold leading-7 text-text-primary">
-              {single ? 'Im Werk suchen' : 'Bibliothek durchsuchen'}
-            </h1>
             {workId && origin.data && (
               <button
                 type="button"

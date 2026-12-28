@@ -1,0 +1,35 @@
+{
+  "_hinweis": "Frei erfundene Fachliteratur der Demo (Epic #172): Titel, Autor:innen und Inhalt sind ausgedacht. build-demo-assets.mjs macht daraus zwei PDF und ein EPUB. «dossiers» = IDs aus dossiers.json, «sitzungen» = IDs aus sitzungen.json.",
+  "werke": [
+    {
+      "datei": "panik-im-zug.pdf",
+      "quelle": "panik.html",
+      "titel": "Panikstörung im Alltag: Schrittweise zurück in den Zug",
+      "autor": "Tilda Birkenfeld",
+      "jahr": 2024,
+      "tageZurueck": 12,
+      "dossiers": ["brunner"],
+      "sitzungen": ["haupt"]
+    },
+    {
+      "datei": "pruefungsangst.pdf",
+      "quelle": "pruefungsangst.html",
+      "titel": "Prüfungsangst bei Jugendlichen: Was Familien entlastet",
+      "autor": "Jannis Quellmalz",
+      "jahr": 2025,
+      "tageZurueck": 9,
+      "dossiers": ["meier"],
+      "sitzungen": []
+    },
+    {
+      "datei": "rueckkehr.epub",
+      "quelle": "rueckkehr.json",
+      "titel": "Zurück an den Arbeitsplatz",
+      "autor": "Nora Wiesentau",
+      "jahr": 2023,
+      "tageZurueck": 5,
+      "dossiers": ["steiner"],
+      "sitzungen": []
+    }
+  ]
+}

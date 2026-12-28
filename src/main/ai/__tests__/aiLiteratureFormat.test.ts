@@ -62,9 +62,15 @@ describe('Antworttexte zur Fachliteratur (#284)', () => {
         total: 2,
         incomplete: 1,
         semantic,
-        works: [{ ...work(), stand: '1', places: [{ teil: 3, kind: 'semantic', text: 'a\nb' }] }]
+        works: [
+          {
+            ...work(),
+            stand: '1',
+            places: [{ at: 3, chapters: [], outside: false, kind: 'semantic', text: 'a\nb' }]
+          }
+        ]
       })
-    expect(search('complete')).toContain('- Teil 3, nach Bedeutung: a b')
+    expect(search('complete')).toContain('- Stelle 3, nach Bedeutung: a b')
     expect(search('complete')).not.toContain('Nur nach genauen')
     expect(search('starting')).toContain('startet noch')
     expect(search('unavailable-processing')).toContain('verarbeitet gerade')
@@ -77,10 +83,34 @@ describe('Antworttexte zur Fachliteratur (#284)', () => {
       stand: '1',
       teil: 1,
       teile: 2,
-      text: 'Text'
+      text: 'Text',
+      missing: 0
     })
-    expect(read).toContain('Teil 1 von 2. Weiter mit literatur_lesen, teil 2 und stand 1.')
+    expect(read).toContain(
+      'Teil 1 von 2. Weiter mit literatur_lesen, ganzes_werk true, teil 2 und stand 1.'
+    )
     expect(read.endsWith('\n\nText')).toBe(true)
     for (const answer of [read, search('complete')]) expect(answer).not.toMatch(/Seite \d/)
+  })
+
+  it('Kapitel im Treffer: höchstens drei, lange Titel gekürzt', () => {
+    const long = `${'x'.repeat(98)}😀 Ende`
+    const chapters = [1, 2, 3, 4].map((number) => ({ number, path: ['Teil', long] }))
+    const text = formatLiteratureSearch({
+      total: 1,
+      incomplete: 0,
+      semantic: 'complete',
+      works: [
+        {
+          ...work(),
+          stand: '1',
+          places: [{ at: 0, chapters, outside: false, kind: 'exact', text: 'a' }]
+        }
+      ]
+    })
+    expect(text).toContain(`Kapitel 1 (Teil > ${'x'.repeat(98)}…) oder Kapitel 2`)
+    expect(text).toContain('…) und weitere, Wortlaut: a')
+    expect(text).not.toContain('Kapitel 4')
+    expect(text).not.toMatch(/\p{Cs}/u)
   })
 })

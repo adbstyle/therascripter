@@ -32,8 +32,9 @@ Source: `src/shared/ai/tools.json`.
 | `eintrag_lesen` | read | Summary, speakers and transcript of one entry |
 | `eintraege_durchsuchen` | read | Hits for an exact wording |
 | `literatur_auflisten` | read | Works linked to one dossier: work ID, title, author, year, state and how each is linked |
-| `literatur_lesen` | read on a dossier the work is linked to | Text of one work in the original wording, in parts («Teil») of about 40,000 characters |
-| `literatur_durchsuchen` | read on a dossier the work is linked to | Sections of linked works, exact wording first, then by meaning |
+| `literatur_inhaltsverzeichnis` | read on a dossier the work is linked to | Table of contents of one work with number and size of every chapter and subchapter, at most 3,000 words per call |
+| `literatur_lesen` | read on a dossier the work is linked to | Text of one work in the original wording: a chapter, the text around a place («Stelle»), or the whole work in parts («Teil») of about 40,000 characters |
+| `literatur_durchsuchen` | read on a dossier the work is linked to | Sections of linked works with place and chapter, exact wording first, then by meaning |
 | `notizen_lesen` | read on all dossiers of the note | Notes of one dossier with note ID and `stand`; a note the user wrote or changed only after pseudonymization |
 | `eintrag_aendern` | write | Changes title, summary or transcript |
 | `eintrag_zuordnen` | write on the new and one current dossier | Assigns the entry to a further dossier |

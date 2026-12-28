@@ -45,6 +45,8 @@ const STRUCTURAL = new Set([
   'literature_works.deleting_at',
   'literature_parts.gen',
   'literature_parts.ord',
+  'literature_toc.part',
+  'literature_toc.para',
   'ai_connection_dossiers.can_write',
   'ai_connections.client',
   'session_speakers.speaker_key',
@@ -264,6 +266,7 @@ describe('Buchführung der KI-Verbindung', () => {
         works.startBuild(id, 1, 1, 'text')
         const part = works.claimNextPart(id, 1, ['text'])!
         works.finishPart(part, { state: 'done', text: 'Zzliteratur' })
+        works.setToc(id, 1, [{ level: 1, title: 'Zzkapitel', part: 0, para: 0 }])
         works.publish(id)
       }
       links.link('w-dossier', { kind: 'dossier', id: dossier.id })
@@ -311,11 +314,14 @@ describe('Buchführung der KI-Verbindung', () => {
         ['eintraege_durchsuchen', { suchtext: 'Zz' }],
         ['notizen_lesen', { dossier_id: dossier.publicId }],
         ['literatur_auflisten', { dossier_id: dossier.publicId }],
+        ['literatur_inhaltsverzeichnis', { werk_id: 'w-dossier' }],
         ['literatur_lesen', { werk_id: 'w-dossier' }],
+        ['literatur_lesen', { werk_id: 'w-dossier', kapitel: 1, stand: '1' }],
+        ['literatur_lesen', { werk_id: 'w-dossier', stelle: 0, stand: '1' }],
         ['literatur_durchsuchen', { suchtext: 'Zz' }]
       ]
       // Jedes lesende Werkzeug ausser der Anfrage, die keine Inhalte nennt
-      expect(calls.map(([name]) => name).sort()).toEqual(
+      expect([...new Set(calls.map(([name]) => name))].sort()).toEqual(
         tools.tools
           .filter((tool) => tool.annotations.readOnlyHint && tool.name !== 'verbindung_anfragen')
           .map((tool) => tool.name)
@@ -342,6 +348,7 @@ describe('Buchführung der KI-Verbindung', () => {
         'Zznotiztext',
         'Zzwerk',
         'Zzautor',
+        'Zzkapitel',
         'Zzliteratur'
       ]) {
         expect(answers, sent).toContain(sent)

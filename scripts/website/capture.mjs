@@ -5,7 +5,8 @@
  * echten Oberfläche. Ablauf und Voraussetzungen: docs/product/operations/website.md.
  *
  * Usage:
- *   CDP_PORT=9224 node scripts/website/capture.mjs stills <out-dir>   (Sitzungen, Dossiers, Dossier, Editor, Sprecher, Suche)
+ *   CDP_PORT=9224 node scripts/website/capture.mjs stills <out-dir>   (Einträge, Dossiers, Dossier, Editor,
+ *                                Sprecher, Notiz, Fachliteratur, KI-Verbindungen, Suche)
  *   CDP_PORT=9224 node scripts/website/capture.mjs editor <out-dir>     (Animation: Begriff → Sperrliste)
  *   CDP_PORT=9224 node scripts/website/capture.mjs pdf <out-dir> <pdf>  (Animation: PDF-Import)
  *   CDP_PORT=9224 node scripts/website/capture.mjs aufnahme <out-dir>   (Animation: Aufnahme → Transkript)
@@ -19,7 +20,7 @@
  * 16/16, siehe createWindow in src/main/index.ts).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'fs'
-import { dirname, join } from 'path'
+import { basename, dirname, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
 import { send as rawSend, evalInApp, onEvent, closeCdp } from '../e2e/cdp.mjs'
 import { assertDemoInstance } from './demo/guard.mjs'
@@ -46,11 +47,17 @@ if (!MODE || !OUT) {
   process.exit(1)
 }
 mkdirSync(OUT, { recursive: true })
+// Nur einzelne Standbilder schreiben, z. B. ONLY="notiz ki"
+const ONLY = (process.env.ONLY ?? '').split(' ').filter(Boolean)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-// 1100 × 726 (Seitenverhältnis wie die ausgelieferten 1600 × 1056): Mit der 248 px breiten
-// Seitenleiste bleiben 852 px Inhalt — genug für die zwei Spalten der Dossier-Seite.
+// 1100 × 726 (Seitenverhältnis wie die ausgelieferten 1600 × 1056): Mit der 256 px breiten
+// Seitenleiste bleiben 844 px Inhalt — genug für die zwei Spalten der Dossier-Seite.
 const WIDTH = 1100
 const HEIGHT = 726
+const SIDEBAR = 'nav[aria-label="Seitenleiste"]'
+// Ampel-Knöpfe: Lage wie trafficLightPosition in src/main (bei Änderung dort nachführen),
+// Grösse wie unter macOS 26 (build-scripts/windowStyle.js): 14 px im Abstand von 23 px
+const TRAFFIC_LIGHTS = { x: 16, y: 15 }
 
 // ── Fenster, Overlay, Theme ──────────────────────────────────────────────────
 
@@ -65,6 +72,8 @@ async function setWindow() {
   })
   // Ein verdecktes Fenster liefert Eingaben nur verzögert (mouseMoved bis 5 s).
   await send('Page.bringToFront', {})
+  // Rollbalken wie bei Bedienung mit dem Trackpad: unsichtbar, solange niemand rollt
+  await send('Emulation.setScrollbarsHidden', { hidden: true })
   await sleep(400)
 }
 
@@ -75,7 +84,7 @@ const OVERLAY = `(() => {
   root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647'
   ;['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
     const d = document.createElement('div')
-    d.style.cssText = 'position:absolute;top:16px;left:' + (16 + i * 20) + 'px;width:12px;height:12px;border-radius:50%;background:' + c + ';box-shadow:inset 0 0 0 0.5px rgba(0,0,0,.18)'
+    d.style.cssText = 'position:absolute;top:${TRAFFIC_LIGHTS.y}px;left:' + (${TRAFFIC_LIGHTS.x} + i * 23) + 'px;width:14px;height:14px;border-radius:50%;background:' + c + ';box-shadow:inset 0 0 0 0.5px rgba(0,0,0,.18)'
     root.appendChild(d)
   })
   const cur = document.createElement('div')
@@ -91,18 +100,31 @@ async function overlay() {
   await evalInApp(OVERLAY)
 }
 
-async function setTheme(theme) {
+/** Wartet, bis der Ausdruck in der App wahr ist. */
+async function waitFor(expression, what, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await evalInApp(expression).catch(() => false)) return
+    await sleep(200)
+  }
+  throw new Error(`${what} erscheint nicht`)
+}
+
+/** Lädt das Fenster neu; `panel` = gemerkte Wahl der rechten Seitenleiste («Übersicht»). */
+async function setTheme(theme, { panel = true } = {}) {
   await evalInApp(`window.api.settings.set('theme', '${theme}')`)
+  await evalInApp(`window.api.settings.set('sidePanelOpen', ${panel})`)
   await send('Page.reload', {})
-  await sleep(1500)
-  await dismissBanners()
+  await sleep(1000)
+  await waitFor(`!!document.querySelector('${SIDEBAR} button')`, 'Seitenleiste')
+  await sleep(1000)
+  await dismissNews()
   await overlay()
 }
 
-/** Update-Hinweise und die Neuerungen (#151) gehören nicht ins Bild. */
-async function dismissBanners() {
+/** Die Neuerungen (#151) gehören nicht ins Bild (der Startzustand hat sie schon gesehen). */
+async function dismissNews() {
   await evalInApp(`(() => {
-    document.querySelector('[aria-label="Update-Hinweis ausblenden"]')?.click()
     const news = document.querySelector('[role="dialog"][aria-label^="Neu in Version"]')
     ;[...(news?.querySelectorAll('button') ?? [])].find((b) => b.innerText === 'Schliessen')?.click()
     return true
@@ -244,7 +266,6 @@ async function wordRect(word) {
 async function sessions() {
   return evalInApp('window.api.sessions.list()')
 }
-const SIDEBAR = 'nav[aria-label="Seitenleiste"]'
 /** Klick auf eine Zeile der Seitenleiste (Epic #192; sie ersetzt die frühere untere Leiste). */
 async function sidebarGo(label) {
   await clickText(label, { selector: `${SIDEBAR} button` })
@@ -256,24 +277,27 @@ async function toList() {
 async function toDossiers() {
   await sidebarGo('Alle Patientendossiers')
 }
+async function toLiterature() {
+  await sidebarGo('Fachliteratur')
+}
 async function openDossier(nameInList) {
   await clickText(nameInList, { selector: '[data-dossier-row] span' })
   await sleep(1200)
 }
-async function openSession(title) {
-  await clickText(title, { selector: 'h3, [class*="font-"]' }).catch(async () => {
-    // Fallback: Karte über ihren Titeltext suchen
-    const p = await evalInApp(`(() => {
-      const el = [...document.querySelectorAll('*')].find((e) => e.childElementCount === 0 && e.textContent.trim() === ${JSON.stringify(title)})
-      if (!el) return null
-      el.scrollIntoView({ block: 'center' })
-      const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-    })()`)
-    if (!p) throw new Error(`Sitzung «${title}» nicht gefunden`)
-    await click(p.x, p.y)
-  })
+/** Karte über ihre Kopfzeile anklicken: darunter liegt der Knopf «… öffnen». */
+async function openCard(attribute, id) {
+  const p = await evalInApp(`(() => {
+    const el = document.querySelector('main [${attribute}="${id}"] p')
+    if (!el) return null
+    el.scrollIntoView({ block: 'center' })
+    const b = el.getBoundingClientRect()
+    return { x: b.x + Math.min(b.width / 2, 120), y: b.y + b.height / 2 }
+  })()`)
+  if (!p) throw new Error(`Karte ${id} nicht gefunden`)
+  await click(p.x, p.y)
   await sleep(1200)
 }
+const openSession = (id) => openCard('data-session-id', id)
 async function sidePanel(open) {
   // aria-pressed am Umschalter ist der verlässliche Zustand; die Übersicht bleibt
   // auch geschlossen im DOM.
@@ -300,8 +324,24 @@ async function waitForSession(find, what) {
 
 // ── Aufnahme ─────────────────────────────────────────────────────────────────
 
-async function still(name) {
-  await sleep(500)
+/**
+ * Zeiger weg und Fokus lösen, sonst steht ein Tooltip oder ein Fokusring im Bild.
+ * Unten rechts in der Ecke liegt auf keiner Seite etwas Anklickbares.
+ */
+async function park() {
+  mouse = { x: WIDTH - 2, y: HEIGHT - 2 }
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...mouse })
+  await evalInApp('(document.activeElement?.blur?.(), true)')
+}
+
+/** `keepFocus`: im Suchfenster bleibt der Fokus im Feld. */
+async function still(name, { keepFocus = false } = {}) {
+  if (ONLY.length > 0 && !ONLY.some((n) => name.startsWith(`${n}-`))) return
+  await showCursor(false)
+  if (!keepFocus) await park()
+  // Meldungen («Gespeichert», «kopiert») verschwinden von selbst
+  await waitFor(`!document.querySelector('[aria-label="Meldung schliessen"]')`, 'Bild ohne Meldung')
+  await sleep(600)
   const t = Date.now()
   const r = await send('Page.captureScreenshot', { format: 'png' })
   if (process.env.DEBUG) console.log(`      Screenshot ${Date.now() - t} ms`)
@@ -390,45 +430,115 @@ async function waitForSearchResults() {
   throw new Error('Suchtreffer erscheinen nicht')
 }
 
+const DEMO = join(dirname(fileURLToPath(import.meta.url)), 'demo')
+const readDemo = (file) => JSON.parse(readFileSync(join(DEMO, file), 'utf8'))
+// Namen und Nachnamen kommen aus dossiers.json, damit Umbenennungen dort genügen.
+const DEMO_DOSSIERS = readDemo('dossiers.json').dossiers
+function demoDossier(id) {
+  const d = DEMO_DOSSIERS.find((x) => x.id === id)
+  if (!d) throw new Error(`Demo-Dossier «${id}» fehlt in dossiers.json`)
+  return d
+}
+const dossierName = (id) => `${demoDossier(id).lastName}, ${demoDossier(id).firstName}`
+
+/** Die Aufnahme eines Demo-Dossiers, gefunden über ihren Verlauf statt über Titel. */
+async function demoSession(id) {
+  const { lastName } = demoDossier(id)
+  const dossier = (await evalInApp('window.api.dossiers.list()')).find(
+    (d) => d.lastName === lastName
+  )
+  const timeline = dossier
+    ? await evalInApp(`window.api.dossiers.timeline(${JSON.stringify(dossier.id)})`)
+    : []
+  const session = timeline.find((e) => e.type === 'audio')
+  if (!session) throw new Error(`Aufnahme zu «${lastName}» fehlt — Demo neu laden`)
+  return session
+}
+
+const SEARCHES = [
+  ['suche', demoDossier('brunner').lastName],
+  ['bedeutung', 'Prüfungsangst']
+]
+
+/** Einstellungen → KI-Verbindungen mit aufgeklappten Rechten der Demo-Verbindung. */
+async function openAiRights(name) {
+  await clickText('Einstellungen', { selector: `${SIDEBAR} button, aside button, button` })
+  await sleep(800)
+  await clickText('KI-Verbindungen', { selector: '[data-settings-nav] button' })
+  await sleep(800)
+  await clickText(`Rechte ändern: ${name}`, { selector: 'button' })
+  await waitFor(
+    `!!document.querySelector('table[aria-label="Rechte von «${name}»"] tbody tr, [role="group"] table tbody tr')`,
+    'Rechte-Tabelle'
+  )
+  // Die Tabelle steht unter langen Hinweisen: vom Satz direkt über der Tabelle an ins Bild
+  // rollen, damit Rechte und Fussnote ganz sichtbar sind
+  await evalInApp(`(() => {
+    const table = document.querySelector('[role="dialog"] table')
+    const above = table.closest('[role="group"]')?.querySelector(':scope > p') ?? table
+    // Nur den Rollbereich verschieben: scrollIntoView verschöbe auch das Fenster selbst
+    let el = table.parentElement
+    while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement
+    if (el) el.scrollTop += above.getBoundingClientRect().top - el.getBoundingClientRect().top - 4
+    return true
+  })()`)
+}
+
 async function stills() {
-  const list = await sessions()
-  const haupt = list.find((s) => s.type === 'audio' && (s.anonymizationCount ?? 0) >= 8) ?? list[0]
-  const multi =
-    list.find(
-      (s) =>
-        s.type === 'audio' &&
-        s.id !== haupt.id &&
-        /Prüfung|Jonas|Schule/i.test(`${s.title} ${s.summary ?? ''}`)
-    ) ?? list.find((s) => s.type === 'audio' && s.id !== haupt.id)
-  const steiner = list.find((s) => s.type === 'audio' && s.id !== haupt.id && s.id !== multi.id)
+  const haupt = await demoSession('brunner')
+  const multi = await demoSession('meier')
+  const steiner = await demoSession('steiner')
+  const bildNotiz = readDemo('notizen.json').notizen.find((n) => n.bild)
+  const notiz = (await evalInApp('window.api.notes.list()')).find(
+    (n) => n.heading === bildNotiz.titel
+  )
+  if (!notiz) throw new Error(`Notiz «${bildNotiz.titel}» fehlt — Demo neu laden`)
+  const works = await evalInApp('window.api.literature.list()')
+  if (works.length === 0) throw new Error('Keine Fachliteratur — Demo neu laden')
+  const { kiVerbindung } = readDemo('dossiers.json')
+
   for (const theme of ['light', 'dark']) {
     await setTheme(theme)
-    // «Zuletzt geöffnet» füllt sich nur durch echtes Öffnen (#213): einmal Dossiers und
-    // Sitzungen durchgehen, damit die Seitenleiste in jedem Bild Einträge zeigt.
-    if (theme === 'light') {
-      await openSession(steiner.title)
-      await toDossiers()
-      await openDossier(dossierName('meier'))
-      await toList()
-      await openSession(multi.title)
-      await toDossiers()
-      await openDossier(dossierName('steiner'))
-    }
+    // «Zuletzt geöffnet» füllt sich nur durch echtes Öffnen (#213): vorweg durch ein Werk,
+    // eine Notiz, Dossiers und Sitzungen, in beiden Erscheinungsbildern gleich.
     await toList()
-    await showCursor(false)
+    await openSession(steiner.id)
+    await toLiterature()
+    await openCard('data-anchor-id', works.at(-1).id)
+    await toDossiers()
+    await openDossier(dossierName('meier'))
+    await toList()
+    await openCard('data-anchor-id', notiz.id)
+    await toList()
+    await openSession(multi.id)
+    await toDossiers()
+    await openDossier(dossierName('steiner'))
+
+    await toList()
     await still(`sitzungen-${theme}`)
     await toDossiers()
     await still(`dossiers-${theme}`)
     await openDossier(dossierName('brunner'))
+    await sidePanel(true)
     await still(`dossier-${theme}`)
     await toList()
-    await openSession(haupt.title)
+    await openSession(haupt.id)
     await sidePanel(true)
     await still(`editor-${theme}`)
-    await sidePanel(false)
     await toList()
-    await openSession(multi.title)
+    await openSession(multi.id)
+    await sidePanel(false)
     await still(`sprecher-${theme}`)
+    await sidePanel(true)
+    await toList()
+    await openCard('data-anchor-id', notiz.id)
+    await still(`notiz-${theme}`)
+    await toLiterature()
+    await still(`literatur-${theme}`)
+    await openAiRights(kiVerbindung.name)
+    await still(`ki-${theme}`)
+    await pressKey('Escape')
+    await waitFor(`!document.querySelector('[role="dialog"][aria-modal="true"]')`, 'Fensterschluss')
     await toList()
     // Zwei Bilder: Name → Dossier plus Fundstellen im Klartext; Begriff → Treffer nach Bedeutung
     // (die Demo-Sitzung spricht von «Prüfungsdruck», nicht von «Prüfungsangst»).
@@ -437,39 +547,22 @@ async function stills() {
       await typeInFocus(query)
       await waitForSearchResults()
       await sleep(800)
-      await still(`${name}-${theme}`)
+      await still(`${name}-${theme}`, { keepFocus: true })
       await pressKey('Escape')
       await sleep(500)
     }
   }
 }
-// Namen und Nachnamen kommen aus dossiers.json, damit Umbenennungen dort genügen.
-const DEMO_DOSSIERS = JSON.parse(
-  readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), 'demo', 'dossiers.json'),
-    'utf8'
-  )
-).dossiers
-function dossierName(id) {
-  const d = DEMO_DOSSIERS.find((x) => x.id === id)
-  if (!d) throw new Error(`Demo-Dossier «${id}» fehlt in dossiers.json`)
-  return `${d.lastName}, ${d.firstName}`
-}
-const SEARCHES = [
-  ['suche', DEMO_DOSSIERS.find((x) => x.id === 'brunner').lastName],
-  ['bedeutung', 'Prüfungsangst']
-]
 
 async function editorAnimation() {
-  const list = await sessions()
-  const haupt = list.find((s) => s.type === 'audio' && (s.anonymizationCount ?? 0) >= 8) ?? list[0]
+  const haupt = await demoSession('brunner')
   // Ausgangszustand sichern: Die Animation ersetzt «Panikstörung» dauerhaft.
   const snapshot = await evalInApp(`window.api.review.load(${JSON.stringify(haupt.id)})`)
   for (const theme of ['light', 'dark']) {
     try {
       await setTheme(theme)
       await toList()
-      await openSession(haupt.title)
+      await openSession(haupt.id)
       // Ohne Seitenleiste bleibt der Text im GIF gross genug zum Lesen.
       await sidePanel(false)
       const w = await wordRect('Panikstörung')
@@ -507,31 +600,72 @@ async function editorAnimation() {
   }
 }
 
+/** Datei wie aus dem Finder auf die Liste ziehen: derselbe Weg wie beim Ablegen von Hand. */
+async function dropFile(path, to) {
+  const data = { items: [], files: [path], dragOperationsMask: 1 }
+  const ghost = `(() => {
+    const g = document.createElement('div')
+    g.id = '__file'
+    g.textContent = ${JSON.stringify(basename(path))}
+    g.style.cssText = 'position:absolute;padding:4px 10px;border-radius:6px;background:rgba(40,40,40,.85);color:#fff;font:12px -apple-system,sans-serif;white-space:nowrap'
+    document.getElementById('__cap').prepend(g)
+    return true
+  })()`
+  await evalInApp(ghost)
+  const from = { ...mouse }
+  for (let i = 0; i <= 30; i++) {
+    const k = i / 30
+    const x = from.x + (to.x - from.x) * k
+    const y = from.y + (to.y - from.y) * k
+    await evalInApp(`(() => {
+      for (const [id, dx, dy] of [['__cur', -3, -2], ['__file', 10, 18]]) {
+        const s = document.getElementById(id).style
+        s.left = ${x} + dx + 'px'
+        s.top = ${y} + dy + 'px'
+      }
+      return true
+    })()`)
+    await send('Input.dispatchDragEvent', {
+      type: i === 0 ? 'dragEnter' : 'dragOver',
+      x,
+      y,
+      data
+    })
+    await sleep(30)
+  }
+  mouse = to
+  await sleep(600)
+  await send('Input.dispatchDragEvent', { type: 'drop', ...to, data })
+  await evalInApp(`(document.getElementById('__file').remove(), true)`)
+}
+
 async function pdfAnimation(pdfPath) {
+  if (!pdfPath) throw new Error('PDF fehlt: capture.mjs pdf <out-dir> <pdf>')
   for (const theme of ['light', 'dark']) {
-    await setTheme(theme)
+    await setTheme(theme, { panel: false })
     await toList()
-    mouse = { x: WIDTH - 260, y: 200 }
+    mouse = { x: WIDTH - 90, y: HEIGHT - 80 }
     await showCursor(true)
+    const before = new Set((await sessions()).map((s) => s.id))
     const rec = startScreencast(`pdf-${theme}`)
-    await sleep(1200)
-    // Import über die Renderer-API (der native Dateidialog ist im Screencast nicht sichtbar);
-    // die Karte durchläuft danach sichtbar Text auslesen, Schrift erkennen, Pseudonymisieren.
-    // Der Knopf im Seitenkopf, nicht das Symbol der Seitenleiste (gleicher Name)
-    const p = await centerOf('PDF importieren', { selector: 'main button' })
-    await moveTo(p.x, p.y)
-    await sleep(500)
-    // Seit Epic #192 antwortet der Import mit { sessions, unassigned, failed }
-    const [s] = (await evalInApp(`window.api.import.pdf(${JSON.stringify([pdfPath])})`)).sessions
-    await moveTo(p.x - 300, p.y + 260)
-    const done = await waitForSession((l) => l.find((x) => x.id === s.id), 'PDF-Import')
-    await sleep(1200)
-    await openSession(done.title)
-    await sleep(1500)
-    await rec.stop({ maxGap: 0.8, holdEnd: 3 })
-    await showCursor(false)
-    await toList()
-    await evalInApp(`window.api.sessions.delete(${JSON.stringify(s.id)})`)
+    try {
+      await sleep(1200)
+      // Nach dem Ablegen bleibt «Einträge» offen und hebt die neue Karte hervor; sie durchläuft
+      // sichtbar Text auslesen, Schrift erkennen, Pseudonymisieren.
+      const target = await evalInApp(`(() => {
+      const b = document.querySelector('main').getBoundingClientRect()
+      return { x: b.x + b.width / 2, y: b.y + b.height * 0.45 }
+    })()`)
+      await dropFile(resolve(pdfPath), target)
+      await moveTo(WIDTH - 90, HEIGHT - 80)
+      const done = await waitForSession((l) => l.find((x) => !before.has(x.id)), 'PDF-Import')
+      await sleep(1200)
+      await openSession(done.id)
+      await sleep(1500)
+      await rec.stop({ maxGap: 0.8, holdEnd: 3 })
+    } finally {
+      await deleteNewSessions(before)
+    }
   }
 }
 
@@ -539,28 +673,43 @@ async function recordingAnimation() {
   // Erwartet eine Instanz, die mit Chromiums Fake-Mikrofon gestartet wurde
   // (scripts/website/demo/start-demo-instance.sh … --fake-mic <wav>).
   for (const theme of ['light', 'dark']) {
-    await setTheme(theme)
+    await setTheme(theme, { panel: false })
     await toList()
     mouse = { x: WIDTH - 380, y: 260 }
     await showCursor(true)
     const before = new Set((await sessions()).map((s) => s.id))
     const rec = startScreencast(`aufnahme-${theme}`)
-    await sleep(1200)
-    await clickText('Aufnahme starten', { selector: 'main button' })
-    const fastFrom = Date.now() / 1000 + 1.5
-    // Länge von aufnahme-animation.wav (Kurzdialog aus sitzungen.json) plus Reserve
-    await sleep(10_500)
-    const fastTo = Date.now() / 1000 - 0.5
-    await clickText('Aufnahme stoppen', { selector: 'main button' })
-    await moveTo(mouse.x - 200, mouse.y + 250)
-    const s = await waitForSession((l) => l.find((x) => !before.has(x.id)), 'Aufnahme')
-    await sleep(1200)
-    await openSession(s.title)
-    await sleep(1500)
-    await rec.stop({ maxGap: 0.8, holdEnd: 3, fast: [fastFrom, fastTo] })
-    await showCursor(false)
-    await toList()
-    await evalInApp(`window.api.sessions.delete(${JSON.stringify(s.id)})`)
+    try {
+      await sleep(1200)
+      await clickText('Aufnahme starten', { selector: 'main button' })
+      const fastFrom = Date.now() / 1000 + 1.5
+      // Unter dem Zeiger liegt sonst der nachgerückte Knopf und zeigt seinen Tooltip
+      await moveTo(mouse.x - 200, mouse.y + 250)
+      // Länge von aufnahme-animation.wav (Kurzdialog aus sitzungen.json) plus Reserve
+      await sleep(10_500)
+      const fastTo = Date.now() / 1000 - 0.5
+      await clickText('Aufnahme stoppen', { selector: 'main button' })
+      await moveTo(mouse.x - 200, mouse.y + 250)
+      const s = await waitForSession((l) => l.find((x) => !before.has(x.id)), 'Aufnahme')
+      await sleep(1200)
+      await openSession(s.id)
+      await sleep(1500)
+      await rec.stop({ maxGap: 0.8, holdEnd: 3, fast: [fastFrom, fastTo] })
+    } finally {
+      await deleteNewSessions(before)
+    }
+  }
+}
+
+/** Räumt die Sitzungen einer Animation ab, auch nach einem Abbruch (sonst stehen sie im Bild). */
+async function deleteNewSessions(before) {
+  await showCursor(false)
+  await toList()
+  for (const s of await sessions()) {
+    if (before.has(s.id)) continue
+    const id = JSON.stringify(s.id)
+    if (s.status === 'recording') await evalInApp(`window.api.recording.stop(${id})`)
+    await evalInApp(`window.api.sessions.delete(${id})`)
   }
 }
 

@@ -1,13 +1,10 @@
 import { setImmediate as yieldToApp } from 'timers/promises'
-import { MAX_LITERATURE_META_CHARS } from '../../../../shared/literature-config'
 import type { LiteratureTocEntry } from '../../../../shared/types/Literature'
-import { oneLineText, tokens } from './epubContent'
+import { MAX_TOC_ENTRIES, promotedLevels, tocTitle } from '../toc'
+import { tokens } from './epubContent'
 import { parseXhtml, parseXml, resolveHref, type EpubHref } from './epubXml'
-import { MAX_TOC_ENTRIES } from './limits'
 
 /** The table of contents: navigation document of EPUB 3 or NCX of EPUB 2. */
-
-const MAX_LEVEL = 9
 
 export interface EpubTocLink {
   level: number
@@ -15,9 +12,6 @@ export interface EpubTocLink {
   /** null for a heading without link. */
   href: EpubHref | null
 }
-
-const tocTitle = (raw: string): string =>
-  oneLineText(raw).slice(0, MAX_LITERATURE_META_CHARS).trim()
 
 /** The `nav` of type `toc` of the navigation document. */
 export async function readNav(
@@ -47,7 +41,7 @@ export async function readNav(
         } else if (name === 'li' && level > 0) {
           let link: EpubTocLink | null = null
           if (links.length < MAX_TOC_ENTRIES) {
-            link = { level: Math.min(level, MAX_LEVEL), title: '', href: null }
+            link = { level, title: '', href: null }
             links.push(link)
           }
           stack.push({ text: '', link })
@@ -99,7 +93,7 @@ export async function readNcx(
         if (name === 'navPoint') {
           let link: EpubTocLink | null = null
           if (links.length < MAX_TOC_ENTRIES) {
-            link = { level: Math.min(points.length + 1, MAX_LEVEL), title: '', href: null }
+            link = { level: points.length + 1, title: '', href: null }
             links.push(link)
           }
           points.push(link)
@@ -144,7 +138,7 @@ function targetOf(links: EpubTocLink[], index: number): EpubHref | null {
 
 /**
  * Links become positions in the text. Entries without title or outside the
- * reading order are dropped, their children stay.
+ * reading order are dropped, their children stay and move up.
  *
  * `anchorsOf` parses a document; it is only asked for documents with anchors.
  */
@@ -156,14 +150,20 @@ export async function resolveToc(
 ): Promise<LiteratureTocEntry[]> {
   const exact = new Map(spine.map((path, part) => [path, part]))
   const ignoringCase = new Map(spine.map((path, part) => [path.toLowerCase(), part]))
-  const found: { entry: LiteratureTocEntry; fragment: string | null }[] = []
-  links.forEach((link, index) => {
+  const targets = links.map((link, index) => {
     const href = targetOf(links, index)
-    if (!href || link.title === '') return
+    if (!href || link.title === '') return null
     const part = exact.get(href.path) ?? ignoringCase.get(href.path.toLowerCase())
-    if (part === undefined) return
-    const entry = { level: link.level, title: link.title, part, para: 0 }
-    found.push({ entry, fragment: href.fragment })
+    return part === undefined ? null : { part, fragment: href.fragment }
+  })
+  const levels = promotedLevels(
+    links.map(({ level }, index) => ({ level, dropped: !targets[index] }))
+  )
+  const found: { entry: LiteratureTocEntry; fragment: string | null }[] = []
+  targets.forEach((target, index) => {
+    if (!target) return
+    const entry = { level: levels[index], title: links[index].title, part: target.part, para: 0 }
+    found.push({ entry, fragment: target.fragment })
   })
 
   const anchored = new Map<number, typeof found>()

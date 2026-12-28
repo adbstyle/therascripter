@@ -191,6 +191,12 @@ export const AI_DATA: readonly AiDataArea[] = [
         columns: ['literature_parts.text']
       },
       {
+        data: 'Inhaltsverzeichnis',
+        read: 'Ja, unverändert',
+        write: null,
+        columns: ['literature_toc.title', 'literature_toc.level', 'literature_toc.ord']
+      },
+      {
         data: 'Werk-ID, Umfang, Stand und Zustand',
         read: 'Ja',
         write: null,
@@ -202,7 +208,8 @@ export const AI_DATA: readonly AiDataArea[] = [
           'literature_works.textless_count',
           'literature_works.failed_count',
           'literature_works.build_gen',
-          'literature_works.build_error'
+          'literature_works.build_error',
+          'literature_works.toc_attempts_left'
         ]
       },
       {
@@ -238,7 +245,14 @@ export const AI_SELECTOR_INPUTS: readonly string[] = [
   'notiz_aendern.stand',
   'literatur_auflisten.dossier_id',
   'literatur_auflisten.seite',
+  'literatur_inhaltsverzeichnis.werk_id',
+  'literatur_inhaltsverzeichnis.seite',
+  'literatur_inhaltsverzeichnis.stand',
   'literatur_lesen.werk_id',
+  'literatur_lesen.kapitel',
+  'literatur_lesen.stelle',
+  'literatur_lesen.richtung',
+  'literatur_lesen.ganzes_werk',
   'literatur_lesen.teil',
   'literatur_lesen.stand',
   'literatur_durchsuchen.suchtext',
@@ -305,6 +319,10 @@ export const AI_INTERNAL_COLUMNS: readonly string[] = [
   'literature_parts.method',
   'literature_parts.state',
   'literature_parts.attempts',
+  'literature_toc.work_id',
+  'literature_toc.gen',
+  'literature_toc.part',
+  'literature_toc.para',
   'literature_dossiers.work_id',
   'literature_dossiers.linked_at',
   'literature_sessions.work_id',
@@ -322,7 +340,6 @@ export const AI_UNSHARED_TABLES: readonly string[] = [
   'issued_dossier_ids',
   'literature_index',
   'literature_index_text',
-  'literature_toc',
   'literature_vectors',
   'model_registry',
   'note_chunks',

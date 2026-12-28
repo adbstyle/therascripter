@@ -166,6 +166,7 @@ export const AI_ACCESS_KINDS: Record<string, { label: string; writes?: true }> =
   notiz_ablegen: { label: 'Notiz ablegen', writes: true },
   notiz_aendern: { label: 'Notiz ändern', writes: true },
   literatur_auflisten: { label: 'Verknüpfte Fachliteratur auflisten' },
+  literatur_inhaltsverzeichnis: { label: 'Inhaltsverzeichnis lesen' },
   literatur_lesen: { label: 'Fachliteratur lesen' },
   literatur_durchsuchen: { label: 'Fachliteratur durchsuchen' }
 }
@@ -175,7 +176,7 @@ export const AI_ACCESS_TEXTS = {
   button: 'Zugriffsprotokoll',
   heading: (name: string): string => `Zugriffsprotokoll von «${name}»`,
   intro:
-    'Hier steht jeder Zugriff über diese Verbindung, der neueste zuerst: mit den Einträgen, Notizen, Werken der Fachliteratur und Patientendossiers, zu denen die KI-Anwendung Angaben erhalten oder die sie geändert hat. Bei einer Suche sind das die Einträge oder Werke mit Treffern. Bei Fachliteratur steht dabei, ob die KI-Anwendung Text erhalten hat. Gelesene, gesuchte und geschriebene Texte hält Therascript hier nicht fest. Das Protokoll bleibt, bis Sie die Verbindung löschen.',
+    'Hier steht jeder Zugriff über diese Verbindung, der neueste zuerst: mit den Einträgen, Notizen, Werken der Fachliteratur und Patientendossiers, zu denen die KI-Anwendung Angaben erhalten oder die sie geändert hat. Bei einer Suche sind das die Einträge oder Werke mit Treffern. Bei Fachliteratur steht dabei, ob die KI-Anwendung Inhalt daraus erhalten hat. Gelesene, gesuchte und geschriebene Texte hält Therascript hier nicht fest. Das Protokoll bleibt, bis Sie die Verbindung löschen.',
   empty: 'Noch kein Zugriff.',
   loading: 'Wird geladen…',
   loadFailed: 'Das Zugriffsprotokoll konnte nicht geladen werden.',
@@ -192,7 +193,7 @@ export const AI_ACCESS_TEXTS = {
   deletedDossier: (publicId: string): string => `Gelöschtes Patientendossier (${publicId})`,
   note: (createdAt: string): string => `Notiz vom ${createdAt}`,
   removedWork: 'Entferntes Werk',
-  workText: (label: string): string => `Text aus: ${label}`,
+  workText: (label: string): string => `Inhalt aus: ${label}`,
   workInfo: (label: string): string => `Nur Titel, Autor, Jahr und Zustand: ${label}`,
   counts: ({ entries, dossiers, notes, works, workInfos }: AiAccessObjects): string => {
     const count = (ids: string[] | undefined, one: string, many: string): string =>

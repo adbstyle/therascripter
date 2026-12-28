@@ -554,6 +554,16 @@ if [ -n "$APP_PATH" ]; then
     FAIL=1
   fi
 
+  # Fensterknöpfe und -ecken in aktueller Grösse (build-scripts/windowStyle.js)
+  window_sdk=$(otool -l "$APP_PATH/Contents/MacOS/$(basename "$APP_PATH" .app)" 2>/dev/null |
+    awk '/LC_BUILD_VERSION/ { found = 1 } found && $1 == "sdk" { print $2; exit }' || true)
+  if [ "${window_sdk%%.*}" -ge 26 ] 2>/dev/null; then
+    echo "ok   [window style]: SDK $window_sdk"
+  else
+    echo "FAIL [window style]: SDK-Version des Programms muss mindestens 26 sein, ist: ${window_sdk:-<nicht lesbar>}" >&2
+    FAIL=1
+  fi
+
   # Mit EnableCookieEncryption fragt macOS nach jedem Update nach dem
   # Mac-Passwort («Therascript Safe Storage», siehe afterPack.js). Verlangt
   # wird die Zeile «is Disabled»: Lässt sich die Fuse nicht lesen, ist das rot.

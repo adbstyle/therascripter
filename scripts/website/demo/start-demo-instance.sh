@@ -5,6 +5,8 @@
 # (npm run build), mit dessen resources/ und python_sidecar/.
 #
 # Usage: scripts/website/demo/start-demo-instance.sh <sandbox-dir> [--fake-mic <wav>]
+# Umgebung: DEMO_RUNTIME=<checkout mit resources/ und python_sidecar/venv> (zweiter
+#           Worktree), DEMO_ELECTRON=<programm> (statt Electron.app aus node_modules).
 #
 # - Beim ersten Aufruf werden die Modelle aus ~/.therascript/models per APFS-Klon
 #   (cp -c, kein zusätzlicher Platz) in die Sandbox kopiert.
@@ -33,8 +35,19 @@ mkdir -p "$SB/home/.therascript" "$SB/userData" "$SB/app"
 if [ ! -d "$SB/home/.therascript/models" ]; then
   cp -c -R "$HOME/.therascript/models" "$SB/home/.therascript/models"
 fi
-ln -sfn "$ROOT/resources" "$SB/app/resources"
-ln -sfn "$ROOT/python_sidecar" "$SB/app/python_sidecar"
+# Gebaute Programme und Python-Umgebung fehlen in einem zweiten Worktree (gitignored):
+# DEMO_RUNTIME nennt den Checkout, der sie hat. Die Python-Skripte bleiben die von hier.
+RUNTIME="${DEMO_RUNTIME:-$ROOT}"
+ln -sfn "$RUNTIME/resources" "$SB/app/resources"
+if [ "$RUNTIME" = "$ROOT" ]; then
+  ln -sfn "$ROOT/python_sidecar" "$SB/app/python_sidecar"
+else
+  mkdir -p "$SB/app/python_sidecar"
+  for f in "$ROOT/python_sidecar/"*.py; do ln -sfn "$f" "$SB/app/python_sidecar/"; done
+  for d in venv standalone; do
+    [ -d "$RUNTIME/python_sidecar/$d" ] && ln -sfn "$RUNTIME/python_sidecar/$d" "$SB/app/python_sidecar/$d"
+  done
+fi
 node -e '
   const p = require(process.argv[1] + "/package.json")
   require("fs").writeFileSync(process.argv[2] + "/package.json",
@@ -48,31 +61,16 @@ app.setPath('userData', '$SB/userData')
 require('$ROOT/out/main/index.js')
 EOF
 
-# Startzustand: Modelle als installiert, Zusammenfassung aktiv, Einwilligungshinweis an.
+# Startzustand: eingerichtete Installation der aktuellen Version (write-settings.ts).
 if [ ! -f "$SB/userData/settings.json" ]; then
-  cat > "$SB/userData/settings.json" <<'EOF'
-{
-  "activeModels": {
-    "transcription": "whisper-large-v3-turbo-german",
-    "diarization": "pyannote-suite",
-    "diarizationPipeline": "pyannote/speaker-diarization-community-1",
-    "ner": "flair-ner-german-large",
-    "ocr": "apple-vision",
-    "summarization": "gemma-4-e2b-summarization"
-  },
-  "firstLaunchDone": true,
-  "modelsDownloaded": true,
-  "consentReminderShown": false,
-  "backgroundReminderShown": true,
-  "theme": "light",
-  "sidePanelOpen": true
-}
-EOF
+  "$ROOT/node_modules/.bin/tsx" "$ROOT/scripts/website/demo/write-settings.ts" \
+    "$SB/userData/settings.json" "$SB/home/.therascript/models"
 fi
 
 # Minimal-Env wie beim Start aus dem Finder (keine Homebrew-/HF-Variablen der Shell).
-env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/zsh PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-  TMPDIR="$TMPDIR" LANG=de_CH.UTF-8 \
-  "$ROOT/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" "$SB/app" \
+env -i HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${USER:-$(id -un)}" SHELL=/bin/zsh PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+  TMPDIR="${TMPDIR:-/tmp}" LANG=de_CH.UTF-8 \
+  "${DEMO_ELECTRON:-$ROOT/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron}" "$SB/app" \
   --remote-debugging-port=9224 "${EXTRA[@]}" > "$SB/app.log" 2>&1 &
+echo $! > "$SB/app.pid"
 echo "Demo-Instanz gestartet (PID $!), Log: $SB/app.log, CDP-Port 9224"

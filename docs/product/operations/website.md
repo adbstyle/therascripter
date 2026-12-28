@@ -45,7 +45,10 @@ Patientendaten gehören nie in ein Bild, auch nicht zu Testzwecken.
 | Datei in `website/assets/` | Inhalt | Entsteht mit |
 | --- | --- | --- |
 | `editor-{light,dark}.webp` | Hero: Editor mit Chips, Zusammenfassung und Seitenleiste | `capture.mjs stills` |
-| `sprecher-{light,dark}.webp` | Transkript mit drei Gesprächsbeteiligten | `capture.mjs stills` |
+| `sprecher-{light,dark}.webp` | Transkript mit drei zugeordneten Personen als Sprechblasen | `capture.mjs stills` |
+| `notiz-{light,dark}.webp` | Pseudonymisierte Notiz mit Übersicht | `capture.mjs stills` |
+| `literatur-{light,dark}.webp` | Seite «Fachliteratur» mit Werken und Verknüpfungen | `capture.mjs stills` |
+| `ki-{light,dark}.webp` | Einstellungen → KI-Verbindungen: Rechte pro Patientendossier | `capture.mjs stills` |
 | `sitzungen-{light,dark}.webp` | Übersicht «Einträge» mit Dossier-Plaketten | `capture.mjs stills` |
 | `dossiers-{light,dark}.webp` | Übersicht «Patientendossiers»; zeigt Seitenleiste, «Zuletzt geöffnet» und Zurück/Vorwärts | `capture.mjs stills` |
 | `dossier-{light,dark}.webp` | Patientendossier mit Zeitleiste und Stammdaten | `capture.mjs stills` |
@@ -65,56 +68,77 @@ abgespielt sähen Besucher:innen oft nur das Ende. Anhalten lassen sich die Anim
 die Abweichung von WCAG 2.2.2 ist bewusst akzeptiert (Epic #172), damit die Seite nicht von
 Skripten abhängt.
 
-### Demo-Sitzung neu erstellen
-
-Quellen in `scripts/website/demo/`: Gesprächsskripte (`sitzungen.json`), Überweisungsbericht
-(`bericht.html`), Sperrliste (`sperrliste.json`) und Patientendossiers (`dossiers.json`, ebenfalls frei
-erfunden; `load-demo.mjs` legt sie an und ordnet Sitzungen und PDFs zu — die Namen müssen zu den
-Gesprächen und zum Bericht passen, sonst zeigen die Suchtreffer widersprüchliche Vornamen).
+### Alles in einem Lauf
 
 ```bash
-npm run build
-node scripts/website/demo/build-demo-assets.mjs /tmp/demo-assets
-scripts/website/demo/start-demo-instance.sh /tmp/demo
-CDP_PORT=9224 node scripts/website/demo/load-demo.mjs /tmp/demo-assets --db /tmp/demo/home/.therascript/data/therascript.db
+npm ci    # nur in einem neuen Checkout oder Worktree
+scripts/website/capture-all.sh /tmp/web
 ```
 
+Das Skript baut die App, erzeugt die Rohdaten, startet die Demo-Instanz, spielt die Demo ein,
+wartet auf die Vektoren der Suche, nimmt `stills`, `editor` und `pdf` auf, startet mit
+Fake-Mikrofon neu für `aufnahme` und ruft `build-gifs.sh`. Es beendet nur die Instanz, die es
+selbst gestartet hat. Läuft schon etwas auf CDP-Port 9224, bricht es ab.
+
+- **Erneut aufnehmen:** Ein zweiter Lauf mit demselben Ordner behält Rohdaten und eingespielte
+  Demo, nach einer UI-Änderung wird also nur neu gebaut und aufgenommen. Die Daten der Demo
+  bleiben auf dem Tag des Einspielens. Nach Änderungen in `demo/` oder für neue Daten einen
+  neuen Ordner nehmen.
+- **Einzelne Schritte:** `STEPS="stills"` (auch `editor`, `pdf`, `aufnahme`, `gifs`),
+  `SKIP_BUILD=1` überspringt den Build, `ONLY="notiz ki"` schreibt nur diese Standbilder.
+- **Zweiter Worktree:** `resources/` und `python_sidecar/venv` sind gitignored.
+  `DEMO_RUNTIME=<Checkout, der sie hat>` nutzt sie mit; die Python-Skripte und die App
+  stammen aus dem Worktree. `npm ci` braucht es trotzdem.
+- **Nach `npm test`** zuerst `npm run postinstall`: sonst passt better-sqlite3 nicht zu Electron.
+- **Version im Bild:** Die Seitenleiste zeigt die Version aus `package.json`, die erst
+  `release.sh` hochzählt. Für die veröffentlichte Seite nach dem Versionssprung aufnehmen.
+
+Braucht macOS (`say`, `qlmanage`), Google Chrome, Node, ffmpeg, ImageMagick, `cwebp`, `zip`
+und unter `~/.therascript/models` die Modelle samt Suchmodell. Ohne Suchmodell bricht der Lauf
+ab (`ALLOW_NO_SEARCH_MODEL=1` macht weiter, `suche-*` und `bedeutung-*` zeigen dann eine
+Fehlermeldung).
+
+### Demo-Sitzung
+
+Alle Quellen liegen in `scripts/website/demo/` und sind frei erfunden:
+
+| Datei | Inhalt |
+| --- | --- |
+| `sitzungen.json` | Gesprächsskripte und wer spricht (`sprecher`) |
+| `bericht.html`, `sperrliste.json` | Überweisungsbericht (PDF und Scan), Sperrliste |
+| `dossiers.json` | Patientendossiers und die KI-Verbindung mit Rechten |
+| `notizen.json` | Notizen; `bild: true` erscheint in `notiz-*` |
+| `literatur/` | Zwei Artikel (PDF mit Lesezeichen) und ein EPUB, alle mit Inhaltsverzeichnis |
+
+Die Namen müssen zu den Gesprächen und zum Bericht passen, sonst zeigen die Suchtreffer
+widersprüchliche Vornamen.
+
+- `write-settings.ts` schreibt die Einstellungen einer eingerichteten Installation: Modelle und
+  Prüfsummen aus dem Katalog, keine Updates, Neuerungen gelesen.
 - `start-demo-instance.sh` startet eine eigene Instanz mit eigenem Daten- und Settings-Ordner.
   `HOME` umzubiegen reicht nicht: Electron löst `app.getPath('home')` auf macOS nicht über
   `$HOME` auf, die App schrieb so in die echten Daten unter `~/.therascript`. Der Wrapper
-  setzt die Pfade per `app.setPath`, bevor der Main-Prozess startet.
-- Die Stimmen sind macOS-`say` «Anna», je Person in der Tonhöhe verschoben. Die übrigen
-  deutschen `say`-Stimmen (Reed, Flo, Rocko, Sandy …) versteht Whisper kaum.
+  setzt die Pfade per `app.setPath`, bevor der Main-Prozess startet. Die Modelle kommen per
+  APFS-Klon aus `~/.therascript/models`.
+- `load-demo.mjs` spielt Sitzungen und PDFs ein, `extras.mjs` danach Dossiers, Sprecher,
+  Notizen und Literatur. Die KI-Verbindung schreibt es mit `--db` direkt in die Datenbank,
+  weil die App sie nur einer signierten KI-Anwendung gibt.
+- Die Stimmen sind macOS-`say` «Anna», je Person in der Tonhöhe verschoben. Andere deutsche
+  `say`-Stimmen (Reed, Flo, Rocko, Sandy …) waren für die Spracherkennung kaum verständlich.
+  Wer als wer erkannt wird, entscheidet `extras.mjs` am Text; Warnungen im Log prüfen.
 - `load-demo.mjs` und `capture.mjs` brechen ab, wenn die Instanz die echten Daten unter
   `~/.therascript` nutzt (`demo/guard.mjs`); `load-demo.mjs` zusätzlich, wenn sie schon
   Sitzungen hat.
-- Die Modelle werden beim ersten Start per APFS-Klon aus `~/.therascript/models` übernommen,
-  auch das Suchmodell: Ohne es zeigen `suche-*` und `bedeutung-*` keine Treffer nach Bedeutung.
-  Nach dem Einspielen eine Minute warten, bis die Vektoren im Hintergrund berechnet sind.
-- Den Demo-Ordner nie löschen, während die Instanz läuft: erst die Instanz beenden
-  (`pkill -f <sandbox>/app`), dann `home/.therascript/{data,pdf,audio,…}` und `userData` entfernen.
 
-### Bilder aufnehmen
+### Aufnahme
 
-```bash
-CDP_PORT=9224 node scripts/website/capture.mjs stills /tmp/cap    # inkl. Dossiers und Suche
-CDP_PORT=9224 node scripts/website/capture.mjs editor /tmp/cap
-CDP_PORT=9224 node scripts/website/capture.mjs pdf /tmp/cap /tmp/demo-assets/bericht-scan.pdf
-# Aufnahme-Animation: Instanz mit Fake-Mikrofon neu starten
-scripts/website/demo/start-demo-instance.sh /tmp/demo --fake-mic /tmp/demo-assets/aufnahme-animation.wav
-CDP_PORT=9224 node scripts/website/capture.mjs aufnahme /tmp/cap
-scripts/website/build-gifs.sh /tmp/cap
-```
-
-- Das Fenster ist 1100 × 726 px (Seitenverhältnis wie die ausgelieferten 1600 × 1056): Mit der
-  248 px breiten Seitenleiste bleiben 852 px Inhalt, genug für die zwei Spalten der Dossier-Seite.
-  Navigiert wird über die Seitenleiste (`sidebarGo`); «Zuletzt geöffnet» füllt sich nur durch
-  echtes Öffnen, deshalb geht `stills` zuerst einmal durch Dossiers und Sitzungen.
-- Die Aufnahme läuft über CDP mit echten Maus-Events auf der echten Oberfläche. Der
-  Screencast enthält nur den Fensterinhalt; Ampel-Knöpfe und Mauszeiger blendet
-  `capture.mjs` als Overlay ein.
-- Ohne Bildschirmaufnahme-Berechtigung des Terminals ist `screencapture -l` keine Option,
-  deshalb CDP.
+- Das Fenster ist 1100 × 726 px (Seitenverhältnis wie die ausgelieferten 1600 × 1056).
+- Die Aufnahme läuft über CDP mit echten Maus-Events auf der echten Oberfläche und findet
+  Elemente über ihre Namen. Der Screencast enthält nur den Fensterinhalt; Ampel-Knöpfe und
+  Mauszeiger blendet `capture.mjs` als Overlay ein. Die Lage der Ampel steht in
+  `TRAFFIC_LIGHTS` und muss zu `trafficLightPosition` in `src/main` passen.
+- «Zuletzt geöffnet» füllt sich nur durch echtes Öffnen, deshalb öffnet `stills` zuerst die
+  Seiten.
 - Die Animationen räumen ihre Sitzungen und Sperrlisten-Einträge danach wieder ab.
 
 ## Inhalte pflegen

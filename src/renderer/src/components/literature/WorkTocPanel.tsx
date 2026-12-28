@@ -3,7 +3,7 @@ import type { LiteratureTocEntry } from '../../../../shared/types/Literature'
 /** Einzug je Ebene; tiefere Ebenen stehen wie die vierte. */
 const INDENT = ['pl-2', 'pl-6', 'pl-10', 'pl-14']
 
-/** Tab «Inhalt» der Leseseite: das Inhaltsverzeichnis eines E-Books (#286 AK 3). */
+/** Tab «Inhalt» der Leseseite: das Inhaltsverzeichnis des Werks (#286 AK 3, #303). */
 export function WorkTocPanel({
   toc,
   onSelect

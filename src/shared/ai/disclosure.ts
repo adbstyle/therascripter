@@ -22,7 +22,7 @@ export const AI_DISCLOSURE: readonly { heading: string; text: string }[] = [
   },
   {
     heading: 'Verknüpfte Fachliteratur',
-    text: 'Mit dem Leserecht für ein Patientendossier kann sie auch die Fachliteratur lesen und durchsuchen, die mit ihm oder einem seiner Einträge verknüpft ist. Das gilt auch für Leserechte, die Sie früher erteilt haben, und für Werke, die Sie später verknüpfen. Sie erhält Titel, Autor, Jahr und den ganzen Text im Originalwortlaut: TheraScript pseudonymisiert Fachliteratur nicht und wendet die Sperrliste nicht darauf an. Stehen in einem Werk Angaben über Personen, gehen sie im Klartext mit. Andere Werke Ihrer Bibliothek und die Originaldateien gibt TheraScript nicht heraus. Einzelne Werke oder Verbindungen lassen sich nicht ausnehmen: Soll sie ein Werk nicht lesen, lösen Sie die Verknüpfung. Was sie schon gelesen hat, holt das nicht zurück.'
+    text: 'Mit dem Leserecht für ein Patientendossier kann sie auch die Fachliteratur lesen und durchsuchen, die mit ihm oder einem seiner Einträge verknüpft ist. Das gilt auch für Leserechte, die Sie früher erteilt haben, und für Werke, die Sie später verknüpfen. Sie erhält Titel, Autor, Jahr, Inhaltsverzeichnis und den ganzen Text im Originalwortlaut: TheraScript pseudonymisiert Fachliteratur nicht und wendet die Sperrliste nicht darauf an. Stehen in einem Werk Angaben über Personen, gehen sie im Klartext mit. Andere Werke Ihrer Bibliothek und die Originaldateien gibt TheraScript nicht heraus. Einzelne Werke oder Verbindungen lassen sich nicht ausnehmen: Soll sie ein Werk nicht lesen, lösen Sie die Verknüpfung. Was sie schon gelesen hat, holt das nicht zurück.'
   },
   {
     heading: 'Was damit geschehen kann',
