@@ -34,6 +34,12 @@ describe('ViewModeToggle', () => {
     )
   })
 
+  it('shows the hat with glasses on the pseudonymized button', () => {
+    renderWith('pseudonymized')
+    const button = screen.getByRole('button', { name: 'Pseudonymisiert' })
+    expect(button.querySelector('svg.lucide-hat-glasses')).not.toBeNull()
+  })
+
   it('switches by click and saves the choice', async () => {
     const set = renderWith('pseudonymized')
     await userEvent.click(screen.getByRole('button', { name: 'Klartext' }))
@@ -52,6 +58,22 @@ describe('ViewModeToggle', () => {
     expect(screen.getByRole('button', { name: 'Pseudonymisiert' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(getViewMode()).toBe('pseudonymized')
+  })
+
+  it('shows icons only, names them in the tooltip', () => {
+    renderWith('pseudonymized')
+    for (const name of ['Pseudonymisiert', 'Klartext']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.textContent).toBe('')
+      expect(button).toHaveAttribute('data-tooltip', name)
+      expect(button).not.toHaveAttribute('title')
+    }
+  })
+
+  it('is not shown while the sidebar is collapsed', () => {
+    window.api = createMockApi()
+    renderWithProviders(<TitleBar sidebarOpen={false} />)
+    expect(screen.queryByRole('group', { name: 'Ansicht' })).not.toBeInTheDocument()
   })
 
   it('stays clickable inside the window drag region', () => {

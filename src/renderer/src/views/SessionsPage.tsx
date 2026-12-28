@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react'
-import { FileText, Mic, NotebookPen } from 'lucide-react'
+import { FileText, NotebookPen } from 'lucide-react'
 import SessionDashboard from '../components/SessionDashboard'
 import { ConsentBanner } from '../components/ConsentBanner'
+import { HeaderIconButton, RecordIconButton } from '../components/review/ItemHeader'
 import { PageContainer, PageHeader } from '../components/shell/PageHeader'
 import { useNavigation } from '../navigation/navigation'
 import { useRecordingState } from '../contexts/recording'
@@ -37,33 +38,18 @@ export default function SessionsPage(): React.JSX.Element {
         title="Einträge"
         actions={
           <>
-            <button
-              type="button"
+            <HeaderIconButton
+              label="Neue Notiz"
+              icon={NotebookPen}
               onClick={() => void createNote()}
-              className="flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <NotebookPen className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              Neue Notiz
-            </button>
-            <button
-              type="button"
+            />
+            <HeaderIconButton
+              label="PDF importieren"
+              icon={FileText}
               onClick={() => void importPdfs()}
               disabled={isImporting}
-              className="flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
-            >
-              <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              PDF importieren
-            </button>
-            {!isRecording && (
-              <button
-                type="button"
-                onClick={() => void startRecording()}
-                className="flex items-center gap-1.5 rounded-lg bg-recording-solid px-3.5 py-[7px] text-sm font-semibold text-white transition-colors hover:bg-recording-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              >
-                <Mic className="h-4 w-4" strokeWidth={2} aria-hidden />
-                Aufnahme starten
-              </button>
-            )}
+            />
+            {!isRecording && <RecordIconButton onClick={() => void startRecording()} />}
           </>
         }
       />

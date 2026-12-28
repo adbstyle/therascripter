@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import ReviewEditor from '../ReviewEditor'
 import { ToastProvider } from '../../contexts/ToastContext'
 import { NavigationProvider } from '../../navigation/NavigationContext'
@@ -8,6 +8,7 @@ import { makeWork } from '../../test/literatureFixtures'
 import { _resetViewModeStoreForTests } from '../../viewMode/viewModeStore'
 import type { EntityMap, ReviewData, ViewMode } from '../../../../shared/types'
 import type { TipTapDocument } from '../../../../shared/types/TipTapDocument'
+import { chooseCopyOption } from '../../test/copyMenu'
 
 /**
  * Issue #246 — die Sitzung als Markdown-Datei in die Zwischenablage, aus dem
@@ -169,7 +170,7 @@ afterEach(() => {
 })
 
 async function exported(name: string): Promise<{ fileName: string; markdown: string }> {
-  fireEvent.click(screen.getByRole('button', { name }))
+  chooseCopyOption(name)
   await waitFor(() => expect(api.review.exportMarkdownFile).toHaveBeenCalledTimes(1))
   const [sessionId, fileName, markdown] = api.review.exportMarkdownFile.mock.calls[0]
   expect(sessionId).toBe('s1')
@@ -234,13 +235,13 @@ describe('ReviewEditor — Sitzung als Markdown-Datei (#246)', () => {
   })
 
   it.each([
-    ['plain', 'Klartext kopieren', 'Klartext als Datei kopieren', true],
-    ['pseudonymized', 'Pseudonymisiert kopieren', 'Pseudonymisiert als Datei kopieren', false]
+    ['plain', 'Klartext kopieren', true],
+    ['pseudonymized', 'Pseudonymisiert kopieren', false]
   ] as const)(
-    '%s: beide Kopier-Knöpfe nur als Symbol, in Klartext mit Warnfarbe',
-    async (mode, textName, fileName, warning) => {
+    '%s: Kopier-Knopf nur als Symbol, in Klartext mit Warnfarbe',
+    async (mode, textName, warning) => {
       await openEditor(mode)
-      for (const name of [textName, fileName]) {
+      for (const name of [textName, 'Kopieroptionen']) {
         const button = screen.getByRole('button', { name })
         expect(button.textContent).toBe('')
         expect(button.className.includes('bg-warning-bg')).toBe(warning)
@@ -251,7 +252,7 @@ describe('ReviewEditor — Sitzung als Markdown-Datei (#246)', () => {
   it('meldet einen Fehlschlag', async () => {
     await openEditor('pseudonymized')
     api.review.exportMarkdownFile.mockRejectedValueOnce(new Error('disk full'))
-    fireEvent.click(screen.getByRole('button', { name: 'Pseudonymisiert als Datei kopieren' }))
+    chooseCopyOption('Pseudonymisiert als Datei kopieren')
     expect(await screen.findByText('Kopieren fehlgeschlagen')).toBeInTheDocument()
   })
 })
