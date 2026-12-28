@@ -1,5 +1,10 @@
 {
-  "_hinweis": "Frei erfundene Patientendossiers der Demo (Epic #172). Kein Bezug zu realen Personen. Stammdaten sind in der App bewusst nicht pseudonymisiert; die Namen passen zu den Gesprächen in sitzungen.json.",
+  "_hinweis": "Frei erfundene Patientendossiers der Demo (Epic #172). Kein Bezug zu realen Personen. Stammdaten sind in der App bewusst nicht pseudonymisiert; die Namen passen zu den Gesprächen in sitzungen.json. «kiVerbindung»: eine Verbindung ohne echte KI-Anwendung, direkt in die Datenbank geschrieben.",
+  "kiVerbindung": {
+    "client": "claude-desktop",
+    "name": "Claude Desktop",
+    "rechte": { "brunner": "write", "steiner": "write", "meier": "read" }
+  },
   "dossiers": [
     {
       "id": "brunner",
@@ -9,13 +14,8 @@
       "diagnoses": "Panikstörung (F41.0), Schlafstörung",
       "medication": "Sertralin 100 mg morgens",
       "note": "Ziel: Reise zur Schwester nach Bern ohne Ausweichen. Atemübung abends fortsetzen.",
-      "sitzungen": [
-        "haupt"
-      ],
-      "pdfs": [
-        "bericht.pdf",
-        "bericht-scan.pdf"
-      ]
+      "sitzungen": ["haupt"],
+      "pdfs": ["bericht.pdf", "bericht-scan.pdf"]
     },
     {
       "id": "steiner",
@@ -25,9 +25,7 @@
       "diagnoses": "Erschöpfungsdepression, mittelgradig",
       "medication": "",
       "note": "Stufenweise Rückkehr an den Arbeitsplatz, aktuell 50 %.",
-      "sitzungen": [
-        "steiner"
-      ],
+      "sitzungen": ["steiner"],
       "pdfs": []
     },
     {
@@ -38,9 +36,7 @@
       "diagnoses": "Prüfungsangst",
       "medication": "",
       "note": "Elterngespräche nach Absprache mit der Mutter.",
-      "sitzungen": [
-        "meier"
-      ],
+      "sitzungen": ["meier"],
       "pdfs": []
     },
     {

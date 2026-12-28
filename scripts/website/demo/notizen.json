@@ -1,0 +1,30 @@
+{
+  "_hinweis": "Frei erfundene Notizen der Demo (Epic #172). Sie passen zu den Gesprächen in sitzungen.json. load-demo.mjs legt sie an und pseudonymisiert sie in der App. «bild»: diese Notiz zeigt das Standbild notiz-*.",
+  "notizen": [
+    {
+      "id": "telefonat",
+      "dossier": "brunner",
+      "tageZurueck": 4,
+      "uhrzeit": "11:20",
+      "titel": "Telefonat mit der Hausarztpraxis",
+      "text": "Frau Keller aus der Hausarztpraxis am Stadtgarten hat zurückgerufen.\nLea Brunner nimmt Sertralin seit Mitte September, die Dosis wird auf 100 mg erhöht.\nVerlaufskontrolle in Winterthur in vier Wochen."
+    },
+    {
+      "id": "zugreise",
+      "bild": true,
+      "dossier": "brunner",
+      "tageZurueck": 0,
+      "uhrzeit": "11:05",
+      "titel": "Vorbereitung der Zugreise",
+      "text": "Lea Brunner will ihre Schwester Sarah in Bern besuchen und fürchtet die Fahrt dorthin.\n\nVereinbart:\n- Atemübung am Vorabend und vor der Abfahrt in Winterthur\n- Marco bringt sie zum Bahnhof und ist während der Fahrt telefonisch erreichbar\n- Zuerst eine kurze Probefahrt bis Zürich, ohne vorzeitig auszusteigen\n- Frau Ammann in der Gärtnerei Lindenhof über den freien Freitag informieren\n\nNächste Sitzung: Probefahrt nachbesprechen, Schlafstörung erneut erfragen."
+    },
+    {
+      "id": "eltern",
+      "dossier": "meier",
+      "tageZurueck": 2,
+      "uhrzeit": "17:40",
+      "titel": "Elterngespräch vorbereiten",
+      "text": "Mit Jonas absprechen, was seine Mutter erfahren darf.\nThema mit Frau Meier: Erwartungen rund um die Prüfungen in Luzern.\nJonas wünscht sich Abende ohne Nachfragen zum Lernstand."
+    }
+  ]
+}

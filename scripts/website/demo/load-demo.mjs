@@ -6,8 +6,9 @@
  *   2. jedes Gespräch aus sitzungen.json als Aufnahme (Recording-IPC, wie der
  *      Mikrofon-Worklet), Pipeline inklusive Zusammenfassung abwarten
  *   3. bericht.pdf und bericht-scan.pdf importieren und abwarten
- * Danach optional (--db) die Erstellungszeiten auf die in sitzungen.json
- * vorgesehenen Tage legen, damit die Sitzungsliste mehrere Tage zeigt.
+ *   4. extras.mjs: Patientendossiers, Sprecher, Notizen, Fachliteratur
+ * Mit --db ausserdem die KI-Verbindung und die Erstellungszeiten auf die in den
+ * JSON-Dateien vorgesehenen Tage, damit die Liste mehrere Tage zeigt.
  *
  * NIE gegen eine Instanz mit echten Daten laufen lassen: Die Demo gehört in eine
  * eigene Instanz mit eigenem Daten- und Settings-Ordner (siehe
@@ -15,12 +16,12 @@
  *
  * Usage: CDP_PORT=9224 node scripts/website/demo/load-demo.mjs <assets-dir> [--db <therascript.db>]
  */
-import { execFileSync } from 'child_process'
 import { readFileSync } from 'fs'
 import { dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 import { evalInApp, closeCdp } from '../../e2e/cdp.mjs'
 import { assertDemoInstance } from './guard.mjs'
+import { applyExtras } from './extras.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ASSETS = process.argv[2]
@@ -38,7 +39,6 @@ const log = (m) => console.log(`[${((Date.now() - started) / 1000).toFixed(0)}s]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const { sitzungen } = JSON.parse(readFileSync(join(HERE, 'sitzungen.json'), 'utf8'))
 const { eintraege } = JSON.parse(readFileSync(join(HERE, 'sperrliste.json'), 'utf8'))
-const { dossiers } = JSON.parse(readFileSync(join(HERE, 'dossiers.json'), 'utf8'))
 
 await assertDemoInstance(evalInApp).catch((e) => {
   console.error(e.message)
@@ -110,9 +110,7 @@ for (const [file, tage, zeit] of [
 ]) {
   log(`PDF «${file}» …`)
   // Seit Epic #192 antwortet der Import mit { sessions, unassigned, failed }.
-  const imported = await evalInApp(
-    `window.api.import.pdf(${JSON.stringify([join(ASSETS, file)])})`
-  )
+  const imported = await evalInApp(`window.api.import.pdf(${JSON.stringify([join(ASSETS, file)])})`)
   const s = imported.sessions?.[0]
   if (!s) throw new Error(`PDF «${file}» nicht importiert: ${JSON.stringify(imported.failed)}`)
   const done = await waitDone(s.id)
@@ -120,48 +118,7 @@ for (const [file, tage, zeit] of [
   created.push({ id: s.id, key: file, tageZurueck: tage, uhrzeit: zeit })
 }
 
-// Patientendossiers anlegen und Sitzungen/PDFs zuordnen (Epic #192). «dossiers» in
-// dossiers.json: sitzungen = IDs aus sitzungen.json, pdfs = Dateinamen.
-for (const d of dossiers) {
-  log(`Patientendossier «${d.lastName}» …`)
-  const r = await evalInApp(
-    `window.api.dossiers.create(${JSON.stringify({
-      firstName: d.firstName,
-      lastName: d.lastName,
-      birthDate: d.birthDate
-    })})`
-  )
-  if (!r.ok) throw new Error(`Dossier «${d.lastName}» nicht angelegt: ${JSON.stringify(r)}`)
-  const dossierId = r.dossier.id
-  for (const field of ['diagnoses', 'medication', 'note']) {
-    if (!d[field]) continue
-    const u = await evalInApp(
-      `window.api.dossiers.update(${JSON.stringify(dossierId)}, ${JSON.stringify({ [field]: d[field] })})`
-    )
-    if (!u.ok) throw new Error(`«${d.lastName}»: ${field} nicht gespeichert: ${JSON.stringify(u)}`)
-  }
-  for (const key of [...d.sitzungen, ...d.pdfs]) {
-    const c = created.find((x) => x.key === key)
-    if (!c) throw new Error(`Inhalt «${key}» für «${d.lastName}» nicht gefunden`)
-    const a = await evalInApp(
-      `window.api.dossiers.assign(${JSON.stringify(c.id)}, ${JSON.stringify(dossierId)})`
-    )
-    if (!a.ok) throw new Error(`«${d.lastName}»: «${key}» nicht zugeordnet: ${JSON.stringify(a)}`)
-  }
-}
+// Dossiers, Sprecher, Notizen, Fachliteratur, KI-Verbindung und Zeitpunkte
+await applyExtras({ evalInApp, log, created, assets: ASSETS, db: DB })
 closeCdp()
-
-if (DB) {
-  log('Erstellungszeiten setzen …')
-  const sql = created
-    .map(({ id, tageZurueck, uhrzeit }) => {
-      const d = new Date()
-      d.setDate(d.getDate() - tageZurueck)
-      const [h, m] = uhrzeit.split(':').map(Number)
-      d.setHours(h, m, 0, 0)
-      return `UPDATE sessions SET created_at='${d.toISOString()}' WHERE id='${id}';`
-    })
-    .join('\n')
-  execFileSync('sqlite3', [DB], { input: sql })
-}
 log(`Fertig: ${created.length} Sitzungen`)

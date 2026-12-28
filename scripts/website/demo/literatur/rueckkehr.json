@@ -1,0 +1,25 @@
+{
+  "_hinweis": "Frei erfundenes EPUB der Demo (Epic #172); build-demo-assets.mjs baut daraus die Datei mit Inhaltsverzeichnis.",
+  "kapitel": [
+    {
+      "titel": "Vor dem ersten Tag",
+      "absaetze": [
+        "Nach einer längeren Krankschreibung ist der erste Arbeitstag oft mit mehr Befürchtungen verbunden als die Arbeit selbst. Ein kurzes Vorgespräch mit der vorgesetzten Person klärt Aufgaben, Pensum und Ansprechpersonen.",
+        "Es lohnt sich, vorab festzulegen, was in den ersten zwei Wochen ausdrücklich nicht erwartet wird."
+      ]
+    },
+    {
+      "titel": "Energie über die Woche verteilen",
+      "absaetze": [
+        "Wer mit halbem Pensum beginnt, plant Pausen so verbindlich wie Sitzungen. Zwei Arbeitstage hintereinander sind zu Beginn meist genug.",
+        "Ein Spaziergang nach der Arbeit markiert den Übergang und erleichtert das Abschalten."
+      ]
+    },
+    {
+      "titel": "Wenn die Erschöpfung zurückkehrt",
+      "absaetze": [
+        "Ein schlechter Tag ist kein Rückfall. Halten die Zeichen über mehrere Wochen an, wird das Pensum gemeinsam überprüft, bevor wieder Ausfälle entstehen."
+      ]
+    }
+  ]
+}
