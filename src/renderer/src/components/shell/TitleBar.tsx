@@ -15,23 +15,29 @@ interface TitleBarProps {
   variant?: 'full' | 'minimal'
   sidebarOpen?: boolean
   onToggleSidebar?: () => void
+  /** Im macOS-Vollbild fehlen die Ampeln, die Knöpfe rücken nach links. */
+  fullScreen?: boolean
 }
 
 /**
- * Kopfzeile (Epic #192): Platz für die Ampeln, Seitenleisten-Knopf, ‹ › und
- * die Ansicht (#203). Sie liegt immer absolut oben links und schiebt nichts nach
- * unten: bei offener Seitenleiste als deren Kopf, eingeklappt durchsichtig, nur
- * so breit wie ihr Inhalt, über der `PageBar` der Seite. Sie zieht das Fenster
- * (`titlebar-drag`), jeder Knopf ist davon ausgenommen.
+ * Kopfzeile (Epic #192): Platz für die Ampeln (ausser im Vollbild),
+ * Seitenleisten-Knopf, ‹ › und die Ansicht (#203). Sie liegt immer absolut oben
+ * links und schiebt nichts nach unten: bei offener Seitenleiste als deren Kopf,
+ * eingeklappt durchsichtig, nur so breit wie ihr Inhalt, über der `PageBar` der
+ * Seite. Sie zieht das Fenster (`titlebar-drag`), jeder Knopf ist davon
+ * ausgenommen.
  */
 export default function TitleBar({
   variant = 'full',
   sidebarOpen = true,
-  onToggleSidebar
+  onToggleSidebar,
+  fullScreen = false
 }: TitleBarProps): React.JSX.Element {
   const sidebarWidth = usePanelWidth('sidebar')
   const full = variant === 'full'
   const overSidebar = full && sidebarOpen
+  // `minimal` hat keine Knöpfe und bleibt, wie es ist
+  const trafficLights = !(full && fullScreen)
   // Die untere Linie bleibt als Rahmen bestehen, damit die Knöpfe gleich hoch sitzen.
   // pr über der Seitenleiste = deren Innenabstand (8 px), dazu der rechte Rahmen.
   // Beim Ziehen zugeklappt (`data-collapsed`) sieht sie schon aus wie eingeklappt
@@ -43,13 +49,15 @@ export default function TitleBar({
 
   return (
     <div
-      className={`titlebar-drag flex h-11 select-none items-center gap-1 pl-3 ${layout}`}
+      className={`titlebar-drag flex h-11 select-none items-center gap-1 ${
+        trafficLights ? 'pl-3' : 'pl-2'
+      } ${layout}`}
       style={overSidebar ? { width: sidebarWidth } : undefined}
       role="banner"
       aria-label="TheraScript"
     >
       {/* Ampeln des Fensters (hiddenInset, trafficLightPosition in main/index.ts) */}
-      <span className="w-[72px] shrink-0" aria-hidden />
+      {trafficLights && <span className="w-[72px] shrink-0" aria-hidden />}
       {full && <NavigationButtons sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} />}
       {overSidebar && (
         <div className="ml-auto [:has([data-collapsed])_&]:hidden">

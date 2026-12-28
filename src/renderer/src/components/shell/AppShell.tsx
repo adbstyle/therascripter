@@ -13,6 +13,7 @@ import { useNavigation } from '../../navigation/navigation'
 import { useRecordingState } from '../../contexts/recording'
 import { useToolHealth } from '../../hooks/useToolHealth'
 import { useSidebarOpen } from '../../hooks/useSidebarOpen'
+import { useFullScreen } from '../../hooks/useFullScreen'
 import { useRememberOpenedRoute } from '../../hooks/useRememberOpenedRoute'
 import { useAiRequestNavigation } from '../../hooks/useAiRequestNavigation'
 import { pruneScrollPositions } from '../../navigation/useScrollRestoration'
@@ -20,8 +21,10 @@ import { pruneScrollPositions } from '../../navigation/useScrollRestoration'
 /**
  * Platz vor dem Seitentitel bei eingeklappter Seitenleiste: 12 px Rand, 72 px
  * Ampeln, 4 px, die drei Knöpfe der Kopfzeile (94 px) und 12 px Abstand = 194 px.
+ * Im Vollbild ohne Ampeln: 8 px Rand, 94 px Knöpfe, 12 px Abstand = 114 px.
  */
-const BAR_START_COLLAPSED = '[--bar-start:194px]'
+const BAR_START_COLLAPSED_WINDOW = '[--bar-start-collapsed:194px]'
+const BAR_START_COLLAPSED_FULL_SCREEN = '[--bar-start-collapsed:114px]'
 
 /**
  * App-Shell (Epic #192): Seitenleiste und Inhaltsspalte, beide ab dem oberen
@@ -36,6 +39,7 @@ export default function AppShell(): React.JSX.Element {
   const { isRecording, isStarting, microphone } = useRecordingState()
   const toolHealth = useToolHealth()
   const { sidebarOpen, toggleSidebar } = useSidebarOpen()
+  const fullScreen = useFullScreen()
   const collapseSidebar = (viaKeyboard: boolean): void => {
     // Mit dem Griff verschwände der Fokus; er geht an den Knopf der Titelleiste
     if (viaKeyboard) {
@@ -109,14 +113,14 @@ export default function AppShell(): React.JSX.Element {
         className="titlebar-drag pointer-events-none absolute inset-x-0 top-0 h-11"
         data-testid="window-drag-strip"
       />
-      <TitleBar sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} />
+      <TitleBar sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} fullScreen={fullScreen} />
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && <Sidebar onCollapse={collapseSidebar} />}
         {/* Beim Ziehen zugeklappt steht die Seite schon so wie nach dem Loslassen */}
         <div
-          className={`flex min-h-0 min-w-0 flex-1 flex-col [[data-collapsed]+&]:[--bar-start:194px] ${
-            sidebarOpen ? '[--bar-start:24px]' : BAR_START_COLLAPSED
-          }`}
+          className={`flex min-h-0 min-w-0 flex-1 flex-col [[data-collapsed]+&]:[--bar-start:var(--bar-start-collapsed)] ${
+            fullScreen ? BAR_START_COLLAPSED_FULL_SCREEN : BAR_START_COLLAPSED_WINDOW
+          } ${sidebarOpen ? '[--bar-start:24px]' : '[--bar-start:var(--bar-start-collapsed)]'}`}
         >
           <SidebarCollapsedContext.Provider value={!sidebarOpen}>
             <ShellNoticesContext.Provider value={notices}>
