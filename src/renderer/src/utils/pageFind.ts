@@ -55,18 +55,21 @@ export function buildFindIndex(root: Element): FindSegment[] {
     length = 0
   }
 
-  const walk = (element: Element, parentBlock: Element): void => {
+  // `joined`: im Fliesstext stehende Bausteine (Platzhalter-Chip) trennen trotz
+  // ihres `inline-flex` nicht, sonst endete ein Treffer an jedem Platzhalter
+  const walk = (element: Element, parentBlock: Element, inJoined: boolean): void => {
     if (SKIPPED_TAGS.has(element.localName)) return
     if (element.matches('[hidden], [inert], .sr-only')) return
     if (element.localName === 'br') return flush()
     const style = getComputedStyle(element)
     if (style.display === 'none') return
-    const breaks = !['inline', 'contents', ''].includes(style.display)
+    const joined = inJoined || element.hasAttribute('data-find-inline')
+    const breaks = !joined && !['inline', 'contents', ''].includes(style.display)
     const own = breaks ? element : parentBlock
     if (breaks) flush()
     const visible = style.visibility !== 'hidden'
     for (let child = element.firstChild; child; child = child.nextSibling) {
-      if (child instanceof Element) walk(child, own)
+      if (child instanceof Element) walk(child, own, joined)
       else if (visible && child instanceof Text && child.data.length > 0) {
         if (nodes.length === 0) block = own
         nodes.push(child)
@@ -78,7 +81,7 @@ export function buildFindIndex(root: Element): FindSegment[] {
     if (breaks) flush()
   }
 
-  walk(root, root)
+  walk(root, root, false)
   flush()
   return segments
 }

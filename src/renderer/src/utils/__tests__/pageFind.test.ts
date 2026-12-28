@@ -31,6 +31,13 @@ describe('pageFind', () => {
     expect(found(root, 'gebuch')).toEqual([])
   })
 
+  it('findet über einen Platzhalter-Chip hinweg, nicht über andere Knöpfe', () => {
+    const button = (mark: string): string =>
+      `<p>in <span ${mark} style="display: inline-flex"><span style="display: block">Ort 1</span></span> lange</p>`
+    expect(found(render(button('data-find-inline')), 'in ort 1 lange')).toEqual(['in Ort 1 lange'])
+    expect(found(render(button('')), 'in ort 1 lange')).toEqual([])
+  })
+
   it('überspringt Unsichtbares und Eingabefelder', () => {
     const root = render(
       '<p>Wort</p><p hidden>Wort</p><div inert>Wort</div><span class="sr-only">Wort</span>' +

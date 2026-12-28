@@ -281,7 +281,7 @@ Separate from the search above: it needs no index and no search model, and finds
 `utils/pageFind.ts` walks the DOM below `[data-page-root]` (the `<main>` of `PageScroll`, so not the app sidebar) and marks matches with the CSS Custom Highlight API (`::highlight(page-find)`, `::highlight(page-find-active)`). It adds no elements and dispatches no editor transaction, so nothing is autosaved.
 
 - Case and umlaut spelling do not matter (`normalizeSearchText`). A match never starts inside a character: «er» does not find «für».
-- A match may span inline elements, not blocks or `<br>`.
+- A match may span inline elements, not blocks or `<br>`. A placeholder chip carries `data-find-inline`, so a match may run across it («Person 1 war»).
 - Only visible text counts. Hidden tabs, `inert` and `sr-only` content and the values of inputs and text areas are not found. In the pseudonymized view the original behind a chip is not on the page and so is not found in the text, only where it is shown: in the list «Pseudonymisierungen».
 - Content changes re-index the page at most every 250 ms, without scrolling.
 
