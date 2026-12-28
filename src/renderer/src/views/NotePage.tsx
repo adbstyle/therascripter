@@ -10,7 +10,8 @@ import { FULL_TIMESTAMP_FORMAT } from '../utils/sessionDates'
 import { noteHeadingAndExcerpt } from '../../../shared/utils/noteText'
 import { resolvePlaceholders } from '../../../shared/utils/resolvePlaceholders'
 import { EditableSessionTitle } from '../components/review/EditableSessionTitle'
-import { PageContainer } from '../components/shell/PageHeader'
+import { PageBar } from '../components/shell/PageBar'
+import { PageContainer } from '../components/shell/PageContainer'
 import {
   CopySplitButton,
   DeleteButton,
@@ -123,22 +124,25 @@ export default function NotePage({
 
   if (!note.data || !draft) {
     return (
-      <PageContainer>
-        {note.loading || note.data ? (
-          <p className="text-sm text-text-tertiary">Wird geladen …</p>
-        ) : (
-          <div className="flex flex-col items-start gap-3">
-            <p role="alert" className="text-sm text-text-secondary">
-              {note.error
-                ? 'Diese Notiz konnte nicht geladen werden.'
-                : 'Diese Notiz gibt es nicht mehr.'}
-            </p>
-            <button type="button" onClick={onBack} className={LINK}>
-              Zurück
-            </button>
-          </div>
-        )}
-      </PageContainer>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <PageBar title="Notiz" />
+        <PageContainer>
+          {note.loading || note.data ? (
+            <p className="text-sm text-text-tertiary">Wird geladen …</p>
+          ) : (
+            <div className="flex flex-col items-start gap-3">
+              <p role="alert" className="text-sm text-text-secondary">
+                {note.error
+                  ? 'Diese Notiz konnte nicht geladen werden.'
+                  : 'Diese Notiz gibt es nicht mehr.'}
+              </p>
+              <button type="button" onClick={onBack} className={LINK}>
+                Zurück
+              </button>
+            </div>
+          )}
+        </PageContainer>
+      </div>
     )
   }
 
@@ -253,7 +257,7 @@ export default function NotePage({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <ItemHeader
             titleProps={{
-              className: `min-w-[14rem] ${titleHit ? 'search-hit-field' : ''}`,
+              className: titleHit ? 'search-hit-field' : '',
               'data-search-hit': titleHit ? 'true' : undefined
             }}
             title={
@@ -272,7 +276,7 @@ export default function NotePage({
                   fallback="Leere Notiz"
                   emptyTitle={derived}
                   onCommit={saveTitle}
-                  className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
+                  className="-ml-[9px] text-base font-semibold text-text-primary"
                 />
               </>
             }

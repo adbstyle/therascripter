@@ -81,7 +81,21 @@ describe('CopySplitButton', () => {
 
   it('färbt in Klartext beide Hälften', () => {
     const { text, arrow } = setup('plain')
-    expect(text).toHaveClass('bg-warning-bg')
-    expect(arrow).toHaveClass('bg-warning-bg')
+    expect(text).toHaveClass('bg-warning-bg', 'border', 'border-warning-border')
+    expect(arrow).toHaveClass('bg-warning-bg', 'border', 'border-warning-border')
+  })
+
+  it('hat pseudonymisiert weder Rahmen noch Fläche in Ruhe', () => {
+    const { text, arrow } = setup()
+    for (const half of [text, arrow]) {
+      expect(half.className.split(' ').filter((c) => /^(border|bg-)/.test(c))).toEqual([])
+    }
+  })
+
+  it('füllt bei offenem Menü beide Hälften, den Pfeil stärker', async () => {
+    const { user, text, arrow } = setup()
+    await user.click(arrow)
+    expect(text).toHaveClass('bg-surface-2')
+    expect(arrow).toHaveClass('bg-surface-3')
   })
 })

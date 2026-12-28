@@ -8,7 +8,9 @@ import {
   Trash2,
   type LucideIcon
 } from 'lucide-react'
+import { ICON_BUTTON, ICON_BUTTON_BASE } from '../common/iconButton'
 import { useMenu } from '../common/useMenu'
+import { PageBar } from '../shell/PageBar'
 import { copyButtonColors } from '../../utils/copyButton'
 import type { ViewMode } from '../../../../shared/types/ViewMode'
 import { tooltip } from '../tooltip/tooltip'
@@ -36,20 +38,13 @@ export function ItemHeader({
   meta,
   children
 }: ItemHeaderProps): React.JSX.Element {
-  const { className = '', ...rest } = titleProps ?? {}
   return (
     // Container-Query: der Kopf misst seinen eigenen Platz (Seitenleiste und Übersicht
     // nehmen dem Text Breite, die Fensterbreite sagt darüber nichts).
-    <div className="@container border-b border-border">
-      {/* Neben der rechten Seitenleiste wird es eng: die Aktionen brechen um */}
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4">
-        <div {...rest} className={`flex flex-1 items-center gap-3 ${className}`}>
-          {title}
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
-      </header>
+    <div className="@container">
+      <PageBar title={title} titleProps={titleProps} actions={actions} />
       {/* Eingerückt auf die Titelspalte (Symbol 20 px + Abstand 12 px) */}
-      <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-3 pl-14 pr-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-1 pl-14 pr-6 pt-2.5">
         {meta}
       </div>
       {children}
@@ -66,7 +61,7 @@ interface CopySplitButtonProps {
 }
 
 const COPY_HALF =
-  'relative flex h-9 shrink-0 items-center justify-center border transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  'titlebar-no-drag relative flex h-8 shrink-0 items-center justify-center transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 const COPY_ITEM =
   'flex w-full items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm text-text-primary hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none'
 
@@ -77,12 +72,21 @@ const COPY_ITEM =
  */
 export function CopySplitButton(props: CopySplitButtonProps): React.JSX.Element {
   const { open, rootRef, triggerRef, toggle, choose, onKeyDown } = useMenu()
-  const half = `${COPY_HALF} ${copyButtonColors(props.viewMode)}`
+  // In Ruhe ohne Fläche; beide Hälften zeigen sich zusammen, die bediente dunkler
+  const plain = props.viewMode === 'plain'
+  const colors = (active: boolean): string =>
+    plain
+      ? copyButtonColors(props.viewMode)
+      : `hover:bg-surface-3 hover:text-text-primary ${
+          active
+            ? 'bg-surface-3 text-text-primary'
+            : `text-text-secondary ${open ? 'bg-surface-2' : 'group-hover/copy:bg-surface-2'}`
+        }`
   return (
-    <div role="group" aria-label="Kopieren" className="flex shrink-0">
+    <div role="group" aria-label="Kopieren" className="group/copy flex shrink-0 gap-0.5">
       <button
         type="button"
-        className={`${half} w-9 rounded-l-lg`}
+        className={`${COPY_HALF} w-8 rounded-lg ${colors(false)}`}
         onClick={props.onCopyText}
         aria-label={props.textLabel}
         {...tooltip(props.textLabel)}
@@ -93,14 +97,14 @@ export function CopySplitButton(props: CopySplitButtonProps): React.JSX.Element 
         <button
           ref={triggerRef}
           type="button"
-          className={`${half} w-7 rounded-r-lg border-l-0`}
+          className={`${COPY_HALF} w-4 rounded-md ${colors(open)}`}
           onClick={toggle}
           aria-label="Kopieroptionen"
           aria-haspopup="menu"
           aria-expanded={open}
           {...tooltip('Kopieroptionen')}
         >
-          <ChevronDown className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
+          <ChevronDown className="h-2.5 w-2.5 shrink-0" strokeWidth={2.5} aria-hidden />
         </button>
         {open && (
           <div
@@ -156,7 +160,7 @@ export function HeaderIconButton({
       disabled={disabled}
       // Während des Laufs nicht `disabled`: der Fokus bliebe nicht
       aria-disabled={busy || undefined}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      className={`${ICON_BUTTON} disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
       onClick={onClick}
       aria-label={label}
       {...tooltip(label)}
@@ -171,7 +175,7 @@ export function RecordIconButton({ onClick }: { onClick: () => void }): React.JS
   return (
     <button
       type="button"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-recording-solid text-white transition-colors hover:bg-recording-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      className="titlebar-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-recording-solid text-white transition-colors hover:bg-recording-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       onClick={onClick}
       aria-label="Aufnahme starten"
       {...tooltip('Aufnahme starten')}
@@ -193,7 +197,7 @@ export function DeleteButton({
   return (
     <button
       type="button"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:border-error-border hover:bg-error-bg hover:text-error-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className={`${ICON_BUTTON_BASE} text-text-secondary hover:bg-error-bg hover:text-error-text`}
       onClick={onClick}
       aria-label={label}
       {...tooltip(title)}
@@ -215,7 +219,7 @@ export function PanelToggle({
   return (
     <button
       type="button"
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${shown ? 'bg-surface-2 text-text-primary' : 'bg-surface-0 text-text-secondary'}`}
+      className={shown ? `${ICON_BUTTON_BASE} bg-surface-2 text-text-primary` : ICON_BUTTON}
       ref={buttonRef}
       onClick={onClick}
       aria-label="Übersicht ein-/ausblenden"

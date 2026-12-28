@@ -94,11 +94,11 @@ describe('LiteratureRepository', () => {
 
   it('gibt eine Datei nach zwei Öffnungsversuchen ohne Ende auf', () => {
     create('w1')
-    expect(repo.claimOpen('w1', 1)).toBe(true)
+    expect(repo.claimOpen('w1', 1)).toBe(1)
     repo.releaseOpen('w1', 1)
-    expect(repo.claimOpen('w1', 1)).toBe(true)
-    expect(repo.claimOpen('w1', 1)).toBe(true)
-    expect(repo.claimOpen('w1', 1)).toBe(false)
+    expect(repo.claimOpen('w1', 1)).toBe(1)
+    expect(repo.claimOpen('w1', 1)).toBe(2)
+    expect(repo.claimOpen('w1', 1)).toBe(0)
     expect(repo.get('w1')).toMatchObject({ buildGen: null, buildError: 'crashed' })
   })
 

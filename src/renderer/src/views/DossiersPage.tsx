@@ -1,10 +1,10 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { BookUser, Plus, Search } from 'lucide-react'
-import { PageContainer } from '../components/shell/PageHeader'
+import { PageBar } from '../components/shell/PageBar'
+import { PageBody, PageContainer } from '../components/shell/PageContainer'
 import { DossierListRow } from '../components/dossier/DossierListRow'
 import { useNavigation } from '../navigation/navigation'
-import { useScrollRestoration } from '../navigation/useScrollRestoration'
 import { useWorkspaceActions } from '../contexts/workspaceActions'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useStartOfToday } from '../hooks/useStartOfToday'
@@ -41,8 +41,6 @@ export default function DossiersPage(): React.JSX.Element {
   const listRef = useRef<HTMLUListElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
 
-  useScrollRestoration(!loading)
-
   // Die Herkunftszeile merkt sich der Verlaufseintrag dieser Seite (‹ hebt sie hervor)
   const openDossier = useCallback(
     (dossierId: string) => navigate({ kind: 'dossier', dossierId }, { anchorId: dossierId }),
@@ -74,76 +72,81 @@ export default function DossiersPage(): React.JSX.Element {
   const hasDossiers = dossiers.length > 0
 
   return (
-    <PageContainer>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-xl font-semibold leading-7 text-text-primary">Patientendossiers</h1>
-          {hasDossiers && (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageBar
+        title="Patientendossiers"
+        titleExtra={
+          hasDossiers && (
             <span className="text-xs text-text-secondary">
               {dossiers.length}
               <span className="sr-only"> insgesamt</span>
             </span>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={openNewDossier}
-          className="flex items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-        >
-          <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
-          Neues Patientendossier
-        </button>
-      </header>
+          )
+        }
+        actions={
+          <button
+            type="button"
+            onClick={openNewDossier}
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
+            Neues Patientendossier
+          </button>
+        }
+      />
+      <PageBody restoreWhen={!loading}>
+        <PageContainer>
+          {!loading && !hasDossiers && <EmptyOverview onCreate={openNewDossier} />}
 
-      {!loading && !hasDossiers && <EmptyOverview onCreate={openNewDossier} />}
-
-      {hasDossiers && (
-        <>
-          <label className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface-0 px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
-            <Search
-              className="h-4 w-4 shrink-0 text-text-secondary"
-              strokeWidth={1.75}
-              aria-hidden
-            />
-            <span className="sr-only">Nach Namen filtern</span>
-            <input
-              ref={filterRef}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  moveFocus(null, 1)
-                }
-              }}
-              placeholder="Nach Vor- oder Nachnamen filtern"
-              autoComplete="off"
-              spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none"
-            />
-          </label>
-
-          {visible.length === 0 ? (
-            <p role="status" className="px-2 py-6 text-sm text-text-secondary">
-              Kein Patientendossier passt zu «{deferredQuery.trim()}».
-            </p>
-          ) : (
-            <ul ref={listRef} aria-label="Patientendossiers" className="flex flex-col">
-              {visible.map((dossier) => (
-                <DossierListRow
-                  key={dossier.id}
-                  dossier={dossier}
-                  todayIso={todayIso}
-                  onOpen={openDossier}
-                  onKeyDown={onRowKeyDown}
+          {hasDossiers && (
+            <>
+              <label className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface-0 px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
+                <Search
+                  className="h-4 w-4 shrink-0 text-text-secondary"
+                  strokeWidth={1.75}
+                  aria-hidden
                 />
-              ))}
-            </ul>
+                <span className="sr-only">Nach Namen filtern</span>
+                <input
+                  ref={filterRef}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault()
+                      moveFocus(null, 1)
+                    }
+                  }}
+                  placeholder="Nach Vor- oder Nachnamen filtern"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none"
+                />
+              </label>
+
+              {visible.length === 0 ? (
+                <p role="status" className="px-2 py-6 text-sm text-text-secondary">
+                  Kein Patientendossier passt zu «{deferredQuery.trim()}».
+                </p>
+              ) : (
+                <ul ref={listRef} aria-label="Patientendossiers" className="flex flex-col">
+                  {visible.map((dossier) => (
+                    <DossierListRow
+                      key={dossier.id}
+                      dossier={dossier}
+                      todayIso={todayIso}
+                      onOpen={openDossier}
+                      onKeyDown={onRowKeyDown}
+                    />
+                  ))}
+                </ul>
+              )}
+            </>
           )}
-        </>
-      )}
-    </PageContainer>
+        </PageContainer>
+      </PageBody>
+    </div>
   )
 }
 

@@ -161,6 +161,7 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
   /** Ein verknüpftes Werk, für die Suche aufbereitet. */
   async function addLinkedWork(text = `${MARKER} traurig im Werk.`): Promise<void> {
     addWork(db, 'werk', [text])
+    db.prepare("INSERT INTO literature_toc VALUES ('werk', 1, 0, 1, 'Kapitel', 0, 0)").run()
     new LiteratureLinkRepository(db).link('werk', { kind: 'dossier', id: first.id })
     await indexLiterature(db)
   }
@@ -169,6 +170,10 @@ describe('Zugriffsprotokoll der Werkzeuge (#266)', () => {
     literatur_auflisten: () => ({
       args: { dossier_id: first.publicId },
       objects: () => ({ dossiers: [first.publicId], workInfos: ['werk'] })
+    }),
+    literatur_inhaltsverzeichnis: () => ({
+      args: { werk_id: 'werk' },
+      objects: () => ({ works: ['werk'] })
     }),
     literatur_lesen: () => ({
       args: { werk_id: 'werk' },

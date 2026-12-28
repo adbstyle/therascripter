@@ -12,7 +12,22 @@ export interface PdfLine {
   vertical?: boolean
 }
 
+export interface PdfBookmark {
+  /** Written as UTF-16, as many programs do. */
+  title: string
+  /** Index of the target page; without it the bookmark has no target. */
+  page?: number
+  /** Top of the target on that page. */
+  y?: number
+  /** The target goes into the name tree and the bookmark names it. */
+  named?: string
+  /** Instead of a target, as written in the file, e.g. `/Dest (nowhere)`. */
+  raw?: string
+  items?: PdfBookmark[]
+}
+
 export interface PdfOptions {
+  outline?: PdfBookmark[]
   info?: Record<string, string>
   xmp?: string
   /** A password is needed to open the file. */
@@ -60,6 +75,9 @@ function encryption(password: string, id: Buffer): string {
 
 const literal = (text: string): string => `(${text.replace(/[\\()]/g, '\\$&')})`
 
+const utf16 = (text: string): string =>
+  `<feff${Buffer.from(text, 'utf16le').swap16().toString('hex')}>`
+
 export function makePdf(pages: PdfLine[][], options: PdfOptions = {}): Buffer {
   const objects: string[] = []
   const add = (body: string): number => objects.push(body)
@@ -93,7 +111,44 @@ export function makePdf(pages: PdfLine[][], options: PdfOptions = {}): Buffer {
     const xmp = Buffer.from(options.xmp, 'utf8').toString('latin1')
     metadata = ` /Metadata ${add(stream(xmp, '/Type /Metadata /Subtype /XML '))} 0 R`
   }
-  objects[catalog - 1] = `<< /Type /Catalog /Pages ${tree} 0 R${metadata} >>`
+  let outlines = ''
+  if (options.outline?.length) {
+    const named = new Map<string, string>()
+    const addLevel = (items: PdfBookmark[], parent: number): [number, number] => {
+      const ids = items.map(() => add(''))
+      items.forEach((item, i) => {
+        let entry = `/Title ${utf16(item.title)} /Parent ${parent} 0 R`
+        if (i > 0) entry += ` /Prev ${ids[i - 1]} 0 R`
+        if (i < items.length - 1) entry += ` /Next ${ids[i + 1]} 0 R`
+        if (item.page !== undefined) {
+          const target = `[${kids[item.page]} 0 R /XYZ 0 ${item.y ?? height} 0]`
+          if (item.named === undefined) entry += ` /Dest ${target}`
+          else {
+            named.set(item.named, target)
+            entry += ` /Dest ${literal(item.named)}`
+          }
+        }
+        if (item.raw !== undefined) entry += ` ${item.raw}`
+        if (item.items?.length) {
+          const [first, last] = addLevel(item.items, ids[i])
+          entry += ` /First ${first} 0 R /Last ${last} 0 R`
+        }
+        objects[ids[i] - 1] = `<< ${entry} >>`
+      })
+      return [ids[0], ids[ids.length - 1]]
+    }
+    const root = add('')
+    const [first, last] = addLevel(options.outline, root)
+    objects[root - 1] = `<< /Type /Outlines /First ${first} 0 R /Last ${last} 0 R >>`
+    outlines = ` /Outlines ${root} 0 R`
+    if (named.size > 0) {
+      const names = [...named]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([name, target]) => `${literal(name)} ${target}`)
+      outlines += ` /Names << /Dests << /Names [${names.join(' ')}] >> >>`
+    }
+  }
+  objects[catalog - 1] = `<< /Type /Catalog /Pages ${tree} 0 R${metadata}${outlines} >>`
 
   let trailer = `/Root ${catalog} 0 R`
   if (options.info) {

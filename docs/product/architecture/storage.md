@@ -39,6 +39,7 @@ Migrations are numbered SQL files in `src/main/db/migrations/`. At startup, `ini
 | `030-note-processing.sql` | 30 | «Verarbeitung» of notes: `notes.processed_at`, `processed_with_models`. Only `ADD COLUMN` |
 | `031_literature.sql` | 31 | Fachliteratur (#278): `literature_works`, `literature_parts`, `literature_toc`, `literature_dossiers`, `literature_sessions`, view `literature_in_dossiers`; rebuilds `recent_items` with `work_id` (no table references it) |
 | `032_literature-search.sql` | 32 | Search in the Fachliteratur (#282): `literature_index`, `literature_index_text`, `literature_vectors` |
+| `033_literature-pdf-toc.sql` | 33 | Bookmarks of PDF works (#303): `literature_works.toc_attempts_left`, set to 2 for the PDFs of the stock. Only `ADD COLUMN` and `UPDATE` |
 
 **Table rebuilds and foreign keys.** `task_queue`, `session_dossiers`, `recent_items`, `search_index_state`, `search_chunks` and `session_therapists` reference `sessions` with `ON DELETE CASCADE`, `session_speakers` hangs on `session_dossiers`. `note_dossiers` references `dossiers` and `note_sources` references `sessions` the same way: a rebuild of either loses assignments or redaction sources of notes. `ai_accesses` hangs on `ai_connections`: a rebuild of that table deletes every access log. A rebuild of `sessions` (CREATE new → DROP old → RENAME) with foreign keys on deletes all tasks, all dossier and speaker assignments and all «recently opened» entries — `DROP TABLE` runs an implicit `DELETE FROM` whose cascade fires immediately. `PRAGMA defer_foreign_keys = ON` does **not** prevent this (it defers constraint *checks*, not `ON DELETE` *actions*; proven in `020-patient-dossiers.test.ts`). Only `PRAGMA foreign_keys = OFF` does, and it has no effect inside a transaction — the runner must be extended (FK off before the migration's transaction, `PRAGMA foreign_key_check`, FK on) before such a migration is written. See the rule comment in `src/main/db/migrations/index.ts`.
 
@@ -164,9 +165,9 @@ Feature description: [literature.md](../features/literature.md). Only `Literatur
 
 | Table | Content |
 |---|---|
-| `literature_works` | One row per work: `id`, `format` (`pdf`/`epub`), `file_name`, `title`, `author` (both up to 500 characters), `year`, `created_at`, `updated_at`; `text_gen` (published text, `0` = none yet) with `part_count`, `textless_count`, `failed_count`, `word_count`; `build_gen`/`build_mode`/`build_queued_at`/`build_attempts` (text being built, `NULL` = nothing to do), `build_error`, `deleting_at`. There is no status column, the state is derived |
+| `literature_works` | One row per work: `id`, `format` (`pdf`/`epub`), `file_name`, `title`, `author` (both up to 500 characters), `year`, `created_at`, `updated_at`; `text_gen` (published text, `0` = none yet) with `part_count`, `textless_count`, `failed_count`, `word_count`; `build_gen`/`build_mode`/`build_queued_at`/`build_attempts` (text being built, `NULL` = nothing to do), `build_error`, `deleting_at`, `toc_attempts_left` (> 0: the bookmarks of a PDF published before migration 033 are still to be read). There is no status column, the state is derived |
 | `literature_parts` | One PDF page or EPUB section per generation: `method` (`text`/`ocr`), `state` (`pending`, `done`, `empty`, `blank`, `failed`), `attempts`, `text` |
-| `literature_toc` | Table of contents per generation |
+| `literature_toc` | Table of contents per generation; for a PDF from its bookmarks, `para` 0 |
 | `literature_dossiers`, `literature_sessions` | Links of a work to a dossier or an entry. Deleting either side removes the link only, never the work or the dossier or entry |
 | view `literature_in_dossiers` | The only definition of «belongs to the dossier»: linked directly or through an entry of the dossier; marked rows are left out |
 

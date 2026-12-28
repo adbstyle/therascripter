@@ -197,7 +197,7 @@
             <source srcset="assets/editor-dark.webp" media="(prefers-color-scheme: dark)" />
             <img
               src="assets/editor-light.webp"
-              alt="TheraScript-Editor mit einer erfundenen Therapiesitzung: Namen, Orte und medizinische Angaben sind durch Platzhalter wie Person 1, Ort 1 und Medizinisch 1 ersetzt. Oben steht die Zusammenfassung der Sitzung, rechts listet die Übersicht alle Pseudonymisierungen mit ihrem Original auf. Links die Seitenleiste mit Suche, Einträgen, Patientendossiers und «Zuletzt geöffnet»."
+              alt="TheraScript-Editor mit einer erfundenen Therapiesitzung: Namen, Orte und medizinische Angaben sind durch Platzhalter wie Person 1, Ort 1 und Medizinisch 1 ersetzt. Oben steht die Zusammenfassung der Sitzung, rechts listet die Übersicht alle Pseudonymisierungen mit ihrem Original auf. Links die Seitenleiste mit Suche, Einträgen, Patientendossiers, Fachliteratur und «Zuletzt geöffnet»."
               width="1600"
               height="1056"
               fetchpriority="high"
@@ -342,7 +342,7 @@
               Diagnosen und eigene Begriffe nehmen Sie direkt aus dem Text heraus in die Sperrliste
               auf. Sie werden dann in dieser und allen künftigen Sitzungen ersetzt. Die Übersicht
               rechts listet alle Pseudonymisierungen der Sitzung auf. Mit dem Umschalter
-              «Pseudonymisiert | Klartext» oben links über der Seitenleiste lesen Sie Sitzungen,
+              «Pseudonymisiert | Klartext» oben in der linken Seitenleiste lesen Sie Sitzungen,
               Titel und Zusammenfassungen wahlweise mit Platzhaltern oder mit den Klarnamen. Ein
               Klick kopiert den Text in der gewählten Ansicht, über den Pfeil daneben kopieren Sie
               ihn als Datei.
@@ -483,7 +483,7 @@
             <p>
               Unter «Fachliteratur» legen Sie Fachartikel und Bücher als PDF oder EPUB ab, auch
               eingescannte PDFs. Sie lesen und durchsuchen sie direkt in TheraScript und verknüpfen
-              sie mit Patientendossiers, Sitzungen und PDF-Dokumenten. Der Text bleibt im
+              sie mit Patientendossiers, Sitzungen und PDF-Dokumenten. Bei E-Books und bei PDFs mit Lesezeichen führt Sie das Inhaltsverzeichnis direkt zum Kapitel. Der Text bleibt im
               Originalwortlaut und wird nicht pseudonymisiert.
             </p>
           </div>
@@ -561,7 +561,7 @@
               Auf Wunsch verbinden Sie Claude Desktop oder Claude Code unter Einstellungen →
               KI-Verbindungen. Für jedes Patientendossier bestimmen Sie, ob Claude es gar nicht, nur
               lesen oder auch ändern darf. Sitzungen liest Claude pseudonymisiert, Diagnosen und
-              Medikation sowie verknüpfte Fachliteratur unverändert. Was Claude liest, kann es an
+              Medikation sowie verknüpfte Fachliteratur unverändert. In grossen Werken kann Claude gezielt einzelne Kapitel oder Textstellen lesen. Was Claude liest, kann es an
               seinen Anbieter senden. <a href="#faq-ki">Was dabei gilt</a>
             </p>
           </div>
@@ -594,7 +594,7 @@
           <article class="benefit-card">
             <h3>Zurück und Vorwärts</h3>
             <p>
-              Mit den Pfeilen in der Titelleiste oder mit ⌘[ und ⌘] gehen Sie Schritt für Schritt
+              Mit den Pfeilen oben links oder mit ⌘[ und ⌘] gehen Sie Schritt für Schritt
               zurück und vor. TheraScript stellt die Scrollposition wieder her und hebt die Karte
               hervor, von der Sie kamen.
             </p>
@@ -619,7 +619,7 @@
             <source srcset="assets/dossiers-dark.webp" media="(prefers-color-scheme: dark)" />
             <img
               src="assets/dossiers-light.webp"
-              alt="Die Übersicht «Patientendossiers» in TheraScript mit zehn erfundenen Dossiers, Filterfeld und Dossier-ID, Geburtsdatum, Anzahl Einträgen und letztem Eintrag je Zeile. Links die Seitenleiste mit Suche, Einträgen, Alle Patientendossiers und «Zuletzt geöffnet», oben in der Titelleiste die Pfeile für Zurück und Vorwärts."
+              alt="Die Übersicht «Patientendossiers» in TheraScript mit zehn erfundenen Dossiers, Filterfeld und Dossier-ID, Geburtsdatum, Anzahl Einträgen und letztem Eintrag je Zeile. Links die Seitenleiste mit Suche, Einträgen, Alle Patientendossiers, Fachliteratur und «Zuletzt geöffnet», darüber die Pfeile für Zurück und Vorwärts."
               width="1600"
               height="1056"
               loading="lazy"
@@ -828,7 +828,7 @@
           <div>
             <p><strong>Nur mit Ihrer Freigabe:</strong> Ohne Ihre Freigabe gibt TheraScript keine Inhalte an eine KI-Anwendung heraus. Sie verbinden Claude Desktop oder Claude Code selbst (Einstellungen → KI-Verbindungen) und legen für jedes Patientendossier fest, ob die KI-Anwendung es lesen oder auch ändern darf.</p>
             <p><strong>Was sie erhält:</strong> Aus freigegebenen Patientendossiers kann sie Zusammenfassungen, Transkripte, Notizen und die Rollen der Sprecher lesen, mit Platzhaltern an Stelle der erkannten Angaben. Diagnosen und Medikation erhält sie unverändert, so wie Sie sie erfasst haben. Dazu kommen Datum und Art der Einträge sowie die IDs von Einträgen, Notizen und Patientendossiers. Notizen sind reiner Text, den Sie oder eine KI-Anwendung schreiben. Eine Notiz, die Sie geschrieben oder deren Text Sie geändert haben, erhält die KI-Anwendung erst, nachdem Sie sie pseudonymisiert haben; eine Notiz, die eine KI-Anwendung angelegt hat, kann sie ohne diesen Schritt lesen, solange Sie ihren Text nicht ändern. Die KI-Anwendung liest eine Notiz nur, wenn sie alle Patientendossiers der Notiz lesen darf, und nie eine Notiz ohne Patientendossier. In Notizen verdeckt TheraScript zusätzlich zu den Platzhaltern die Begriffe der Sperrliste, Namen und Geburtsdatum aus den Stammdaten und selbst benannte Rollen der Personen ihrer Patientendossiers sowie Klartext, der in der Notiz selbst oder in den Einträgen dieser Patientendossiers durch einen Platzhalter ersetzt ist. Nicht heraus gibt TheraScript die Titel der Einträge, aus den Stammdaten Name, Geburtsdatum und Notiz sowie Audioaufnahmen und Original-PDFs.</p>
-            <p><strong>Verknüpfte Fachliteratur:</strong> Mit dem Leserecht für ein Patientendossier kann sie auch die Fachliteratur lesen und durchsuchen, die mit ihm oder einem seiner Einträge verknüpft ist. Das gilt auch für Leserechte, die Sie früher erteilt haben, und für Werke, die Sie später verknüpfen. Sie erhält Titel, Autor, Jahr und den ganzen Text im Originalwortlaut: TheraScript pseudonymisiert Fachliteratur nicht und wendet die Sperrliste nicht darauf an. Stehen in einem Werk Angaben über Personen, gehen sie im Klartext mit. Andere Werke Ihrer Bibliothek und die Originaldateien gibt TheraScript nicht heraus. Einzelne Werke oder Verbindungen lassen sich nicht ausnehmen: Soll sie ein Werk nicht lesen, lösen Sie die Verknüpfung. Was sie schon gelesen hat, holt das nicht zurück.</p>
+            <p><strong>Verknüpfte Fachliteratur:</strong> Mit dem Leserecht für ein Patientendossier kann sie auch die Fachliteratur lesen und durchsuchen, die mit ihm oder einem seiner Einträge verknüpft ist. Das gilt auch für Leserechte, die Sie früher erteilt haben, und für Werke, die Sie später verknüpfen. Sie erhält Titel, Autor, Jahr, Inhaltsverzeichnis und den ganzen Text im Originalwortlaut: TheraScript pseudonymisiert Fachliteratur nicht und wendet die Sperrliste nicht darauf an. Stehen in einem Werk Angaben über Personen, gehen sie im Klartext mit. Andere Werke Ihrer Bibliothek und die Originaldateien gibt TheraScript nicht heraus. Einzelne Werke oder Verbindungen lassen sich nicht ausnehmen: Soll sie ein Werk nicht lesen, lösen Sie die Verknüpfung. Was sie schon gelesen hat, holt das nicht zurück.</p>
             <p><strong>Was damit geschehen kann:</strong> Die KI-Anwendung kann alles, was sie liest, an ihren Anbieter senden, auch ins Ausland. Die Pseudonymisierung kann Angaben übersehen; diese gehen im Klartext mit, auch in Notizen und selbst benannten Sprecherrollen. Entfernen Sie in einer pseudonymisierten Notiz einen Platzhalter, kann die KI-Anwendung die Notiz weiterhin lesen. Was eine KI-Anwendung in eine Notiz schreibt, pseudonymisiert TheraScript nicht. In einer Notiz geht im Klartext mit, was weder durch einen Platzhalter ersetzt noch wie oben beschrieben verdeckt ist. Das gilt auch für Namen aus einer gelöschten Sitzung, die in einer Notiz ohne Platzhalter stehen: TheraScript verdeckt sie nur, wenn sie in der Sperrliste stehen oder in einem anderen Eintrag der Patientendossiers der Notiz ersetzt sind, und die KI-Anwendung liest die Notiz weiterhin. Neue Einträge eines freigegebenen Patientendossiers kann sie sofort nach der Pseudonymisierung lesen, noch bevor Sie sie durchgesehen haben.</p>
             <p><strong>Wofür eine Freigabe gilt:</strong> Eine Freigabe gilt für alle Bereiche der KI-Anwendung, auch für ihre Sessions in der Cloud, die mit Ihrem Mac verbunden sind. Ist TheraScript in Claude Desktop eingerichtet, gelten dessen Rechte auch im Bereich «Code» der Claude-Desktop-App.</p>
             <p><strong>Was sie ändern kann:</strong> Mit dem Recht zum Schreiben kann sie Zusammenfassungen und Transkripte ändern, Titel neu setzen, Einträge anderen Patientendossiers zuordnen, Zuordnungen lösen, Notizen ablegen und den Text von Notizen ändern, auch von Notizen, die Sie selbst geschrieben haben, wenn die KI-Anwendung alle Patientendossiers der Notiz ändern darf. TheraScript kennzeichnet geänderte Einträge nicht und macht Änderungen nicht rückgängig. Das Zugriffsprotokoll nennt die geänderten Einträge und Notizen, aber weder den früheren noch den neuen Text.</p>
@@ -899,7 +899,7 @@
         <details id="faq-kopieren">
           <summary>Was gelangt beim Kopieren in die Zwischenablage?</summary>
           <p>
-            Immer die Ansicht, die Sie oben links über der Seitenleiste gewählt haben – gleich ob Sie
+            Immer die Ansicht, die Sie oben in der linken Seitenleiste gewählt haben – gleich ob Sie
             den Kopieren-Knopf, ⌘ C oder ⌘ X verwenden, Text herausziehen oder aus Titel und
             Zusammenfassung kopieren.
             In der Ansicht «Pseudonymisiert» erscheinen pseudonymisierte Angaben als Platzhalter wie

@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SessionCard } from '../../SessionCard'
 import { DeleteSessionDialog } from '../../DeleteSessionDialog'
+import { BookOpen } from 'lucide-react'
 import { PanelTabs } from '../../review/PanelTabs'
 import { DossierLiterature } from '../../dossier/DossierLiterature'
 import { EntryLiterature } from '../EntryLiterature'
@@ -267,6 +268,7 @@ describe('Auswahl in der Seitenleiste', () => {
           {
             id: 'literature',
             label: 'Literatur',
+            icon: BookOpen,
             content: <EntryLiterature sessionId="s1" sessionLabel="Erstgespräch" />
           }
         ]}

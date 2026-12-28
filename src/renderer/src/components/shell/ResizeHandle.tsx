@@ -29,7 +29,7 @@ export function ResizeHandle({
       aria-label={label}
       tabIndex={0}
       style={{ cursor }}
-      className={`group absolute inset-y-0 z-20 touch-none focus:outline-none ${
+      className={`titlebar-no-drag group absolute inset-y-0 z-20 touch-none focus:outline-none ${
         edge === 'right' ? '-right-1.5 w-3' : 'left-0 w-1.5'
       }`}
     >

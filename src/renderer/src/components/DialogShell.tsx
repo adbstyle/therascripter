@@ -64,7 +64,7 @@ export function DialogShell({
     >
       <div
         ref={cardRef}
-        className={`mx-4 w-full ${SIZE_CLASSES[size]} rounded-xl bg-surface-1 p-6 shadow-xl`}
+        className={`titlebar-no-drag mx-4 w-full ${SIZE_CLASSES[size]} rounded-xl bg-surface-1 p-6 shadow-xl`}
         onClick={(e) => e.stopPropagation()}
       >
         {children}

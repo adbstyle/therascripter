@@ -9,7 +9,8 @@ import {
   AiLiteratureService,
   SECTION_MAX_CHARS,
   type AiLiteratureResult,
-  type AiLiteratureScan
+  type AiLiteratureScan,
+  type AiWorkSelection
 } from '../AiLiteratureService'
 import { AiConnectionService } from '../AiConnectionService'
 import { AiRequestService } from '../AiRequestService'
@@ -85,6 +86,8 @@ describe('AiLiteratureService (#284)', () => {
     return id
   }
 
+  const whole = (teil: number): AiWorkSelection => ({ kind: 'whole', teil, explicit: true })
+
   const viaSession = (workId: string, sessionId: string): boolean =>
     links.link(workId, { kind: 'session', id: sessionId })
 
@@ -125,8 +128,8 @@ describe('AiLiteratureService (#284)', () => {
     expect(byId.get('direkt')).toMatchObject({ direct: true, entries: [ready] })
     expect(byId.get('eintrag')).toMatchObject({ direct: false, entries: [ready] })
     expect(byId.get('unfertig')).toMatchObject({ direct: false, entries: [] })
-    expect(service.read(connectionId, 'unfertig', 1, null).kind).toBe('text')
-    expect(service.read(connectionId, 'fremd', 1, null)).toEqual({ kind: 'not-found' })
+    expect(service.read(connectionId, 'unfertig', whole(1), null).kind).toBe('text')
+    expect(service.read(connectionId, 'fremd', whole(1), null)).toEqual({ kind: 'not-found' })
     expect(service.works(connectionId, hidden.publicId, 1)).toBeNull()
   })
 
@@ -137,12 +140,12 @@ describe('AiLiteratureService (#284)', () => {
     }
     links.unlink('a', { kind: 'dossier', id: dossier.id })
     works.markDeleting('b')
-    expect(service.read(connectionId, 'a', 1, null)).toEqual({ kind: 'not-found' })
-    expect(service.read(connectionId, 'b', 1, null)).toEqual({ kind: 'not-found' })
+    expect(service.read(connectionId, 'a', whole(1), null)).toEqual({ kind: 'not-found' })
+    expect(service.read(connectionId, 'b', whole(1), null)).toEqual({ kind: 'not-found' })
     link('a')
-    expect(service.read(connectionId, 'a', 1, null).kind).toBe('text')
+    expect(service.read(connectionId, 'a', whole(1), null).kind).toBe('text')
     connections.setRights(connectionId, [])
-    expect(service.read(connectionId, 'a', 1, null)).toEqual({ kind: 'not-found' })
+    expect(service.read(connectionId, 'a', whole(1), null)).toEqual({ kind: 'not-found' })
   })
 
   it('alle Teile eines grossen Buchs ergeben den Lesetext; alter Stand wird abgelehnt', () => {
@@ -151,23 +154,23 @@ describe('AiLiteratureService (#284)', () => {
     )
     addWork(db, 'buch', pages)
     link('buch')
-    const first = service.read(connectionId, 'buch', 1, null)
+    const first = service.read(connectionId, 'buch', whole(1), null)
     if (first.kind !== 'text') throw new Error(first.kind)
     expect(first.teile).toBeGreaterThan(20)
     let joined = ''
     for (let teil = 1; teil <= first.teile; teil++) {
-      const read = service.read(connectionId, 'buch', teil, first.stand)
+      const read = service.read(connectionId, 'buch', whole(teil), first.stand)
       if (read.kind !== 'text') throw new Error(read.kind)
       joined += read.text
     }
     const parts = pages.map((text, ord) => ({ ord, text, missing: false }))
     expect(joined).toBe(buildReadingText(parts, 'pdf').text)
     expect(joined.length).toBeGreaterThan(1_000_000)
-    expect(service.read(connectionId, 'buch', 99, null)).toEqual({
+    expect(service.read(connectionId, 'buch', whole(99), null)).toEqual({
       kind: 'no-such-part',
       last: first.teile
     })
-    expect(service.read(connectionId, 'buch', 1, '7')).toEqual({ kind: 'stale' })
+    expect(service.read(connectionId, 'buch', whole(1), '7')).toEqual({ kind: 'stale' })
   })
 
   it('jeder Zustand: in Aufbereitung, gescheitert, ohne Text, teilweise, im Neuaufbau', () => {
@@ -189,7 +192,7 @@ describe('AiLiteratureService (#284)', () => {
     expect(stateOf('kaputt')).toMatchObject({ text: 'failed' })
     expect(stateOf('leer')).toMatchObject({ text: 'none' })
     expect(stateOf('gut')).toMatchObject({ text: 'full', rebuilding: true })
-    expect(service.read(connectionId, 'neu', 1, null)).toMatchObject({
+    expect(service.read(connectionId, 'neu', whole(1), null)).toMatchObject({
       kind: 'no-text',
       state: { text: 'pending' }
     })
@@ -200,7 +203,7 @@ describe('AiLiteratureService (#284)', () => {
     link('a')
     await indexLiterature(db)
     const [work] = result(await search('Ankerwort')).works
-    expect(work.places[0]).toMatchObject({ teil: 1, kind: 'exact' })
+    expect(work.places[0]).toMatchObject({ at: 0, chapters: [], kind: 'exact' })
     const { text } = work.places[0]
     expect(text.startsWith('Ankerwort')).toBe(true)
     expect(text.endsWith('x…')).toBe(true)
@@ -274,7 +277,7 @@ describe('AiLiteratureService (#284)', () => {
     }
     await vi.advanceTimersByTimeAsync(AI_SEARCH_WAIT_MS)
     expect(text).toContain('Die Suche nach Bedeutung startet noch')
-    expect(text).toContain('- Teil 1, Wortlaut: Ankerwort')
+    expect(text).toContain('- Stelle 0, Wortlaut: Ankerwort')
   })
 
   it('das Warten auf den Entscheid zählt in die Frist', async () => {

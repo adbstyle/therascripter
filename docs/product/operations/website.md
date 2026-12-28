@@ -108,7 +108,7 @@ Alle Quellen liegen in `scripts/website/demo/` und sind frei erfunden:
 | `bericht.html`, `sperrliste.json` | Überweisungsbericht (PDF und Scan), Sperrliste |
 | `dossiers.json` | Patientendossiers und die KI-Verbindung mit Rechten |
 | `notizen.json` | Notizen; `bild: true` erscheint in `notiz-*` |
-| `literatur/` | Zwei Artikel (PDF) und ein EPUB mit Inhaltsverzeichnis |
+| `literatur/` | Zwei Artikel (PDF mit Lesezeichen) und ein EPUB, alle mit Inhaltsverzeichnis |
 
 Die Namen müssen zu den Gesprächen und zum Bericht passen, sonst zeigen die Suchtreffer
 widersprüchliche Vornamen.

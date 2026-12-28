@@ -35,7 +35,10 @@ describe('Migration 032 — search in the Fachliteratur', () => {
     db.exec(`
       INSERT INTO literature_works (id, format, file_name, title, created_at, updated_at, text_gen)
         VALUES ('w1', 'pdf', 'a.pdf', 'T', 't', 't', 1)`)
-    runMigrations(db)
+    runMigrations(
+      db,
+      migrations.filter((m) => m.version <= 32)
+    )
   }
 
   it('upgrades a database with works and leaves no broken reference', () => {

@@ -10,9 +10,9 @@ export interface PanelLimits {
 /** Ziehbare Seitenleisten: Grenzen und Standardbreiten in Pixeln. */
 export const PANEL_WIDTHS = {
   /** Seitenleiste der App (links); darunter fehlt der Platz für die Knöpfe der Titelleiste. */
-  sidebar: { min: 248, default: 248, max: 420 },
+  sidebar: { min: 256, default: 256, max: 420 },
   /** Rechte Seitenleiste («Übersicht») der Detailansichten. */
-  sidePanel: { min: 280, default: 340 }
+  sidePanel: { min: 280, default: 370 }
 } as const satisfies Record<ResizablePanel, PanelLimits>
 
 /** Obergrenze gegen unsinnige gespeicherte Werte, wo es kein festes Maximum gibt. */

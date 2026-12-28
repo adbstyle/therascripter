@@ -57,6 +57,7 @@ import {
   ItemHeader,
   PanelToggle
 } from '../components/review/ItemHeader'
+import { PageBar } from '../components/shell/PageBar'
 import { FULL_TIMESTAMP_FORMAT } from '../utils/sessionDates'
 import { useAnonymizationOverview } from '../hooks/useAnonymizationOverview'
 import { useViewMode } from '../viewMode/useViewMode'
@@ -822,22 +823,28 @@ function ReviewEditor({
 
   if (loading) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <p className="text-sm text-text-tertiary">Dokument wird geladen...</p>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <PageBar title="Eintrag" />
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-sm text-text-tertiary">Dokument wird geladen...</p>
+        </div>
       </div>
     )
   }
 
   if (loadError) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4">
-        <p className="text-sm text-error-text">Fehler beim Laden: {loadError}</p>
-        <button
-          className="rounded-lg border border-border-strong px-4 py-2 text-sm text-text-secondary hover:bg-surface-1"
-          onClick={onBack}
-        >
-          Zurück
-        </button>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <PageBar title="Eintrag" />
+        <div className="flex flex-1 flex-col items-center justify-center gap-4">
+          <p className="text-sm text-error-text">Fehler beim Laden: {loadError}</p>
+          <button
+            className="rounded-lg border border-border-strong px-4 py-2 text-sm text-text-secondary hover:bg-surface-1"
+            onClick={onBack}
+          >
+            Zurück
+          </button>
+        </div>
       </div>
     )
   }
@@ -855,7 +862,7 @@ function ReviewEditor({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <ItemHeader
             titleProps={{
-              className: `min-w-[14rem] ${fieldHit === 'title' ? 'search-hit-field' : ''}`,
+              className: fieldHit === 'title' ? 'search-hit-field' : '',
               'data-search-hit': fieldHit === 'title' ? 'true' : undefined
             }}
             title={
@@ -883,7 +890,7 @@ function ReviewEditor({
                     setSessionTitle(next)
                     if (record) setTitleSnapshot(record.titleSnapshot)
                   }}
-                  className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
+                  className="-ml-[9px] text-base font-semibold text-text-primary"
                 />
               </>
             }

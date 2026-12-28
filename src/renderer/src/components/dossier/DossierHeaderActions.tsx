@@ -9,6 +9,7 @@ import { discardDossierDraft, hasUnsavedDossierChanges } from '../../stores/doss
 import { copyButtonClass, fileCopyLabel } from '../../utils/copyButton'
 import { useViewMode } from '../../viewMode/useViewMode'
 import { getViewMode } from '../../viewMode/viewModeStore'
+import { ICON_BUTTON } from '../common/iconButton'
 import { useMenu } from '../common/useMenu'
 import { HeaderIconButton, RecordIconButton } from '../review/ItemHeader'
 import { DeleteDossierDialog } from './DeleteDossierDialog'
@@ -75,19 +76,12 @@ export function DossierHeaderActions({
 
   return (
     <>
-      {/* Suche nur in diesem Dossier (#211). In schmalem Kopf (Container
-          < 48rem, z. B. 800-px-Fenster) nur das Symbol, damit alle Aktionen in
-          eine Zeile passen; Name und Tooltip bleiben */}
-      <button
-        type="button"
+      {/* Suche nur in diesem Dossier (#211) */}
+      <HeaderIconButton
+        label="Im Dossier suchen"
+        icon={Search}
         onClick={() => navigate({ kind: 'dossierSearch', dossierId })}
-        aria-label="Im Dossier suchen"
-        {...tooltip('Im Dossier suchen')}
-        className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-2.5 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @min-[48rem]:px-3"
-      >
-        <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-        <span className="hidden @min-[48rem]:inline">Im Dossier suchen</span>
-      </button>
+      />
       <button
         type="button"
         onClick={() => void copyAsFile()}
@@ -120,9 +114,9 @@ export function DossierHeaderActions({
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={toggle}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className={ICON_BUTTON}
         >
-          <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+          <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} aria-hidden />
         </button>
         {menuOpen && (
           <div

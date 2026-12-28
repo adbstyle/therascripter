@@ -210,12 +210,12 @@ Every tool call of a connected application writes exactly one row into `ai_acces
 
 ### Linked literature (#284)
 
-`literatur_auflisten`, `literatur_lesen` and `literatur_durchsuchen` reach a [work](../features/literature.md) only while it is linked, directly or through an entry, to a patient dossier the connection may read (view `literature_in_dossiers`); only the current text (`gen = text_gen`) of a work that is not being removed. Text, title, author and year go out **unredacted**: no redaction and no Sperrliste apply.
+`literatur_auflisten`, `literatur_inhaltsverzeichnis`, `literatur_lesen` and `literatur_durchsuchen` reach a [work](../features/literature.md) only while it is linked, directly or through an entry, to a patient dossier the connection may read (view `literature_in_dossiers`); only the current text (`gen = text_gen`) of a work that is not being removed. Text, title, author, year and table of contents go out **unredacted**: no redaction and no Sperrliste apply.
 
 - A link through an entry counts in every state of the entry; the entry ID is named only if the entry is readable.
 - Unknown, removed, unlinked and hidden works give the same answer. Hidden works and dossiers are never named or counted.
 - Between the rights check that counts and the finished answer there is no `await`. Only the search waits; it keeps IDs and positions and reads rights and text again afterwards. One call waits at most 45 s, including the user's decision on a request; then the exact hits count.
-- The access log separates works whose text went out from works of which only title, author, year or state was named. An ID is in the first list exactly when text of that work is in the answer.
+- The access log separates works whose content (text or table of contents) went out from works of which only title, author, year, size or state was named. An ID is in the first list exactly when content of that work is in the answer. The overview given instead of the text of a long work holds no text and no chapter title.
 - **Residual risks:**
   - A work can contain instructions aimed at an AI, also invisible ones. Answers and server instructions mark it as content, but a connection with the right to write could still follow them and change entries. There is no technical protection.
   - A report with patient data stored as literature, or a title taken from the file name, goes out in clear text.
