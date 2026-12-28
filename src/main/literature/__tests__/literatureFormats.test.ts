@@ -178,7 +178,7 @@ describe.each(FORMATS)('Fachliteratur: $name', ({ fileName, format, word, conten
     const searcher = new LiteratureSearch({ db, semantic })
     const ai = new AiLiteratureService(db, () => searcher)
     expect(ai.works(connection, dossier.publicId, 1)!.items.map((item) => item.id)).toEqual([id])
-    const read = ai.read(connection, id, 1, null)
+    const read = ai.read(connection, id, { kind: 'whole', teil: 1, explicit: false }, null)
     expect(read).toMatchObject({ kind: 'text', text: expect.stringContaining(word) })
     const scan = await ai.scan(
       connection,
@@ -198,7 +198,9 @@ describe.each(FORMATS)('Fachliteratur: $name', ({ fileName, format, word, conten
     expect(repository.ids()).toEqual([])
     expect(await hits({ kind: 'library' })).toEqual([])
     expect(await hits({ kind: 'dossier', dossierId: dossier.id })).toEqual([])
-    expect(ai.read(connection, id, 1, null)).toEqual({ kind: 'not-found' })
+    expect(ai.read(connection, id, { kind: 'whole', teil: 1, explicit: false }, null)).toEqual({
+      kind: 'not-found'
+    })
     expect(ai.works(connection, dossier.publicId, 1)!.total).toBe(0)
     expect(sessions.findById(session.id)).toBeTruthy()
   })

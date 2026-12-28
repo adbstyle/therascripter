@@ -12,12 +12,20 @@ import {
   formatNotes,
   formatSearch
 } from './aiReadFormat'
-import { AI_SEARCH_WAIT_MS, type AiLiteratureService } from './AiLiteratureService'
+import {
+  AI_SEARCH_WAIT_MS,
+  type AiLiteratureService,
+  type AiWorkSelection
+} from './AiLiteratureService'
 import {
   ENTRIES_PER_WORK,
   formatLiteratureSearch,
+  formatWorkChapter,
   formatWorkList,
-  formatWorkText
+  formatWorkOverview,
+  formatWorkPlace,
+  formatWorkText,
+  formatWorkToc
 } from './aiLiteratureFormat'
 import { createMatcher } from './aiSearch'
 import type { AiReadableEntry, AiReadService } from './AiReadService'
@@ -61,7 +69,7 @@ export interface AiToolContext {
     AiReadService,
     'masterData' | 'entries' | 'entry' | 'scan' | 'searchResult' | 'notes'
   >
-  literature: Pick<AiLiteratureService, 'works' | 'read' | 'scan' | 'searchResult'>
+  literature: Pick<AiLiteratureService, 'works' | 'toc' | 'read' | 'scan' | 'searchResult'>
   writer: Pick<AiWriteService, 'change' | 'changeAssignment' | 'addNote' | 'changeNote'>
   accesses: Pick<AiAccessRepository, 'add' | 'markUnchanged'>
   /** Speichert ausstehende Eingaben im offenen Editor; wirft nie. */
@@ -187,7 +195,17 @@ export const AI_TOOL_TEXTS = {
   workNoText:
     'Dieses Werk ist nicht lesbar: Therascript hat darin keinen Text gefunden oder konnte die Datei nicht verarbeiten.',
   workStale:
-    'Der Text dieses Werks hat sich seit dem Lesen geändert. Bitte ohne stand ab Teil 1 neu lesen.',
+    'Der Text dieses Werks hat sich seit dem Lesen geändert; Stellen und Kapitelnummern gelten nicht mehr. Inhaltsverzeichnis oder Suche neu abrufen, Text ohne stand ab Teil 1 neu lesen.',
+  noChapters:
+    'Dieses Werk hat kein Inhaltsverzeichnis. literatur_durchsuchen mit werk_id findet Textstellen.',
+  noSuchChapter: (last: number) => `Dieses Kapitel gibt es nicht. Letzte Nummer: ${last}.`,
+  emptyChapter: 'Dieses Kapitel enthält keinen erkannten Text.',
+  noSuchPlace: 'An dieser Stelle gibt es in dieser Richtung keinen Text.',
+  severalSelections: 'Nur eines von kapitel, stelle oder ganzes_werk angeben.',
+  directionWithoutPlace: 'richtung gilt nur zusammen mit stelle.',
+  partWithPlace: 'teil passt nicht zu stelle. Mit richtung davor oder danach weiterlesen.',
+  selectionWithoutStand:
+    'Zu kapitel und stelle gehört stand aus der Antwort, die die Nummer genannt hat.',
   noSuchPart: (last: number) => `Diesen Teil gibt es nicht. Letzter Teil: ${last}.`,
   invalidLiteratureSearch:
     'Die Angaben passen nicht zu diesem Werkzeug. suchtext braucht 2 bis 200 Zeichen mit mindestens einem Buchstaben oder einer Ziffer; dossier_id und werk_id sind freiwillig.'
@@ -363,16 +381,52 @@ async function searchLiterature(
   return done(formatLiteratureSearch(result), objects)
 }
 
-function readWork(
-  context: AiToolContext,
-  connectionId: string,
-  args: { werk_id: string; teil: number; stand?: string }
-): Answer {
-  const result = context.literature.read(connectionId, args.werk_id, args.teil, args.stand ?? null)
-  const named: AiAccessObjects = { workInfos: [args.werk_id] }
+interface WorkArgs {
+  werk_id: string
+  teil?: number
+  stand?: string
+  kapitel?: number
+  stelle?: number
+  richtung?: 'davor' | 'danach'
+  ganzes_werk?: boolean
+}
+
+/** Was gelesen werden soll, oder warum die Angaben nicht zusammenpassen. */
+function selectionOf(args: WorkArgs): AiWorkSelection | string {
+  const { teil = 1, kapitel, stelle, richtung, ganzes_werk: whole = false, stand } = args
+  const chosen = [kapitel !== undefined, stelle !== undefined, whole].filter(Boolean)
+  if (chosen.length > 1) return AI_TOOL_TEXTS.severalSelections
+  if (richtung !== undefined && stelle === undefined) return AI_TOOL_TEXTS.directionWithoutPlace
+  if (args.teil !== undefined && stelle !== undefined) return AI_TOOL_TEXTS.partWithPlace
+  // Ohne stand zeigte eine veraltete Nummer still auf anderen Text
+  if ((kapitel !== undefined || stelle !== undefined) && !stand) {
+    return AI_TOOL_TEXTS.selectionWithoutStand
+  }
+  if (kapitel !== undefined) return { kind: 'chapter', number: kapitel, teil }
+  if (stelle !== undefined) {
+    const direction = richtung === 'davor' ? 'before' : richtung === 'danach' ? 'after' : 'around'
+    return { kind: 'place', at: stelle, direction }
+  }
+  return { kind: 'whole', teil, explicit: whole }
+}
+
+type WorkResult = ReturnType<AiLiteratureService['read']> | ReturnType<AiLiteratureService['toc']>
+
+/** `works` nur, wo Inhalt des Werks in der Antwort steht. */
+function workAnswer(result: WorkResult, id: string): Answer {
+  const content: AiAccessObjects = { works: [id] }
+  const named: AiAccessObjects = { workInfos: [id] }
   switch (result.kind) {
+    case 'toc':
+      return done(formatWorkToc(result), content)
     case 'text':
-      return done(formatWorkText(result), { works: [args.werk_id] })
+      return done(formatWorkText(result), content)
+    case 'chapter':
+      return done(formatWorkChapter(result), content)
+    case 'place':
+      return done(formatWorkPlace(result), content)
+    case 'overview':
+      return done(formatWorkOverview(result), named)
     case 'not-found':
       return failed(AI_TOOL_TEXTS.workNotFound)
     case 'no-text':
@@ -384,6 +438,16 @@ function readWork(
       return failed(AI_TOOL_TEXTS.workStale, named)
     case 'no-such-part':
       return failed(AI_TOOL_TEXTS.noSuchPart(result.last), named)
+    case 'no-such-page':
+      return failed(AI_TOOL_TEXTS.noSuchPage(result.last), named)
+    case 'no-chapters':
+      return failed(AI_TOOL_TEXTS.noChapters, named)
+    case 'no-such-chapter':
+      return failed(AI_TOOL_TEXTS.noSuchChapter(result.last), named)
+    case 'empty-chapter':
+      return failed(AI_TOOL_TEXTS.emptyChapter, named)
+    case 'no-such-place':
+      return failed(AI_TOOL_TEXTS.noSuchPlace, named)
   }
 }
 
@@ -609,6 +673,7 @@ const newNote = z
   .strict()
   .refine((a) => (a.eintrag_ids?.length ?? 0) + (a.dossier_ids?.length ?? 0) > 0)
 const workId = z.string().trim().toLowerCase().min(1).max(64)
+const workStand = z.string().trim().max(16).optional()
 const noteTarget = z.object({ dossier_id: dossierId, seite: page }).strict()
 const noteChange = z
   .object({ notiz_id: entryId, stand: z.string().trim().max(64), text: written })
@@ -741,9 +806,36 @@ export const AI_TOOL_HANDLERS: Record<string, AiToolHandler> = {
         })
       })
   ),
+  literatur_inhaltsverzeichnis: tool(
+    z.object({ werk_id: workId, seite: page, stand: workStand }).strict(),
+    (context, args) =>
+      reading(context, (connectionId) => {
+        const stand = args.stand ?? null
+        const result = context.literature.toc(connectionId, args.werk_id, args.seite, stand)
+        return workAnswer(result, args.werk_id)
+      })
+  ),
   literatur_lesen: tool(
-    z.object({ werk_id: workId, teil: page, stand: z.string().trim().max(16).optional() }).strict(),
-    (context, args) => reading(context, (connectionId) => readWork(context, connectionId, args))
+    z
+      .object({
+        werk_id: workId,
+        teil: z.number().int().min(1).optional(),
+        stand: workStand,
+        kapitel: z.number().int().min(1).optional(),
+        stelle: z.number().int().min(0).optional(),
+        richtung: z.enum(['davor', 'danach']).optional(),
+        ganzes_werk: z.boolean().optional()
+      })
+      .strict(),
+    (context, args) => {
+      const selection = selectionOf(args)
+      if (typeof selection === 'string') return Promise.resolve(failed(selection))
+      return reading(context, (connectionId) => {
+        const stand = args.stand ?? null
+        const result = context.literature.read(connectionId, args.werk_id, selection, stand)
+        return workAnswer(result, args.werk_id)
+      })
+    }
   ),
   literatur_durchsuchen: tool(
     z

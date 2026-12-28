@@ -90,7 +90,7 @@ const REQUIRED: [string, RegExp][] = [
     /Fachliteratur lesen und durchsuchen, die mit ihm oder einem seiner Einträge verknüpft ist/
   ],
   ['#284', /Leserechte, die (Sie|die nutzende Person) früher erteilt/],
-  ['#284', /Titel, Autor, Jahr und den ganzen Text im Originalwortlaut/],
+  ['#284', /Titel, Autor, Jahr, Inhaltsverzeichnis und den ganzen Text im Originalwortlaut/],
   ['#284', /pseudonymisiert Fachliteratur nicht und wendet die Sperrliste nicht darauf an/]
 ]
 

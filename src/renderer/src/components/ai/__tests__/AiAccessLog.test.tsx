@@ -136,7 +136,7 @@ describe('AiAccessLog (#266)', () => {
       })
     )
     show()
-    expect(await screen.findByText('Text aus: «Ein Buch» (Muster, 2011)')).toBeInTheDocument()
+    expect(await screen.findByText('Inhalt aus: «Ein Buch» (Muster, 2011)')).toBeInTheDocument()
     expect(
       screen.getByText('Nur Titel, Autor, Jahr und Zustand: «Ein Artikel»')
     ).toBeInTheDocument()

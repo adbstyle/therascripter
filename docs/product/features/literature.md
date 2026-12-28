@@ -49,7 +49,16 @@ In the UI (`components/literature/`):
 
 ## AI applications
 
-A connected AI application that may read a patient dossier can list, read and search the works of that dossier: those linked to it or to one of its entries, also under rights granted before. Text, title, author and year go out unchanged. What goes out and what is logged: [ai-connections.md](ai-connections.md) and [security.md](../architecture/security.md#linked-literature-284).
+A connected AI application that may read a patient dossier can list, read and search the works of that dossier: those linked to it or to one of its entries, also under rights granted before. Text, title, author, year and table of contents go out unchanged.
+
+**Targeted reading (#302).** Large works need not be read in full (`main/ai/workChapters.ts`, `workWindow.ts`):
+
+- `literatur_inhaltsverzeichnis` numbers the entries of the table of contents and gives the size of each, subchapters included. A chapter ends where the next entry of the same or a higher level starts, so its first and last lines can hold text of its neighbours. Only EPUB files have a table of contents; nothing is derived from the text of other works.
+- `literatur_lesen` with `kapitel` reads one chapter. With `stelle` it reads at most 1,000 words around a place, 400 before and 600 after; `richtung` `davor` or `danach` continues without gap or overlap. A search hit names its place and its chapters (more than one if the section found reaches over a chapter border).
+- A work of more than 20,000 words read without a selection gives only its size and these ways; `ganzes_werk` asks for the whole text.
+- Chapter numbers and places belong to one version of the text, so both require `stand`.
+
+What goes out and what is logged: [ai-connections.md](ai-connections.md) and [security.md](../architecture/security.md#linked-literature-284).
 
 ## Keeping and removing
 

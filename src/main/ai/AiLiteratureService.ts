@@ -8,10 +8,25 @@ import type {
 } from '../search/LiteratureSearch'
 import type { LiteratureReadability } from '../../shared/types/Literature'
 import type { SemanticSearchStatus } from '../../shared/types/Search'
-import { buildReadingText, readingOffset } from '../../shared/utils/literatureReading'
-import { literatureReadability } from '../../shared/utils/literatureText'
-import { ENTRY_PAGE_CHARS, pageAt, paginate } from './aiReadFormat'
+import {
+  buildReadingText,
+  readingOffset,
+  type ReadingPart
+} from '../../shared/utils/literatureReading'
+import { countWords, literatureReadability } from '../../shared/utils/literatureText'
+import { tocLine } from './aiLiteratureFormat'
+import { ENTRY_PAGE_CHARS, paginate } from './aiReadFormat'
 import { describeError } from './describeError'
+import {
+  buildChapters,
+  chapterPath,
+  chaptersAt,
+  chaptersIn,
+  chapterWords,
+  LONG_WORK_WORDS,
+  type WorkChapter
+} from './workChapters'
+import { placeWindow, type PlaceDirection } from './workWindow'
 
 /**
  * Fachliteratur, wie eine KI-Anwendung sie lesen darf (#284): nur Werke, die mit
@@ -28,6 +43,8 @@ export const LITERATURE_HITS = 15
 export const LITERATURE_HITS_PER_WORK = 3
 export const LITERATURE_HITS_IN_WORK = 10
 export const SECTION_MAX_CHARS = 2000
+/** Einträge je Seite; mit dem Kopf bleibt die Antwort unter 3'000 Wörtern (#302 NFR 1). */
+export const TOC_PAGE_WORDS = 2300
 
 export type AiWorkText = LiteratureReadability | 'pending' | 'failed'
 
@@ -59,6 +76,44 @@ export interface AiWorkPage {
   items: AiWorkItem[]
 }
 
+/** Gründe, aus denen zu einem Werk nichts Gezieltes kommt. */
+export type AiWorkRefusal =
+  | { kind: 'not-found' }
+  | { kind: 'no-text'; state: AiWorkState }
+  | { kind: 'stale' }
+
+export interface AiChapterRef {
+  number: number
+  /** Titel vom obersten Kapitel bis zu diesem. */
+  path: string[]
+}
+
+export interface AiTocEntry {
+  number: number
+  level: number
+  title: string
+  words: number
+}
+
+export type AiWorkToc =
+  | {
+      kind: 'toc'
+      head: AiWorkHead
+      stand: string
+      seite: number
+      seiten: number
+      chapters: AiTocEntry[]
+    }
+  | AiWorkRefusal
+  | { kind: 'no-chapters' }
+  | { kind: 'no-such-page'; last: number }
+
+export type AiWorkSelection =
+  /** `explicit`: das ganze Werk ist ausdrücklich verlangt. */
+  | { kind: 'whole'; teil: number; explicit: boolean }
+  | { kind: 'chapter'; number: number; teil: number }
+  | { kind: 'place'; at: number; direction: PlaceDirection }
+
 export type AiWorkRead =
   | {
       kind: 'text'
@@ -68,10 +123,34 @@ export type AiWorkRead =
       teile: number
       text: string
     }
-  | { kind: 'not-found' }
-  | { kind: 'no-text'; state: AiWorkState }
-  | { kind: 'stale' }
+  | {
+      kind: 'chapter'
+      head: AiWorkHead
+      stand: string
+      chapter: AiChapterRef
+      teil: number
+      teile: number
+      text: string
+    }
+  | {
+      kind: 'place'
+      head: AiWorkHead
+      stand: string
+      chapters: AiChapterRef[]
+      from: number
+      to: number
+      /** Ob davor bzw. danach noch Text steht. */
+      before: boolean
+      after: boolean
+      text: string
+    }
+  | { kind: 'overview'; head: AiWorkHead; stand: string; chapters: number; teile: number }
+  | AiWorkRefusal
   | { kind: 'no-such-part'; last: number }
+  | { kind: 'no-chapters' }
+  | { kind: 'no-such-chapter'; last: number }
+  | { kind: 'empty-chapter' }
+  | { kind: 'no-such-place' }
 
 /** `starting`: die Suche nach Bedeutung war nicht rechtzeitig bereit. */
 export type AiSemanticStatus = SemanticSearchStatus | 'starting'
@@ -91,7 +170,9 @@ export interface AiLiteratureScan {
 }
 
 export interface AiLiteraturePlace {
-  teil: number
+  /** Beginn im Lesetext, für `literatur_lesen` mit `stelle`. */
+  at: number
+  chapters: AiChapterRef[]
   kind: 'exact' | 'semantic'
   text: string
 }
@@ -107,7 +188,7 @@ export interface AiLiteratureResult {
 
 interface Reading {
   text: string
-  pages: string[]
+  parts: ReadingPart[]
   starts: ReturnType<typeof buildReadingText>['starts']
 }
 
@@ -137,6 +218,9 @@ function cutSection(text: string, start: number, end: number): string {
   const cut = text.slice(from, stop)
   return `${from > 0 ? '…' : ''}${cut}${stop < text.length ? '…' : ''}`
 }
+
+const chapterRefs = (chapters: WorkChapter[], found: WorkChapter[]): AiChapterRef[] =>
+  found.map((chapter) => ({ number: chapter.number, path: chapterPath(chapters, chapter) }))
 
 export class AiLiteratureService {
   private repository: AiReadRepository
@@ -177,16 +261,111 @@ export class AiLiteratureService {
     }
   }
 
-  read(connectionId: string, workId: string, teil: number, stand: string | null): AiWorkRead {
-    const row = this.repository.work(connectionId, workId)
-    if (!row) return { kind: 'not-found' }
-    const head = headOf(row, this.searcher().incomplete([workId]).has(workId))
-    if (!hasText(head)) return { kind: 'no-text', state: head.state }
+  toc(connectionId: string, workId: string, seite: number, stand: string | null): AiWorkToc {
+    const work = this.readable(connectionId, workId, stand)
+    if ('kind' in work) return work
+    const { row, head } = work
+    const reading = this.reading(row)
+    const chapters = this.chapters(row, reading)
+    if (chapters.length === 0) return { kind: 'no-chapters' }
+    const words = chapterWords(reading.text, chapters)
+    const pages: AiTocEntry[][] = [[]]
+    let used = 0
+    let chars = 0
+    for (const [i, { number, level, title }] of chapters.entries()) {
+      const entry = { number, level, title, words: words[i] }
+      const line = tocLine(entry)
+      const size = countWords(line)
+      // Die Zeichengrenze greift bei Titeln ohne Leerzeichen
+      const full = used + size > TOC_PAGE_WORDS || chars + line.length > ENTRY_PAGE_CHARS
+      if (full && pages[pages.length - 1].length > 0) {
+        pages.push([])
+        used = 0
+        chars = 0
+      }
+      chars += line.length
+      pages[pages.length - 1].push(entry)
+      used += size
+    }
+    if (seite > pages.length) return { kind: 'no-such-page', last: pages.length }
+    return {
+      kind: 'toc',
+      head,
+      stand: String(row.textGen),
+      seite,
+      seiten: pages.length,
+      chapters: pages[seite - 1]
+    }
+  }
+
+  read(
+    connectionId: string,
+    workId: string,
+    selection: AiWorkSelection,
+    stand: string | null
+  ): AiWorkRead {
+    const work = this.readable(connectionId, workId, stand)
+    if ('kind' in work) return work
+    const { row, head } = work
     const current = String(row.textGen)
-    if (stand !== null && stand !== current) return { kind: 'stale' }
-    const { pages } = this.reading(row)
-    if (teil > pages.length) return { kind: 'no-such-part', last: pages.length }
-    return { kind: 'text', head, stand: current, teil, teile: pages.length, text: pages[teil - 1] }
+    const reading = this.reading(row)
+
+    if (selection.kind === 'whole') {
+      const pages = paginate(reading.text, ENTRY_PAGE_CHARS)
+      if (!selection.explicit && head.words > LONG_WORK_WORDS) {
+        const chapters = this.literature.tocOf(row.id, row.textGen).length
+        return { kind: 'overview', head, stand: current, chapters, teile: pages.length }
+      }
+      const { teil } = selection
+      if (teil > pages.length) return { kind: 'no-such-part', last: pages.length }
+      return {
+        kind: 'text',
+        head,
+        stand: current,
+        teil,
+        teile: pages.length,
+        text: pages[teil - 1]
+      }
+    }
+
+    const chapters = this.chapters(row, reading)
+    if (selection.kind === 'chapter') {
+      const { number, teil } = selection
+      if (chapters.length === 0) return { kind: 'no-chapters' }
+      const chapter = chapters[number - 1]
+      if (!chapter) return { kind: 'no-such-chapter', last: chapters.length }
+      const text = reading.text.slice(chapter.start, chapter.end).trimEnd()
+      if (text === '') return { kind: 'empty-chapter' }
+      const pages = paginate(text, ENTRY_PAGE_CHARS)
+      if (teil > pages.length) return { kind: 'no-such-part', last: pages.length }
+      return {
+        kind: 'chapter',
+        head,
+        stand: current,
+        chapter: { number, path: chapterPath(chapters, chapter) },
+        teil,
+        teile: pages.length,
+        text: pages[teil - 1]
+      }
+    }
+
+    const { at, direction } = selection
+    if (at > reading.text.length) return { kind: 'no-such-place' }
+    const { start, end } = placeWindow(reading.text, at, direction)
+    if (start >= end) return { kind: 'no-such-place' }
+    // Davor endet das Fenster an der Stelle: es gilt das Kapitel seines Endes
+    const position = direction === 'before' ? end - 1 : Math.min(at, reading.text.length - 1)
+    return {
+      kind: 'place',
+      head,
+      stand: current,
+      chapters: chapterRefs(chapters, chaptersAt(chapters, position)),
+      from: start,
+      to: end,
+      before: start > 0,
+      after: end < reading.text.length,
+      text: reading.text.slice(start, end)
+    }
   }
 
   /**
@@ -254,7 +433,7 @@ export class AiLiteratureService {
       if (headOf(row, false).state.text !== 'full' || pending.has(id)) incomplete++
     }
     const works = new Map<string, AiLiteratureResult['works'][number]>()
-    const readings = new Map<string, Reading>()
+    const readings = new Map<string, Reading & { chapters: WorkChapter[] }>()
     for (const hit of scan.hits) {
       const row = rows.get(hit.workId)
       const first = hit.passages[0]
@@ -263,7 +442,8 @@ export class AiLiteratureService {
       if (!row || !first || !last || hit.passages.some((p) => p.gen !== row.textGen)) continue
       let reading = readings.get(row.id)
       if (!reading) {
-        reading = this.reading(row)
+        const built = this.reading(row)
+        reading = { ...built, chapters: this.chapters(row, built) }
         readings.set(row.id, reading)
       }
       const start = readingOffset(reading.starts, first.part, first.start)
@@ -275,7 +455,11 @@ export class AiLiteratureService {
         works.set(row.id, work)
       }
       work.places.push({
-        teil: pageAt(reading.pages, start),
+        at: start,
+        chapters: chapterRefs(
+          reading.chapters,
+          chaptersIn(reading.chapters, start, Math.min(end, start + SECTION_MAX_CHARS))
+        ),
         kind: hit.kind,
         text: cutSection(reading.text, start, end)
       })
@@ -288,6 +472,20 @@ export class AiLiteratureService {
     }
   }
 
+  /** Recht, Text und Stand; `head` und `row` gelten nur im selben synchronen Ablauf. */
+  private readable(
+    connectionId: string,
+    workId: string,
+    stand: string | null
+  ): { row: AiWorkRow; head: AiWorkHead } | AiWorkRefusal {
+    const row = this.repository.work(connectionId, workId)
+    if (!row) return { kind: 'not-found' }
+    const head = headOf(row, this.searcher().incomplete([workId]).has(workId))
+    if (!hasText(head)) return { kind: 'no-text', state: head.state }
+    if (stand !== null && stand !== String(row.textGen)) return { kind: 'stale' }
+    return { row, head }
+  }
+
   /** Nur nach `repository.work`, im selben synchronen Ablauf. */
   private reading(row: AiWorkRow): Reading {
     const parts = this.literature.partsOf(row.id, row.textGen).map(({ ord, text, state }) => ({
@@ -295,7 +493,10 @@ export class AiLiteratureService {
       text,
       missing: state === 'empty' || state === 'failed'
     }))
-    const { text, starts } = buildReadingText(parts, row.format)
-    return { text, starts, pages: paginate(text, ENTRY_PAGE_CHARS) }
+    return { ...buildReadingText(parts, row.format), parts }
+  }
+
+  private chapters(row: AiWorkRow, reading: Reading): WorkChapter[] {
+    return buildChapters(this.literature.tocOf(row.id, row.textGen), reading.parts, reading)
   }
 }

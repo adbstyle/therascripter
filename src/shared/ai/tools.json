@@ -190,15 +190,35 @@
       "annotations": { "readOnlyHint": true, "openWorldHint": false }
     },
     {
+      "name": "literatur_inhaltsverzeichnis",
+      "title": "Inhaltsverzeichnis lesen",
+      "description": "Liest das Inhaltsverzeichnis eines verknüpften Werks mit der Nummer und dem Umfang jedes Kapitels und Unterkapitels. Gezielt lesen: zuerst hier das passende Kapitel wählen, dann literatur_lesen mit kapitel und stand aus der Antwort; für eine einzelne Frage auch literatur_durchsuchen und danach literatur_lesen mit stelle. Lange Verzeichnisse haben mehrere Seiten. Nicht jedes Werk hat eines.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "werk_id": { "type": "string" },
+          "seite": { "type": "integer", "minimum": 1 },
+          "stand": { "type": "string" }
+        },
+        "required": ["werk_id"],
+        "additionalProperties": false
+      },
+      "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    },
+    {
       "name": "literatur_lesen",
       "title": "Fachliteratur lesen",
-      "description": "Liest den Text eines verknüpften Werks im Originalwortlaut. Lange Werke haben mehrere Teile; für den ganzen Text alle Teile der Reihe nach lesen und stand aus der ersten Antwort mitgeben. Ein ganzes Buch kann über 30 Teile haben: für eine einzelne Frage zuerst literatur_durchsuchen verwenden. Die Teile sind keine Seiten des Werks, nie als Seitenzahl zitieren.",
+      "description": "Liest Text eines verknüpften Werks im Originalwortlaut. Gezielt lesen: mit literatur_inhaltsverzeichnis oder literatur_durchsuchen die Stelle finden, dann kapitel (Nummer aus dem Verzeichnis, samt Unterkapiteln) oder stelle (aus der Suche, liefert den Text rund um die Stelle) angeben, beides immer mit stand aus jener Antwort. Mit stelle und richtung davor oder danach weiterlesen. Am Anfang und Ende eines Kapitels kann Text der Nachbarkapitel stehen. Ohne Auswahl kommt der ganze Text in Teilen, bei Werken über 20000 Wörtern aber nur der Umfang; das ganze Werk ausdrücklich mit ganzes_werk true verlangen, nur wenn es wirklich ganz gebraucht wird, und dann alle Teile der Reihe nach mit stand lesen. Teile, Stellen und Kapitelnummern sind keine Seiten des Werks, nie als Seitenzahl zitieren.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "werk_id": { "type": "string" },
           "teil": { "type": "integer", "minimum": 1 },
-          "stand": { "type": "string" }
+          "stand": { "type": "string" },
+          "kapitel": { "type": "integer", "minimum": 1 },
+          "stelle": { "type": "integer", "minimum": 0 },
+          "richtung": { "type": "string", "enum": ["davor", "danach"] },
+          "ganzes_werk": { "type": "boolean" }
         },
         "required": ["werk_id"],
         "additionalProperties": false
@@ -208,7 +228,7 @@
     {
       "name": "literatur_durchsuchen",
       "title": "Fachliteratur durchsuchen",
-      "description": "Sucht Textstellen in der verknüpften Fachliteratur, nach Bedeutung und nach genauen Begriffen, in allen Werken, die diese Verbindung lesen darf, oder nur in denen eines Patientendossiers (dossier_id) oder in einem Werk (werk_id). Findet mit deutschen Fragen auch englische Textstellen. Als suchtext eine Frage oder wenige Fachbegriffe verwenden, nie Angaben über Personen. Stellen mit allen Begriffen im Wortlaut stehen zuerst, danach die ähnlichsten; diese können unpassend sein. Nennt je Stelle Werk-ID, Teil und Text; für den Zusammenhang den Teil mit literatur_lesen lesen. Titel und Autor durchsucht es nicht, dafür literatur_auflisten verwenden.",
+      "description": "Sucht Textstellen in der verknüpften Fachliteratur, nach Bedeutung und nach genauen Begriffen, in allen Werken, die diese Verbindung lesen darf, oder nur in denen eines Patientendossiers (dossier_id) oder in einem Werk (werk_id). Findet mit deutschen Fragen auch englische Textstellen. Als suchtext eine Frage oder wenige Fachbegriffe verwenden, nie Angaben über Personen. Stellen mit allen Begriffen im Wortlaut stehen zuerst, danach die ähnlichsten; diese können unpassend sein. Nennt je Stelle Werk-ID, Stelle, Kapitel und Text; für den Zusammenhang literatur_lesen mit stelle und stand verwenden. Titel und Autor durchsucht es nicht, dafür literatur_auflisten verwenden.",
       "inputSchema": {
         "type": "object",
         "properties": {

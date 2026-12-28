@@ -47,6 +47,7 @@ Nur Werke, die mit einem freigegebenen Patientendossier oder einem seiner Eintr�
 | --- | --- | --- | --- |
 | Titel, Autor und Jahr | Ja, unver채ndert | Nein | `literature_works.title`, `literature_works.author`, `literature_works.year` |
 | Text | Ja, unver채ndert, ohne Pseudonymisierung und Sperrliste | Nein | `literature_parts.text` |
+| Inhaltsverzeichnis | Ja, unver채ndert | Nein | `literature_toc.title`, `literature_toc.level`, `literature_toc.ord` |
 | Werk-ID, Umfang, Stand und Zustand | Ja | Nein | `literature_works.id`, `literature_works.text_gen`, `literature_works.word_count`, `literature_works.part_count`, `literature_works.textless_count`, `literature_works.failed_count`, `literature_works.build_gen`, `literature_works.build_error` |
 | Verkn체pfung mit Patientendossier und Eintr채gen | Ja, soweit freigegeben | Nein | `literature_dossiers.dossier_id`, `literature_sessions.session_id` |
 | Originaldatei, Dateiname und Dateiformat | Nein | Nein | `literature_works.file_name`, `literature_works.format` |
