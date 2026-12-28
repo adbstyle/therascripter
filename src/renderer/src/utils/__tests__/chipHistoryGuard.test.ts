@@ -22,6 +22,7 @@ afterEach(() => editor.destroy())
 function deleteAndApply(next: string): void {
   const guard = createChipHistoryGuard()
   editor = new Editor({
+    injectCSS: false,
     extensions: NOTE_EXTENSIONS,
     content: {
       type: 'doc',
@@ -55,6 +56,7 @@ describe('createChipHistoryGuard', () => {
     const guard = createChipHistoryGuard()
     const data = new Map<string, string>()
     editor = new Editor({
+      injectCSS: false,
       extensions: NOTE_EXTENSIONS,
       content: { type: 'doc', content: [line('Anna')] },
       onUpdate: ({ transaction }) => guard.remember(transaction.before)

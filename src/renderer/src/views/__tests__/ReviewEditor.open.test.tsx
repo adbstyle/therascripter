@@ -144,6 +144,12 @@ describe('Review-Editor öffnen', () => {
     expect(api.review.save).not.toHaveBeenCalled()
   })
 
+  // Das injizierte <style> von TipTap verschwindet beim Wechsel (editorStyles.test.ts)
+  it('lässt TipTap kein eigenes Stylesheet einfügen', async () => {
+    await openEditor()
+    expect(document.querySelector('style[data-tiptap-style]')).toBeNull()
+  })
+
   it('Esc schliesst den Editor auch mit Fokus im Text', async () => {
     await openEditor()
     const pm = document.querySelector('.ProseMirror') as HTMLElement

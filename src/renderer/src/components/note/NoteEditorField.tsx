@@ -114,6 +114,8 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
 
     const editor = useEditor({
       extensions: NOTE_EXTENSIONS,
+      // Regeln statisch in main.css
+      injectCSS: false,
       content: initialDocument.current,
       editorProps,
       editable: !locked,

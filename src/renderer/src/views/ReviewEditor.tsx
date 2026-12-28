@@ -236,6 +236,8 @@ function ReviewEditor({
 
   const editor = useEditor({
     extensions: EDITOR_EXTENSIONS,
+    // Regeln statisch in main.css
+    injectCSS: false,
     editorProps,
     onUpdate: ({ editor: current, transaction }) => {
       // Echte Dokumentänderung (das Laden feuert wegen emitUpdate: false nicht)

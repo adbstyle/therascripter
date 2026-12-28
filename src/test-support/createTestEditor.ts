@@ -74,7 +74,7 @@ export function createTestEditor(
       clipboardTextSerializer: opts.clipboardTextSerializer
     }
   }
-  const editor = new Editor(editorConfig)
+  const editor = new Editor({ ...editorConfig, injectCSS: false })
 
   const insertText = (pos: number, text: string): void => {
     const tr = editor.state.tr.insertText(text, pos)
