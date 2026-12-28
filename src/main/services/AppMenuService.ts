@@ -63,7 +63,16 @@ function rebuild(): void {
         { role: 'cut', label: 'Ausschneiden' },
         { role: 'copy', label: 'Kopieren' },
         { role: 'paste', label: 'Einsetzen' },
-        { role: 'selectAll', label: 'Alles auswählen' }
+        { role: 'selectAll', label: 'Alles auswählen' },
+        { type: 'separator' },
+        {
+          label: 'Auf der Seite suchen …',
+          accelerator: 'Command+F',
+          click: () => {
+            currentOptions?.onShowWindow?.()
+            onNavCommand('find')
+          }
+        }
       ]
     },
     {

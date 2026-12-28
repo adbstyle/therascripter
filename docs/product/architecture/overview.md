@@ -176,6 +176,7 @@ type Route =
 | route `dossierSearch` | `DossierSearchPage` (search limited to the dossier, scope always named; [search.md](../features/search.md) «Search in a patient dossier») |
 | always in the shell | `SettingsHost` → `SettingsWindow` (window over the page, not a route; ⌘, and tray via `nav:openSettings`; [settings.md](../features/settings.md)) |
 | always in the shell | `SearchHost` → `SearchModal` (⌘K / «Suchen» in the sidebar / back to an entry with `reopenOverlay`) |
+| always in the shell | `FindHost` → `FindBar` (⌘F, find on the page; [search.md](../features/search.md) «Find on the page») |
 | route `dossier` | `DossierPage` (`PageBar` with the name and `DossierHeaderActions` with «Im Dossier suchen» (#211), «PDF importieren» / «Aufnahme starten» into this dossier (#206) and the menu «…», the details line `DossierHeader`, `ConsentBanner` while its timeline shows the recording, `DossierTimeline` (drop PDFs to import them into the dossier), and the side panel with the tabs «Stammdaten» (autosave) and «Personen», #290) |
 
 **Navigation constraints:**

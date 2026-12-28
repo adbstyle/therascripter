@@ -31,8 +31,8 @@ export const LiteratureChangedSchema = ChangedIdsSchema
 /** Push `recent:changed` (#213): «Zuletzt geöffnet» neu laden; `deletedIds` immer leer. */
 export const RecentChangedSchema = ChangedIdsSchema
 
-/** Push `nav:command` aus den Menüs «Gehe zu» und «Darstellung» (#209 ergänzt 'search'). */
-export const NavCommandSchema = z.enum(['back', 'forward', 'toggleSidebar', 'search'])
+/** Push `nav:command` aus den Menüs «Gehe zu» und «Darstellung» (#209 ergänzt 'search', ⌘F 'find'). */
+export const NavCommandSchema = z.enum(['back', 'forward', 'toggleSidebar', 'search', 'find'])
 export type NavCommand = z.infer<typeof NavCommandSchema>
 
 /** Push `nav:fullScreen`: das Fenster ist in den bzw. aus dem macOS-Vollbild gewechselt. */

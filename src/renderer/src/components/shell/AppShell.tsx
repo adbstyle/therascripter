@@ -3,6 +3,7 @@ import TitleBar from './TitleBar'
 import Sidebar from './Sidebar'
 import RouteView from './RouteView'
 import { SearchHost } from '../search/SearchHost'
+import { FindHost } from '../search/FindBar'
 import { SettingsHost } from '../settings/SettingsHost'
 import { WhatsNewDialog } from '../whatsnew/WhatsNewDialog'
 import { PageScroll } from './PageScroll'
@@ -139,6 +140,8 @@ export default function AppShell(): React.JSX.Element {
       </div>
       {/* Suchfenster (#209) — ⌘K, Seitenleiste, Rücksprung aus einem Treffer */}
       <SearchHost />
+      {/* Auf der Seite suchen — ⌘F */}
+      <FindHost />
       {/* Einstellungen — ⌘,, Seitenleiste, Tray */}
       <SettingsHost />
       <WhatsNewDialog ready={startupHintsHandled} />

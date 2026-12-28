@@ -184,6 +184,7 @@ export function PlaceholderChipView({
     <NodeViewWrapper as="span" className="inline">
       <span
         ref={chipRef}
+        data-find-inline
         className={`inline-flex cursor-pointer items-center gap-1 rounded pl-1 pr-0.5 py-0.5 text-sm font-normal leading-tight outline-none focus-visible:outline-none ${chipStyle} ${stateLayers} ${selectedClasses}`}
         contentEditable={false}
         tabIndex={0}
