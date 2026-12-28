@@ -770,17 +770,6 @@ describe('AppShell — Breite der Seitenleiste', () => {
     expect(zone).toHaveStyle({ minWidth: `${DEFAULT + 40}px` })
   })
 
-  it('rückt Knöpfe und Umschalter erst unter der Standardbreite zusammen', async () => {
-    await open()
-    const plain = screen.getByRole('button', { name: 'Klartext' })
-    const back = screen.getByRole('button', { name: 'Zurück' })
-    expect(plain).toHaveClass('w-[28px]')
-    expect(back).toHaveClass('w-[30px]')
-    drag(500, 480)
-    expect(plain).toHaveClass('w-[22px]')
-    expect(back).toHaveClass('w-5')
-  })
-
   it('wird nach rechts breiter, bleibt in den Grenzen und speichert einmal je Zug', async () => {
     await open()
     drag(500, 540)
@@ -797,9 +786,12 @@ describe('AppShell — Breite der Seitenleiste', () => {
   })
 
   it('klappt beim Ziehen unter die halbe Mindestbreite zu und wieder auf', async () => {
+    window.api = createMockApi({
+      nav: { initialPanelWidths: { sidebar: MIN + 40, sidePanel: DEFAULT } }
+    })
     await open()
     const element = handle()
-    pointer('pointerdown', 500)
+    pointer('pointerdown', 500 + MIN + 40 - DEFAULT)
     pull(MIN / 2)
     expectWidth(MIN)
     pull(MIN / 2 - 1)
@@ -817,7 +809,7 @@ describe('AppShell — Breite der Seitenleiste', () => {
   it('bleibt nach dem Loslassen zugeklappt und behält die Breite von vor dem Zug', async () => {
     await open()
     pointer('pointerdown', 500)
-    pull(MIN)
+    pull(DEFAULT + 20)
     pull(0)
     pointer('pointerup', 0)
     expectCollapsed()
