@@ -34,6 +34,26 @@ export const HIGHLIGHT_HISTORY_LENGTH = 5
 
 export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
   {
+    version: '0.18.0',
+    entries: [
+      {
+        kind: 'improvement',
+        title: 'Mehr Platz für den Inhalt',
+        text: 'Die Leiste mit dem App-Namen ist weg. Titel, Knöpfe und die Reiter der Übersicht stehen neu auf einer Linie, die Reiter mit Symbol und Namen.'
+      },
+      {
+        kind: 'feature',
+        title: 'Kapitel in PDF-Fachliteratur',
+        text: 'Hat ein PDF Lesezeichen, zeigt TheraScript sie im Reiter «Inhalt», und Sie springen direkt zum Kapitel. Bei bereits abgelegten PDFs wird das im Hintergrund ergänzt.'
+      },
+      {
+        kind: 'improvement',
+        title: 'KI-Anwendungen lesen grosse Werke gezielt',
+        text: 'Verbundene KI-Anwendungen können bei verknüpfter Fachliteratur neu das Inhaltsverzeichnis abrufen und einzelne Kapitel oder Stellen lesen. Ganze Werke können sie weiterhin lesen.'
+      }
+    ]
+  },
+  {
     version: '0.17.0',
     entries: [
       {
