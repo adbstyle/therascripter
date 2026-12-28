@@ -427,6 +427,17 @@ img.ProseMirror-separator {
   border-radius: 8px;
 }
 
+/* Auf der Seite suchen (⌘F), CSS Custom Highlight API; in beiden Themes gleich */
+::highlight(page-find) {
+  background-color: #fde047;
+  color: #111827;
+}
+
+::highlight(page-find-active) {
+  background-color: #fb923c;
+  color: #111827;
+}
+
 /* Beschriftung, die nur gewählt halbfett ist: die Breite der halbfetten Fassung
    ist immer reserviert, damit beim Umschalten nichts springt. */
 .weight-stable {

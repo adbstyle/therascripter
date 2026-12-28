@@ -204,9 +204,10 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
             .filter(Boolean)
             .join(', ')
 
+  // Feste Höhe: zentriert spränge das Eingabefeld sonst mit jeder Trefferzahl
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -227,7 +228,7 @@ export function SearchModal({ onClose }: SearchModalProps): React.JSX.Element {
             inputRef.current?.focus()
           }
         }}
-        className="flex max-h-[72vh] w-full max-w-[680px] flex-col overflow-hidden rounded-xl border border-border bg-surface-0 shadow-xl"
+        className="flex h-[min(560px,80vh)] w-full max-w-[680px] flex-col overflow-hidden rounded-xl border border-border bg-surface-0 shadow-xl"
       >
         <label className="flex items-center gap-2.5 border-b border-border px-4 py-3">
           <Search className="h-5 w-5 shrink-0 text-text-tertiary" strokeWidth={1.75} aria-hidden />

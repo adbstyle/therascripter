@@ -87,7 +87,7 @@ Source: `src/main/services/AppMenuService.ts`, `src/main/index.ts`
 
 | Channel | Direction | Payload | Description |
 |---|---|---|---|
-| `nav:command` | event | `NavCommandSchema` — `'back' \| 'forward' \| 'toggleSidebar'` | Menu «Gehe zu» → Zurück (⌘[) / Vorwärts (⌘]), «Darstellung» → Seitenleiste ein-/ausblenden (⌃⌘S). #209 adds `'search'`. |
+| `nav:command` | event | `NavCommandSchema` — `'back' \| 'forward' \| 'toggleSidebar'` | Menu «Gehe zu» → Zurück (⌘[) / Vorwärts (⌘]), «Darstellung» → Seitenleiste ein-/ausblenden (⌃⌘S). #209 adds `'search'`; «Bearbeiten → Auf der Seite suchen …» (⌘F) sends `'find'`. |
 | `nav:openSettings` | event | _(none)_ | App menu «Einstellungen…» (⌘,) and tray: opens the settings window in the section last shown (subscribed by `SettingsHost`; ignored while another dialog is open) |
 
 ### Feedback Handlers
