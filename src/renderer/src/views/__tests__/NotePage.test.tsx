@@ -95,6 +95,13 @@ beforeEach(() => {
 })
 
 describe('NotePage (#265)', () => {
+  // Das injizierte <style> von TipTap verschwindet beim Wechsel (editorStyles.test.ts)
+  it('lässt TipTap kein eigenes Stylesheet einfügen', async () => {
+    renderNote(chipNote())
+    await textField()
+    expect(document.querySelector('style[data-tiptap-style]')).toBeNull()
+  })
+
   it('speichert beim Verlassen des Felds und zeigt Platzhalter-Text unverändert', async () => {
     renderNote(makeNote({ text: 'Mit [PERSON 1] gesprochen' }))
     const { field, editor } = await textField()
