@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CalendarDays, NotebookPen, ShieldCheck } from 'lucide-react'
+import { CalendarDays, HatGlasses, NotebookPen } from 'lucide-react'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useNoteEditor } from '../hooks/useNoteEditor'
 import { useToast } from '../hooks/useToast'
@@ -280,7 +280,7 @@ export default function NotePage({
               <>
                 <HeaderIconButton
                   label={startLabel}
-                  icon={ShieldCheck}
+                  icon={HatGlasses}
                   buttonRef={startRef}
                   disabled={state.text.trim() === ''}
                   busy={busy}

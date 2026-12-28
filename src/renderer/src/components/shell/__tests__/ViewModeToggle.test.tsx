@@ -34,6 +34,12 @@ describe('ViewModeToggle', () => {
     )
   })
 
+  it('shows the hat with glasses on the pseudonymized button', () => {
+    renderWith('pseudonymized')
+    const button = screen.getByRole('button', { name: 'Pseudonymisiert' })
+    expect(button.querySelector('svg.lucide-hat-glasses')).not.toBeNull()
+  })
+
   it('switches by click and saves the choice', async () => {
     const set = renderWith('pseudonymized')
     await userEvent.click(screen.getByRole('button', { name: 'Klartext' }))

@@ -187,7 +187,9 @@ describe('NotePage (#265)', () => {
         'Die KI-Anwendung sieht diese Notiz erst, wenn Sie sie pseudonymisiert haben.'
       )
     ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Pseudonymisieren' }))
+    const button = screen.getByRole('button', { name: 'Pseudonymisieren' })
+    expect(button.querySelector('svg.lucide-hat-glasses')).not.toBeNull()
+    await user.click(button)
     expect(window.api.notes.pseudonymize).toHaveBeenCalledWith('n1')
     act(() =>
       emitApiEvent(window.api, 'notes.onPseudonymizeState', {

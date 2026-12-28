@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, HatGlasses } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ViewMode } from '../../../../shared/types/ViewMode'
 import { useViewMode } from '../../viewMode/useViewMode'
@@ -6,7 +6,7 @@ import { setViewMode } from '../../viewMode/viewModeStore'
 import { tooltip } from '../tooltip/tooltip'
 
 const OPTIONS: Array<{ mode: ViewMode; label: string; icon: LucideIcon }> = [
-  { mode: 'pseudonymized', label: 'Pseudonymisiert', icon: EyeOff },
+  { mode: 'pseudonymized', label: 'Pseudonymisiert', icon: HatGlasses },
   { mode: 'plain', label: 'Klartext', icon: Eye }
 ]
 
@@ -15,7 +15,8 @@ const OPTIONS: Array<{ mode: ViewMode; label: string; icon: LucideIcon }> = [
  * (AK 1). An icon-only segmented control rather than a single toggle: both views
  * stay visible, the active one is highlighted and announced via aria-pressed
  * (AK 2). The names are in aria-label and tooltip. It belongs to the sidebar and
- * is hidden with it; the sidebar button then marks the Klartext view.
+ * is hidden with it; the sidebar button then marks the Klartext view. The hat
+ * with glasses stands for pseudonymization everywhere (see NotePage).
  */
 export function ViewModeToggle({
   compact = false
