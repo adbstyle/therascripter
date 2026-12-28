@@ -89,16 +89,26 @@ export function CopyButtons(props: CopyButtonsProps): React.JSX.Element {
 export function HeaderIconButton({
   label,
   icon: Icon,
-  onClick
+  onClick,
+  buttonRef,
+  disabled,
+  busy
 }: {
   label: string
   icon: LucideIcon
   onClick: () => void
+  buttonRef?: Ref<HTMLButtonElement>
+  disabled?: boolean
+  busy?: boolean
 }): React.JSX.Element {
   return (
     <button
+      ref={buttonRef}
       type="button"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      disabled={disabled}
+      // Während des Laufs nicht `disabled`: der Fokus bliebe nicht
+      aria-disabled={busy || undefined}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-0 text-text-secondary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       onClick={onClick}
       aria-label={label}
       {...tooltip(label)}

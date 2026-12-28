@@ -45,7 +45,7 @@ The title is edited like that of a recording or document (`EditableSessionTitle`
 **Page header** (`components/review/ItemHeader.tsx`, see [review-editor.md](review-editor.md#editor-header)):
 
 - Title: editable, see «Title»; without one the first line (`noteHeadingAndExcerpt`; «Leere Notiz» as placeholder).
-- Buttons: «Pseudonymisieren» / «Erneut pseudonymisieren» (header narrower than 36rem: visible text «Pseudonymisieren», name and tooltip unchanged), copy, copy as file, «Notiz löschen», «Übersicht ein-/ausblenden».
+- Buttons: «Pseudonymisieren» / «Erneut pseudonymisieren» (icon only, name and tooltip say which), copy, copy as file, «Notiz löschen», «Übersicht ein-/ausblenden».
 - Copy labels: «Klartext …» in the Klartext view; «Pseudonymisiert …» only if the note has placeholders, is not `unchecked` and is saved; otherwise «Text kopieren» / «Text als Datei kopieren».
 - Row 2: creation date and time, dossiers. Row 3: AI hint, progress with «Abbrechen», result, «Seit der letzten Pseudonymisierung geändert.», save status on the right.
 - The right panel has the tabs of a PDF document (`SidePanelTabs`): «Pseudonymisierungen» with the count and «Verarbeitung». It is the [side panel](patient-dossiers.md#side-panel-290) of all detail views; its open state is shared with them (`sidePanelOpen`, `hooks/useSidePanel.ts`).

@@ -11,7 +11,13 @@ import { noteHeadingAndExcerpt } from '../../../shared/utils/noteText'
 import { resolvePlaceholders } from '../../../shared/utils/resolvePlaceholders'
 import { EditableSessionTitle } from '../components/review/EditableSessionTitle'
 import { PageContainer } from '../components/shell/PageHeader'
-import { CopyButtons, DeleteButton, ItemHeader, PanelToggle } from '../components/review/ItemHeader'
+import {
+  CopyButtons,
+  DeleteButton,
+  HeaderIconButton,
+  ItemHeader,
+  PanelToggle
+} from '../components/review/ItemHeader'
 import { SidePanelFrame } from '../components/review/SidePanelFrame'
 import { useSidePanel } from '../hooks/useSidePanel'
 import { getViewMode } from '../viewMode/viewModeStore'
@@ -26,7 +32,6 @@ import { noteDocChips, noteDocText } from '../../../shared/utils/noteDocument'
 import type { SessionFocus } from '../navigation/routes'
 import type { Note, SetNoteTitleResult } from '../../../shared/types/Note'
 import { MAX_STORED_TITLE_CHARS } from '../../../shared/validation/summary-schemas'
-import { tooltip } from '../components/tooltip/tooltip'
 
 interface NotePageProps {
   noteId: string
@@ -273,29 +278,16 @@ export default function NotePage({
             }
             actions={
               <>
-                <button
-                  ref={startRef}
-                  type="button"
+                <HeaderIconButton
+                  label={startLabel}
+                  icon={ShieldCheck}
+                  buttonRef={startRef}
+                  disabled={state.text.trim() === ''}
+                  busy={busy}
                   onClick={() => {
                     if (!busy) withFocus(pseudonymization.start)
                   }}
-                  disabled={state.text.trim() === ''}
-                  // Während des Laufs nicht `disabled`: der Fokus bliebe nicht
-                  aria-disabled={busy || undefined}
-                  aria-label={startLabel}
-                  {...tooltip(startLabel)}
-                  className={`${BUTTON} @max-[40rem]:w-9 @max-[40rem]:justify-center @max-[40rem]:px-0 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
-                >
-                  <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-                  {/* Schmaler Kopf: erst ohne «Erneut», dann nur das Symbol, damit dem
-                      Titel so viel Breite bleibt wie bei Sitzungen */}
-                  {hasChips && <span className="@max-[44rem]:hidden">{startLabel}</span>}
-                  <span
-                    className={`@max-[40rem]:hidden ${hasChips ? 'hidden @max-[44rem]:inline' : ''}`}
-                  >
-                    Pseudonymisieren
-                  </span>
-                </button>
+                />
                 <CopyButtons
                   viewMode={viewMode}
                   textLabel={copyLabel}

@@ -145,10 +145,15 @@ describe('NotePage (#265)', () => {
     expect(positions.get(7)).toBe(150)
   })
 
-  it('nennt «Erneut pseudonymisieren» auch mit gekürztem sichtbarem Text', async () => {
-    renderNote(chipNote())
-    const button = await screen.findByRole('button', { name: 'Erneut pseudonymisieren' })
-    expect(button).toHaveAttribute('data-tooltip', 'Erneut pseudonymisieren')
+  it.each([
+    ['Pseudonymisieren', makeNote()],
+    ['Erneut pseudonymisieren', chipNote()]
+  ])('zeigt «%s» nur als Symbol mit Name und Tooltip', async (label, note) => {
+    renderNote(note)
+    const button = await screen.findByRole('button', { name: label })
+    expect(button).toHaveAttribute('data-tooltip', label)
+    expect(button).toHaveTextContent(/^$/)
+    expect(button).not.toHaveAttribute('aria-disabled')
   })
 
   it('kopiert den Text (AK 7)', async () => {
