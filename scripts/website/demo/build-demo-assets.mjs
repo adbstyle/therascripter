@@ -183,6 +183,9 @@ try {
       if (i > 0) parts.push(silence)
       parts.push(data.subarray(data.indexOf(Buffer.from('data')) + 8))
     })
+    // Das Fake-Mikrofon spielt in Schleife: Stille am Ende, damit der Anfang nicht
+    // noch einmal zu hören ist, bis capture.mjs die Aufnahme stoppt.
+    if (s === aufnahmeAnimation) parts.push(silence, silence, silence, silence)
     const pcm = Buffer.concat(parts)
     writeFileSync(join(OUT, `${s.id}.pcm`), pcm)
     writeFileSync(join(OUT, `${s.id}.wav`), Buffer.concat([wavHeader(pcm.length), pcm]))

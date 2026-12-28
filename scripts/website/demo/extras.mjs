@@ -162,7 +162,8 @@ async function createNotes({ evalInApp, log, pseudonymize }, dossierIds) {
     if (!saved.ok) throw new Error(`Notiz «${n.titel}» nicht gespeichert: ${saved.reason}`)
     await evalInApp(`window.api.notes.setTitle(${arg(note.id)}, ${arg(n.titel)})`)
     if (pseudonymize) await pseudonymizeNote(evalInApp, log, note.id, n.titel)
-    notes.push({ id: note.id, ...n })
+    // Nach n: dort steht unter «id» der Schlüssel aus notizen.json
+    notes.push({ ...n, id: note.id })
   }
   return notes
 }
@@ -198,7 +199,7 @@ async function createLiterature({ evalInApp, log, assets, created }, dossierIds)
       const l = await evalInApp(`window.api.literature.link(${arg(id)}, ${arg(target)})`)
       if (!l.ok) throw new Error(`«${w.titel}» nicht verknüpft: ${arg(l)}`)
     }
-    works.push({ id, ...w })
+    works.push({ ...w, id })
   }
   // Text übernehmen (ohne Modell); die Vektoren der Suche folgen, wenn das Suchmodell da ist
   const deadline = Date.now() + 180_000

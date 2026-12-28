@@ -14,7 +14,7 @@
         ],
         [
           "Anna",
-          "Ehrlich gesagt war es eine anstrengende Woche. Am Montag hatte ich im Zug nach Zürich wieder so eine Attacke. Mein Herz hat gerast, und ich musste in Winterthur aussteigen."
+          "Ehrlich gesagt war es eine anstrengende Woche. Am Montag hatte ich im Zug nach Zürich wieder eine Panikattacke. Mein Herz hat gerast, und ich musste in Winterthur aussteigen."
         ],
         [
           "Anna@0.76",
@@ -55,14 +55,14 @@
       "titelHinweis": "Arbeitsbelastung, Rückkehr an den Arbeitsplatz",
       "tageZurueck": 1,
       "uhrzeit": "14:30",
-      "sprecher": { "Anna@0.76": "self", "Anna@0.86": "klient" },
+      "sprecher": { "Anna@0.76": "self", "Anna@0.98": "klient" },
       "turns": [
         [
           "Anna@0.76",
           "Herr Steiner, letzte Woche haben wir über Ihre Rückkehr an den Arbeitsplatz gesprochen. Wie ist der erste Tag in Basel gelaufen?"
         ],
         [
-          "Anna@0.86",
+          "Anna@0.98",
           "Besser als befürchtet. Mein Teamleiter, Herr Vogel, hat mich freundlich empfangen. Am Nachmittag war ich aber völlig erschöpft."
         ],
         [
@@ -70,7 +70,7 @@
           "Das ist nach so langer Pause verständlich. Wie haben Sie sich am Abend erholt?"
         ],
         [
-          "Anna@0.86",
+          "Anna@0.98",
           "Ich bin mit dem Hund am Rhein spazieren gegangen. Das hat gutgetan. Trotzdem habe ich schlecht geschlafen."
         ],
         [

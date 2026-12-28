@@ -473,7 +473,7 @@ async function openAiRights(name) {
     // Nur den Rollbereich verschieben: scrollIntoView verschöbe auch das Fenster selbst
     let el = table.parentElement
     while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement
-    if (el) el.scrollTop += above.getBoundingClientRect().top - el.getBoundingClientRect().top - 16
+    if (el) el.scrollTop += above.getBoundingClientRect().top - el.getBoundingClientRect().top - 4
     return true
   })()`)
 }
