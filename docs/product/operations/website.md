@@ -1,9 +1,10 @@
 # Landing Page
 
 Die Landing Page liegt unter `website/` und wird unter
-<https://adbstyle.github.io/therascripter/> veröffentlicht. Sie ist statisch. Das einzige
-Skript, `site.js`, schliesst das mobile Menü nach einem Klick; ohne Skript funktioniert alles,
-das Menü bleibt dann nur offen, bis man es selbst schliesst.
+<https://adbstyle.github.io/therascripter/> veröffentlicht. Sie ist statisch und funktioniert
+ohne JavaScript. `site.js` schliesst das mobile Menü, öffnet bei einem Anker auf ein
+`<details>` (oder in eines) dieses samt den umgebenden und hält ab 800 px im Akkordeon einen
+Eintrag offen.
 
 ## Aufbau
 
@@ -21,7 +22,15 @@ das Menü bleibt dann nur offen, bis man es selbst schliesst.
   unterscheiden sich.
 - **Links aus der App** öffnen `installation.html#update` und `installation.html#schritt-1`
   (`src/shared/constants/website.ts`). Diese Anker nie umbenennen.
-- **Download-Bänder** (`.cta-band`) wiederholen den Knopf zwischen den Sektionen der Startseite.
+- **Startseite, Kurztext und Langtext:** Sichtbar steht nur ein Kurztext, der ausführliche Text
+  steht wortgleich in einem `<details>` auf derselben Seite. Beim Kürzen den Langtext nicht
+  umformulieren oder streichen.
+- **Reihenfolge der Startseite:** Hero, drei Zeilen «Aufnehmen», «Prüfen», «Wiederfinden», das
+  Akkordeon «Alles zur Person an einem Ort», Hinweise, Datenschutz, Installation, Fragen (fünf
+  offen gelistet, der Rest unter «10 weitere Fragen»; die Zahl beim Ergänzen nachführen).
+- **Akkordeon:** `<details name="mehr">`, ein Eintrag offen. Ab 800 px steht sein Bild rechts
+  neben der Liste; `.tabs::after` hält den Platz frei. Die Zahl der Einträge steht in
+  `grid-template-rows` (`styles.css`).
 - **«In 3 Schritten startklar»** auf der Startseite ist die Kurzform der Installationsanleitung.
   Schritte und Fakten synchron halten mit `installation.html`, `scripts/release-install-guide.md`,
   README und `build/dmg-background.svg` (siehe [Release](release.md)).
@@ -50,12 +59,12 @@ Patientendaten gehören nie in ein Bild, auch nicht zu Testzwecken.
 | `literatur-{light,dark}.webp` | Seite «Fachliteratur» mit Werken und Verknüpfungen | `capture.mjs stills` |
 | `ki-{light,dark}.webp` | Einstellungen → KI-Verbindungen: Rechte pro Patientendossier | `capture.mjs stills` |
 | `sitzungen-{light,dark}.webp` | Übersicht «Einträge» mit Dossier-Plaketten | `capture.mjs stills` |
-| `dossiers-{light,dark}.webp` | Übersicht «Patientendossiers»; zeigt Seitenleiste, «Zuletzt geöffnet» und Zurück/Vorwärts | `capture.mjs stills` |
+| `dossiers-{light,dark}.webp` | Übersicht «Patientendossiers»; derzeit nicht eingebunden | `capture.mjs stills` |
 | `dossier-{light,dark}.webp` | Patientendossier mit Zeitleiste und Stammdaten | `capture.mjs stills` |
-| `suche-{light,dark}.webp` | Suchfenster: Dossier-Treffer und Fundstellen zu «Brunner» | `capture.mjs stills` |
+| `suche-{light,dark}.webp` | Suchfenster: Dossier-Treffer und Fundstellen zu «Brunner»; derzeit nicht eingebunden | `capture.mjs stills` |
 | `bedeutung-{light,dark}.webp` | Suchfenster: Treffer nach Bedeutung zu «Prüfungsangst» | `capture.mjs stills` |
 | `aufnahme-{light,dark}.gif` | Aufnahme bis pseudonymisiertes Transkript | `capture.mjs aufnahme` |
-| `editor-{light,dark}.gif` | Begriff markieren und in die Sperrliste aufnehmen | `capture.mjs editor` |
+| `editor-{light,dark}.gif` | Begriff markieren und in die Sperrliste aufnehmen; derzeit nicht eingebunden (auch `editor-*-ende.webp`) | `capture.mjs editor` |
 | `pdf-{light,dark}.gif` | PDF-Import (Scan) bis pseudonymisierter Text | `capture.mjs pdf` |
 | `*-ende.webp` | Endzustand jeder Animation, für reduzierte Bewegung | `build-gifs.sh` |
 | `og-image.png` | Link-Vorschau (Logo, Name, Kernbotschaft) | `render-og-image.sh` |
