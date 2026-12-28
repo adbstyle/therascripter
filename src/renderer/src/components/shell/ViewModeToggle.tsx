@@ -18,12 +18,7 @@ const OPTIONS: Array<{ mode: ViewMode; label: string; icon: LucideIcon }> = [
  * is hidden with it; the sidebar button then marks the Klartext view. The hat
  * with glasses stands for pseudonymization everywhere (see NotePage).
  */
-export function ViewModeToggle({
-  compact = false
-}: {
-  /** Schmale Seitenleiste: schmalere Knöpfe. */
-  compact?: boolean
-}): React.JSX.Element {
+export function ViewModeToggle(): React.JSX.Element {
   const current = useViewMode()
 
   return (
@@ -44,7 +39,7 @@ export function ViewModeToggle({
             onClick={() => {
               if (!active) setViewMode(mode)
             }}
-            className={`flex h-[26px] ${compact ? 'w-[22px]' : 'w-[28px]'} items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`flex h-[26px] w-[28px] items-center justify-center rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               active
                 ? mode === 'plain'
                   ? 'border-warning-border bg-warning-bg shadow-sm'
