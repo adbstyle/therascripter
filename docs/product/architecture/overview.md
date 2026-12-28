@@ -169,7 +169,7 @@ type Route =
 |---|---|
 | `modelsReady === null` | Title bar (`minimal`) and an empty area |
 | `modelsReady === false` | Title bar (`minimal`) + `FirstLaunchScreen` — no sidebar, no navigation |
-| otherwise | `AppShell`: `Sidebar` with `TitleBar` as its head (sidebar button, ‹ ›, view toggle) + content column (`PageScroll` → `RouteView`) from the top of the window; with the sidebar collapsed, `TitleBar` lies over the start of the page's header line. Every page has one `PageBar` (44 px, on the line of the window buttons) with the shell notices below it |
+| otherwise | `AppShell`: `Sidebar` with `TitleBar` as its head (sidebar button, ‹ ›, view toggle) + content column (`PageScroll` → `RouteView`) from the top of the window; with the sidebar collapsed, `TitleBar` lies over the start of the page's header line. Every page has one `PageBar` (44 px, on the line of the window buttons) with the shell notices below it. In macOS full screen the window buttons are hidden: main pushes `nav:fullScreen`, and `TitleBar` drops their placeholder so its buttons move left |
 | route `sessions` | `SessionsPage` (`PageBar` with «PDF importieren» / «Aufnahme starten», `ConsentBanner`, `SessionDashboard`) |
 | route `session` | `ReviewEditor` (own header, scrolls internally; no close button — Esc, ‹ or ⌘[ go back) |
 | route `dossiers` | `DossiersPage` (`PageBar` with count and «Neues Patientendossier», name filter, list sorted by last name; empty state with instructions) |

@@ -184,7 +184,9 @@ export function createMockApi(overrides: MockApiOverrides = {}): IpcApi {
         sidePanel: PANEL_WIDTHS.sidePanel.default
       },
       onOpenSettings: on('nav.onOpenSettings'),
-      onCommand: on('nav.onCommand')
+      onCommand: on('nav.onCommand'),
+      isFullScreen: () => false,
+      onFullScreen: on('nav.onFullScreen')
     },
     dossiers: {
       list: vi.fn().mockResolvedValue([]),

@@ -214,7 +214,10 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     expect(banner).toHaveClass('absolute', 'border-transparent')
     expect(banner).not.toHaveClass('bg-surface-0', 'bg-surface-1')
     expect(banner).not.toHaveAttribute('style')
-    expect(screen.getByTestId('page-scroll').parentElement).toHaveClass('[--bar-start:194px]')
+    expect(screen.getByTestId('page-scroll').parentElement).toHaveClass(
+      '[--bar-start:var(--bar-start-collapsed)]',
+      '[--bar-start-collapsed:194px]'
+    )
     expect(screen.getAllByTestId('page-bar')).toHaveLength(1)
   })
 
@@ -247,6 +250,50 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
       expect(screen.getByRole('button', { name: 'Seitenleiste' })).toBe(button)
       expect(button).toHaveFocus()
     }
+  })
+
+  it.each([true, false])(
+    'rückt im Vollbild die Knöpfe nach links und danach zurück (Leiste offen: %s)',
+    async (sidebarOpen) => {
+      window.api = createMockApi({ nav: { initialSidebarOpen: sidebarOpen } })
+      renderShell()
+      const banner = await screen.findByRole('banner', { name: 'TheraScript' })
+      const column = screen.getByTestId('page-scroll').parentElement
+      const button = screen.getByRole('button', { name: 'Seitenleiste' })
+      const barStart = sidebarOpen
+        ? '[--bar-start:24px]'
+        : '[--bar-start:var(--bar-start-collapsed)]'
+      const expectFullScreen = (fullScreen: boolean): void => {
+        expect(banner).toHaveClass(fullScreen ? 'pl-2' : 'pl-3')
+        expect(banner).not.toHaveClass(fullScreen ? 'pl-3' : 'pl-2')
+        // Der Platzhalter der Ampeln
+        expect(banner.querySelector(':scope > span[aria-hidden]') === null).toBe(fullScreen)
+        expect(column).toHaveClass(barStart, `[--bar-start-collapsed:${fullScreen ? 114 : 194}px]`)
+        expect(screen.getByRole('button', { name: 'Seitenleiste' })).toBe(button)
+        expect(button).toHaveFocus()
+      }
+      button.focus()
+
+      expectFullScreen(false)
+      act(() => emitApiEvent(window.api, 'nav.onFullScreen', true))
+      expectFullScreen(true)
+      act(() => emitApiEvent(window.api, 'nav.onFullScreen', false))
+      expectFullScreen(false)
+    }
+  )
+
+  it('hat beim Start im Vollbild von Anfang an keinen Platz für die Ampeln', () => {
+    window.api = createMockApi({
+      nav: { initialSidebarOpen: false, isFullScreen: () => true }
+    })
+    renderShell()
+    // Schon im ersten Render, ohne Ereignis aus dem Main-Prozess
+    const banner = screen.getByRole('banner', { name: 'TheraScript' })
+    expect(banner).toHaveClass('pl-2')
+    expect(banner.querySelector(':scope > span[aria-hidden]')).toBeNull()
+    expect(screen.getByTestId('page-scroll').parentElement).toHaveClass(
+      '[--bar-start-collapsed:114px]'
+    )
   })
 
   it('hält die min-h-0-Flex-Kette bis zum einzigen Scroll-Container', async () => {
@@ -883,7 +930,10 @@ describe('AppShell — Breite der Seitenleiste', () => {
     expect(frame()).toHaveStyle({ width: '0px' })
     // Daran hängt, dass der Seitentitel den Knöpfen der Kopfzeile ausweicht
     expect(frame()).toHaveAttribute('data-collapsed', 'true')
-    expect(frame().nextElementSibling).toHaveClass('[[data-collapsed]+&]:[--bar-start:194px]')
+    expect(frame().nextElementSibling).toHaveClass(
+      '[[data-collapsed]+&]:[--bar-start:var(--bar-start-collapsed)]',
+      '[--bar-start-collapsed:194px]'
+    )
     expect(nav()).toHaveAttribute('inert')
     expect(handle()).toBe(element)
     pull(MIN / 2)

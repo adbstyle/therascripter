@@ -25,7 +25,11 @@ import type {
 import { SummaryChangedSchema } from '../shared/validation/summary-schemas'
 import { ToolHealthStateSchema } from '../shared/validation/tool-health-schemas'
 import { normalizeViewMode, type ViewMode } from '../shared/types/ViewMode'
-import { NavCommandSchema, SessionsChangedSchema } from '../shared/validation/change-event-schemas'
+import {
+  NavCommandSchema,
+  NavFullScreenSchema,
+  SessionsChangedSchema
+} from '../shared/validation/change-event-schemas'
 import { normalizePanelWidth, type PanelWidths } from '../shared/constants/panel-widths'
 import { searchApi } from './api/search'
 import { recentApi } from './api/recent'
@@ -56,6 +60,15 @@ function readInitialSidebarOpen(): boolean {
     return ipcRenderer.sendSync('sidebarOpen:getSync') !== false
   } catch {
     return true
+  }
+}
+
+/** Vollbild beim Einhängen der Oberfläche, bei jedem Aufruf neu gelesen; im Zweifel nein. */
+function readFullScreen(): boolean {
+  try {
+    return ipcRenderer.sendSync('fullScreen:getSync') === true
+  } catch {
+    return false
   }
 }
 
@@ -331,6 +344,17 @@ const api: IpcApi = {
       ipcRenderer.on('nav:command', handler)
       return () => {
         ipcRenderer.removeListener('nav:command', handler)
+      }
+    },
+    isFullScreen: readFullScreen,
+    onFullScreen: (callback) => {
+      const handler = (_event: Electron.IpcRendererEvent, data: unknown): void => {
+        const parsed = NavFullScreenSchema.safeParse(data)
+        if (parsed.success) callback(parsed.data)
+      }
+      ipcRenderer.on('nav:fullScreen', handler)
+      return () => {
+        ipcRenderer.removeListener('nav:fullScreen', handler)
       }
     }
   }

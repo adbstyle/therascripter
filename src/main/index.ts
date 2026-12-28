@@ -184,6 +184,10 @@ function createWindow(): void {
     showBackgroundReminderOnce()
   })
 
+  // Im Vollbild blendet macOS die Fensterknöpfe aus, die Kopfzeile rückt nach links
+  mainWindow.on('enter-full-screen', () => sendToRenderer('nav:fullScreen', true))
+  mainWindow.on('leave-full-screen', () => sendToRenderer('nav:fullScreen', false))
+
   // Block navigation away from the app (prevents file:// and external URL attacks)
   mainWindow.webContents.on('will-navigate', (event, url) => {
     const devURL = process.env['ELECTRON_RENDERER_URL'] || ''
