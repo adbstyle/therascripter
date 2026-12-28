@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { BookOpen, Cpu, HatGlasses, MessagesSquare } from 'lucide-react'
 import { AnonymizationPanel } from '../editor/AnonymizationPanel'
 import { PanelTabs } from './PanelTabs'
 import { ProvenancePanel } from './ProvenancePanel'
@@ -43,6 +44,7 @@ export function SidePanelTabs({
         {
           id: 'anonymization',
           label: 'Pseudonymisierungen',
+          icon: HatGlasses,
           badge: anonymization.totalChips,
           content: (
             <AnonymizationPanel
@@ -56,10 +58,21 @@ export function SidePanelTabs({
         },
         // An zweiter Stelle: alle drei Tabs sind breiter als die Leiste, der letzte ragt hinaus
         // Liest das ganze Dokument für die Zitate: nur, wenn sichtbar
-        ...(speakers ? [{ id: 'speakers', label: 'Sprecher', content: speakers, lazy: true }] : []),
+        ...(speakers
+          ? [
+              {
+                id: 'speakers',
+                label: 'Sprecher',
+                icon: MessagesSquare,
+                content: speakers,
+                lazy: true
+              }
+            ]
+          : []),
         {
           id: 'provenance',
           label: 'Verarbeitung',
+          icon: Cpu,
           content: (
             <ProvenancePanel
               data={provenance}
@@ -69,7 +82,9 @@ export function SidePanelTabs({
             />
           )
         },
-        ...(literature ? [{ id: 'literature', label: 'Literatur', content: literature }] : [])
+        ...(literature
+          ? [{ id: 'literature', label: 'Literatur', icon: BookOpen, content: literature }]
+          : [])
       ]}
     />
   )

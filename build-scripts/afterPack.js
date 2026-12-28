@@ -2,6 +2,7 @@ const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses')
 const { execFileSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
+const { useCurrentWindowStyle } = require('./windowStyle')
 
 /**
  * Electron Fuses — hardened at build time (cannot be changed at runtime).
@@ -28,6 +29,11 @@ module.exports = async function afterPack(context) {
     'MacOS',
     context.packager.appInfo.productFilename
   )
+
+  // Vor flipFuses: danach wird signiert
+  if (useCurrentWindowStyle(electronBinary)) {
+    console.log(`macOS 26 window style enabled in ${electronBinary}`)
+  }
 
   await flipFuses(electronBinary, {
     version: FuseVersion.V1,

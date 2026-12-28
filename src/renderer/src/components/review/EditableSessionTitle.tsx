@@ -118,7 +118,7 @@ export function EditableSessionTitle({
   const onBlur = (e: FocusEvent<HTMLHeadingElement>): void => {
     // Focused state had `overflow-x: auto` (so the user could edit past the
     // visible width); contentEditable auto-scrolls to keep the caret visible.
-    // On blur the CSS reverts to the two-line clamp (= overflow: hidden), but the
+    // On blur the CSS reverts to the truncated line (= overflow: hidden), but the
     // browser preserves scrollLeft through that transition — without this
     // reset the filled state would render the middle of the title with
     // ellipsis on the right, looking like a rendering bug. Resetting here
@@ -143,38 +143,43 @@ export function EditableSessionTitle({
   if (readOnlyText != null) {
     const empty = readOnlyText.trim().length === 0
     return (
-      <h2
-        key="read-only"
-        className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border-x border-y-8 border-transparent px-2 leading-5 ${className ?? ''}`}
-        title={empty ? undefined : readOnlyText}
-      >
-        {empty ? <span className="text-text-tertiary">{fallback}</span> : readOnlyText}
-      </h2>
+      <div className="min-w-0 flex-1">
+        <h2
+          key="read-only"
+          className={`session-title titlebar-no-drag h-8 w-fit min-w-16 max-w-full truncate rounded-lg border-x border-y-[6px] border-transparent px-2 leading-5 ${className ?? ''}`}
+          title={empty ? undefined : readOnlyText}
+        >
+          {empty ? <span className="text-text-tertiary">{fallback}</span> : readOnlyText}
+        </h2>
+      </div>
     )
   }
 
   return (
-    <h2
-      key="editable"
-      ref={setRef}
-      // Standard inline-edit-title pattern (Linear/Notion/Figma):
-      // - Filled (default): looks like a plain bold heading. Wraps to at most
-      //   two lines (line-clamp-2, ellipsis after that) so a narrow editor
-      //   column does not cut the title after a few words.
-      // - The vertical space is a transparent border, not padding: the clamp
-      //   clips at the padding box, so a third line would show in padding.
-      // - Focused: the clamp is lifted so the user edits the whole title; the
-      //   frame (an outline, the border is 8px high) becomes primary.
-      // The contentEditable element shows a text caret on hover by
-      // default — that is the discoverability hint, no extra hover chrome
-      // needed.
-      className={`session-title line-clamp-2 min-h-9 break-words rounded-lg border-x border-y-8 border-transparent px-2 leading-5 outline-none transition-colors focus:line-clamp-none focus:outline-1 focus:-outline-offset-1 focus:outline-primary focus:outline-solid ${className ?? ''}`}
-      contentEditable
-      suppressContentEditableWarning
-      onBlur={onBlur}
-      onKeyDown={onKeyDown}
-      aria-label="Titel bearbeiten"
-      data-placeholder={fallback}
-    />
+    // Das Feld ist nur so breit wie sein Text: rechts davon lässt sich das Fenster ziehen
+    <div className="min-w-0 flex-1">
+      <h2
+        key="editable"
+        ref={setRef}
+        // Standard inline-edit-title pattern (Linear/Notion/Figma):
+        // - Filled (default): looks like a plain bold heading. One line with
+        //   ellipsis, so the header row keeps its height; the full title is in
+        //   the native title attribute.
+        // - Focused: the line scrolls horizontally (no visible bar) instead of
+        //   wrapping; pasted blocks and line breaks stay inline. The frame (an
+        //   outline, the border is 6px high) becomes primary.
+        // The contentEditable element shows a text caret on hover by
+        // default — that is the discoverability hint, no extra hover chrome
+        // needed.
+        className={`session-title titlebar-no-drag h-8 w-fit min-w-16 max-w-full truncate rounded-lg border-x border-y-[6px] border-transparent px-2 leading-5 outline-none transition-colors focus:w-full focus:overflow-x-auto focus:overflow-y-hidden focus:text-clip focus:outline-1 focus:-outline-offset-1 focus:outline-primary focus:outline-solid focus:[scrollbar-width:none] [&_*]:inline [&_br]:hidden ${className ?? ''}`}
+        title={title || undefined}
+        contentEditable
+        suppressContentEditableWarning
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+        aria-label="Titel bearbeiten"
+        data-placeholder={fallback}
+      />
+    </div>
   )
 }

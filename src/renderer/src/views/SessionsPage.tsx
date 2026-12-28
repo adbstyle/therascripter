@@ -3,7 +3,8 @@ import { FileText, NotebookPen } from 'lucide-react'
 import SessionDashboard from '../components/SessionDashboard'
 import { ConsentBanner } from '../components/ConsentBanner'
 import { HeaderIconButton, RecordIconButton } from '../components/review/ItemHeader'
-import { PageContainer, PageHeader } from '../components/shell/PageHeader'
+import { PageBar } from '../components/shell/PageBar'
+import { PageBody, PageContainer } from '../components/shell/PageContainer'
 import { useNavigation } from '../navigation/navigation'
 import { useRecordingState } from '../contexts/recording'
 import { useWorkspaceActions } from '../contexts/workspaceActions'
@@ -33,8 +34,8 @@ export default function SessionsPage(): React.JSX.Element {
   )
 
   return (
-    <PageContainer>
-      <PageHeader
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageBar
         title="Einträge"
         actions={
           <>
@@ -53,12 +54,16 @@ export default function SessionsPage(): React.JSX.Element {
           </>
         }
       />
-      {isRecording && !consentDismissed && <ConsentBanner onDismiss={dismissConsent} />}
-      <SessionDashboard
-        onOpenReview={openSession}
-        onOpenNote={openNote}
-        liveRecording={liveRecording}
-      />
-    </PageContainer>
+      <PageBody>
+        <PageContainer>
+          {isRecording && !consentDismissed && <ConsentBanner onDismiss={dismissConsent} />}
+          <SessionDashboard
+            onOpenReview={openSession}
+            onOpenNote={openNote}
+            liveRecording={liveRecording}
+          />
+        </PageContainer>
+      </PageBody>
+    </div>
   )
 }

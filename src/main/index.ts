@@ -160,7 +160,8 @@ function createWindow(): void {
     title: 'TheraScript',
     show: !startHidden,
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 16 },
+    // Mittig in der 44-px-Kopfzeile: 14 pt hohe Knöpfe (build-scripts/windowStyle.js)
+    trafficLightPosition: { x: 16, y: 15 },
     backgroundColor: isDark ? '#0f1117' : '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

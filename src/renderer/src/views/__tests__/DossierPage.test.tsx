@@ -39,7 +39,7 @@ describe('DossierPage (#204 AK 3/4/9–11)', () => {
     expect(await screen.findByRole('heading', { name: 'Lukas Hofer' })).toBeInTheDocument()
     const subline = 'Dossier-ID K7QF-2M9X · geboren 03.02.1978 · Keine Einträge'
     expect(
-      await screen.findByText((_, el) => el?.tagName === 'SPAN' && el.textContent === subline)
+      await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === subline)
     ).toBeInTheDocument()
     // Mit einem Klick markierbar (#260 AK 7)
     expect(screen.getByText('K7QF-2M9X')).toHaveClass('select-all')

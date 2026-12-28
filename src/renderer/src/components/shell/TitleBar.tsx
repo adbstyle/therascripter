@@ -7,7 +7,7 @@ import { usePanelWidth } from '../../stores/panelWidths'
 import { useRecordingState } from '../../contexts/recording'
 import { useIsPlainView } from '../../viewMode/useViewMode'
 import { RECONCILE_HINT, useShellHints } from '../../hooks/useShellHints'
-import { PlainViewDot, ReconcileDot, RecordingDot, UpdateChip } from './ShellHints'
+import { PlainViewDot, ReconcileDot, RecordingDot } from './ShellHints'
 import { tooltip } from '../tooltip/tooltip'
 
 interface TitleBarProps {
@@ -19,10 +19,10 @@ interface TitleBarProps {
 
 /**
  * Kopfzeile (Epic #192): Platz für die Ampeln, Seitenleisten-Knopf, ‹ › und
- * die Ansicht (#203). Bei offener Seitenleiste ist sie nur deren Kopf und liegt
- * darüber, die Inhaltsspalte beginnt ganz oben. Eingeklappt ist sie eine Zeile
- * über die ganze Breite, ohne Ansicht, rechts mit dem Update-Hinweis. Sie zieht
- * das Fenster (`titlebar-drag`), jeder Knopf ist davon ausgenommen.
+ * die Ansicht (#203). Sie liegt immer absolut oben links und schiebt nichts nach
+ * unten: bei offener Seitenleiste als deren Kopf, eingeklappt durchsichtig, nur
+ * so breit wie ihr Inhalt, über der `PageBar` der Seite. Sie zieht das Fenster
+ * (`titlebar-drag`), jeder Knopf ist davon ausgenommen.
  */
 export default function TitleBar({
   variant = 'full',
@@ -33,10 +33,13 @@ export default function TitleBar({
   const full = variant === 'full'
   const overSidebar = full && sidebarOpen
   // Die untere Linie bleibt als Rahmen bestehen, damit die Knöpfe gleich hoch sitzen.
-  // pr über der Seitenleiste = deren Innenabstand (8 px), dazu der rechte Rahmen
+  // pr über der Seitenleiste = deren Innenabstand (8 px), dazu der rechte Rahmen.
+  // Beim Ziehen zugeklappt (`data-collapsed`) sieht sie schon aus wie eingeklappt
   const layout = overSidebar
-    ? 'absolute left-0 top-0 z-10 border-b border-r border-border border-b-transparent bg-surface-1 pr-2'
-    : `shrink-0 bg-surface-0 pr-3 ${full ? 'border-b border-border' : ''}`
+    ? 'absolute left-0 top-0 z-10 border-b border-r border-border border-b-transparent bg-surface-1 pr-2 [:has([data-collapsed])>&]:!w-auto [:has([data-collapsed])>&]:border-transparent [:has([data-collapsed])>&]:bg-transparent'
+    : full
+      ? 'absolute left-0 top-0 z-10 border-b border-transparent'
+      : 'shrink-0 bg-surface-0 pr-3'
 
   return (
     <div
@@ -46,17 +49,11 @@ export default function TitleBar({
       aria-label="TheraScript"
     >
       {/* Ampeln des Fensters (hiddenInset, trafficLightPosition in main/index.ts) */}
-      <span className="w-16 shrink-0" aria-hidden />
+      <span className="w-[72px] shrink-0" aria-hidden />
       {full && <NavigationButtons sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} />}
       {overSidebar && (
-        <div className="ml-auto">
+        <div className="ml-auto [:has([data-collapsed])_&]:hidden">
           <ViewModeToggle />
-        </div>
-      )}
-      {/* Eingeklappt: der Update-Hinweis aus dem Fuss der Seitenleiste wandert hierher */}
-      {full && !sidebarOpen && (
-        <div className="ml-auto">
-          <CollapsedUpdateChip />
         </div>
       )}
     </div>
@@ -117,11 +114,6 @@ function NavigationButtons({
       />
     </div>
   )
-}
-
-function CollapsedUpdateChip(): React.JSX.Element | null {
-  const { updateHint } = useShellHints()
-  return updateHint ? <UpdateChip hint={updateHint} /> : null
 }
 
 interface TitleBarButtonProps {

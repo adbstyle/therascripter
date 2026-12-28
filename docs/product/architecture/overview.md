@@ -169,14 +169,14 @@ type Route =
 |---|---|
 | `modelsReady === null` | Title bar (`minimal`) and an empty area |
 | `modelsReady === false` | Title bar (`minimal`) + `FirstLaunchScreen` — no sidebar, no navigation |
-| otherwise | `AppShell`: `Sidebar` with `TitleBar` as its head (sidebar button, ‹ ›, view toggle) + content column (banners, `PageScroll` → `RouteView`) from the top of the window; with the sidebar collapsed, `TitleBar` is a row above the content column |
-| route `sessions` | `SessionsPage` (`PageHeader` with «PDF importieren» / «Aufnahme starten», `ConsentBanner`, `SessionDashboard`) |
+| otherwise | `AppShell`: `Sidebar` with `TitleBar` as its head (sidebar button, ‹ ›, view toggle) + content column (`PageScroll` → `RouteView`) from the top of the window; with the sidebar collapsed, `TitleBar` lies over the start of the page's header line. Every page has one `PageBar` (44 px, on the line of the window buttons) with the shell notices below it |
+| route `sessions` | `SessionsPage` (`PageBar` with «PDF importieren» / «Aufnahme starten», `ConsentBanner`, `SessionDashboard`) |
 | route `session` | `ReviewEditor` (own header, scrolls internally; no close button — Esc, ‹ or ⌘[ go back) |
-| route `dossiers` | `DossiersPage` (heading with count and «Neues Patientendossier», name filter, list sorted by last name; empty state with instructions) |
+| route `dossiers` | `DossiersPage` (`PageBar` with count and «Neues Patientendossier», name filter, list sorted by last name; empty state with instructions) |
 | route `dossierSearch` | `DossierSearchPage` (search limited to the dossier, scope always named; [search.md](../features/search.md) «Search in a patient dossier») |
 | always in the shell | `SettingsHost` → `SettingsWindow` (window over the page, not a route; ⌘, and tray via `nav:openSettings`; [settings.md](../features/settings.md)) |
 | always in the shell | `SearchHost` → `SearchModal` (⌘K / «Suchen» in the sidebar / back to an entry with `reopenOverlay`) |
-| route `dossier` | `DossierPage` (`DossierHeader` + `DossierHeaderActions` with «Im Dossier suchen» (#211), «PDF importieren» / «Aufnahme starten» into this dossier (#206) and the menu «…», `ConsentBanner` while its timeline shows the recording, `DossierTimeline` (drop PDFs to import them into the dossier), and the side panel with the tabs «Stammdaten» (autosave) and «Personen», #290) |
+| route `dossier` | `DossierPage` (`PageBar` with the name and `DossierHeaderActions` with «Im Dossier suchen» (#211), «PDF importieren» / «Aufnahme starten» into this dossier (#206) and the menu «…», the details line `DossierHeader`, `ConsentBanner` while its timeline shows the recording, `DossierTimeline` (drop PDFs to import them into the dossier), and the side panel with the tabs «Stammdaten» (autosave) and «Personen», #290) |
 
 **Navigation constraints:**
 - The app stays fully navigable during recording; the sessions list and the page of every dossier the recording is assigned to show the live `RecordingSessionCard`; other routes show no recording bar. Starting a recording navigates to the sessions list — except from a dossier page, which stays (#206).

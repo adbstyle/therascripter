@@ -197,24 +197,44 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     renderShell()
     const banner = await screen.findByRole('banner', { name: 'TheraScript' })
     const strip = screen.getByTestId('window-drag-strip')
-    expect(strip).toHaveClass('titlebar-drag', 'pointer-events-none', 'h-4')
+    expect(strip).toHaveClass('titlebar-drag', 'pointer-events-none', 'h-11')
     // Nur so schneiden die no-drag-Elemente Löcher in den Streifen
     expect(strip.compareDocumentPosition(banner)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     // Die Kopfzeile liegt über der Seitenleiste und schiebt nichts nach unten
     expect(banner).toHaveClass('absolute')
     expect(banner).toHaveStyle({ width: `${PANEL_WIDTHS.sidebar.default}px` })
+    expect(screen.getByTestId('page-scroll').parentElement).toHaveClass('[--bar-start:24px]')
   })
 
-  it('stellt die Kopfzeile eingeklappt über die Seite, ohne Zieh-Streifen', async () => {
+  it('fügt eingeklappt keine eigene Zeile ein: die Knöpfe liegen über der Seitenzeile', async () => {
     window.api = createMockApi({ nav: { initialSidebarOpen: false } })
     renderShell()
     const banner = await screen.findByRole('banner', { name: 'TheraScript' })
-    expect(screen.queryByTestId('window-drag-strip')).not.toBeInTheDocument()
-    expect(banner).not.toHaveClass('absolute')
-    expect(banner).toHaveClass('shrink-0')
-    expect(banner.compareDocumentPosition(screen.getByTestId('page-scroll'))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    )
+    expect(screen.getByTestId('window-drag-strip')).toHaveClass('h-11')
+    expect(banner).toHaveClass('absolute', 'border-transparent')
+    expect(banner).not.toHaveClass('bg-surface-0', 'bg-surface-1')
+    expect(banner).not.toHaveAttribute('style')
+    expect(screen.getByTestId('page-scroll').parentElement).toHaveClass('[--bar-start:194px]')
+    expect(screen.getAllByTestId('page-bar')).toHaveLength(1)
+  })
+
+  it.each<Route>([
+    { kind: 'sessions' },
+    { kind: 'session', sessionId: 's1' },
+    { kind: 'note', noteId: 'weg' },
+    { kind: 'dossiers' },
+    { kind: 'dossier', dossierId: 'weg' },
+    { kind: 'dossierSearch', dossierId: 'weg' },
+    { kind: 'literature' },
+    { kind: 'literatureWork', workId: 'weg' },
+    { kind: 'literatureSearch' }
+  ])('hat auf der Seite $kind genau eine Seitenzeile', async (route) => {
+    renderShell(route)
+    // Der Editor ist hier eine Attrappe; seine Zeile prüfen die ReviewEditor-Tests
+    const bars = route.kind === 'session' ? 0 : 1
+    await waitFor(() => expect(screen.queryAllByTestId('page-bar')).toHaveLength(bars))
+    await act(async () => {})
+    expect(screen.queryAllByTestId('page-bar')).toHaveLength(bars)
   })
 
   it('behält beim Umschalten denselben Knopf samt Fokus', async () => {
@@ -566,6 +586,12 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     expect(screen.queryByRole('navigation', { name: 'Seitenleiste' })).not.toContainElement(
       screen.getByText(/Betroffen:/)
     )
+    // Unter der Seitenzeile, nicht darüber
+    const bar = screen.getByTestId('page-bar')
+    expect(bar.parentElement).toContainElement(screen.getByText(/Betroffen:/))
+    expect(bar.compareDocumentPosition(screen.getByText(/Betroffen:/))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
   })
 
   it('zeigt die Neuerungen erst nach den Start-Hinweisen und nie in eine Aufnahme (#151 AK 3)', async () => {
@@ -617,7 +643,7 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
 })
 
 describe('AppShell — Befunde aus dem Review', () => {
-  it('zeigt bei eingeklappter Seitenleiste Update-Chip und Hinweispunkt in der Titelleiste', async () => {
+  it('zeigt eingeklappt den Update-Chip in der Seitenzeile und den Hinweispunkt am Knopf', async () => {
     const user = userEvent.setup()
     window.api = createMockApi({
       sessions: { list: vi.fn().mockResolvedValue([reviewSession]) },
@@ -633,7 +659,8 @@ describe('AppShell — Befunde aus dem Review', () => {
     })
     renderShell()
     const banner = screen.getByRole('banner', { name: 'TheraScript' })
-    const chip = await within(banner).findByRole('button', { name: 'Update bereit' })
+    const bar = screen.getByTestId('page-bar')
+    const chip = await within(bar).findByRole('button', { name: 'Update bereit' })
     expect(
       await within(banner).findByRole('button', {
         name: 'Seitenleiste — Automatische Anpassung — Hinweis in Modelle'
@@ -646,7 +673,9 @@ describe('AppShell — Befunde aus dem Review', () => {
     // Eingeblendet: die Hinweise stehen wieder nur im Fuss der Seitenleiste
     await user.click(within(banner).getByRole('button', { name: /^Seitenleiste/ }))
     const nav = screen.getByRole('navigation', { name: 'Seitenleiste' })
-    expect(within(banner).queryByRole('button', { name: 'Update bereit' })).not.toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('page-bar')).queryByRole('button', { name: 'Update bereit' })
+    ).not.toBeInTheDocument()
     expect(within(banner).getByRole('button', { name: 'Seitenleiste' })).toBeInTheDocument()
     // Der Fuss der Seitenleiste lädt den Update-Stand beim Einblenden neu (asynchron)
     expect(
@@ -655,6 +684,20 @@ describe('AppShell — Befunde aus dem Review', () => {
     expect(
       await within(nav).findByLabelText('Automatische Anpassung — Hinweis in Modelle')
     ).toBeInTheDocument()
+  })
+
+  it('stellt nach dem Zurückgehen auch die Position der Dossier-Übersicht wieder her', async () => {
+    const user = userEvent.setup()
+    renderShell({ kind: 'dossiers' })
+    await screen.findByText('Noch keine Patientendossiers')
+    const scroll = screen.getByTestId('page-content-scroll')
+    scroll.scrollTop = 300
+    scroll.dispatchEvent(new Event('scroll'))
+    await user.click(screen.getByRole('button', { name: 'Einträge' }))
+    await screen.findByRole('heading', { level: 1, name: 'Einträge' })
+    await user.click(screen.getByRole('button', { name: 'Zurück' }))
+    await screen.findByText('Noch keine Patientendossiers')
+    await waitFor(() => expect(screen.getByTestId('page-content-scroll').scrollTop).toBe(300))
   })
 
   it('löst den Anker nur einmal ein — später zählt die gemerkte Position', async () => {
@@ -667,7 +710,7 @@ describe('AppShell — Befunde aus dem Review', () => {
     )
 
     // Weit scrollen, dann auf eine andere Seite und zurück
-    const scroll = screen.getByTestId('page-scroll')
+    const scroll = screen.getByTestId('page-content-scroll')
     scroll.scrollTop = 800
     scroll.dispatchEvent(new Event('scroll'))
     const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView)
@@ -677,7 +720,7 @@ describe('AppShell — Befunde aus dem Review', () => {
     await user.click(screen.getByRole('button', { name: 'Zurück' }))
     await screen.findByRole('button', { name: 'Erstgespräch öffnen' })
 
-    expect(screen.getByTestId('page-scroll').scrollTop).toBe(800)
+    expect(screen.getByTestId('page-content-scroll').scrollTop).toBe(800)
     expect(document.querySelector('[data-session-id="s1"]')).not.toHaveClass('session-highlight')
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
@@ -838,9 +881,9 @@ describe('AppShell — Breite der Seitenleiste', () => {
     expectWidth(MIN)
     pull(MIN / 2 - 1)
     expect(frame()).toHaveStyle({ width: '0px' })
-    // Daran hängt, dass die Seite unter der Kopfzeile wegrückt
+    // Daran hängt, dass der Seitentitel den Knöpfen der Kopfzeile ausweicht
     expect(frame()).toHaveAttribute('data-collapsed', 'true')
-    expect(frame().nextElementSibling).toHaveClass('[[data-collapsed]+&]:pt-11')
+    expect(frame().nextElementSibling).toHaveClass('[[data-collapsed]+&]:[--bar-start:194px]')
     expect(nav()).toHaveAttribute('inert')
     expect(handle()).toBe(element)
     pull(MIN / 2)

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DossierPage from '../DossierPage'
+import { SidebarCollapsedContext } from '../../components/shell/shellBarContext'
 import NotePage from '../NotePage'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { createMockApi } from '../../test/mockApi'
@@ -34,7 +35,10 @@ async function resize(width: number): Promise<void> {
   })
 }
 
-async function renderDossier(update = vi.fn().mockResolvedValue({ ok: true, duplicates: [] })) {
+async function renderDossier(
+  update = vi.fn().mockResolvedValue({ ok: true, duplicates: [] }),
+  collapsed = false
+) {
   window.api = createMockApi({
     settings: {
       get: vi.fn(async (key: string) => store[key]) as never,
@@ -48,9 +52,12 @@ async function renderDossier(update = vi.fn().mockResolvedValue({ ok: true, dupl
       update
     }
   })
-  const view = renderWithProviders(<DossierPage dossierId="d1" />, {
-    route: { kind: 'dossier', dossierId: 'd1' }
-  })
+  const view = renderWithProviders(
+    <SidebarCollapsedContext.Provider value={collapsed}>
+      <DossierPage dossierId="d1" />
+    </SidebarCollapsedContext.Provider>,
+    { route: { kind: 'dossier', dossierId: 'd1' } }
+  )
   await screen.findByRole('heading', { name: 'Lukas Hofer' })
   await screen.findByLabelText('Diagnosen')
   return { ...view, update, user: userEvent.setup() }
@@ -82,7 +89,7 @@ afterEach(() => {
 })
 
 describe('Rechte Seitenleiste im Patientendossier (#290)', () => {
-  it('steht getönt und 340 px breit neben Kopf und Verlauf über die ganze Höhe (AK 1)', async () => {
+  it('steht getönt und 370 px breit neben Kopf und Verlauf über die ganze Höhe (AK 1)', async () => {
     await renderDossier()
     await shown()
     expect(panel()).toHaveClass('bg-surface-1', 'h-full')
@@ -92,7 +99,7 @@ describe('Rechte Seitenleiste im Patientendossier (#290)', () => {
     expect(content).toContainElement(screen.getByRole('heading', { name: 'Lukas Hofer' }))
     expect(content).toContainElement(screen.getByRole('region', { name: 'Verlauf' }))
     // Der Inhalt scrollt, die Leiste nicht
-    expect(content).toHaveClass('overflow-y-auto')
+    expect(within(content).getByTestId('page-content-scroll')).toHaveClass('overflow-y-auto')
     expect(content).not.toContainElement(panel())
   })
 
@@ -154,6 +161,27 @@ describe('Rechte Seitenleiste im Patientendossier (#290)', () => {
     expect(frame).toHaveClass('hidden')
     expect(document.activeElement).toBe(toggle())
     expect(window.api.settings.set).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [false, 900, false],
+    [true, 900, true],
+    [true, 960, false]
+  ])(
+    'legt sich bei eingeklappter Seitenleiste 170 px früher über den Inhalt (%s, %i px)',
+    async (collapsed, width, overlay) => {
+      await renderDossier(undefined, collapsed)
+      await shown()
+      await resize(width)
+      expect(panel().parentElement!.hasAttribute('data-overlay')).toBe(overlay)
+    }
+  )
+
+  it('lässt als Überlagerung eingeklappt die Knöpfe ‹ › frei', async () => {
+    const { user } = await renderDossier(undefined, true)
+    await resize(520)
+    await user.click(toggle())
+    expect(handle()).toHaveAttribute('aria-valuemax', String(520 - 198))
   })
 
   it('behält Eingaben beim Tabwechsel und beim Ausblenden (PC 4)', async () => {

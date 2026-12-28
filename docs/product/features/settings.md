@@ -4,9 +4,9 @@ Settings is a window over the current page, not a page. It has nine sections, li
 
 ## The window
 
-- **Open:** «Einstellungen» and «Feedback senden» in the sidebar footer, the app menu «Einstellungen…» (⌘,) and the tray (`nav:openSettings`), the update card and the update chip of the title bar, and an incoming AI request. First launch has no app shell and therefore no settings.
+- **Open:** «Einstellungen» and «Feedback senden» in the sidebar footer, the app menu «Einstellungen…» (⌘,) and the tray (`nav:openSettings`), the update card and the update chip in the page bar (sidebar collapsed), and an incoming AI request. First launch has no app shell and therefore no settings.
 - **Size:** 1024 × 800, centred in the whole app window. Smaller app windows shrink it, keeping 24 px at the sides and 32 px above and below. The scrim covers the whole app window, including the sidebar head and the title bar.
-- **Close:** X, Esc, a click on the scrim (the drag areas of the app window stay: with the sidebar open its 44 px head and the top 16 px, collapsed the 44 px title bar), «Zur Aufnahme» in the recording pill, or ⌘K (which opens search).
+- **Close:** X, Esc, a click on the scrim (the drag areas of the app window stay: the top 44 px of the window), «Zur Aufnahme» in the recording pill, or ⌘K (which opens search).
 - **State:** `stores/settingsWindow.ts` (`openSettings(section?)`, `closeSettings()`), in memory only. Without an argument the window shows the section last shown. It is not part of the page history: the page underneath stays mounted (scroll position, open editor, drafts), and ‹ › and ⌘[ ⌘] do nothing while it is open.
 - **Navigation never closes it.** A recording start can change the page underneath while the window stays open. A finished PDF import does not: the window is a modal dialog, so there is no jump to the new card (see [pdf-import.md](pdf-import.md)).
 - **Recording:** the window header shows «Aufnahme läuft», the duration and «Zur Aufnahme».
@@ -82,7 +82,7 @@ While an update needs attention (`updateNeedsAttention()` in `useAppUpdate.ts`: 
 | installing | «Wird neu gestartet …» | None |
 | available or unsupported | «Update verfügbar», «Version X ansehen» (models only: «Modell-Update ansehen») | Opens Settings → Updates |
 
-With the sidebar collapsed, the title bar shows an update chip that opens Settings → Updates. An update covers the app and the models as one operation (#167).
+With the sidebar collapsed, the page bar shows an update chip that opens Settings → Updates. An update covers the app and the models as one operation (#167).
 
 ## electron-store Keys
 

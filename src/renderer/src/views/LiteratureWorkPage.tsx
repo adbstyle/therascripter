@@ -1,6 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, ClipboardCopy, ExternalLink, Search } from 'lucide-react'
-import { PageContainer } from '../components/shell/PageHeader'
+import {
+  BookOpen,
+  ClipboardCopy,
+  ExternalLink,
+  Search,
+  Info,
+  Link,
+  TableOfContents
+} from 'lucide-react'
+import { PageBar } from '../components/shell/PageBar'
+import { PageContainer } from '../components/shell/PageContainer'
 import { EditableSessionTitle } from '../components/review/EditableSessionTitle'
 import {
   DeleteButton,
@@ -100,22 +109,25 @@ export default function LiteratureWorkPage({
   }
 
   return (
-    <PageContainer>
-      {work.loading ? (
-        <p className="text-sm text-text-tertiary">Wird geladen …</p>
-      ) : (
-        <div className="flex flex-col items-start gap-3">
-          <p role="alert" className="text-sm text-text-secondary">
-            {work.error
-              ? 'Dieses Werk konnte nicht geladen werden.'
-              : 'Dieses Werk gibt es nicht mehr.'}
-          </p>
-          <button type="button" onClick={() => navigate({ kind: 'literature' })} className={LINK}>
-            Zur Fachliteratur
-          </button>
-        </div>
-      )}
-    </PageContainer>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageBar title="Werk" />
+      <PageContainer>
+        {work.loading ? (
+          <p className="text-sm text-text-tertiary">Wird geladen …</p>
+        ) : (
+          <div className="flex flex-col items-start gap-3">
+            <p role="alert" className="text-sm text-text-secondary">
+              {work.error
+                ? 'Dieses Werk konnte nicht geladen werden.'
+                : 'Dieses Werk gibt es nicht mehr.'}
+            </p>
+            <button type="button" onClick={() => navigate({ kind: 'literature' })} className={LINK}>
+              Zur Fachliteratur
+            </button>
+          </div>
+        )}
+      </PageContainer>
+    </div>
   )
 }
 
@@ -472,7 +484,6 @@ function Reader({
       <div ref={rowRef} className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <ItemHeader
-            titleProps={{ className: 'min-w-[14rem]' }}
             title={
               <>
                 <BookOpen
@@ -486,7 +497,7 @@ function Reader({
                   emptyTitle={work.title}
                   fallback="Ohne Titel"
                   onCommit={saveTitle}
-                  className="-ml-[9px] min-w-0 flex-1 text-base font-semibold text-text-primary"
+                  className="-ml-[9px] text-base font-semibold text-text-primary"
                 />
               </>
             }
@@ -581,6 +592,7 @@ function Reader({
                     {
                       id: 'toc' as const,
                       label: 'Inhalt',
+                      icon: TableOfContents,
                       content: <WorkTocPanel toc={toc} onSelect={jumpTo} />
                     }
                   ]
@@ -588,6 +600,7 @@ function Reader({
               {
                 id: 'details',
                 label: 'Angaben',
+                icon: Info,
                 alert: unsaved ? 'Nicht gespeichert' : undefined,
                 // Wer hier schreibt, bleibt hier, auch wenn «Inhalt» erst jetzt dazukommt
                 content: (
@@ -597,7 +610,12 @@ function Reader({
                   </div>
                 )
               },
-              { id: 'links', label: 'Verknüpfungen', content: <WorkLinksPanel work={work} /> }
+              {
+                id: 'links',
+                label: 'Verknüpfungen',
+                icon: Link,
+                content: <WorkLinksPanel work={work} />
+              }
             ]}
           />
         </SidePanelFrame>

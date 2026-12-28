@@ -124,6 +124,7 @@ export default function DossierSearchPage({
 
   return (
     <ScopedSearchPage
+      title="Im Dossier suchen"
       search={search}
       options={options}
       listId={listId}
