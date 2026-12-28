@@ -85,7 +85,7 @@ Sessions, PDF documents and notes share one header (`components/review/ItemHeade
 
 The first tab of the right panel (`components/editor/AnonymizationPanel.tsx`, also on PDF documents and notes) is a flat list with one entry per pseudonym, ordered by type and number:
 
-- Line 1: placeholder, the distinct original texts joined with commas, one icon per source. It is one button that goes to the next place in the text.
+- Line 1: placeholder, the distinct original texts joined with commas, one icon per source. It is one button that goes to the next place in the text; its click area covers the whole entry (`after:inset-0`), the buttons of line 2 lie above it.
 - Line 2: «N Stellen» («i von N Stellen» for the chosen entry), «Vorherige Stelle» and «Nächste Stelle» when there are several (they wrap around), and on hover, focus or selection «Weitere Aktionen» and «Pseudonym rückgängig machen» (not in the Klartext view).
 
 All places of the chosen pseudonym have their label marked in the ⌘F colours, the current one in orange. The marking is a ProseMirror decoration (`extensions/chipSpots.ts`, `hooks/useChipSpots.ts`): it never changes or saves the document. Esc ends it before Esc goes back (an open «Auf der Seite suchen» takes Esc first), as does a click in the text. In a narrow window the overlaid panel closes after the jump.

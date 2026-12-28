@@ -26,7 +26,7 @@ interface AnonymizationPanelProps {
 }
 
 const ENTRY_BUTTON =
-  'flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-secondary transition-colors hover:bg-surface-3 hover:text-text-primary focus-visible:bg-surface-3 focus-visible:text-text-primary focus-visible:outline-none'
+  'relative flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-secondary transition-colors hover:bg-surface-3 hover:text-text-primary focus-visible:bg-surface-3 focus-visible:text-text-primary focus-visible:outline-none'
 
 /**
  * Pseudonymisierungs-Liste — content-only. The outer side-panel chrome
@@ -134,11 +134,12 @@ function IdentityRow({
 
   return (
     <div
-      className={`group rounded-lg px-1.5 py-1 hover:bg-surface-2 ${selected || menuOpen ? 'bg-surface-2' : ''}`}
+      className={`group relative rounded-lg px-1.5 py-1 hover:bg-surface-2 ${selected || menuOpen ? 'bg-surface-2' : ''}`}
     >
+      {/* after:inset-0: der ganze Eintrag ist die Klickfläche, die anderen Knöpfe liegen darüber */}
       <button
         type="button"
-        className="flex w-full items-start gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex w-full items-start gap-2 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
         aria-current={selected || undefined}
         onClick={() => onStep(identity.entityId, 1)}
       >
@@ -195,7 +196,7 @@ function IdentityRow({
         )}
         {!readOnly && (
           <div
-            className={`ml-auto flex items-center gap-0.5 group-focus-within:opacity-100 group-hover:opacity-100 ${selected || menuOpen ? 'opacity-100' : 'opacity-0'}`}
+            className={`relative ml-auto flex items-center gap-0.5 group-focus-within:opacity-100 group-hover:opacity-100 ${selected || menuOpen ? 'opacity-100' : 'opacity-0'}`}
           >
             <button
               ref={triggerRef}
