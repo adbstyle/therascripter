@@ -345,7 +345,7 @@ code {
 
 .hero h1 {
   max-width: 13em;
-  font-size: clamp(2.5rem, 7vw, 4.75rem);
+  font-size: clamp(min(2.5rem, 10vw), 7vw, 4.75rem);
   line-height: 1.02;
   letter-spacing: -0.035em;
   text-wrap: balance;
@@ -359,6 +359,10 @@ code {
   color: var(--text-secondary);
   margin: 0 0 var(--space-lg);
   max-width: 27em;
+}
+
+.hero .lede a {
+  white-space: nowrap;
 }
 
 .hero .hint {
