@@ -5,8 +5,9 @@ import { useNavigation } from '../../navigation/navigation'
 import { useSettingsWindow } from '../../hooks/useSettingsWindow'
 import { usePanelWidth } from '../../stores/panelWidths'
 import { useRecordingState } from '../../contexts/recording'
+import { useIsPlainView } from '../../viewMode/useViewMode'
 import { RECONCILE_HINT, useShellHints } from '../../hooks/useShellHints'
-import { ReconcileDot, RecordingDot, UpdateChip } from './ShellHints'
+import { PlainViewDot, ReconcileDot, RecordingDot, UpdateChip } from './ShellHints'
 import { tooltip } from '../tooltip/tooltip'
 
 interface TitleBarProps {
@@ -88,12 +89,18 @@ function NavigationButtons({
   // Die Seite unter dem Einstellungsfenster wird nicht durchgeblättert
   const settingsOpen = useSettingsWindow().open
   const { isRecording } = useRecordingState()
+  const isPlainView = useIsPlainView()
   // Festes Label plus aria-pressed: der Zustand steckt im «gedrückt», nicht im Namen.
   // Eingeklappt trägt der Knopf, was die Seitenleiste sonst zeigt: die laufende
-  // Aufnahme und den Hinweispunkt aus ihrem Fuss. Die Aufnahme geht vor.
+  // Aufnahme und den Hinweispunkt aus ihrem Fuss (die Aufnahme geht vor), dazu
+  // unten den Klartext, weil der Umschalter mit der Leiste verschwindet.
   const hints = sidebarOpen
     ? []
-    : [isRecording && 'Aufnahme läuft', reconcilePending && RECONCILE_HINT].filter(Boolean)
+    : [
+        isRecording && 'Aufnahme läuft',
+        isPlainView && 'Klartext',
+        reconcilePending && RECONCILE_HINT
+      ].filter(Boolean)
   const dot = sidebarOpen ? undefined : isRecording ? 'recording' : reconcilePending && 'reconcile'
 
   return (
@@ -106,6 +113,7 @@ function NavigationButtons({
         keyShortcuts="Control+Meta+S"
         pressed={sidebarOpen}
         dot={dot || undefined}
+        plainViewDot={!sidebarOpen && isPlainView}
         onClick={() => onToggleSidebar?.()}
       />
       <TitleBarButton
@@ -143,6 +151,7 @@ interface TitleBarButtonProps {
   keyShortcuts: string
   pressed?: boolean
   dot?: 'recording' | 'reconcile'
+  plainViewDot?: boolean
   disabled?: boolean
   onClick: () => void
 }
@@ -155,6 +164,7 @@ function TitleBarButton({
   keyShortcuts,
   pressed,
   dot,
+  plainViewDot,
   disabled,
   onClick
 }: TitleBarButtonProps): React.JSX.Element {
@@ -175,6 +185,7 @@ function TitleBarButton({
         <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
         {dot === 'recording' && <RecordingDot />}
         {dot === 'reconcile' && <ReconcileDot labelled={false} />}
+        {plainViewDot && <PlainViewDot />}
       </span>
     </button>
   )

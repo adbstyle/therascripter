@@ -15,7 +15,7 @@ const OPTIONS: Array<{ mode: ViewMode; label: string; icon: LucideIcon }> = [
  * (AK 1). An icon-only segmented control rather than a single toggle: both views
  * stay visible, the active one is highlighted and announced via aria-pressed
  * (AK 2). The names are in aria-label and tooltip. It belongs to the sidebar and
- * is hidden with it; the editor and the note page name the Klartext view themselves.
+ * is hidden with it; the sidebar button then marks the Klartext view.
  */
 export function ViewModeToggle(): React.JSX.Element {
   const current = useViewMode()

@@ -150,8 +150,30 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     await user.click(screen.getByRole('button', { name: 'Seitenleiste' }))
     expect(screen.queryByRole('group', { name: 'Ansicht' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Seitenleiste' }))
+    const marked = screen.getByRole('button', { name: 'Seitenleiste — Klartext' })
+    expect(within(marked).getByTestId('plain-view-dot')).toBeInTheDocument()
+    await user.click(marked)
     expect(screen.getByRole('button', { name: 'Klartext' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByTestId('plain-view-dot')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert' }))
+    await user.click(screen.getByRole('button', { name: 'Seitenleiste' }))
+    expect(screen.queryByTestId('plain-view-dot')).not.toBeInTheDocument()
+  })
+
+  it('zeigt eingeklappt Aufnahme und Klartext nebeneinander am Knopf', async () => {
+    window.api = createMockApi({
+      nav: { initialSidebarOpen: false },
+      viewMode: { initial: 'plain' }
+    })
+    _resetViewModeStoreForTests()
+    rec.set(true)
+    renderShell({ kind: 'dossiers' })
+    const button = await screen.findByRole('button', {
+      name: 'Seitenleiste — Aufnahme läuft, Klartext'
+    })
+    expect(within(button).getByTestId('recording-dot')).toBeInTheDocument()
+    expect(within(button).getByTestId('plain-view-dot')).toBeInTheDocument()
   })
 
   it('hält die Titelleiste als Zieh-Bereich und nimmt alle Knöpfe davon aus', async () => {
