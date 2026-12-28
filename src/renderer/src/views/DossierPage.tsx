@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { isModalDialogOpen, useNavigation } from '../navigation/navigation'
 import { useSidePanel } from '../hooks/useSidePanel'
+import { BookOpen, IdCard, Users } from 'lucide-react'
 import { PanelToggle } from '../components/review/ItemHeader'
 import { PanelTabs } from '../components/review/PanelTabs'
 import { SidePanelFrame } from '../components/review/SidePanelFrame'
 import { NestedPageScroll } from '../components/shell/PageScroll'
+import { PageBar } from '../components/shell/PageBar'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useDossierAutosave } from '../hooks/useDossierAutosave'
-import { DossierHeader } from '../components/dossier/DossierHeader'
+import { DossierHeader, DossierTitle } from '../components/dossier/DossierHeader'
 import { DossierHeaderActions } from '../components/dossier/DossierHeaderActions'
 import { DossierTimeline } from '../components/dossier/DossierTimeline'
 import { DossierPeople } from '../components/dossier/DossierPeople'
@@ -74,27 +76,33 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
 
   if (dossier.loading && !dossier.data) {
     return (
-      <div className="mx-auto w-full max-w-[1240px] p-6">
-        <p className="text-sm text-text-tertiary">Wird geladen …</p>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <PageBar title="Patientendossier" />
+        <div className="mx-auto w-full max-w-[1240px] p-6">
+          <p className="text-sm text-text-tertiary">Wird geladen …</p>
+        </div>
       </div>
     )
   }
 
   if (!dossier.data) {
     return (
-      <div className="mx-auto flex w-full max-w-[1240px] flex-col items-start gap-3 p-6">
-        <p role="alert" className="text-sm text-text-secondary">
-          {dossier.error
-            ? 'Dieses Patientendossier konnte nicht geladen werden.'
-            : 'Dieses Patientendossier gibt es nicht mehr.'}
-        </p>
-        <button
-          type="button"
-          onClick={() => navigate({ kind: 'dossiers' })}
-          className="text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          Zu allen Patientendossiers
-        </button>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <PageBar title="Patientendossier" />
+        <div className="mx-auto flex w-full max-w-[1240px] flex-col items-start gap-3 p-6">
+          <p role="alert" className="text-sm text-text-secondary">
+            {dossier.error
+              ? 'Dieses Patientendossier konnte nicht geladen werden.'
+              : 'Dieses Patientendossier gibt es nicht mehr.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate({ kind: 'dossiers' })}
+            className="text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Zu allen Patientendossiers
+          </button>
+        </div>
       </div>
     )
   }
@@ -112,37 +120,42 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
 
   return (
     <div ref={rowRef} className="relative flex min-h-0 flex-1">
-      <NestedPageScroll className="min-w-0 flex-1">
-        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5 px-6 pb-6 pt-5">
-          <DossierHeader
-            dossier={dossier.data}
-            entryCount={summary.data?.entryCount ?? (summary.loading ? null : 0)}
-            actions={
-              <>
-                <DossierHeaderActions dossierId={dossierId} dossierName={dossierName} />
-                <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={toggleRef} />
-              </>
-            }
-          />
-          {unsaved && !formVisible && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-3 rounded-lg border border-error-border bg-error-bg px-3 py-2 text-sm text-error-text-emphasis"
-            >
-              <p>Die Stammdaten sind nicht gespeichert.</p>
-              <button
-                type="button"
-                onClick={showMasterData}
-                className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <PageBar
+          title={<DossierTitle dossier={dossier.data} />}
+          actions={
+            <>
+              <DossierHeaderActions dossierId={dossierId} dossierName={dossierName} />
+              <PanelToggle shown={panelShown} onClick={togglePanel} buttonRef={toggleRef} />
+            </>
+          }
+        />
+        <NestedPageScroll className="min-w-0 flex-1">
+          <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5 px-6 pb-6 pt-5">
+            <DossierHeader
+              dossier={dossier.data}
+              entryCount={summary.data?.entryCount ?? (summary.loading ? null : 0)}
+            />
+            {unsaved && !formVisible && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-3 rounded-lg border border-error-border bg-error-bg px-3 py-2 text-sm text-error-text-emphasis"
               >
-                Stammdaten anzeigen
-              </button>
-            </div>
-          )}
-          {showsLiveCard && !consentDismissed && <ConsentBanner onDismiss={dismissConsent} />}
-          <DossierTimeline dossierId={dossierId} dossierName={dossierName} />
-        </div>
-      </NestedPageScroll>
+                <p>Die Stammdaten sind nicht gespeichert.</p>
+                <button
+                  type="button"
+                  onClick={showMasterData}
+                  className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Stammdaten anzeigen
+                </button>
+              </div>
+            )}
+            {showsLiveCard && !consentDismissed && <ConsentBanner onDismiss={dismissConsent} />}
+            <DossierTimeline dossierId={dossierId} dossierName={dossierName} />
+          </div>
+        </NestedPageScroll>
+      </div>
       <SidePanelFrame
         isOpen={panelShown}
         overlay={overlay}
@@ -157,13 +170,20 @@ export default function DossierPage({ dossierId }: DossierPageProps): React.JSX.
             {
               id: 'data',
               label: 'Stammdaten',
+              icon: IdCard,
               alert: unsaved ? 'Nicht gespeichert' : undefined,
               content: autosave && <DossierMasterDataForm autosave={autosave} />
             },
-            { id: 'people', label: 'Personen', content: <DossierPeople dossierId={dossierId} /> },
+            {
+              id: 'people',
+              label: 'Personen',
+              icon: Users,
+              content: <DossierPeople dossierId={dossierId} />
+            },
             {
               id: 'literature',
               label: 'Literatur',
+              icon: BookOpen,
               content: (
                 <DossierLiterature
                   key={dossierId}

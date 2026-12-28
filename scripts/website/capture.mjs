@@ -47,8 +47,8 @@ if (!MODE || !OUT) {
 }
 mkdirSync(OUT, { recursive: true })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-// 1100 × 726 (Seitenverhältnis wie die ausgelieferten 1600 × 1056): Mit der 248 px breiten
-// Seitenleiste bleiben 852 px Inhalt — genug für die zwei Spalten der Dossier-Seite.
+// 1100 × 726 (Seitenverhältnis wie die ausgelieferten 1600 × 1056): Mit der 256 px breiten
+// Seitenleiste bleiben 844 px Inhalt — genug für die zwei Spalten der Dossier-Seite.
 const WIDTH = 1100
 const HEIGHT = 726
 

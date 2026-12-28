@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { BookOpen, Plus, Search } from 'lucide-react'
-import { PageContainer, PageHeader } from '../components/shell/PageHeader'
+import { PageBar } from '../components/shell/PageBar'
+import { PageBody, PageContainer } from '../components/shell/PageContainer'
 import { ImportFailures } from '../components/literature/ImportFailures'
 import { WorkCard } from '../components/literature/WorkCard'
 import { RemoveWorkDialog } from '../components/literature/RemoveWorkDialog'
 import { useNavigation } from '../navigation/navigation'
-import { useScrollRestoration } from '../navigation/useScrollRestoration'
 import { useWorkspaceActions } from '../contexts/workspaceActions'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { keepProgressOf } from '../hooks/useLiteratureProgress'
@@ -45,8 +45,6 @@ export default function LiteraturePage(): React.JSX.Element {
   // Ist das Werk inzwischen weg, schliesst der Dialog mit ihm
   const removing = works.find((work) => work.id === removeId)
 
-  useScrollRestoration(!loading)
-
   useEffect(() => {
     keepProgressOf(new Set(works.filter((w) => w.processing.state === 'running').map((w) => w.id)))
   }, [works])
@@ -80,78 +78,85 @@ export default function LiteraturePage(): React.JSX.Element {
   return (
     <div
       data-testid="literature-drop"
-      className={`relative flex flex-1 flex-col transition-colors ${isDragOver ? 'bg-primary-light' : ''}`}
+      className={`relative flex min-h-0 flex-1 flex-col transition-colors ${isDragOver ? 'bg-primary-light' : ''}`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       {isDragOver && (
-        <div className="pointer-events-none absolute inset-2 z-30 rounded-lg border-2 border-dashed border-primary bg-primary-light/80">
-          <p className="sticky top-1/2 py-8 text-center text-base font-semibold text-primary">
-            Dateien hier ablegen
-          </p>
+        <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary-light/80">
+          <p className="text-center text-base font-semibold text-primary">Dateien hier ablegen</p>
         </div>
       )}
-      <PageContainer>
-        <PageHeader
-          title={LITERATURE_TITLE}
-          actions={
-            <>
-              {hasWorks && (
-                <button
-                  type="button"
-                  onClick={() => navigate({ kind: 'literatureSearch' })}
-                  className="flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 py-1.5 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-                  Bibliothek durchsuchen
-                </button>
-              )}
-              <AddWorkButton busy={isImportingLiterature} onClick={() => void importLiterature()} />
-            </>
-          }
-        />
-        <ImportFailures />
+      <PageBar
+        title={LITERATURE_TITLE}
+        actions={
+          <>
+            {hasWorks && (
+              <button
+                type="button"
+                onClick={() => navigate({ kind: 'literatureSearch' })}
+                className="flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+                Bibliothek durchsuchen
+              </button>
+            )}
+            <AddWorkButton
+              compact
+              busy={isImportingLiterature}
+              onClick={() => void importLiterature()}
+            />
+          </>
+        }
+      />
+      <PageBody restoreWhen={!loading}>
+        <PageContainer>
+          <ImportFailures />
 
-        {error != null && (
-          <p role="alert" className="text-sm text-text-secondary">
-            Die Fachliteratur konnte nicht geladen werden.
-          </p>
-        )}
-
-        {!loading && error == null && !hasWorks && (
-          <div className="flex max-w-[340px] flex-col items-start gap-2.5 rounded-xl border border-dashed border-border-strong p-6">
-            <BookOpen className="h-7 w-7 text-text-secondary" strokeWidth={1.5} aria-hidden />
-            <h2 className="text-base font-semibold leading-6 text-text-primary">
-              Noch keine Fachliteratur
-            </h2>
-            <p className="text-sm leading-5 text-text-secondary">
-              Legen Sie Fachartikel und Fachbücher als PDF oder EPUB ab. Sie können sie hier lesen,
-              durchsuchen und mit Patientendossiers verknüpfen.
+          {error != null && (
+            <p role="alert" className="text-sm text-text-secondary">
+              Die Fachliteratur konnte nicht geladen werden.
             </p>
-            <AddWorkButton busy={isImportingLiterature} onClick={() => void importLiterature()} />
-          </div>
-        )}
+          )}
 
-        {hasWorks && (
-          <ul aria-label="Werke" className="flex flex-col gap-2">
-            {works.map((work) => (
-              <li key={work.id}>
-                <WorkCard work={work} today={today} onOpen={openWork} onRemove={setRemoveId} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </PageContainer>
+          {!loading && error == null && !hasWorks && (
+            <div className="flex max-w-[340px] flex-col items-start gap-2.5 rounded-xl border border-dashed border-border-strong p-6">
+              <BookOpen className="h-7 w-7 text-text-secondary" strokeWidth={1.5} aria-hidden />
+              <h2 className="text-base font-semibold leading-6 text-text-primary">
+                Noch keine Fachliteratur
+              </h2>
+              <p className="text-sm leading-5 text-text-secondary">
+                Legen Sie Fachartikel und Fachbücher als PDF oder EPUB ab. Sie können sie hier
+                lesen, durchsuchen und mit Patientendossiers verknüpfen.
+              </p>
+              <AddWorkButton busy={isImportingLiterature} onClick={() => void importLiterature()} />
+            </div>
+          )}
+
+          {hasWorks && (
+            <ul aria-label="Werke" className="flex flex-col gap-2">
+              {works.map((work) => (
+                <li key={work.id}>
+                  <WorkCard work={work} today={today} onOpen={openWork} onRemove={setRemoveId} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </PageContainer>
+      </PageBody>
       {removing && <RemoveWorkDialog work={removing} onClose={() => setRemoveId(null)} />}
     </div>
   )
 }
 
 function AddWorkButton({
+  compact = false,
   busy,
   onClick
 }: {
+  /** In der Seitenzeile 32 px hoch. */
+  compact?: boolean
   busy: boolean
   onClick: () => void
 }): React.JSX.Element {
@@ -161,7 +166,7 @@ function AddWorkButton({
       onClick={onClick}
       disabled={busy}
       aria-busy={busy}
-      className="flex items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60"
+      className={`flex items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 ${compact ? 'h-8' : 'py-2'} text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60`}
     >
       <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
       {busy ? 'Wird hinzugefügt …' : 'Werk hinzufügen'}

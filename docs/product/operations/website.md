@@ -107,7 +107,7 @@ scripts/website/build-gifs.sh /tmp/cap
 ```
 
 - Das Fenster ist 1100 × 726 px (Seitenverhältnis wie die ausgelieferten 1600 × 1056): Mit der
-  248 px breiten Seitenleiste bleiben 852 px Inhalt, genug für die zwei Spalten der Dossier-Seite.
+  256 px breiten Seitenleiste bleiben 844 px Inhalt, genug für die zwei Spalten der Dossier-Seite.
   Navigiert wird über die Seitenleiste (`sidebarGo`); «Zuletzt geöffnet» füllt sich nur durch
   echtes Öffnen, deshalb geht `stills` zuerst einmal durch Dossiers und Sitzungen.
 - Die Aufnahme läuft über CDP mit echten Maus-Events auf der echten Oberfläche. Der

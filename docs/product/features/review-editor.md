@@ -63,10 +63,10 @@ Marks a point in time within the audio transcript, anchoring text to the origina
 
 ## Editor Header
 
-Sessions, PDF documents and notes share one header (`components/review/ItemHeader.tsx`), full width, with no close button (back: ‹, ⌘[ or Esc). Notes: [notes.md](notes.md).
+Sessions, PDF documents and notes share one header (`components/review/ItemHeader.tsx`), as wide as the content column, with no close button (back: ‹, ⌘[ or Esc). Notes: [notes.md](notes.md).
 
-- **Row 1:** kind icon (microphone, document), title (editable, starts at 56 px like row 2), then the buttons:
-  - **Copy** (split button, group «Kopieren»): the left half («Pseudonymisiert kopieren» / «Klartext kopieren») copies the text at once, see Clipboard Export. The arrow «Kopieroptionen» opens a menu with the same text copy and «Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren» (#246, see Markdown File Export). Both halves take the warning colors of the view toggle in the Klartext view.
+- **Row 1** (the page bar, `components/shell/PageBar.tsx`: 44 px including its line, the same as the side panel tabs; never wraps): kind icon (microphone, document), title (editable, only as wide as its text so the window can be dragged beside it; starts at 56 px like row 2, further right while the app sidebar is collapsed; one line with ellipsis, the full title as tooltip, scrolls sideways while editing), then the borderless icon buttons (`components/common/iconButton.ts`):
+  - **Copy** (split button, group «Kopieren»): the left half («Pseudonymisiert kopieren» / «Klartext kopieren») copies the text at once, see Clipboard Export. The arrow «Kopieroptionen» opens a menu with the same text copy and «Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren» (#246, see Markdown File Export). The two halves fill on hover; in the Klartext view both keep the fill and border of the view toggle's warning colors.
   - **Delete** («Eintrag löschen»): confirmation dialog, then back.
   - **«Übersicht ein-/ausblenden»**: the right side panel; laid over the content when the window is narrow.
 - **Row 2:** date (recordings: date and time, not clickable; PDFs: document date, click to change), dossiers, «+ Zuordnen» and «Sprechernamen aus: …» (only with speakers and several dossiers, see [Speakers](#speakers-257)).
@@ -110,7 +110,7 @@ Pressing Delete or Backspace when a placeholder chip is selected (ProseMirror No
 
 ## Klartext view (Issue #203)
 
-A global view — `'pseudonymized'` (default) or `'plain'` — chosen with `ViewModeToggle` in the `TitleBar` (icon-only segmented control «Pseudonymisiert | Klartext», icons hat with glasses and eye, names in `aria-label` and tooltip, `aria-pressed`). The control sits in the title bar above the sidebar, right-aligned with its edge, and moves with the sidebar width. It is hidden while the sidebar is collapsed; in the Klartext view the «Seitenleiste» button then carries a yellow dot and «Klartext» in its name. It applies to all sessions and survives restarts (electron-store `viewMode`).
+A global view — `'pseudonymized'` (default) or `'plain'` — chosen with `ViewModeToggle` in the `TitleBar` (icon-only segmented control «Pseudonymisiert | Klartext», icons hat with glasses and eye, names in `aria-label` and tooltip, `aria-pressed`). The control sits in the title bar, which is the head of the sidebar, right-aligned with its edge, and moves with the sidebar width. It is hidden while the sidebar is collapsed; in the Klartext view the «Seitenleiste» button then carries a yellow dot and «Klartext» in its name. It applies to all sessions and survives restarts (electron-store `viewMode`).
 
 - **No flash in the wrong view:** the preload reads the saved view synchronously (`viewMode:getSync`) before any renderer code runs; `viewMode/viewModeStore.ts` starts with it. Unknown or unreadable values yield the pseudonymized view.
 - **One source:** `viewModeStore` (a `ValueStore`) — React reads it via `useViewMode()`, the ProseMirror plugin `viewModeClipboardPlugin` via `getViewMode()`. Switching is synchronous; every visible text changes in the same frame.
@@ -180,7 +180,7 @@ All text outputs of a transcript — this export, the Cmd+C serializer (both fla
 
 ## Undo / Redo
 
-Standard ProseMirror undo/redo is available via **Cmd+Z** (undo) and **Cmd+Shift+Z** (redo). The footer status bar shows them in German with macOS symbols («⌘Z Widerrufen · ⇧⌘Z Wiederholen»). Opening a session never saves it: `setContent` runs with `emitUpdate: false`, so only a user edit reaches `review:save`. In a narrow editor (row narrower than 760 px) the right panel overlays the content instead of sitting beside it; Esc closes it first.
+Standard ProseMirror undo/redo is available via **Cmd+Z** (undo) and **Cmd+Shift+Z** (redo). The footer status bar shows them in German with macOS symbols («⌘Z Widerrufen · ⇧⌘Z Wiederholen»). Opening a session never saves it: `setContent` runs with `emitUpdate: false`, so only a user edit reaches `review:save`. In a narrow editor (row narrower than 760 px, 930 px with the app sidebar collapsed) the right panel overlays the content instead of sitting beside it; Esc closes it first.
 
 The initial document content loaded from disk is not undoable — the editor resets its undo history after loading by creating a fresh `EditorState` with the loaded document but empty history.
 

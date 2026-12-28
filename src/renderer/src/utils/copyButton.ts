@@ -1,18 +1,19 @@
 import type { ViewMode } from '../../../shared/types/ViewMode'
+import { ICON_BUTTON_BASE } from '../components/common/iconButton'
 
 /**
  * Farben der Kopier-Knöpfe (Editor #246, Patientendossier #247): in Klartext
- * die Warnfarbe des Umschalters, weil Originalnamen kopiert werden.
+ * die Warnfarbe samt Rahmen des Umschalters, weil Originalnamen kopiert werden.
  */
 export function copyButtonColors(viewMode: ViewMode): string {
   return viewMode === 'plain'
-    ? 'border-warning-border bg-warning-bg text-warning-text hover:bg-warning-bg/70'
-    : 'border-border-strong bg-surface-0 text-text-secondary hover:bg-surface-1'
+    ? 'border border-warning-border bg-warning-bg text-warning-text hover:bg-warning-bg/70'
+    : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary'
 }
 
 /** Einzelner Kopier-Knopf nur als Symbol. */
 export function copyButtonClass(viewMode: ViewMode): string {
-  return `flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${copyButtonColors(viewMode)}`
+  return `${ICON_BUTTON_BASE} ${copyButtonColors(viewMode)}`
 }
 
 export function fileCopyLabel(viewMode: ViewMode): string {

@@ -167,7 +167,7 @@ export function SpeakerPicker({
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       style={{ ...position, visibility: loading ? 'hidden' : undefined }}
-      className="fixed z-50 w-[280px] overflow-y-auto rounded-lg border border-border bg-surface-1 py-1 text-left shadow-lg focus:outline-none"
+      className="titlebar-no-drag fixed z-50 w-[280px] overflow-y-auto rounded-lg border border-border bg-surface-1 py-1 text-left shadow-lg focus:outline-none"
     >
       <div ref={contentRef} className="flex flex-col">
         {adding ? (

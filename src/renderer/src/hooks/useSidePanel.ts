@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { SidebarCollapsedContext } from '../components/shell/shellBarContext'
 
 /**
  * Breite der Zeile aus Inhalt und rechter Seitenleiste, unter der die Leiste in
- * ihrer Standardbreite (340 px) dem Inhalt weniger als ~420 px liesse: sie legt
+ * ihrer Standardbreite (370 px) dem Inhalt weniger als ~390 px liesse: sie legt
  * sich dann als Überlagerung darüber. Eine breiter gezogene Leiste lässt dem
  * Inhalt daneben immer mindestens 320 px. Gemessen am Platz, nicht an der Fensterbreite —
- * die Seitenleiste links ist ein- und ausklappbar.
+ * die Seitenleiste links ist ein- und ausklappbar. Ist sie zu, braucht die
+ * Seitenzeile 170 px mehr (Fensterknöpfe, Navigation): beide Schwellen steigen.
  */
 const PANEL_OVERLAY_BELOW_PX = 760
 /** Hysterese: erst ab dieser Breite wird die Überlagerung wieder zur Spalte daneben (kein Flattern beim Ziehen). */
 const PANEL_OVERLAY_ABOVE_PX = 800
+const COLLAPSED_EXTRA_PX = 170
 
 /**
  * Sichtbarkeit der rechten Seitenleiste («Übersicht») einer Detailansicht (#290).
@@ -18,6 +21,7 @@ const PANEL_OVERLAY_ABOVE_PX = 800
  * sie immer geschlossen, und Umschalten dort ändert die Wahl nicht.
  */
 export function useSidePanel() {
+  const extra = useContext(SidebarCollapsedContext) ? COLLAPSED_EXTRA_PX : 0
   // Gemerkte Wahl; null, bis sie geladen ist
   const [stored, setStored] = useState<boolean | null>(null)
   const [overlayOpen, setOverlayOpen] = useState(false)
@@ -74,9 +78,9 @@ export function useSidePanel() {
       const width = entries[0]?.contentRect.width
       if (typeof width !== 'number') return
       const next =
-        width < PANEL_OVERLAY_BELOW_PX
+        width < PANEL_OVERLAY_BELOW_PX + extra
           ? true
-          : width >= PANEL_OVERLAY_ABOVE_PX
+          : width >= PANEL_OVERLAY_ABOVE_PX + extra
             ? false
             : overlayRef.current
       // Wird die Spalte zu schmal, erscheint die Leiste erst wieder auf Wunsch
@@ -87,7 +91,7 @@ export function useSidePanel() {
     })
     observer.observe(row)
     return () => observer.disconnect()
-  }, [row])
+  }, [row, extra])
 
   // Fokus nur nach Nutzeraktion (Knopf, Esc), nicht beim Überschreiten der Schwelle.
   useEffect(() => {
