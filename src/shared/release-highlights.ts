@@ -34,6 +34,16 @@ export const HIGHLIGHT_HISTORY_LENGTH = 5
 
 export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
   {
+    version: '0.16.1',
+    entries: [
+      {
+        kind: 'fix',
+        title: 'Transkripte als Gruppenchat',
+        text: 'Die Sprechblasen erscheinen auch nach dem Wechsel zwischen Einträgen wieder richtig.'
+      }
+    ]
+  },
+  {
     version: '0.16.0',
     entries: [
       {
