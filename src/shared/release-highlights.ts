@@ -34,6 +34,21 @@ export const HIGHLIGHT_HISTORY_LENGTH = 5
 
 export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
   {
+    version: '0.19.0',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Auf der offenen Seite suchen',
+        text: 'Mit ⌘F suchen Sie Text auf der offenen Seite, zum Beispiel in einem Transkript. Alle Treffer sind gelb markiert, der aktuelle orange, und mit den Pfeilen springen Sie von einem zum nächsten.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Suchfenster in der Mitte',
+        text: 'Das Suchfenster (⌘K) öffnet sich neu in der Mitte und behält seine Grösse, egal wie viele Treffer es zeigt.'
+      }
+    ]
+  },
+  {
     version: '0.18.0',
     entries: [
       {
