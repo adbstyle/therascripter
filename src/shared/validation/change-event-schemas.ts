@@ -3,8 +3,8 @@ import { z } from 'zod'
 /**
  * Änderungs-Events Main → Renderer (Epic #192) an EINER Stelle: Obergrenze,
  * Payload-Schemas von `sessions:changed` und `dossiers:changed` sowie die
- * Menübefehle `nav:command`. `ChangeEvents.ts` (Main) und der Preload nutzen
- * dieselben Definitionen.
+ * Menübefehle `nav:command` und der Vollbild-Zustand `nav:fullScreen`.
+ * `ChangeEvents.ts` (Main) und der Preload nutzen dieselben Definitionen.
  */
 
 /** Höchstzahl IDs pro Änderungs-Event; grössere Löschungen gehen in Teilen. */
@@ -34,3 +34,6 @@ export const RecentChangedSchema = ChangedIdsSchema
 /** Push `nav:command` aus den Menüs «Gehe zu» und «Darstellung» (#209 ergänzt 'search', ⌘F 'find'). */
 export const NavCommandSchema = z.enum(['back', 'forward', 'toggleSidebar', 'search', 'find'])
 export type NavCommand = z.infer<typeof NavCommandSchema>
+
+/** Push `nav:fullScreen`: das Fenster ist in den bzw. aus dem macOS-Vollbild gewechselt. */
+export const NavFullScreenSchema = z.boolean()

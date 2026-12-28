@@ -1,4 +1,4 @@
-import { ipcMain, nativeTheme } from 'electron'
+import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 import { getSettings } from '../services/SettingsService'
 import { SettingsGetSchema, SettingsSetSchema } from '../../shared/validation/settings-schemas'
 import { ViewModeSetSchema } from '../../shared/validation/view-mode-schemas'
@@ -61,6 +61,11 @@ export function registerSettingsHandlers(): void {
 
   ipcMain.on('sidebarOpen:getSync', (event) => {
     event.returnValue = readSidebarOpen(() => getSettings().get('sidebarOpen'))
+  })
+
+  // Die Oberfläche kann erst nach dem Wechsel ins Vollbild entstehen (Ersteinrichtung)
+  ipcMain.on('fullScreen:getSync', (event) => {
+    event.returnValue = BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false
   })
 
   ipcMain.on('panelWidths:getSync', (event) => {

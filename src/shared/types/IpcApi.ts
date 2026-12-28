@@ -315,6 +315,10 @@ export interface NavApi {
   initialPanelWidths: PanelWidths
   /** Epic #192 — Menü «Gehe zu» (Zurück/Vorwärts) und Seitenleiste ein-/ausblenden. */
   onCommand(callback: (command: NavCommand) => void): () => void
+  /** Ist das Fenster gerade im macOS-Vollbild? Synchron gelesen, fürs erste Render. */
+  isFullScreen(): boolean
+  /** Wechsel in das macOS-Vollbild (true) und zurück (false). */
+  onFullScreen(callback: (fullScreen: boolean) => void): () => void
 }
 
 export interface ModelCatalogApi {
