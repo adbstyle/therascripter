@@ -25,6 +25,7 @@ import { BlocklistConfirmDialog } from '../components/editor/BlocklistConfirmDia
 import { DeleteSessionDialog } from '../components/DeleteSessionDialog'
 import { EditableSessionTitle } from '../components/review/EditableSessionTitle'
 import { SummaryPanel } from '../components/review/SummaryPanel'
+import { ChipSpots } from '../extensions/chipSpots'
 import { ReviewSidePanel } from '../components/review/ReviewSidePanel'
 import { SaveStatus } from '../components/review/SaveStatus'
 import { DossierBadges } from '../components/dossier/DossierBadges'
@@ -91,6 +92,7 @@ const EDITOR_EXTENSIONS = [
   PlaceholderChip,
   SpeakerLabel,
   Timestamp,
+  ChipSpots,
   SearchHighlight,
   SpeakerBubbles
 ]
@@ -583,6 +585,13 @@ function ReviewEditor({
     }
   }, [editor, sessionId, entityMap, sessionType, documentDate, createdAt, loadSpeakers, toast])
 
+  // Die Überlagerung der Übersicht würde die Stelle eines Pseudonyms verdecken
+  const handleSpotJump = useCallback(() => {
+    if (!overlayRef.current) return
+    hideOverlay()
+    editorScrollRef.current?.focus({ preventScroll: true })
+  }, [overlayRef, hideOverlay])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -1003,6 +1012,8 @@ function ReviewEditor({
           panelRef={panelFocusRef}
           readOnly={isPlain}
           anonymization={overviewData}
+          editor={editor}
+          onJump={handleSpotJump}
           onRevert={handleBatchRemove}
           onChangeType={handleChipChangeType}
           onAddToBlocklist={handleChipAddToBlocklist}

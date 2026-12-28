@@ -17,6 +17,14 @@ import {
 import { formatPlaceholderToken } from '../../../shared/utils/formatPlaceholderToken'
 import type { EntityMap, PlaceholderType } from '../../../shared/types'
 
+/**
+ * Fokus für Cmd+Z nach einer Aktion an einem Platzhalter. Nicht zum Cursor
+ * scrollen: er steht oft anderswo, und die geprüfte Stelle verschwände.
+ */
+function focusInPlace(editor: Editor): void {
+  editor.commands.focus(undefined, { scrollIntoView: false })
+}
+
 interface BlocklistUndoEntry {
   entryId: string
   entityId: string
@@ -214,8 +222,7 @@ export function usePlaceholderEditing({
       const updated = batchRemovePlaceholder(editor, entityId, entityMapRef.current)
       updateEntityMap(updated)
 
-      // Refocus editor so Cmd+Z undo works immediately after sidebar action
-      editor.commands.focus()
+      focusInPlace(editor)
     },
     [editorRef, isReadOnly, entityMapRef, updateEntityMap]
   )
@@ -305,7 +312,7 @@ export function usePlaceholderEditing({
       if (!result) return
 
       updateEntityMap(result.entityMap)
-      editor.commands.focus()
+      focusInPlace(editor)
     },
     [editorRef, isReadOnly, numbered, updateEntityMap]
   )
@@ -352,7 +359,7 @@ export function usePlaceholderEditing({
         placeholderType: type,
         undone: false
       })
-      editor.commands.focus()
+      focusInPlace(editor)
     },
     [editorRef, isReadOnly, numbered, updateEntityMap]
   )

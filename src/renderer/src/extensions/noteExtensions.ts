@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core'
 import { Fragment, Slice, type Node as PMNode, type Schema } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
+import { ChipSpots } from './chipSpots'
 import { PlaceholderChip } from './placeholderChip'
 import { SearchHighlight } from './searchHighlight'
 import { clipboardNodeText, serializeClipboardText } from '../utils/clipboardText'
@@ -40,7 +41,8 @@ export const NOTE_EXTENSIONS = [
   }),
   NoteKeys,
   PlaceholderChip,
-  SearchHighlight
+  SearchHighlight,
+  ChipSpots
 ]
 
 /** Eingefügter reiner Text: jede Zeile ein Absatz, Leerzeilen bleiben. */

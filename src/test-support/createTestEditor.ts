@@ -6,6 +6,7 @@ import {
   SpeakerLabelNode,
   TimestampNode
 } from '../renderer/src/extensions/transcriptNodes'
+import { ChipSpots } from '../renderer/src/extensions/chipSpots'
 import { SearchHighlight } from '../renderer/src/extensions/searchHighlight'
 import { SpeakerBubbles } from '../renderer/src/extensions/speakerBubbles'
 import type { TipTapDocument } from '../shared/types/TipTapDocument'
@@ -64,6 +65,7 @@ export function createTestEditor(
       SpeakerLabelNode,
       TimestampNode,
       SearchHighlight,
+      ChipSpots,
       SpeakerBubbles
     ],
     content: opts.initialDoc ?? { type: 'doc', content: [{ type: 'paragraph' }] }

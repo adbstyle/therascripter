@@ -1,7 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AnonymizationPanel } from '../AnonymizationPanel'
+import type { TipTapInlineNode } from '../../../../../shared/types/TipTapDocument'
+import { chipSpots } from '../../../extensions/chipSpots'
+import {
+  createTestEditor,
+  type TestEditorHandle
+} from '../../../../../test-support/createTestEditor'
 import type {
   AnonymizationOverviewData,
   AnonymizedIdentity
@@ -74,6 +80,7 @@ function setup(data: AnonymizationOverviewData) {
   const utils = render(
     <AnonymizationPanel
       data={data}
+      editor={null}
       onRevert={onRevert}
       onChangeType={onChangeType}
       onAddToBlocklist={onAddToBlocklist}
@@ -240,18 +247,19 @@ describe('AnonymizationPanel', () => {
     expect(trigger).not.toHaveFocus()
   })
 
-  it('shows variant text and per-variant source label', () => {
+  it('shows the distinct names once and one icon per source', () => {
     const identity = makeIdentity({
       variants: [
         { text: 'Müller', count: 2, source: 'ner' },
-        { text: 'Hans Müller', count: 1, source: 'blocklist' }
+        { text: 'Hans Müller', count: 1, source: 'blocklist' },
+        { text: 'Müller', count: 1, source: 'blocklist' }
       ],
-      totalCount: 3
+      totalCount: 4
     })
     setup(makeData(identity))
 
-    expect(screen.getByText(/“Müller”/)).toBeInTheDocument()
-    expect(screen.getByText(/“Hans Müller”/)).toBeInTheDocument()
+    expect(screen.getByText('Müller, Hans Müller')).toHaveAttribute('data-original')
+    expect(screen.getByText('4 Stellen')).toBeInTheDocument()
     expect(screen.getByLabelText('Automatisch erkannt (NER)')).toBeInTheDocument()
     expect(screen.getByLabelText('Sperrliste')).toBeInTheDocument()
   })
@@ -263,16 +271,129 @@ describe('AnonymizationPanel — originals not selectable (#203 AK 9)', () => {
     expect(screen.getByText(/Anna/)).toHaveClass('select-none')
   })
 
-  it('read-only (Klartext) hides every action', () => {
+  it('read-only (Klartext) hides every action but the jump', () => {
     render(
       <AnonymizationPanel
         data={makeData(makeIdentity())}
+        editor={null}
         readOnly
         onRevert={vi.fn()}
         onChangeType={vi.fn()}
         onAddToBlocklist={vi.fn()}
       />
     )
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Person 1Anna, zur Stelle im Text'
+    ])
+  })
+})
+
+describe('AnonymizationPanel — Stellen im Text', () => {
+  const chip = (entityId: string, number: number, original: string): TipTapInlineNode => ({
+    type: 'placeholderChip',
+    attrs: { entityId, type: 'PERSON', number, source: 'ner', original }
+  })
+
+  let handle: TestEditorHandle
+  afterEach(() => {
+    handle.destroy()
+    document.body.innerHTML = ''
+  })
+
+  function setupSpots(readOnly = false) {
+    handle = createTestEditor({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [chip('a', 1, 'Anna'), chip('b', 2, 'Bea'), chip('a', 1, 'Anna')]
+        }
+      ]
+    })
+    document.body.appendChild(handle.editor.view.dom)
+    const data: AnonymizationOverviewData = {
+      groups: [
+        {
+          type: 'PERSON',
+          label: 'Person',
+          identities: [
+            makeIdentity({ entityId: 'a', totalCount: 2 }),
+            makeIdentity({
+              entityId: 'b',
+              number: 2,
+              variants: [{ text: 'Bea', count: 1, source: 'ner' }]
+            })
+          ]
+        }
+      ],
+      totalIdentities: 2,
+      totalChips: 3
+    }
+    const onJump = vi.fn()
+    render(
+      <AnonymizationPanel
+        data={data}
+        editor={handle.editor}
+        onJump={onJump}
+        readOnly={readOnly}
+        onRevert={vi.fn()}
+        onChangeType={vi.fn()}
+        onAddToBlocklist={vi.fn()}
+      />
+    )
+    return { onJump, user: userEvent.setup() }
+  }
+
+  const spot = () => chipSpots(handle.editor.state)
+  const line = () => screen.getByRole('button', { name: /Person 1.*zur Stelle im Text/ })
+
+  it('steps forward and back through the places and says where it is', async () => {
+    const { user, onJump } = setupSpots()
+    await user.click(line())
+    expect(spot()).toMatchObject({ entityId: 'a', active: 0 })
+    expect(line()).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByText('1 von 2 Stellen')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Nächste Stelle von Person 1' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Stelle 2 von 2')
+    await user.click(screen.getByRole('button', { name: 'Vorherige Stelle von Person 1' }))
+    expect(spot()?.active).toBe(0)
+    expect(onJump).toHaveBeenCalledTimes(3)
+  })
+
+  it('has no arrows for a single place and «1 Stelle»', () => {
+    setupSpots()
+    expect(screen.queryByRole('button', { name: /Stelle von Person 2/ })).toBeNull()
+    expect(screen.getByText('1 Stelle')).toBeInTheDocument()
+  })
+
+  it('jumps in the read-only view', async () => {
+    const { user } = setupSpots(true)
+    handle.editor.setEditable(false, false)
+    await user.click(line())
+    await user.click(screen.getByRole('button', { name: 'Nächste Stelle von Person 1' }))
+    expect(spot()?.active).toBe(1)
+  })
+
+  it('clears on Escape, before a window handler sees an unused key', async () => {
+    const { user } = setupSpots()
+    const prevented: boolean[] = []
+    const onKey = (e: KeyboardEvent): void => void prevented.push(e.defaultPrevented)
+    window.addEventListener('keydown', onKey)
+    await user.click(line())
+    await user.keyboard('{Escape}')
+    expect(spot()).toBeNull()
+    await user.keyboard('{Escape}')
+    window.removeEventListener('keydown', onKey)
+    expect(prevented).toEqual([true, false])
+  })
+
+  it('clears on a pointerdown in the text, not elsewhere', async () => {
+    const { user } = setupSpots()
+    await user.click(line())
+    fireEvent.pointerDown(document.body)
+    expect(spot()).not.toBeNull()
+    act(() => void fireEvent.pointerDown(handle.editor.view.dom))
+    expect(spot()).toBeNull()
+    expect(line()).not.toHaveAttribute('aria-current')
   })
 })

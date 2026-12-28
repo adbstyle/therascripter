@@ -43,6 +43,8 @@ interface NoteEditorFieldProps {
   onFocusConsumed?: () => void
   /** Platz in der Übersicht für die Tabs «Pseudonymisierungen» und «Verarbeitung». */
   panelHost: HTMLElement | null
+  /** Nach dem Sprung zur Stelle eines Pseudonyms. */
+  onSpotJump?: () => void
   processedAt: string | null
   processedWithModels: ProcessedModelsSnapshot | null
 }
@@ -56,7 +58,16 @@ const isPlainView = (): boolean => getViewMode() === 'plain'
  */
 export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps>(
   function NoteEditorField(
-    { draft, state, focus, onFocusConsumed, panelHost, processedAt, processedWithModels },
+    {
+      draft,
+      state,
+      focus,
+      onFocusConsumed,
+      panelHost,
+      onSpotJump,
+      processedAt,
+      processedWithModels
+    },
     ref
   ) {
     const isPlain = useViewMode() === 'plain'
@@ -220,6 +231,8 @@ export const NoteEditorField = forwardRef<NoteEditorHandle, NoteEditorFieldProps
           createPortal(
             <SidePanelTabs
               anonymization={overview}
+              editor={editor}
+              onJump={onSpotJump}
               readOnly={isPlain}
               onRevert={placeholders.handleBatchRemove}
               onChangeType={placeholders.handleChipChangeType}

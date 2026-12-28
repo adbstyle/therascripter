@@ -342,3 +342,37 @@ describe('Fundstelle im Editor (#209 AK 11)', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Stellen eines Pseudonyms', () => {
+  it('Esc beendet zuerst die Markierung; das Chip-Menü öffnet sich trotz Markierung', async () => {
+    await openEditor(undefined)
+    const line = await screen.findByRole('button', { name: /zur Stelle im Text/ })
+    fireEvent.click(line)
+    const chip = () => screen.getByRole('button', { name: /Person 1, .*Aktionen verfügbar/ })
+    await waitFor(() => expect(document.querySelector('.chip-spot-active')).not.toBeNull())
+    expect(document.querySelector('.chip-spot-active [data-chip-label]')?.textContent).toBe(
+      'Person 1'
+    )
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(document.querySelector('.chip-spot')).toBeNull()
+    expect(onBack).not.toHaveBeenCalled()
+
+    fireEvent.click(line)
+    await waitFor(() => expect(document.querySelector('.chip-spot')).not.toBeNull())
+    const before = chip()
+    act(() => void fireEvent.pointerDown(before))
+    fireEvent.click(before)
+    expect(document.querySelector('.chip-spot')).toBeNull()
+    expect(screen.getByRole('menu')).toBeTruthy()
+    expect(api.review.save).not.toHaveBeenCalled()
+  })
+
+  it('das zweite Esc geht zurück', async () => {
+    await openEditor(undefined)
+    fireEvent.click(await screen.findByRole('button', { name: /zur Stelle im Text/ }))
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onBack).toHaveBeenCalledTimes(1)
+  })
+})
