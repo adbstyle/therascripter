@@ -21,3 +21,58 @@ if (menu) {
     }
   })
 }
+
+// Anker auf ein <details> oder in eines: dieses und alle umgebenden öffnen.
+const openTarget = (hash) => {
+  const target = hash.length > 1 && document.getElementById(hash.slice(1))
+  let details = target && target.closest('details')
+  if (!details) return null
+  for (; details; details = details.parentElement.closest('details')) details.open = true
+  return target
+}
+
+const reveal = () => openTarget(location.hash)?.scrollIntoView()
+
+// Beim Klick vor dem Sprung öffnen: greift auch, wenn der Anker schon in der Adresse steht.
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[href^="#"]')
+  if (link) openTarget(link.hash)
+})
+window.addEventListener('hashchange', reveal)
+reveal()
+
+// Breit zeigt das Akkordeon das Bild des offenen Eintrags daneben: Einer bleibt offen.
+const tabs = document.querySelector('.tabs')
+
+if (tabs) {
+  const wide = window.matchMedia('(min-width: 800px)')
+  const keepOneOpen = () => {
+    if (wide.matches && !tabs.querySelector(':scope > details[open]')) {
+      tabs.querySelector('details').open = true
+    }
+  }
+
+  tabs.addEventListener('click', (event) => {
+    const summary = event.target.closest('.tabs > details > summary')
+    if (!summary) return
+    if (wide.matches) {
+      if (summary.parentElement.open) event.preventDefault()
+      return
+    }
+    // Schmal: Schliesst sich darüber ein Eintrag, rutscht der gewählte sonst aus dem Bild.
+    requestAnimationFrame(() => {
+      if (summary.getBoundingClientRect().top < 0) summary.scrollIntoView()
+    })
+  })
+  // Ältere Browser kennen <details name> nicht und liessen mehrere Einträge offen.
+  tabs.querySelectorAll(':scope > details').forEach((entry) => {
+    entry.addEventListener('toggle', () => {
+      if (!entry.open) return
+      tabs.querySelectorAll(':scope > details[open]').forEach((other) => {
+        if (other !== entry) other.open = false
+      })
+    })
+  })
+  wide.addEventListener('change', keepOneOpen)
+  keepOneOpen()
+}
