@@ -47,6 +47,8 @@ if (!MODE || !OUT) {
   process.exit(1)
 }
 mkdirSync(OUT, { recursive: true })
+// Nur einzelne Standbilder schreiben, z. B. ONLY="notiz ki"
+const ONLY = (process.env.ONLY ?? '').split(' ').filter(Boolean)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // 1100 × 726 (Seitenverhältnis wie die ausgelieferten 1600 × 1056): Mit der 256 px breiten
 // Seitenleiste bleiben 844 px Inhalt — genug für die zwei Spalten der Dossier-Seite.
@@ -70,6 +72,8 @@ async function setWindow() {
   })
   // Ein verdecktes Fenster liefert Eingaben nur verzögert (mouseMoved bis 5 s).
   await send('Page.bringToFront', {})
+  // Rollbalken wie bei Bedienung mit dem Trackpad: unsichtbar, solange niemand rollt
+  await send('Emulation.setScrollbarsHidden', { hidden: true })
   await sleep(400)
 }
 
@@ -332,6 +336,7 @@ async function park() {
 
 /** `keepFocus`: im Suchfenster bleibt der Fokus im Feld. */
 async function still(name, { keepFocus = false } = {}) {
+  if (ONLY.length > 0 && !ONLY.some((n) => name.startsWith(`${n}-`))) return
   await showCursor(false)
   if (!keepFocus) await park()
   // Meldungen («Gespeichert», «kopiert») verschwinden von selbst
@@ -678,6 +683,8 @@ async function recordingAnimation() {
       await sleep(1200)
       await clickText('Aufnahme starten', { selector: 'main button' })
       const fastFrom = Date.now() / 1000 + 1.5
+      // Unter dem Zeiger liegt sonst der nachgerückte Knopf und zeigt seinen Tooltip
+      await moveTo(mouse.x - 200, mouse.y + 250)
       // Länge von aufnahme-animation.wav (Kurzdialog aus sitzungen.json) plus Reserve
       await sleep(10_500)
       const fastTo = Date.now() / 1000 - 0.5

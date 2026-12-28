@@ -85,7 +85,7 @@ selbst gestartet hat. Läuft schon etwas auf CDP-Port 9224, bricht es ab.
   bleiben auf dem Tag des Einspielens. Nach Änderungen in `demo/` oder für neue Daten einen
   neuen Ordner nehmen.
 - **Einzelne Schritte:** `STEPS="stills"` (auch `editor`, `pdf`, `aufnahme`, `gifs`),
-  `SKIP_BUILD=1` überspringt den Build.
+  `SKIP_BUILD=1` überspringt den Build, `ONLY="notiz ki"` schreibt nur diese Standbilder.
 - **Zweiter Worktree:** `resources/` und `python_sidecar/venv` sind gitignored.
   `DEMO_RUNTIME=<Checkout, der sie hat>` nutzt sie mit; die Python-Skripte und die App
   stammen aus dem Worktree. `npm ci` braucht es trotzdem.
