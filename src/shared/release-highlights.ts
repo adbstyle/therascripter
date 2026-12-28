@@ -34,6 +34,21 @@ export const HIGHLIGHT_HISTORY_LENGTH = 5
 
 export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
   {
+    version: '0.17.0',
+    entries: [
+      {
+        kind: 'improvement',
+        title: 'Umschalter in der Seitenleiste',
+        text: 'Zwischen «Pseudonymisiert» und «Klartext» wechseln Sie neu oben in der linken Seitenleiste. Für «Pseudonymisiert» steht überall der Hut mit Brille.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Kopieren mit einem Knopf',
+        text: 'Ein Klick kopiert den Text, über den Pfeil daneben kopieren Sie ihn als Datei.'
+      }
+    ]
+  },
+  {
     version: '0.16.1',
     entries: [
       {
