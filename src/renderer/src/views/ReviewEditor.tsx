@@ -51,7 +51,12 @@ import { serializeClipboardText } from '../utils/clipboardText'
 import { applyExternalDocument } from '../utils/applyExternalDocument'
 import { fileCopyLabel } from '../utils/copyButton'
 import { useSidePanel } from '../hooks/useSidePanel'
-import { CopyButtons, DeleteButton, ItemHeader, PanelToggle } from '../components/review/ItemHeader'
+import {
+  CopySplitButton,
+  DeleteButton,
+  ItemHeader,
+  PanelToggle
+} from '../components/review/ItemHeader'
 import { FULL_TIMESTAMP_FORMAT } from '../utils/sessionDates'
 import { useAnonymizationOverview } from '../hooks/useAnonymizationOverview'
 import { useViewMode } from '../viewMode/useViewMode'
@@ -884,7 +889,7 @@ function ReviewEditor({
             }
             actions={
               <>
-                <CopyButtons
+                <CopySplitButton
                   viewMode={viewMode}
                   textLabel={copyLabel}
                   onCopyText={handleExportClipboard}

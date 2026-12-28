@@ -66,8 +66,7 @@ Marks a point in time within the audio transcript, anchoring text to the origina
 Sessions, PDF documents and notes share one header (`components/review/ItemHeader.tsx`), full width, with no close button (back: ‹, ⌘[ or Esc). Notes: [notes.md](notes.md).
 
 - **Row 1:** kind icon (microphone, document), title (editable, starts at 56 px like row 2), then the buttons:
-  - **Copy** («Pseudonymisiert kopieren» / «Klartext kopieren»): see Clipboard Export. Both copy buttons take the warning colors of the view toggle in the Klartext view.
-  - **Copy as file** («Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren», #246): see Markdown File Export.
+  - **Copy** (split button, group «Kopieren»): the left half («Pseudonymisiert kopieren» / «Klartext kopieren») copies the text at once, see Clipboard Export. The arrow «Kopieroptionen» opens a menu with the same text copy and «Pseudonymisiert als Datei kopieren» / «Klartext als Datei kopieren» (#246, see Markdown File Export). Both halves take the warning colors of the view toggle in the Klartext view.
   - **Delete** («Eintrag löschen»): confirmation dialog, then back.
   - **«Übersicht ein-/ausblenden»**: the right side panel; laid over the content when the window is narrow.
 - **Row 2:** date (recordings: date and time, not clickable; PDFs: document date, click to change), dossiers, «+ Zuordnen» and «Sprechernamen aus: …» (only with speakers and several dossiers, see [Speakers](#speakers-257)).
@@ -111,7 +110,7 @@ Pressing Delete or Backspace when a placeholder chip is selected (ProseMirror No
 
 ## Klartext view (Issue #203)
 
-A global view — `'pseudonymized'` (default) or `'plain'` — chosen with `ViewModeToggle` in the `TitleBar` (segmented control «Pseudonymisiert | Klartext», `aria-pressed`, available in every screen). It applies to all sessions and survives restarts (electron-store `viewMode`).
+A global view — `'pseudonymized'` (default) or `'plain'` — chosen with `ViewModeToggle` in the `TitleBar` (icon-only segmented control «Pseudonymisiert | Klartext», icons hat with glasses and eye, names in `aria-label` and tooltip, `aria-pressed`). The control sits in the title bar above the sidebar, right-aligned with its edge, and moves with the sidebar width. It is hidden while the sidebar is collapsed; in the Klartext view the «Seitenleiste» button then carries a yellow dot and «Klartext» in its name. It applies to all sessions and survives restarts (electron-store `viewMode`).
 
 - **No flash in the wrong view:** the preload reads the saved view synchronously (`viewMode:getSync`) before any renderer code runs; `viewMode/viewModeStore.ts` starts with it. Unknown or unreadable values yield the pseudonymized view.
 - **One source:** `viewModeStore` (a `ValueStore`) — React reads it via `useViewMode()`, the ProseMirror plugin `viewModeClipboardPlugin` via `getViewMode()`. Switching is synchronous; every visible text changes in the same frame.
@@ -133,7 +132,7 @@ The user assigns each speaker of a transcript to a person; rules in [patient-dos
 
 ## Clipboard Export
 
-The copy button in the header exports the full document in the chosen view as plain text to the system clipboard via the `review:exportClipboard` IPC channel (which calls `clipboard.writeText` in the main process).
+Copying the text (left half of the header's copy button, or its menu entry) exports the full document in the chosen view as plain text to the system clipboard via the `review:exportClipboard` IPC channel (which calls `clipboard.writeText` in the main process).
 
 The serialization logic (`serializeDocument`) converts the TipTap JSON document to plain text:
 - **Placeholder chips** become their bracket notation: `[PERSON 1]`, `[ORT 2]`, etc. — in the Klartext view their `original` (`chips: 'original'` option of the walker; token where no original is stored).

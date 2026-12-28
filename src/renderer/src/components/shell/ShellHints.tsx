@@ -37,3 +37,14 @@ export function RecordingDot(): React.JSX.Element {
     />
   )
 }
+
+/** Punkt am Knopf «Seitenleiste», solange bei eingeklappter Leiste der Klartext gewählt ist. */
+export function PlainViewDot(): React.JSX.Element {
+  return (
+    <span
+      aria-hidden
+      data-testid="plain-view-dot"
+      className="absolute -bottom-0.5 -right-0.5 h-[7px] w-[7px] rounded-full bg-warning"
+    />
+  )
+}

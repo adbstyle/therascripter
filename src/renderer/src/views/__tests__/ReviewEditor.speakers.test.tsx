@@ -20,6 +20,7 @@ import type {
   SpeakerResult,
   SpeakerView
 } from '../../../../shared/types/Speakers'
+import { chooseCopyOption } from '../../test/copyMenu'
 
 /** #257 — Sprecher im echten Editor zuordnen; nur die IPC-Oberfläche ist gemockt. */
 
@@ -560,7 +561,7 @@ describe('ReviewEditor — Sicht bei mehreren Dossiers (#257)', () => {
     expect(text).toContain('Sprechernamen aus der Sicht eines von 2 Patientendossiers.')
     expect(text).toContain('[Vater 1]: Eigentlich ganz gut.')
 
-    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert als Datei kopieren' }))
+    chooseCopyOption('Pseudonymisiert als Datei kopieren')
     expect(await screen.findByText('Datei in Zwischenablage kopiert')).toBeInTheDocument()
     const markdown = vi.mocked(window.api.review.exportMarkdownFile).mock.calls[0][2]
     expect(markdown).toContain('Sprechernamen aus der Sicht von «Patientendossier 2».')
@@ -579,7 +580,7 @@ describe('ReviewEditor — Sicht bei mehreren Dossiers (#257)', () => {
     await openTab(user)
     await choose(user, 'A', 'Mutter 1')
     await user.click(screen.getByRole('button', { name: 'Pseudonymisiert kopieren' }))
-    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert als Datei kopieren' }))
+    chooseCopyOption('Pseudonymisiert als Datei kopieren')
     expect(window.api.review.exportClipboard).not.toHaveBeenCalled()
     expect(window.api.review.exportMarkdownFile).not.toHaveBeenCalled()
 

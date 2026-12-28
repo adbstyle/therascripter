@@ -9,6 +9,7 @@ import { useRecordingState } from '../../../contexts/recording'
 import type { Route } from '../../../navigation/routes'
 import { _resetSettingsWindowForTests } from '../../../stores/settingsWindow'
 import { resetPanelWidths } from '../../../stores/panelWidths'
+import { _resetViewModeStoreForTests } from '../../../viewMode/viewModeStore'
 import { PANEL_WIDTHS } from '../../../../../shared/constants/panel-widths'
 
 // Aufnahme steuerbar ohne getUserMedia/AudioWorklet: ein kleiner Store, den
@@ -84,6 +85,7 @@ function renderShell(route?: Route) {
 
 beforeEach(() => {
   _resetSettingsWindowForTests()
+  _resetViewModeStoreForTests()
   rec.set(false)
   window.api = createMockApi({
     sessions: { list: vi.fn().mockResolvedValue([reviewSession]) }
@@ -111,9 +113,7 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     const nav = await screen.findByRole('navigation', { name: 'Seitenleiste' })
     const banner = screen.getByRole('banner', { name: 'TheraScript' })
     const iconButtons = [
-      ...within(banner)
-        .getAllByRole('button')
-        .filter((b) => !b.closest('[role="group"]')),
+      ...within(banner).getAllByRole('button'),
       within(nav).getByRole('button', { name: 'PDF importieren' }),
       within(nav).getByRole('button', { name: 'Aufnahme starten' }),
       within(nav).getByRole('button', { name: 'Neues Patientendossier' })
@@ -122,6 +122,8 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
       'Seitenleiste',
       'Zurück',
       'Vorwärts',
+      'Pseudonymisiert',
+      'Klartext',
       'PDF importieren',
       'Aufnahme starten',
       'Neues Patientendossier'
@@ -138,6 +140,40 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
       'Meta+[',
       'Meta+]'
     ])
+  })
+
+  it('zeigt die Ansicht nur bei offener Seitenleiste und behält dabei die Wahl', async () => {
+    const user = userEvent.setup()
+    renderShell()
+    await user.click(await screen.findByRole('button', { name: 'Klartext' }))
+
+    await user.click(screen.getByRole('button', { name: 'Seitenleiste' }))
+    expect(screen.queryByRole('group', { name: 'Ansicht' })).not.toBeInTheDocument()
+
+    const marked = screen.getByRole('button', { name: 'Seitenleiste — Klartext' })
+    expect(within(marked).getByTestId('plain-view-dot')).toBeInTheDocument()
+    await user.click(marked)
+    expect(screen.getByRole('button', { name: 'Klartext' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByTestId('plain-view-dot')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Pseudonymisiert' }))
+    await user.click(screen.getByRole('button', { name: 'Seitenleiste' }))
+    expect(screen.queryByTestId('plain-view-dot')).not.toBeInTheDocument()
+  })
+
+  it('zeigt eingeklappt Aufnahme und Klartext nebeneinander am Knopf', async () => {
+    window.api = createMockApi({
+      nav: { initialSidebarOpen: false },
+      viewMode: { initial: 'plain' }
+    })
+    _resetViewModeStoreForTests()
+    rec.set(true)
+    renderShell({ kind: 'dossiers' })
+    const button = await screen.findByRole('button', {
+      name: 'Seitenleiste — Aufnahme läuft, Klartext'
+    })
+    expect(within(button).getByTestId('recording-dot')).toBeInTheDocument()
+    expect(within(button).getByTestId('plain-view-dot')).toBeInTheDocument()
   })
 
   it('hält die Titelleiste als Zieh-Bereich und nimmt alle Knöpfe davon aus', async () => {
@@ -726,6 +762,14 @@ describe('AppShell — Breite der Seitenleiste', () => {
     expectWidth(MIN + 10)
   })
 
+  it('führt den Umschalter der Titelleiste mit der gezogenen Breite mit', async () => {
+    await open()
+    const zone = screen.getByRole('group', { name: 'Ansicht' }).parentElement!.parentElement!
+    expect(zone).toHaveStyle({ minWidth: `${DEFAULT}px` })
+    drag(500, 540)
+    expect(zone).toHaveStyle({ minWidth: `${DEFAULT + 40}px` })
+  })
+
   it('wird nach rechts breiter, bleibt in den Grenzen und speichert einmal je Zug', async () => {
     await open()
     drag(500, 540)
@@ -742,9 +786,12 @@ describe('AppShell — Breite der Seitenleiste', () => {
   })
 
   it('klappt beim Ziehen unter die halbe Mindestbreite zu und wieder auf', async () => {
+    window.api = createMockApi({
+      nav: { initialPanelWidths: { sidebar: MIN + 40, sidePanel: DEFAULT } }
+    })
     await open()
     const element = handle()
-    pointer('pointerdown', 500)
+    pointer('pointerdown', 500 + MIN + 40 - DEFAULT)
     pull(MIN / 2)
     expectWidth(MIN)
     pull(MIN / 2 - 1)
@@ -762,7 +809,7 @@ describe('AppShell — Breite der Seitenleiste', () => {
   it('bleibt nach dem Loslassen zugeklappt und behält die Breite von vor dem Zug', async () => {
     await open()
     pointer('pointerdown', 500)
-    pull(MIN)
+    pull(DEFAULT + 20)
     pull(0)
     pointer('pointerup', 0)
     expectCollapsed()
