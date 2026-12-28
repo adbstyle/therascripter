@@ -54,6 +54,22 @@ describe('ViewModeToggle', () => {
     expect(getViewMode()).toBe('pseudonymized')
   })
 
+  it('shows icons only, names them in the tooltip', () => {
+    renderWith('pseudonymized')
+    for (const name of ['Pseudonymisiert', 'Klartext']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.textContent).toBe('')
+      expect(button).toHaveAttribute('data-tooltip', name)
+      expect(button).not.toHaveAttribute('title')
+    }
+  })
+
+  it('is not shown while the sidebar is collapsed', () => {
+    window.api = createMockApi()
+    renderWithProviders(<TitleBar sidebarOpen={false} />)
+    expect(screen.queryByRole('group', { name: 'Ansicht' })).not.toBeInTheDocument()
+  })
+
   it('stays clickable inside the window drag region', () => {
     renderWith('pseudonymized')
     expect(screen.getByRole('group', { name: 'Ansicht' })).toHaveClass('titlebar-no-drag')

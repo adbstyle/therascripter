@@ -9,6 +9,7 @@ import { useRecordingState } from '../../../contexts/recording'
 import type { Route } from '../../../navigation/routes'
 import { _resetSettingsWindowForTests } from '../../../stores/settingsWindow'
 import { resetPanelWidths } from '../../../stores/panelWidths'
+import { _resetViewModeStoreForTests } from '../../../viewMode/viewModeStore'
 import { PANEL_WIDTHS } from '../../../../../shared/constants/panel-widths'
 
 // Aufnahme steuerbar ohne getUserMedia/AudioWorklet: ein kleiner Store, den
@@ -84,6 +85,7 @@ function renderShell(route?: Route) {
 
 beforeEach(() => {
   _resetSettingsWindowForTests()
+  _resetViewModeStoreForTests()
   rec.set(false)
   window.api = createMockApi({
     sessions: { list: vi.fn().mockResolvedValue([reviewSession]) }
@@ -111,9 +113,7 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     const nav = await screen.findByRole('navigation', { name: 'Seitenleiste' })
     const banner = screen.getByRole('banner', { name: 'TheraScript' })
     const iconButtons = [
-      ...within(banner)
-        .getAllByRole('button')
-        .filter((b) => !b.closest('[role="group"]')),
+      ...within(banner).getAllByRole('button'),
       within(nav).getByRole('button', { name: 'PDF importieren' }),
       within(nav).getByRole('button', { name: 'Aufnahme starten' }),
       within(nav).getByRole('button', { name: 'Neues Patientendossier' })
@@ -122,6 +122,8 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
       'Seitenleiste',
       'Zurück',
       'Vorwärts',
+      'Pseudonymisiert',
+      'Klartext',
       'PDF importieren',
       'Aufnahme starten',
       'Neues Patientendossier'
@@ -138,6 +140,18 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
       'Meta+[',
       'Meta+]'
     ])
+  })
+
+  it('zeigt die Ansicht nur bei offener Seitenleiste und behält dabei die Wahl', async () => {
+    const user = userEvent.setup()
+    renderShell()
+    await user.click(await screen.findByRole('button', { name: 'Klartext' }))
+
+    await user.click(screen.getByRole('button', { name: 'Seitenleiste' }))
+    expect(screen.queryByRole('group', { name: 'Ansicht' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Seitenleiste' }))
+    expect(screen.getByRole('button', { name: 'Klartext' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('hält die Titelleiste als Zieh-Bereich und nimmt alle Knöpfe davon aus', async () => {
@@ -724,6 +738,14 @@ describe('AppShell — Breite der Seitenleiste', () => {
     })
     await open()
     expectWidth(MIN + 10)
+  })
+
+  it('führt den Umschalter der Titelleiste mit der gezogenen Breite mit', async () => {
+    await open()
+    const zone = screen.getByRole('group', { name: 'Ansicht' }).parentElement!.parentElement!
+    expect(zone).toHaveStyle({ minWidth: `${DEFAULT}px` })
+    drag(500, 540)
+    expect(zone).toHaveStyle({ minWidth: `${DEFAULT + 40}px` })
   })
 
   it('wird nach rechts breiter, bleibt in den Grenzen und speichert einmal je Zug', async () => {

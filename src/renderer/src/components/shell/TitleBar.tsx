@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { ViewModeToggle } from './ViewModeToggle'
 import { useNavigation } from '../../navigation/navigation'
 import { useSettingsWindow } from '../../hooks/useSettingsWindow'
+import { usePanelWidth } from '../../stores/panelWidths'
 import { useRecordingState } from '../../contexts/recording'
 import { RECONCILE_HINT, useShellHints } from '../../hooks/useShellHints'
 import { ReconcileDot, RecordingDot, UpdateChip } from './ShellHints'
@@ -17,36 +18,61 @@ interface TitleBarProps {
 
 /**
  * Titelleiste (Epic #192): Platz für die Ampeln, Seitenleisten-Knopf, ‹ ›,
- * Wortmarke in der Mitte, rechts die Ansicht (#203). Die ganze Leiste zieht
- * das Fenster (`titlebar-drag`), jeder Knopf ist davon ausgenommen.
+ * die Ansicht (#203) bündig am rechten Rand der Seitenleiste, Wortmarke in der
+ * Mitte. Eingeklappt fehlt die Ansicht, rechts steht dann der Update-Hinweis.
+ * Die ganze Leiste zieht das Fenster (`titlebar-drag`), jeder Knopf ist davon
+ * ausgenommen.
  */
 export default function TitleBar({
   variant = 'full',
   sidebarOpen = true,
   onToggleSidebar
 }: TitleBarProps): React.JSX.Element {
+  const sidebarWidth = usePanelWidth('sidebar')
+  const overSidebar = variant === 'full' && sidebarOpen
+
   return (
     <div
-      className="titlebar-drag relative flex h-11 shrink-0 select-none items-center gap-1.5 border-b border-border bg-surface-0 px-3"
+      className="titlebar-drag relative flex h-11 shrink-0 select-none items-center border-b border-border bg-surface-0 pr-3"
       role="banner"
       aria-label="TheraScript"
     >
-      {/* Ampeln des Fensters (hiddenInset, trafficLightPosition in main/index.ts) */}
-      <span className="w-16 shrink-0" aria-hidden />
-      {variant === 'full' && (
-        <NavigationButtons sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} />
+      {/* Die Seitenleiste reicht bis zum oberen Fensterrand: ihre Fläche und Kante, ohne Trennlinie */}
+      {overSidebar && (
+        <span
+          className="absolute -bottom-px left-0 top-0 border-r border-border bg-surface-1"
+          style={{ width: sidebarWidth }}
+          aria-hidden
+        />
       )}
+      {/* So breit wie die Seitenleiste; pr = deren Innenabstand (8 px) plus Rahmen */}
+      <div
+        className="relative z-10 flex shrink-0 items-center gap-1 pl-3 pr-[9px]"
+        style={{ minWidth: overSidebar ? sidebarWidth : undefined }}
+      >
+        {/* Ampeln des Fensters (hiddenInset, trafficLightPosition in main/index.ts) */}
+        <span className="w-16 shrink-0" aria-hidden />
+        {variant === 'full' && (
+          <NavigationButtons sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} />
+        )}
+        {overSidebar && (
+          <div className="ml-auto">
+            <ViewModeToggle />
+          </div>
+        )}
+      </div>
+      {/* Fenstermittig, weicht aber einer breiten Seitenleiste im schmalen Fenster aus */}
       <span
-        className="pointer-events-none absolute inset-x-0 text-center text-sm font-semibold tracking-tight text-text-primary"
+        className="pointer-events-none absolute -translate-x-1/2 whitespace-nowrap text-sm font-semibold tracking-tight text-text-primary"
+        style={{ left: overSidebar ? `max(50%, ${sidebarWidth + 48}px)` : '50%' }}
         aria-hidden
       >
         TheraScript
       </span>
-      {variant === 'full' && (
-        <div className="relative ml-auto flex items-center gap-2">
-          {/* Eingeklappt: der Update-Hinweis aus dem Fuss der Seitenleiste wandert hierher */}
-          {!sidebarOpen && <CollapsedUpdateChip />}
-          <ViewModeToggle />
+      {/* Eingeklappt: der Update-Hinweis aus dem Fuss der Seitenleiste wandert hierher */}
+      {variant === 'full' && !sidebarOpen && (
+        <div className="relative ml-auto">
+          <CollapsedUpdateChip />
         </div>
       )}
     </div>
@@ -71,7 +97,7 @@ function NavigationButtons({
   const dot = sidebarOpen ? undefined : isRecording ? 'recording' : reconcilePending && 'reconcile'
 
   return (
-    <div className="relative z-10 flex items-center gap-1.5">
+    <div className="flex items-center gap-0.5">
       <TitleBarButton
         icon={PanelLeft}
         label={hints.length > 0 ? `Seitenleiste — ${hints.join(', ')}` : 'Seitenleiste'}
