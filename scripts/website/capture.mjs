@@ -53,8 +53,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const WIDTH = 1100
 const HEIGHT = 726
 const SIDEBAR = 'nav[aria-label="Seitenleiste"]'
-// Ampel-Knöpfe: wie trafficLightPosition des Fensters in src/main (bei Änderung dort nachführen)
-const TRAFFIC_LIGHTS = { x: 16, y: 16 }
+// Ampel-Knöpfe: Lage wie trafficLightPosition in src/main (bei Änderung dort nachführen),
+// Grösse wie unter macOS 26 (build-scripts/windowStyle.js): 14 px im Abstand von 23 px
+const TRAFFIC_LIGHTS = { x: 16, y: 15 }
 
 // ── Fenster, Overlay, Theme ──────────────────────────────────────────────────
 
@@ -79,7 +80,7 @@ const OVERLAY = `(() => {
   root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647'
   ;['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
     const d = document.createElement('div')
-    d.style.cssText = 'position:absolute;top:${TRAFFIC_LIGHTS.y}px;left:' + (${TRAFFIC_LIGHTS.x} + i * 20) + 'px;width:12px;height:12px;border-radius:50%;background:' + c + ';box-shadow:inset 0 0 0 0.5px rgba(0,0,0,.18)'
+    d.style.cssText = 'position:absolute;top:${TRAFFIC_LIGHTS.y}px;left:' + (${TRAFFIC_LIGHTS.x} + i * 23) + 'px;width:14px;height:14px;border-radius:50%;background:' + c + ';box-shadow:inset 0 0 0 0.5px rgba(0,0,0,.18)'
     root.appendChild(d)
   })
   const cur = document.createElement('div')

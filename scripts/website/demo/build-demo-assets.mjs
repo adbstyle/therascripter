@@ -57,6 +57,8 @@ function printPdf(html, pdf) {
       '--headless=new',
       '--disable-gpu',
       '--no-pdf-header-footer',
+      // Lesezeichen aus den Überschriften: die Fachliteratur bekommt ein Inhaltsverzeichnis
+      '--generate-pdf-document-outline',
       // Nur für root (Linux): Chrome startet dort nicht in seiner Sandbox
       ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
       `--print-to-pdf=${pdf}`,

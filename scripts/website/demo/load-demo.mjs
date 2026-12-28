@@ -105,7 +105,7 @@ for (const s of [...sitzungen].sort((a, b) => b.tageZurueck - a.tageZurueck)) {
 }
 
 for (const [file, tage, zeit] of [
-  ['bericht.pdf', 2, '09:10'],
+  ['bericht.pdf', 1, '15:20'],
   ['bericht-scan.pdf', 2, '09:12']
 ]) {
   log(`PDF «${file}» …`)
