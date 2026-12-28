@@ -1,25 +1,32 @@
 import { useCallback, useRef, useState } from 'react'
-import { MoreHorizontal, Undo2 } from 'lucide-react'
+import type { Editor } from '@tiptap/core'
+import { ArrowDown, ArrowUp, MoreHorizontal, Undo2 } from 'lucide-react'
 import type { EntitySource, PlaceholderType } from '../../../../shared/types'
 import { CHIP_STYLES, SOURCE_LABELS, formatPlaceholderLabel } from '../../constants/editorConstants'
 import type {
   AnonymizationOverviewData,
-  EntityTypeGroup,
-  AnonymizedIdentity,
-  OriginalVariant
+  AnonymizedIdentity
 } from '../../hooks/useAnonymizationOverview'
+import { useChipSpots } from '../../hooks/useChipSpots'
 import type { ActionPopoverCloseReason } from './ActionPopover'
 import { ChipActionMenu } from './ChipActionMenu'
 import { tooltip } from '../tooltip/tooltip'
 
 interface AnonymizationPanelProps {
   data: AnonymizationOverviewData
+  /** Editor, in dem die Stellen gezeigt werden. */
+  editor: Editor | null
+  /** Nach einem Sprung zu einer Stelle. */
+  onJump?: () => void
   /** Issue #203 — Klartext view: identities without the actions that change them. */
   readOnly?: boolean
   onRevert: (entityId: string) => void
   onChangeType: (entityId: string, newType: PlaceholderType) => void
   onAddToBlocklist: (entityId: string, original: string, type: PlaceholderType) => void
 }
+
+const ENTRY_BUTTON =
+  'flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-secondary transition-colors hover:bg-surface-3 hover:text-text-primary focus-visible:bg-surface-3 focus-visible:text-text-primary focus-visible:outline-none'
 
 /**
  * Pseudonymisierungs-Liste — content-only. The outer side-panel chrome
@@ -29,11 +36,15 @@ interface AnonymizationPanelProps {
  */
 export function AnonymizationPanel({
   data,
+  editor,
+  onJump,
   readOnly = false,
   onRevert,
   onChangeType,
   onAddToBlocklist
 }: AnonymizationPanelProps): React.JSX.Element {
+  const { spots, step } = useChipSpots(editor, onJump)
+
   if (data.totalIdentities === 0) {
     return (
       <p className="px-3 py-8 text-center text-sm text-text-tertiary">Keine Pseudonymisierungen</p>
@@ -41,67 +52,41 @@ export function AnonymizationPanel({
   }
 
   return (
-    <div className="flex flex-col gap-4 px-3 py-3">
-      {data.groups.map((group) => (
-        <TypeGroupSection
-          key={group.type}
-          group={group}
-          readOnly={readOnly}
-          onRevert={onRevert}
-          onChangeType={onChangeType}
-          onAddToBlocklist={onAddToBlocklist}
-        />
-      ))}
-    </div>
-  )
-}
-
-function TypeGroupSection({
-  group,
-  readOnly,
-  onRevert,
-  onChangeType,
-  onAddToBlocklist
-}: {
-  group: EntityTypeGroup
-  readOnly: boolean
-  onRevert: (entityId: string) => void
-  onChangeType: (entityId: string, newType: PlaceholderType) => void
-  onAddToBlocklist: (entityId: string, original: string, type: PlaceholderType) => void
-}): React.JSX.Element {
-  const chipStyle = CHIP_STYLES[group.type] ?? CHIP_STYLES.SONSTIGES
-
-  return (
-    <div>
-      <div className="mb-2 flex items-center gap-2">
-        <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${chipStyle}`}>
-          {group.label}
-        </span>
-      </div>
-      <div className="flex flex-col gap-2">
-        {group.identities.map((identity) => (
+    <div className="flex flex-col gap-1 p-3">
+      {data.groups
+        .flatMap((group) => group.identities)
+        .map((identity) => (
           <IdentityRow
             key={identity.entityId}
             identity={identity}
+            activeSpot={spots?.entityId === identity.entityId ? spots.active : null}
+            onStep={step}
             readOnly={readOnly}
             onRevert={onRevert}
             onChangeType={onChangeType}
             onAddToBlocklist={onAddToBlocklist}
           />
         ))}
-      </div>
+      <p role="status" className="sr-only">
+        {spots && `Stelle ${spots.active + 1} von ${spots.positions.length}`}
+      </p>
     </div>
   )
 }
 
 function IdentityRow({
   identity,
+  activeSpot,
+  onStep,
   readOnly,
   onRevert,
   onChangeType,
   onAddToBlocklist
 }: {
   identity: AnonymizedIdentity
+  /** Index der gezeigten Stelle; null, wenn dieser Eintrag nicht gewählt ist. */
+  activeSpot: number | null
+  onStep: (entityId: string, delta: 1 | -1) => void
   readOnly: boolean
   onRevert: (entityId: string) => void
   onChangeType: (entityId: string, newType: PlaceholderType) => void
@@ -142,17 +127,80 @@ function IdentityRow({
   }, [])
 
   const menuOpen = menuRect !== null
+  const selected = activeSpot !== null
+  const count = identity.totalCount
+  const names = [...new Set(identity.variants.map((v) => v.text).filter(Boolean))].join(', ')
+  const sources = [...new Set(identity.variants.map((v) => v.source))]
 
   return (
-    <div className="rounded-lg border border-border bg-surface-0 px-3 py-2">
-      <div className="flex items-center justify-between">
-        <span className={`rounded px-1.5 py-0.5 text-xs ${chipStyle}`}>{displayLabel}</span>
+    <div
+      className={`group rounded-lg px-1.5 py-1 hover:bg-surface-2 ${selected || menuOpen ? 'bg-surface-2' : ''}`}
+    >
+      <button
+        type="button"
+        className="flex w-full items-start gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        aria-current={selected || undefined}
+        onClick={() => onStep(identity.entityId, 1)}
+      >
+        <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${chipStyle}`}>
+          {displayLabel}
+        </span>
+        <span className="min-w-0 flex-1 text-sm text-text-primary [overflow-wrap:anywhere]">
+          {/* select-none: originals must not ride along on a native ⌘A + ⌘C in
+              the pseudonymized view (#203 AK 9) */}
+          <span className="select-none" data-original>
+            {names}
+          </span>
+          {sources.map((source) => {
+            const info = SOURCE_LABELS[source] ?? SOURCE_LABELS.ner
+            return (
+              <info.icon
+                key={source}
+                className="ml-1 inline-block h-3.5 w-3.5 align-[-2px] text-text-tertiary"
+                strokeWidth={1.75}
+                role="img"
+                aria-label={info.label}
+              />
+            )
+          })}
+        </span>
+        <span className="sr-only">, zur Stelle im Text</span>
+      </button>
+      <div className="flex h-7 items-center gap-0.5 text-xs tabular-nums text-text-secondary">
+        <span className="min-w-24">
+          {selected && count > 1 ? `${activeSpot + 1} von ` : ''}
+          {count === 1 ? '1 Stelle' : `${count} Stellen`}
+        </span>
+        {count > 1 && (
+          <>
+            <button
+              type="button"
+              className={ENTRY_BUTTON}
+              onClick={() => onStep(identity.entityId, -1)}
+              aria-label={`Vorherige Stelle von ${displayLabel}`}
+              {...tooltip('Vorherige Stelle')}
+            >
+              <ArrowUp className="h-4 w-4" strokeWidth={2} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={ENTRY_BUTTON}
+              onClick={() => onStep(identity.entityId, 1)}
+              aria-label={`Nächste Stelle von ${displayLabel}`}
+              {...tooltip('Nächste Stelle')}
+            >
+              <ArrowDown className="h-4 w-4" strokeWidth={2} aria-hidden />
+            </button>
+          </>
+        )}
         {!readOnly && (
-          <div className="flex items-center gap-0.5">
+          <div
+            className={`ml-auto flex items-center gap-0.5 group-focus-within:opacity-100 group-hover:opacity-100 ${selected || menuOpen ? 'opacity-100' : 'opacity-0'}`}
+          >
             <button
               ref={triggerRef}
               type="button"
-              className="flex h-6 w-6 items-center justify-center rounded text-text-tertiary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:bg-surface-2 focus-visible:text-text-primary focus-visible:outline-none"
+              className={ENTRY_BUTTON}
               onClick={openMenu}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
@@ -163,7 +211,7 @@ function IdentityRow({
             </button>
             <button
               type="button"
-              className="flex h-6 w-6 items-center justify-center rounded text-text-tertiary transition-colors hover:bg-surface-2 hover:text-text-primary focus-visible:bg-surface-2 focus-visible:text-text-primary focus-visible:outline-none"
+              className={ENTRY_BUTTON}
               onClick={() => onRevert(identity.entityId)}
               aria-label={`Pseudonym ${displayLabel} rückgängig machen`}
               {...tooltip('Pseudonym rückgängig machen')}
@@ -172,11 +220,6 @@ function IdentityRow({
             </button>
           </div>
         )}
-      </div>
-      <div className="mt-1.5 flex flex-col gap-1">
-        {identity.variants.map((variant) => (
-          <VariantRow key={`${variant.source}::${variant.text}`} variant={variant} />
-        ))}
       </div>
       {menuRect && !readOnly && (
         <ChipActionMenu
@@ -194,28 +237,6 @@ function IdentityRow({
           showUndoItem={false}
         />
       )}
-    </div>
-  )
-}
-
-function VariantRow({ variant }: { variant: OriginalVariant }): React.JSX.Element {
-  const sourceInfo = SOURCE_LABELS[variant.source] ?? SOURCE_LABELS.ner
-
-  return (
-    <div className="flex items-center gap-1.5 text-xs text-text-secondary">
-      {/* select-none: originals must not ride along on a native ⌘A + ⌘C in
-          the pseudonymized view (#203 AK 9) */}
-      <span className="select-none truncate" title={variant.text} data-original>
-        &ldquo;{variant.text}&rdquo;
-      </span>
-      {variant.count > 1 && (
-        <span className="flex-shrink-0 text-text-tertiary">{variant.count}x</span>
-      )}
-      <sourceInfo.icon
-        className="h-3.5 w-3.5 flex-shrink-0 text-text-tertiary"
-        strokeWidth={1.75}
-        aria-label={sourceInfo.label}
-      />
     </div>
   )
 }

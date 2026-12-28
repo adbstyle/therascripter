@@ -37,6 +37,7 @@ function setup(overrides: Partial<Parameters<typeof ReviewSidePanel>[0]> = {}) {
   return render(
     <ReviewSidePanel
       isOpen
+      editor={null}
       anonymization={emptyAnonymization}
       onRevert={vi.fn()}
       onChangeType={vi.fn()}
@@ -70,6 +71,7 @@ describe('ReviewSidePanel', () => {
   it('falls back to the first tab when the last speaker leaves the transcript (#257)', async () => {
     const props = {
       isOpen: true,
+      editor: null,
       anonymization: emptyAnonymization,
       onRevert: vi.fn(),
       onChangeType: vi.fn(),

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { Editor } from '@tiptap/core'
 import { BookOpen, Cpu, HatGlasses, MessagesSquare } from 'lucide-react'
 import { AnonymizationPanel } from '../editor/AnonymizationPanel'
 import { PanelTabs } from './PanelTabs'
@@ -10,6 +11,9 @@ export interface SidePanelTabsProps {
   /** Issue #203 — Klartext view: list only, no actions that change the session. */
   readOnly?: boolean
   anonymization: AnonymizationOverviewData
+  /** Editor und Reaktion auf den Sprung zu einer Stelle eines Pseudonyms. */
+  editor: Editor | null
+  onJump?: () => void
   onRevert: (entityId: string) => void
   onChangeType: (entityId: string, newType: PlaceholderType) => void
   onAddToBlocklist: (entityId: string, original: string, type: PlaceholderType) => void
@@ -27,6 +31,8 @@ export interface SidePanelTabsProps {
 export function SidePanelTabs({
   readOnly = false,
   anonymization,
+  editor,
+  onJump,
   onRevert,
   onChangeType,
   onAddToBlocklist,
@@ -49,6 +55,8 @@ export function SidePanelTabs({
           content: (
             <AnonymizationPanel
               data={anonymization}
+              editor={editor}
+              onJump={onJump}
               readOnly={readOnly}
               onRevert={onRevert}
               onChangeType={onChangeType}

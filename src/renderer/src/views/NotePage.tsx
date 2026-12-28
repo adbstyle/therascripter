@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CalendarDays, HatGlasses, NotebookPen } from 'lucide-react'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useNoteEditor } from '../hooks/useNoteEditor'
@@ -80,8 +80,32 @@ export default function NotePage({
   const wasBusy = useRef(false)
   const pseudonymization = useNotePseudonymization(noteId)
 
-  const { panelShown, overlay, togglePanel, closeOverlay, rowRef, toggleRef, panelRef } =
-    useSidePanel()
+  const {
+    panelShown,
+    overlay,
+    overlayRef,
+    togglePanel,
+    closeOverlay,
+    hideOverlay,
+    rowRef,
+    toggleRef,
+    panelRef
+  } = useSidePanel()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const restoreScrollRef = textScroll.ref
+  const setScrollElement = useCallback(
+    (element: HTMLDivElement | null) => {
+      scrollRef.current = element
+      restoreScrollRef(element)
+    },
+    [restoreScrollRef]
+  )
+  // Die Überlagerung der Übersicht würde die Stelle eines Pseudonyms verdecken
+  const handleSpotJump = useCallback(() => {
+    if (!overlayRef.current) return
+    hideOverlay()
+    scrollRef.current?.focus({ preventScroll: true })
+  }, [overlayRef, hideOverlay])
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null)
 
   // Zwischen Speichern und Neuladen gilt der gespeicherte Titel
@@ -349,7 +373,13 @@ export default function NotePage({
             </div>
           </ItemHeader>
 
-          <div {...textScroll} data-testid="note-scroll" className="min-h-0 flex-1 overflow-y-auto">
+          <div
+            {...textScroll}
+            ref={setScrollElement}
+            tabIndex={-1}
+            data-testid="note-scroll"
+            className="min-h-0 flex-1 overflow-y-auto focus:outline-none"
+          >
             {state.conflict && (
               <div className={`${READING_COLUMN} pt-4`}>
                 <div
@@ -414,6 +444,7 @@ export default function NotePage({
               focus={focus?.kind === 'title' ? undefined : focus}
               onFocusConsumed={onFocusConsumed}
               panelHost={panelHost}
+              onSpotJump={handleSpotJump}
               processedAt={note.data.processedAt}
               processedWithModels={note.data.processedWithModels}
             />

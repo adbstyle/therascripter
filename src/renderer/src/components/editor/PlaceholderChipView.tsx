@@ -174,7 +174,7 @@ export function PlaceholderChipView({
   // what is on screen (AK 3, 6, 7, 14).
   if (plain) {
     return (
-      <NodeViewWrapper as="span" className="inline">
+      <NodeViewWrapper as="span" className="inline" data-chip-label>
         {plainChipText(node)}
       </NodeViewWrapper>
     )
@@ -201,7 +201,9 @@ export function PlaceholderChipView({
         onContextMenu={handleContextMenu}
       >
         <sourceInfo.icon className="relative h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
-        <span className="relative">{label}</span>
+        <span className="relative" data-chip-label>
+          {label}
+        </span>
         <ChevronDown
           className="relative h-3.5 w-3.5 shrink-0 opacity-60"
           strokeWidth={1.75}

@@ -157,12 +157,13 @@ function scrolls(element: Element): boolean {
   )
 }
 
-export function revealMatch(match: FindMatch, root: Element): void {
-  let element = match.startNode.parentElement
+/** Rückt das Ziel in jedem Scrollbereich bis `root` in die Mitte, wenn es am Rand liegt. */
+function reveal(from: Element | null, root: Element, measure: () => DOMRect | null): void {
+  let element = from
   while (element) {
     if (scrolls(element)) {
       // Nach dem Scrollen eines inneren Bereichs neu messen
-      const rect = matchRect(match)
+      const rect = measure()
       if (!rect) return
       const box = element.getBoundingClientRect()
       if (rect.top - box.top < MARGIN_TOP || box.bottom - rect.bottom < MARGIN_BOTTOM) {
@@ -172,6 +173,14 @@ export function revealMatch(match: FindMatch, root: Element): void {
     if (element === root) break
     element = element.parentElement
   }
+}
+
+export function revealMatch(match: FindMatch, root: Element): void {
+  reveal(match.startNode.parentElement, root, () => matchRect(match))
+}
+
+export function revealElement(target: Element, root: Element): void {
+  reveal(target.parentElement, root, () => target.getBoundingClientRect())
 }
 
 export function firstMatchFromView(matches: FindMatch[], root: Element): number {

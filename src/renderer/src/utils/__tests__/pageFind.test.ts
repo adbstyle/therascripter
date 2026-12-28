@@ -1,5 +1,11 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { buildFindIndex, findMatches, indexAtOrAfter, type FindMatch } from '../pageFind'
+import {
+  buildFindIndex,
+  findMatches,
+  indexAtOrAfter,
+  type FindMatch,
+  revealElement
+} from '../pageFind'
 
 function render(html: string): HTMLElement {
   const root = document.createElement('div')
@@ -70,5 +76,26 @@ describe('pageFind', () => {
     expect(indexAtOrAfter(eins, zwei[1])).toBe(-1)
     root.firstElementChild!.remove()
     expect(indexAtOrAfter(eins, zwei[0])).toBe(-1)
+  })
+})
+
+describe('revealElement', () => {
+  it('centres an element near the edge of a scroll area and leaves a visible one', () => {
+    document.body.innerHTML = '<div style="overflow-y: auto"><p><span></span></p></div>'
+    const box = document.querySelector('div')!
+    const target = document.querySelector('span')!
+    Object.defineProperties(box, {
+      scrollHeight: { value: 1000 },
+      clientHeight: { value: 400 }
+    })
+    box.getBoundingClientRect = () => ({ top: 0, bottom: 400, height: 400 }) as DOMRect
+    const at = (top: number): void => {
+      target.getBoundingClientRect = () => ({ top, bottom: top + 20, height: 20 }) as DOMRect
+      revealElement(target, document.body)
+    }
+    at(200)
+    expect(box.scrollTop).toBe(0)
+    at(600)
+    expect(box.scrollTop).toBe(410)
   })
 })

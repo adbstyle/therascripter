@@ -438,6 +438,17 @@ img.ProseMirror-separator {
   color: #111827;
 }
 
+/* Stellen eines Pseudonyms aus der Liste: Farben wie ⌘F, nur auf der Beschriftung
+   (im Klartext der Name) */
+.ProseMirror .chip-spot [data-chip-label] {
+  background-color: #fde047;
+  color: #111827;
+}
+
+.ProseMirror .chip-spot-active [data-chip-label] {
+  background-color: #fb923c;
+}
+
 /* Beschriftung, die nur gewählt halbfett ist: die Breite der halbfetten Fassung
    ist immer reserviert, damit beim Umschalten nichts springt. */
 .weight-stable {
