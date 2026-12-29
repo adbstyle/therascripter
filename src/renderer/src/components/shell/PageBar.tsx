@@ -54,7 +54,7 @@ export function PageBar({
 }
 
 /** Eingeklappt: der Update-Hinweis aus dem Fuss der Seitenleiste wandert in die Zeile. */
-function CollapsedUpdateChip(): React.JSX.Element | null {
+export function CollapsedUpdateChip(): React.JSX.Element | null {
   const { updateHint } = useShellHints()
   return updateHint ? <UpdateChip hint={updateHint} /> : null
 }

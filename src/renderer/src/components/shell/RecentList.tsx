@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { BookOpen, BookUser, FileText, Mic, NotebookPen } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
+import { requestReveal } from '../../stores/overviews'
 import { useNavigation } from '../../navigation/navigation'
 import { useViewMode } from '../../viewMode/useViewMode'
 import { sessionTitleIn } from '../../viewMode/sessionText'
@@ -91,10 +92,14 @@ function toItem(
     current: route.kind === 'session' && route.sessionId === session.id,
     // Nur Fertiges öffnet den Editor; alles andere zeigt die Sitzungsliste
     // und hebt dort die Karte hervor (laufende Aufnahme, Verarbeitung, Fehler)
-    open: () =>
-      session.status === 'review'
-        ? navigate({ kind: 'session', sessionId: session.id })
-        : navigate({ kind: 'sessions' }, { targetAnchorId: session.id })
+    open: () => {
+      if (session.status === 'review') {
+        navigate({ kind: 'session', sessionId: session.id })
+        return
+      }
+      requestReveal('entries', session.id)
+      navigate({ kind: 'sessions' }, { targetAnchorId: session.id })
+    }
   }
 }
 

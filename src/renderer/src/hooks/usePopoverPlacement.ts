@@ -61,7 +61,7 @@ export function computePopoverPlacement(input: PlacementInput): PopoverPlacement
  * jedem Vorfahren, der seinen Inhalt abschneidet (overflow ≠ visible) — ein
  * Popover in einer scrollenden Liste würde sonst von ihr abgeschnitten.
  */
-function visibleBounds(el: HTMLElement): PlacementInput['bounds'] {
+export function visibleBounds(el: HTMLElement): PlacementInput['bounds'] {
   const bounds = { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth }
   for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
     const style = getComputedStyle(node)

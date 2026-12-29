@@ -4,8 +4,8 @@
 
 Every session has a `type` field that is either `audio` or `pdf`. The type is set at creation and never changes.
 
-- **Audio sessions** are created when the user starts a recording. Displayed with a microphone icon in front of the title on the session card.
-- **PDF sessions** are created when the user imports a PDF file (drag-and-drop onto the dashboard or via the header import button). Displayed with a document icon in front of the title on the session card.
+- **Audio sessions** are created when the user starts a recording. Displayed with a microphone icon.
+- **PDF sessions** are created when the user imports a PDF file (drag-and-drop onto «Einträge», its «+» menu or the sidebar icon). Displayed with a document icon.
 
 ## Status Flow
 
@@ -55,21 +55,31 @@ The `review -> review` self-transition supports re-anonymization (e.g., after ad
 
 During processing, the label is replaced with the current task name and percentage (e.g., "Transkription 42%").
 
-## Dashboard Layout
+## Overviews
 
-The session dashboard (`SessionDashboard.tsx`) is the main screen of the app. Sessions are grouped by creation date into time-based sections, rendered in fixed order:
+«Einträge» (`views/SessionsPage.tsx`, the start page), «Patientendossiers» (`views/DossiersPage.tsx`) and «Fachliteratur» (`views/LiteraturePage.tsx`) are built from the same parts (`components/overview/`):
 
-1. **Heute** -- created today
-2. **Gestern** -- created yesterday
-3. **Diese Woche** -- created this week (Monday-based week start)
-4. **Letzte Woche** -- created last week
-5. **Alter** -- older than last week
+| Part | Rules |
+|---|---|
+| `OverviewPage` | Has its own scroll area (`NestedPageScroll`) instead of a `PageBar`. The title row with the total scrolls away, the bar below it sticks. With the app sidebar collapsed, title row and bar keep room for the window buttons. Optional drop target for the whole page. Dialogs of a page stay outside it |
+| `OverviewBar` | Tabs on the left; search field, filter button and «+» (`AddButton`: one action directly, several as a menu) on the right. While loading, after a load error and without any content only «+» remains. Esc in the search field clears it |
+| `FilterMenu` | «Filtern und sortieren» (without filters «Sortieren»): one submenu per filter and one for the order. Stays open while choosing; several values of one filter widen it, different filters narrow. Shows the number of active filters |
+| `OverviewRow` | Icon, title (the whole row opens), line of facts and state, time, «…» menu. No `contain` and no `z-index`: either would clip the menus and pickers of the row |
+| `OverviewStates` | Count «N von M …» while narrowed, «Nichts gefunden» with «Suche und Filter zurücksetzen», empty, loading and error states, and below the list, while a term is entered, a button that searches it in the texts |
 
-Empty groups are not rendered. Within each group, sessions appear in the order returned by the repository (newest first).
+- **Memory only** (`stores/overviews.ts`): term, tab, filters and order last until the app quits; nothing is written to disk or a log. Deleted patient dossiers leave the filters.
+- **Reveal** (`requestReveal`, `hooks/useOverviewReveal.ts`): something just created or shown from outside (finished recording, PDF import, new note, new dossier, added work, unfinished entry in «Zuletzt geöffnet») is never hidden: if the narrowing would hide it, the narrowing is cleared. An import of several PDFs or works counts all of them; the jump goes to the newest. Objects deleted meanwhile leave the request.
+- **Running recording:** always visible at once as the live card above the list of «Einträge», whatever is filtered.
+- **Pseudonymisation:** «Einträge» searches and sorts only by the title of the chosen view; it also searches the names of the assigned dossiers, which are shown in both views.
 
-When there are no sessions at all, the dashboard shows an empty state: "Keine Sitzungen -- Starten Sie eine Aufnahme oder importieren Sie ein PDF-Dokument."
+## Einträge
 
-The dashboard also serves as a drag-and-drop target for PDF import. When a file is dragged over, a dashed border overlay appears with the text "PDF hier ablegen".
+Recordings, PDF documents and notes in one list, one row each (`components/entry/EntryRows.tsx`).
+
+- **Tabs:** Alle, Aufnahmen, Dokumente, Notizen. **Filters:** Patientendossier (incl. «Ohne Dossier»), Zeitraum (Heute, Letzte 7 Tage, Letzte 30 Tage), Stand (Fertig, Wartet, In Verarbeitung, Fehler). **Order:** Neuste zuerst, Älteste zuerst, Titel. **Search:** every word in the title or a dossier name.
+- **Time groups** for both date orders: «Heute», «Gestern», «Diese Woche» (week starts on Monday), «Letzte Woche», «Älter»; empty groups are omitted.
+- **«+»:** «Aufnahme starten» (absent while recording), «PDF importieren», «Neue Notiz». PDFs can be dropped onto the page.
+- Without any entry: «Noch keine Einträge» with the same three actions.
 
 ## Auto-Title
 
@@ -81,51 +91,21 @@ Sitzung DD.MM.YYYY HH:MM
 
 For example: `Sitzung 08.03.2026 14:30`. This is generated in `recording-handlers.ts` using the local date/time at the moment the recording starts (audio) or the import is triggered (PDF).
 
-## Entry card
+## Rows and cards
 
-Recordings, PDF documents and notes share one card, `components/entry/EntryCard.tsx`, in the list «Einträge», in the timeline of a patient dossier and (same header, frame and badges) in the search results. `SessionCard.tsx` (recordings and PDF documents, variant `list` or `timeline`) and `note/NoteCard.tsx` fill it. From top to bottom, everything under the title indented with it:
+A row of «Einträge» shows: type icon, title, the assigned dossiers, for PDFs «Dokumentdatum TT.MM.JJJJ» («(Importdatum)» if not set), words and pseudonymisations, «N Werke», and the time («21:57», «Gestern, 14:00», «06.11., 14:00»). It shows no summary. Entries that are not finished show their status instead of the counts, with the error message and «Erneut versuchen», and a progress bar while processing; only finished entries open. The «…» menu offers «Dossier zuordnen», for PDFs «Dokumentdatum ändern», and «Löschen» (not on a running recording).
 
-1. **Header** -- type icon (microphone, document, notebook-with-pen), title on one line, at the top right the time of the recording, import or creation (also for PDFs). The list shows «21:57», «Gestern, 14:00», «06.11., 14:00»; the timeline and search always show the day («26.12., 15:40», earlier years «06.11.25»). On hover or keyboard focus the delete button takes the place of the time (not in search, not on the running recording).
-2. **Text line** -- summary or first lines of the note, at most two lines; left out when empty.
-3. **Status** -- words and pseudonymizations; during processing, waiting, errors and empty speech the `SessionStatusBlock`.
-4. **Footer** -- dossier badges on the left, the document date of a PDF on the right.
+The timeline of a patient dossier shows cards (`components/entry/EntryCard.tsx`, filled by `SessionCard.tsx` and `note/NoteCard.tsx`): icon, title and time, summary or first lines of a note (at most two lines), status (`SessionStatusBlock`), and a footer with the other dossiers and the document date of a PDF. Search results and the running recording (`RecordingSessionCard`, «REC» instead of the time) reuse the card's header.
 
-The running recording (`RecordingSessionCard`) has the same header with «REC» instead of the time.
-
-The status row shows:
-
-- **Status label** -- colored text indicating current state (see table above)
-- **Error message** -- shown below the status for sessions in `error` state (up to 3 lines)
-- **Progress indicator** -- visible during processing states, consisting of:
-  - A horizontal progress bar showing the current task's percentage
-  - Pipeline step dots: small colored circles for each pipeline step (green = completed, blue pulsing = running, red = failed, gray = pending)
-
-The pipeline steps differ by type:
-- Audio: transcription, diarization, alignment, anonymization
-- PDF: extraction, OCR, anonymization
-
-A three-dot context menu appears on hover with two actions: **Umbenennen** (rename) and **Loschen** (delete).
-
-Sessions in `review` status are clickable and open the review editor.
-
-**Patient dossiers (#205).** In the footer each card shows the dossiers the session is assigned to as badges «Nachname, Vorname», or a dashed chip «Dossier zuordnen» without assignment (`DossierBadges`). Both open the selection to assign and unassign — on every card, whatever its state, also on the live recording card. PDF cards additionally show their document date («02.11.2026» or «08.11.2026 · Importdatum»), which opens the dialog to set or change it. The document date changes neither the order nor the time groups of the list (#205 OOS 4); the list is not filtered by dossier (OOS 7). `session:list` returns the badges with every session (`SessionListItem`), and the list reloads on `sessions:changed` and `dossiers:changed`. Status row, progress bar and error with «Erneut versuchen» live in `components/session/SessionStatusBlock.tsx`, shared with the dossier timeline. Details: [patient-dossiers.md](patient-dossiers.md).
+**Patient dossiers (#205).** Every entry can be assigned and unassigned whatever its state: from the row menu in «Einträge», from the badges on the live recording card and the timeline cards, and in the editor header (`AssignDossiersPopover`). The document date changes neither the order nor the time groups of «Einträge» (#205 OOS 4). `session:list` returns the dossiers with every session (`SessionListItem`); the list reloads on `sessions:changed` and `dossiers:changed`. Details: [patient-dossiers.md](patient-dossiers.md).
 
 ## Rename
 
-Renaming is available for any session regardless of status. The rename dialog (`RenameDialog.tsx`):
-
-- Opens as a modal overlay with a text input pre-filled and pre-selected with the current title
-- Maximum length: 200 characters
-- Empty titles are not accepted (submit button is disabled)
-- The title is trimmed before saving
-- Dismissed via Escape key, clicking the backdrop, or the "Abbrechen" button
-- Confirmed via Enter key (form submit) or the "Umbenennen" button
-
-Renaming calls `SessionService.renameSession()` which updates only the `title` field.
+The title is edited in place in the header of the opened entry (`components/review/EditableSessionTitle.tsx`); «Einträge» offers no rename.
 
 ## Delete
 
-Sessions are kept until the user deletes them — there is no automatic deletion by age (#202). **Deliberate extension of #202 OOS 3** («nicht mehrere Sitzungen in einem Schritt löschen»): deleting a patient dossier (#207) deletes all sessions and PDF documents assigned only to it in one step, after a confirmation that names their number ([patient-dossiers.md](patient-dossiers.md#deleting)). The session list itself still deletes one session at a time. Deleting a session (card menu in the list, trash button in the Review Editor) shows `DeleteSessionDialog.tsx`, the one delete dialog for both places, built on `ConfirmDialog.tsx`:
+Sessions are kept until the user deletes them — there is no automatic deletion by age (#202). **Deliberate extension of #202 OOS 3** («nicht mehrere Sitzungen in einem Schritt löschen»): deleting a patient dossier (#207) deletes all sessions and PDF documents assigned only to it in one step, after a confirmation that names their number ([patient-dossiers.md](patient-dossiers.md#deleting)). The session list itself still deletes one session at a time. Deleting a session (row menu in «Einträge», card in a dossier timeline, trash button in the Review Editor) shows `DeleteSessionDialog.tsx`, the one delete dialog for both places, built on `ConfirmDialog.tsx`:
 
 - Title: «Eintrag löschen»
 - Message: the session title in guillemets, asking for confirmation

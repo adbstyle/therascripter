@@ -19,6 +19,7 @@ import {
   literatureFailedNotice
 } from '../utils/literatureImportNotice'
 import { setImportFailures } from '../stores/literatureImport'
+import { requestReveal } from '../stores/overviews'
 import { MAX_LITERATURE_IMPORT_FILES } from '../../../shared/literature-config'
 import type { LiteratureImportResult } from '../../../shared/types/Literature'
 import {
@@ -40,7 +41,7 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
   useLayoutEffect(() => {
     currentEntry.current = entryId
   }, [entryId])
-  const { isRecording, startRecording: start } = useRecordingState()
+  const { isRecording, sessionId: recordingId, startRecording: start } = useRecordingState()
   const toast = useToast()
   const [isImporting, setIsImporting] = useState(false)
   const [newDossierOpen, setNewDossierOpen] = useState(false)
@@ -92,6 +93,17 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
     wasRecording.current = isRecording
   }, [isRecording, navigate])
 
+  // Beendet (Knopf, Tray, Auto-Stopp): die Übersicht darf die Aufnahme nicht verbergen
+  const finishedRecording = useRef<string | null>(null)
+  useEffect(() => {
+    if (isRecording) {
+      if (recordingId) finishedRecording.current = recordingId
+    } else if (finishedRecording.current) {
+      requestReveal('entries', finishedRecording.current)
+      finishedRecording.current = null
+    }
+  }, [isRecording, recordingId])
+
   const importPdfs = useCallback(
     async (filePaths?: string[], options: ImportPdfOptions = {}) => {
       if (importingRef.current) return
@@ -119,6 +131,7 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
 
         const ids = result.sessions.map((s) => s.id)
         if (ids.length === 0) return
+        requestReveal('entries', ids)
         // Wie beim Aufnahmestart zur neuen Karte unter «Einträge» — ausser die
         // Seite des Dossiers zeigt sie schon, ein Dialog ist offen, oder der User
         // hat während des Kopierens die Seite gewechselt
@@ -169,6 +182,12 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
         setImportFailures(result.failed)
 
         const newest = result.imported[result.imported.length - 1]
+        if (newest) {
+          requestReveal(
+            'literature',
+            result.imported.map((work) => work.id)
+          )
+        }
         if (currentEntry.current === startEntry && !isModalDialogOpen()) {
           navigate({ kind: 'literature' }, newest ? { targetAnchorId: newest.id } : undefined)
           return
@@ -197,8 +216,10 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
       creatingNote.current = true
       try {
         const note = await window.api.notes.create(dossierId ? { dossierId } : {})
-        if (note) navigate({ kind: 'note', noteId: note.id })
-        else toast.error('Die Notiz konnte nicht angelegt werden.')
+        if (note) {
+          requestReveal('entries', note.id)
+          navigate({ kind: 'note', noteId: note.id })
+        } else toast.error('Die Notiz konnte nicht angelegt werden.')
       } catch (error) {
         console.error('[Notiz] Anlegen fehlgeschlagen:', error)
         toast.error('Die Notiz konnte nicht angelegt werden.')
@@ -214,6 +235,7 @@ export function WorkspaceActionsProvider({ children }: { children: ReactNode }):
   const dossierCreated = useCallback(
     (dossier: Dossier) => {
       setNewDossierOpen(false)
+      requestReveal('dossiers', dossier.id)
       navigate({ kind: 'dossier', dossierId: dossier.id })
       toast.success('Patientendossier angelegt')
     },

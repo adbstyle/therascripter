@@ -102,6 +102,8 @@ export interface LiteratureListItem extends LiteratureRef {
   hasToc: boolean
   dossiers: DossierRef[]
   entries: LiteratureLinkedEntry[]
+  /** All dossiers the work belongs to, directly or through an entry. Only for the app. */
+  dossierIds: string[]
 }
 
 /** Work as shown on the page of a dossier. */

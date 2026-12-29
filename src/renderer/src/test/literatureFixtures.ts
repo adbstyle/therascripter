@@ -26,6 +26,7 @@ export function makeWork(overrides: Partial<LiteratureListItem> = {}): Literatur
     hasToc: false,
     dossiers: [],
     entries: [],
+    dossierIds: [],
     ...overrides
   }
 }

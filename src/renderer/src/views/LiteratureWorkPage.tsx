@@ -542,7 +542,7 @@ function Reader({
                 </button>
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                   {work.dossiers.length + work.entries.length > 0 && (
-                    <WorkLinkChips work={work} onMore={showLinks} inline />
+                    <WorkLinkChips work={work} onMore={showLinks} />
                   )}
                   <LinkPopoverButton
                     label="Verknüpfen"

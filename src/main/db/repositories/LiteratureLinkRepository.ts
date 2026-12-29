@@ -132,6 +132,25 @@ export class LiteratureLinkRepository {
       .all(dossierId) as { workId: string; sessionId: string | null }[]
   }
 
+  /**
+   * All dossiers each work belongs to, directly or through an entry, each once,
+   * in ONE query. Works without any are missing.
+   */
+  dossierIdsForWorks(workIds: readonly string[]): Map<string, string[]> {
+    const result = new Map<string, string[]>()
+    if (workIds.length === 0) return result
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT work_id AS workId, dossier_id AS dossierId
+         FROM literature_in_dossiers
+         WHERE work_id IN (SELECT value FROM json_each(?))
+         ORDER BY dossier_id`
+      )
+      .all(JSON.stringify(workIds)) as { workId: string; dossierId: string }[]
+    for (const { workId, dossierId } of rows) group(result, workId, dossierId)
+    return result
+  }
+
   /** Works that belong to a dossier, each once. */
   workIdsInDossier(dossierId: string): string[] {
     return this.db

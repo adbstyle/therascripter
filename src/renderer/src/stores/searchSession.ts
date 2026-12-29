@@ -337,6 +337,16 @@ export function openSearchModal(): void {
 }
 
 /**
+ * Eine Übersicht sucht ihren Begriff in allen Texten weiter: das Fenster öffnet
+ * mit ihm und sucht sofort (`useSearch` holt die abweichende Eingabe nach).
+ */
+export function openSearchModalWith(query: string): void {
+  if (searchModalOpen.get() || isOtherDialogOpen()) return
+  updateSearchEntry('all', { query })
+  openSearchModal()
+}
+
+/**
  * Suchfenster schliessen. Der Fokus geht dorthin zurück, wo er vorher war —
  * nicht nach dem Öffnen eines Treffers (`navigate`), dann gehört er der neuen Seite.
  */

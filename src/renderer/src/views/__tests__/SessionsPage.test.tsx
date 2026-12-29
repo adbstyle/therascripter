@@ -1,15 +1,46 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { groupSessionsByTime } from '../../utils/groupSessionsByTime'
-import SessionDashboard from '../SessionDashboard'
-import type { Session } from '../../../../shared/types'
+import SessionsPage from '../SessionsPage'
+import type { SessionListItem } from '../../../../shared/types/Dossier'
 import { createMockApi, emitApiEvent } from '../../test/mockApi'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { _resetOverviewsForTests } from '../../stores/overviews'
+import { _resetSearchSessionForTests } from '../../stores/searchSession'
+import { _resetDossierNamesForTests } from '../../stores/dossierNames'
+import { _resetViewModeStoreForTests } from '../../viewMode/viewModeStore'
 
 const render = renderWithProviders
 
-function makeSession(overrides: Partial<Session> = {}): Session {
+beforeEach(() => {
+  _resetOverviewsForTests()
+  _resetSearchSessionForTests()
+  _resetDossierNamesForTests()
+  _resetViewModeStoreForTests()
+})
+
+const row = (title: string): HTMLElement => screen.getByRole('article', { name: new RegExp(title) })
+
+async function chooseRowAction(
+  user: ReturnType<typeof userEvent.setup>,
+  title: string,
+  action: string
+): Promise<void> {
+  await user.click(screen.getByRole('button', { name: `Aktionen für «${title}»` }))
+  await user.click(screen.getByRole('menuitem', { name: action }))
+}
+
+const titles = (): string[] =>
+  screen.queryAllByRole('article').map((el) => el.querySelector('p')!.textContent!)
+
+const daysAgo = (days: number): string => {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  date.setHours(12, 0, 0, 0)
+  return date.toISOString()
+}
+
+function makeSession(overrides: Partial<SessionListItem> = {}): SessionListItem {
   return {
     id: 'test-id',
     title: 'Sitzung 14.02.2026 14:30',
@@ -36,64 +67,11 @@ function makeSession(overrides: Partial<Session> = {}): Session {
     retryCount: 0,
     pdfHasScannedPages: null,
     processedWithModels: null,
+    dossiers: [],
+    literature: [],
     ...overrides
   }
 }
-
-describe('groupSessionsByTime', () => {
-  it('returns empty map for empty sessions', () => {
-    const result = groupSessionsByTime([])
-    expect(result.size).toBe(0)
-  })
-
-  it('groups sessions created today into Heute', () => {
-    const session = makeSession({ createdAt: new Date().toISOString() })
-    const result = groupSessionsByTime([session])
-
-    expect(result.get('Heute')).toHaveLength(1)
-  })
-
-  it('groups sessions created yesterday into Gestern', () => {
-    const yesterday = new Date()
-    yesterday.setDate(yesterday.getDate() - 1)
-    yesterday.setHours(12, 0, 0, 0)
-    const session = makeSession({ createdAt: yesterday.toISOString() })
-    const result = groupSessionsByTime([session])
-
-    expect(result.get('Gestern')).toHaveLength(1)
-  })
-
-  it('groups older sessions into Älter', () => {
-    const old = new Date()
-    old.setDate(old.getDate() - 30)
-    const session = makeSession({ createdAt: old.toISOString() })
-    const result = groupSessionsByTime([session])
-
-    expect(result.get('Älter')).toHaveLength(1)
-  })
-
-  it('groups multiple sessions into correct groups', () => {
-    const today = makeSession({ id: '1', createdAt: new Date().toISOString() })
-    const yesterday = new Date()
-    yesterday.setDate(yesterday.getDate() - 1)
-    yesterday.setHours(12, 0, 0, 0)
-    const yesterdaySession = makeSession({ id: '2', createdAt: yesterday.toISOString() })
-
-    const result = groupSessionsByTime([today, yesterdaySession])
-
-    expect(result.get('Heute')).toHaveLength(1)
-    expect(result.get('Gestern')).toHaveLength(1)
-  })
-
-  // SessionDashboard übergibt das "Heute" aus useStartOfToday, damit Gruppen
-  // und Karten-Zeitstempel denselben Tag zugrunde legen.
-  it('gruppiert relativ zum übergebenen Zeitpunkt', () => {
-    const session = makeSession({ createdAt: new Date(2026, 9, 11, 23, 10).toISOString() })
-
-    expect(groupSessionsByTime([session], new Date(2026, 9, 11)).get('Heute')).toHaveLength(1)
-    expect(groupSessionsByTime([session], new Date(2026, 9, 12)).get('Gestern')).toHaveLength(1)
-  })
-})
 
 const mockSessions = {
   list: vi.fn(),
@@ -106,16 +84,16 @@ beforeEach(() => {
   window.api = createMockApi({ sessions: mockSessions })
 })
 
-describe('SessionDashboard', () => {
+describe('SessionsPage', () => {
   it('shows loading state initially', () => {
     mockSessions.list.mockReturnValue(new Promise(() => {}))
-    render(<SessionDashboard />)
-    expect(screen.getByText('Laden...')).toBeInTheDocument()
+    render(<SessionsPage />)
+    expect(screen.getByText('Laden …')).toBeInTheDocument()
   })
 
   it('shows empty state when no sessions', async () => {
     mockSessions.list.mockResolvedValue([])
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
 
     await waitFor(() => {
       expect(screen.getByText('Noch keine Einträge')).toBeInTheDocument()
@@ -124,11 +102,14 @@ describe('SessionDashboard', () => {
 
   it('shows error state on API failure', async () => {
     mockSessions.list.mockRejectedValue(new Error('DB error'))
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('DB error')).toBeInTheDocument()
+      expect(screen.getByText('Einträge konnten nicht geladen werden')).toBeInTheDocument()
     })
+    mockSessions.list.mockResolvedValue([])
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
+    expect(await screen.findByText('Noch keine Einträge')).toBeInTheDocument()
   })
 
   it('renders sessions grouped by time', async () => {
@@ -136,7 +117,7 @@ describe('SessionDashboard', () => {
       makeSession({ id: '1', title: 'Heute Session', createdAt: new Date().toISOString() })
     ]
     mockSessions.list.mockResolvedValue(sessions)
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
 
     await waitFor(() => {
       expect(screen.getByText('Heute')).toBeInTheDocument()
@@ -148,15 +129,15 @@ describe('SessionDashboard', () => {
     const user = userEvent.setup()
     const sessions = [makeSession({ id: '1', title: 'My Session' })]
     mockSessions.list.mockResolvedValue(sessions)
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
 
     await waitFor(() => {
       expect(screen.getByText('My Session')).toBeInTheDocument()
     })
 
-    await user.click(screen.getByLabelText('Eintrag löschen'))
+    await chooseRowAction(user, 'My Session', 'Löschen')
 
-    expect(screen.getByText('Eintrag löschen')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Eintrag löschen' })).toBeInTheDocument()
   })
 
   // Issue #202, AK 3: the list names what exists for this session
@@ -173,12 +154,12 @@ describe('SessionDashboard', () => {
       })
     ]
     mockSessions.list.mockResolvedValue(sessions)
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
 
     await waitFor(() => {
       expect(screen.getByText('Meine Sitzung')).toBeInTheDocument()
     })
-    await user.click(screen.getByLabelText('Eintrag löschen'))
+    await chooseRowAction(user, 'Meine Sitzung', 'Löschen')
 
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('«Meine Sitzung» und alle zugehörigen Daten')
@@ -196,7 +177,7 @@ describe('SessionDashboard', () => {
   // Epic #192: die Liste lädt nach jeder Änderung im Main-Prozess selbst nach
   it('lädt nach sessions:changed neu, ohne Refresh-Trigger von aussen', async () => {
     mockSessions.list.mockResolvedValue([])
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     await screen.findByText('Noch keine Einträge')
 
     mockSessions.list.mockResolvedValue([makeSession({ id: '1', title: 'Neue Sitzung' })])
@@ -206,14 +187,14 @@ describe('SessionDashboard', () => {
   })
 
   it('bündelt einen Sturm von Änderungen zu höchstens einer nachgeschobenen Abfrage', async () => {
-    let resolveFirst: (value: Session[]) => void = () => {}
+    let resolveFirst: (value: SessionListItem[]) => void = () => {}
     mockSessions.list.mockReturnValueOnce(
-      new Promise<Session[]>((resolve) => {
+      new Promise<SessionListItem[]>((resolve) => {
         resolveFirst = resolve
       })
     )
     mockSessions.list.mockResolvedValue([])
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     await waitFor(() => expect(mockSessions.list).toHaveBeenCalled())
     const callsAfterMount = mockSessions.list.mock.calls.length
 
@@ -229,7 +210,7 @@ describe('SessionDashboard', () => {
   it('importiert per Ziehen und Ablegen nur PDF-Dateien', async () => {
     mockSessions.list.mockResolvedValue([])
     window.api.import.getPathForFile = vi.fn((file: File) => `/tmp/${file.name}`)
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     const empty = await screen.findByText('Noch keine Einträge')
 
     const files = [
@@ -242,7 +223,7 @@ describe('SessionDashboard', () => {
   })
 })
 
-describe('SessionDashboard — Patientendossiers (#205)', () => {
+describe('SessionsPage — Patientendossiers (#205)', () => {
   const hofer = {
     id: 'd1',
     firstName: 'Lukas',
@@ -251,7 +232,7 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
     birthDate: '1978-02-03'
   }
 
-  it('shows the dossiers of each card and «Dossier zuordnen» without one (AK 4/5)', async () => {
+  it('names the dossiers of each entry in its facts (AK 13)', async () => {
     window.api = createMockApi({
       sessions: {
         list: vi.fn().mockResolvedValue([
@@ -260,16 +241,14 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
         ])
       }
     })
-    render(<SessionDashboard />)
-    const withDossier = (await screen.findByText('Mit Dossier')).closest('[data-session-id]')!
-    expect(within(withDossier as HTMLElement).getByText('Hofer, Lukas')).toBeInTheDocument()
-    const without = screen.getByText('Ohne Dossier').closest('[data-session-id]')!
-    expect(
-      within(without as HTMLElement).getByRole('button', { name: 'Dossier zuordnen' })
-    ).toBeInTheDocument()
+    render(<SessionsPage />)
+    await screen.findByText('Mit Dossier')
+    expect(row('Mit Dossier')).toHaveTextContent('Hofer, Lukas')
+    expect(row('Ohne Dossier')).not.toHaveTextContent('Hofer')
   })
 
-  it('offers assignment on a card in every state, also while processing (AK 3)', async () => {
+  it('offers assignment in the menu in every state, also while processing (AK 15)', async () => {
+    const user = userEvent.setup()
     window.api = createMockApi({
       sessions: {
         list: vi.fn().mockResolvedValue([
@@ -278,15 +257,19 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
         ])
       }
     })
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     await screen.findByText('Läuft')
-    expect(screen.getAllByRole('button', { name: 'Dossier zuordnen' })).toHaveLength(2)
+    for (const title of ['Läuft', 'Kaputt']) {
+      await user.click(screen.getByRole('button', { name: `Aktionen für «${title}»` }))
+      expect(screen.getByRole('menuitem', { name: 'Dossier zuordnen' })).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+    }
   })
 
   it('reloads when a dossier changes — the badges show its name (AK 5)', async () => {
     const list = vi.fn().mockResolvedValue([])
     window.api = createMockApi({ sessions: { list } })
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
     await act(async () => emitApiEvent(window.api, 'dossiers.onChanged', { deletedIds: [] }))
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
@@ -304,9 +287,9 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
         ])
       }
     })
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     await screen.findByText('Paargespräch')
-    await user.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
+    await chooseRowAction(user, 'Paargespräch', 'Löschen')
     const dialog = screen.getByRole('dialog', { name: 'Eintrag löschen' })
     expect(within(dialog).getByText('Verschwindet aus den Patientendossiers:')).toBeInTheDocument()
     expect(within(dialog).getByText('Hofer, Lukas (03.02.1978 · K7QF-2M9X)')).toBeInTheDocument()
@@ -322,9 +305,9 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
           .mockResolvedValue([{ ...makeSession({ id: 'a', title: 'Einzeln' }), dossiers: [hofer] }])
       }
     })
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     await screen.findByText('Einzeln')
-    await user.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
+    await chooseRowAction(user, 'Einzeln', 'Löschen')
     expect(screen.getByText('Verschwindet aus dem Patientendossier:')).toBeInTheDocument()
     expect(screen.queryByText('Verschwindet aus den Patientendossiers:')).not.toBeInTheDocument()
   })
@@ -338,14 +321,14 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
           .mockResolvedValue([{ ...makeSession({ id: 'a', title: 'Allein' }), dossiers: [] }])
       }
     })
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     await screen.findByText('Allein')
-    await user.click(screen.getByRole('button', { name: 'Eintrag löschen' }))
+    await chooseRowAction(user, 'Allein', 'Löschen')
     expect(screen.queryByText('Verschwindet aus den Patientendossiers:')).not.toBeInTheDocument()
   })
 
-  it('shows the document date on PDF cards without changing the order (AK 20, OOS 4)', async () => {
-    const older = new Date(Date.now() - 2 * 86_400_000).toISOString()
+  it('shows the document date of a PDF without changing the order (AK 13/15)', async () => {
+    const user = userEvent.setup()
     window.api = createMockApi({
       sessions: {
         list: vi.fn().mockResolvedValue([
@@ -354,19 +337,17 @@ describe('SessionDashboard — Patientendossiers (#205)', () => {
             documentDate: '2020-01-01',
             dossiers: []
           },
-          { ...makeSession({ id: 'old', title: 'Älter', createdAt: older }), dossiers: [] }
+          { ...makeSession({ id: 'old', title: 'Älter', createdAt: daysAgo(2) }), dossiers: [] }
         ])
       }
     })
-    render(<SessionDashboard />)
+    render(<SessionsPage />)
     await screen.findByText('Neu importiert')
-    expect(
-      screen.getByRole('button', { name: 'Dokumentdatum 01.01.2020 ändern' })
-    ).toBeInTheDocument()
-    const ids = Array.from(document.querySelectorAll('[data-session-id]')).map((el) =>
-      el.getAttribute('data-session-id')
-    )
-    expect(ids).toEqual(['new', 'old'])
+    expect(row('Neu importiert')).toHaveTextContent('Dokumentdatum 01.01.2020')
+    expect(titles()).toEqual(['Neu importiert', 'Älter'])
     expect(screen.getByRole('heading', { name: 'Heute' })).toBeInTheDocument()
+
+    await chooseRowAction(user, 'Neu importiert', 'Dokumentdatum ändern')
+    expect(screen.getByRole('dialog', { name: 'Dokumentdatum festlegen' })).toBeInTheDocument()
   })
 })

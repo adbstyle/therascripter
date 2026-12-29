@@ -190,7 +190,6 @@ export function DossierTimeline({
           <NoteCard
             key={entry.id}
             note={entry}
-            variant="timeline"
             currentDossierId={dossierId}
             onOpen={openNote}
             today={today}
@@ -207,7 +206,6 @@ export function DossierTimeline({
           <SessionCard
             key={entry.id}
             session={entry}
-            variant="timeline"
             currentDossierId={dossierId}
             onDelete={requestDelete}
             onClick={entry.status === 'review' ? openEntry : undefined}

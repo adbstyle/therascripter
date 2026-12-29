@@ -51,6 +51,7 @@ const NOT_FOUND = { ok: false, reason: 'not-found' } as const
 interface WorkLinks {
   dossiers: Map<string, DossierRef[]>
   entries: Map<string, LiteratureLinkedEntry[]>
+  dossierIds: Map<string, string[]>
 }
 
 function searchRow(
@@ -229,12 +230,13 @@ export class LiteratureService {
     return done
   }
 
-  /** The links of all works in two queries, however many works there are. */
+  /** The links of all works in three queries, however many works there are. */
   private toItems(works: LiteratureWork[]): LiteratureListItem[] {
     const ids = works.map((work) => work.id)
     const links: WorkLinks = {
       dossiers: this.links.dossiersForWorks(ids),
-      entries: this.links.entriesForWorks(ids)
+      entries: this.links.entriesForWorks(ids),
+      dossierIds: this.links.dossierIdsForWorks(ids)
     }
     const states = new Map(this.index.states(ids).map((state) => [state.workId, state]))
     const modelId = this.deps.searchModelId?.() ?? null
@@ -267,7 +269,8 @@ export class LiteratureService {
       wordCount,
       hasToc: work.hasToc === 1,
       dossiers: links.dossiers.get(id) ?? [],
-      entries: links.entries.get(id) ?? []
+      entries: links.entries.get(id) ?? [],
+      dossierIds: links.dossierIds.get(id) ?? []
     }
   }
 }

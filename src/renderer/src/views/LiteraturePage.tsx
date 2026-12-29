@@ -1,35 +1,99 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DragEvent } from 'react'
-import { BookOpen, Plus, Search } from 'lucide-react'
-import { PageBar } from '../components/shell/PageBar'
-import { PageBody, PageContainer } from '../components/shell/PageContainer'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, BookOpen, Link2, Plus, Trash2 } from 'lucide-react'
+import { EntryTime } from '../components/entry/EntryCard'
 import { ImportFailures } from '../components/literature/ImportFailures'
-import { WorkCard } from '../components/literature/WorkCard'
 import { RemoveWorkDialog } from '../components/literature/RemoveWorkDialog'
+import { WorkLinksPopover } from '../components/literature/WorkLinksPopover'
+import { AddButton } from '../components/overview/AddButton'
+import { FilterMenu, type FilterGroup } from '../components/overview/FilterMenu'
+import { OverviewBar } from '../components/overview/OverviewBar'
+import { OverviewPage } from '../components/overview/OverviewPage'
+import { OverviewRow } from '../components/overview/OverviewRow'
+import { RowPopover } from '../components/overview/RowPopover'
+import {
+  EmptyOverview,
+  LoadError,
+  Loading,
+  NoMatches,
+  ResultCount,
+  SearchInTexts
+} from '../components/overview/OverviewStates'
+import { ProgressBar } from '../components/session/ProgressBar'
 import { useNavigation } from '../navigation/navigation'
 import { useWorkspaceActions } from '../contexts/workspaceActions'
 import { useLiveQuery } from '../hooks/useLiveQuery'
-import { keepProgressOf } from '../hooks/useLiteratureProgress'
+import { keepProgressOf, useWorkProgress } from '../hooks/useLiteratureProgress'
+import { useOverviewReveal } from '../hooks/useOverviewReveal'
 import { useStartOfToday } from '../hooks/useStartOfToday'
+import { useToast } from '../hooks/useToast'
+import { useAmbiguousDossierNames } from '../stores/dossierNames'
+import { searchEntryKey, updateSearchEntry } from '../stores/searchSession'
+import {
+  clearedLiteratureView,
+  clearNarrowing,
+  literatureViewStore,
+  resetLiteratureFilters,
+  updateView,
+  useOverviewStore,
+  type LiteratureStand,
+  type LiteratureView
+} from '../stores/overviews'
+import {
+  isWorksNarrowed,
+  matchesWork,
+  prepareWorks,
+  sortWorks,
+  type PreparedOverviewWork
+} from '../utils/overviewWorks'
+import { queryWords } from '../utils/wordMatch'
+import { dossierFilterOptions } from '../utils/dossierFilterOptions'
+import { lastEntryLabel, pluralize } from '../utils/dossierFormat'
+import { workStatus } from '../utils/literatureFormat'
 import { shareById } from '../utils/shareById'
+import { localTodayIso } from '../../../shared/utils/calendar-date'
 import { LITERATURE_TITLE } from '../../../shared/literature-config'
+import { PIPELINE_UI_STRINGS } from '../../../shared/constants/pipelineWording'
+import type { DossierListItem } from '../../../shared/types/Dossier'
 import type { LiteratureListItem } from '../../../shared/types/Literature'
 
 const EMPTY: LiteratureListItem[] = []
 
+const TABS: { value: LiteratureView['tab']; label: string }[] = [
+  { value: 'all', label: 'Alle' },
+  { value: 'linked', label: 'Verknüpft' },
+  { value: 'unlinked', label: 'Nicht verknüpft' }
+]
+const STANDS: { value: LiteratureStand; label: string }[] = [
+  { value: 'done', label: 'Fertig' },
+  { value: 'queued', label: 'Wartet' },
+  { value: 'processing', label: 'In Verarbeitung' },
+  { value: 'partial', label: 'Teilweise lesbar' },
+  { value: 'unreadable', label: 'Nicht lesbar' },
+  { value: 'error', label: 'Fehler' }
+]
+const SORTS: { value: LiteratureView['sort']; label: string }[] = [
+  { value: 'newest', label: 'Neuste zuerst' },
+  { value: 'title', label: 'Titel' },
+  { value: 'author', label: 'Autor:in' }
+]
+
+type WorkAction = { id: string; kind: 'link' | 'remove' }
+
 /**
- * Übersicht der Fachliteratur (#278): alle Werke, das neuste zuerst, wie vom
- * Main-Prozess geliefert. Dateien lassen sich auf die ganze Seite ziehen.
+ * Übersicht der Fachliteratur (#278, Epic «Übersichten»): Werke nach Titel und
+ * Autor:in finden, eingrenzen und sortieren. Dateien lassen sich auf die ganze
+ * Seite ziehen.
  */
 export default function LiteraturePage(): React.JSX.Element {
   const { navigate } = useNavigation()
   const { importLiterature, isImportingLiterature } = useWorkspaceActions()
-  // Unveränderte Werke behalten ihre Identität, ihre Karten rendern nicht neu
-  const shared = useRef(EMPTY)
+  // Unveränderte Werke behalten ihre Identität, ihre Zeilen rendern nicht neu
+  const [shared] = useState(() => ({ current: EMPTY }))
   const {
     data: works,
     loading,
-    error
+    error,
+    refresh
   } = useLiveQuery(
     async () => (shared.current = shareById(shared.current, await window.api.literature.list())),
     [
@@ -39,137 +103,339 @@ export default function LiteraturePage(): React.JSX.Element {
     ],
     EMPTY
   )
-  const today = useStartOfToday()
-  const [isDragOver, setIsDragOver] = useState(false)
-  const [removeId, setRemoveId] = useState<string | null>(null)
-  // Ist das Werk inzwischen weg, schliesst der Dialog mit ihm
-  const removing = works.find((work) => work.id === removeId)
+  const dossiers = useLiveQuery<DossierListItem[]>(
+    () => window.api.dossiers.list(),
+    [(cb) => window.api.dossiers.onChanged(() => cb())],
+    []
+  )
+  const ambiguous = useAmbiguousDossierNames()
+  const startOfToday = useStartOfToday()
+  const todayIso = useMemo(() => localTodayIso(new Date(startOfToday)), [startOfToday])
 
   useEffect(() => {
     keepProgressOf(new Set(works.filter((w) => w.processing.state === 'running').map((w) => w.id)))
   }, [works])
 
+  const view = useOverviewStore(literatureViewStore)
+  const prepared = useMemo(() => prepareWorks(works), [works])
+  const sorted = useMemo(() => sortWorks(prepared, view.sort), [prepared, view.sort])
+  const hidden = useOverviewReveal('literature', prepared, (work) =>
+    matchesWork(work, view, queryWords(view.query))
+  )
+  // Tippen bleibt flüssig; ein geleertes Feld gilt sofort
+  const deferredQuery = useDeferredValue(view.query)
+  const query = view.query === '' ? '' : deferredQuery
+  const applied = useMemo(
+    () => (hidden ? clearedLiteratureView(view) : { ...view, query }),
+    [hidden, view, query]
+  )
+
+  // Offene Aktion: das Werk bleibt stehen, auch wenn es nicht mehr passt
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const [action, setAction] = useState<WorkAction | null>(null)
+  const visible: PreparedOverviewWork[] = useMemo(() => {
+    const words = queryWords(applied.query)
+    return sorted.filter(
+      (work) => work.id === menuId || work.id === action?.id || matchesWork(work, applied, words)
+    )
+  }, [sorted, applied, menuId, action])
+  // Ist das Werk inzwischen weg, schliesst der Dialog mit ihm
+  const removing =
+    action?.kind === 'remove' ? works.find((work) => work.id === action.id) : undefined
+
   const openWork = useCallback(
-    (workId: string, tab?: 'links') =>
-      navigate({ kind: 'literatureWork', workId, tab }, { anchorId: workId }),
+    (workId: string) => navigate({ kind: 'literatureWork', workId }, { anchorId: workId }),
     [navigate]
+  )
+  const startAction = useCallback(
+    (id: string, kind: WorkAction['kind']) => setAction({ id, kind }),
+    []
+  )
+  const endAction = useCallback(
+    (id: string) => setAction((current) => (current?.id === id ? null : current)),
+    []
+  )
+  const changeMenu = useCallback(
+    (id: string, open: boolean) =>
+      setMenuId((current) => (open ? id : current === id ? null : current)),
+    []
   )
 
   // Jede Dateiart wird angenommen: der Main-Prozess nennt pro Datei den Grund
-  const handleDrop = (event: DragEvent): void => {
-    event.preventDefault()
-    setIsDragOver(false)
-    const paths = Array.from(event.dataTransfer.files)
+  const dropFiles = (files: File[]): void => {
+    const paths = files
       .map((file) => window.api.import.getPathForFile(file))
       .filter((path) => path.length > 0)
     if (paths.length > 0) void importLiterature(paths)
   }
-  const handleDragOver = (event: DragEvent): void => {
-    event.preventDefault()
-    setIsDragOver(true)
-  }
-  const handleDragLeave = (event: DragEvent): void => {
-    event.preventDefault()
-    if (!event.currentTarget.contains(event.relatedTarget as Node)) setIsDragOver(false)
+
+  const total = works.length
+  const failed = error != null && total === 0
+  const narrowed = isWorksNarrowed(applied)
+  const patch = (next: Partial<LiteratureView>): void => updateView(literatureViewStore, next)
+  const term = applied.query.trim()
+
+  const dossierOptions = useMemo(
+    () => dossierFilterOptions(dossiers.data, ambiguous),
+    [dossiers.data, ambiguous]
+  )
+  const groups: FilterGroup[] = [
+    {
+      id: 'dossiers',
+      label: 'Patientendossier',
+      multiple: true,
+      options: dossierOptions,
+      selected: view.dossiers,
+      onChange: (next) => patch({ dossiers: next }),
+      searchLabel: 'Patientendossier suchen',
+      noMatch: 'Kein Patientendossier gefunden'
+    },
+    {
+      id: 'stands',
+      label: 'Stand',
+      multiple: true,
+      options: STANDS,
+      selected: view.stands,
+      onChange: (next) => patch({ stands: next as LiteratureStand[] })
+    }
+  ]
+
+  const addAction = {
+    label: isImportingLiterature ? 'Wird hinzugefügt …' : 'Werk hinzufügen',
+    icon: Plus,
+    disabled: isImportingLiterature,
+    onSelect: () => void importLiterature()
   }
 
-  const hasWorks = works.length > 0
+  // Der Begriff geht nur im Speicher an die Suche in der Bibliothek
+  function searchInTexts(): void {
+    updateSearchEntry(searchEntryKey({ kind: 'library' }), { query: term })
+    navigate({ kind: 'literatureSearch' })
+  }
 
   return (
-    <div
-      data-testid="literature-drop"
-      className={`relative flex min-h-0 flex-1 flex-col transition-colors ${isDragOver ? 'bg-primary-light' : ''}`}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-    >
-      {isDragOver && (
-        <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary-light/80">
-          <p className="text-center text-base font-semibold text-primary">Dateien hier ablegen</p>
-        </div>
-      )}
-      <PageBar
+    <>
+      <OverviewPage
         title={LITERATURE_TITLE}
-        actions={
-          <>
-            {hasWorks && (
-              <button
-                type="button"
-                onClick={() => navigate({ kind: 'literatureSearch' })}
-                className="flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-0 px-3 text-sm text-text-primary transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-                Bibliothek durchsuchen
-              </button>
-            )}
-            <AddWorkButton
-              compact
-              busy={isImportingLiterature}
-              onClick={() => void importLiterature()}
-            />
-          </>
+        total={loading || failed ? undefined : total}
+        ready={!loading}
+        drop={{ text: 'Dateien hier ablegen', onDrop: dropFiles }}
+        bar={
+          <OverviewBar
+            controls={
+              !loading && total > 0
+                ? {
+                    tabs: TABS,
+                    tabsLabel: 'Verknüpfung',
+                    tab: applied.tab,
+                    onTab: (tab) => patch({ tab }),
+                    query: hidden ? '' : view.query,
+                    onQuery: (next) => patch({ query: next }),
+                    searchLabel: 'Titel oder Autor:in filtern',
+                    filter: (
+                      <FilterMenu
+                        groups={groups}
+                        sort={{
+                          value: view.sort,
+                          options: SORTS,
+                          onChange: (sort) => patch({ sort: sort as LiteratureView['sort'] })
+                        }}
+                        onReset={resetLiteratureFilters}
+                      />
+                    )
+                  }
+                : undefined
+            }
+            add={<AddButton label="Werk hinzufügen" actions={[addAction]} />}
+          />
         }
-      />
-      <PageBody restoreWhen={!loading}>
-        <PageContainer>
-          <ImportFailures />
+      >
+        <ImportFailures />
 
-          {error != null && (
-            <p role="alert" className="text-sm text-text-secondary">
-              Die Fachliteratur konnte nicht geladen werden.
-            </p>
-          )}
-
-          {!loading && error == null && !hasWorks && (
-            <div className="flex max-w-[340px] flex-col items-start gap-2.5 rounded-xl border border-dashed border-border-strong p-6">
-              <BookOpen className="h-7 w-7 text-text-secondary" strokeWidth={1.5} aria-hidden />
-              <h2 className="text-base font-semibold leading-6 text-text-primary">
-                Noch keine Fachliteratur
-              </h2>
-              <p className="text-sm leading-5 text-text-secondary">
-                Legen Sie Fachartikel und Fachbücher als PDF oder EPUB ab. Sie können sie hier
-                lesen, durchsuchen und mit Patientendossiers verknüpfen.
-              </p>
-              <AddWorkButton busy={isImportingLiterature} onClick={() => void importLiterature()} />
-            </div>
-          )}
-
-          {hasWorks && (
-            <ul aria-label="Werke" className="flex flex-col gap-2">
-              {works.map((work) => (
-                <li key={work.id}>
-                  <WorkCard work={work} today={today} onOpen={openWork} onRemove={setRemoveId} />
-                </li>
+        {loading ? (
+          <Loading />
+        ) : failed ? (
+          <LoadError
+            title="Fachliteratur konnte nicht geladen werden"
+            onRetry={() => void refresh()}
+          />
+        ) : total === 0 ? (
+          <EmptyOverview
+            icon={BookOpen}
+            title="Noch keine Fachliteratur"
+            text="Legen Sie Fachartikel und Fachbücher als PDF oder EPUB ab. Sie können sie hier lesen, durchsuchen und mit Patientendossiers verknüpfen."
+            actions={[addAction]}
+          />
+        ) : (
+          <>
+            <ResultCount
+              text={
+                narrowed ? `${visible.length} von ${total} ${total === 1 ? 'Werk' : 'Werken'}` : ''
+              }
+            />
+            <div className="flex flex-col">
+              {visible.map(({ item }) => (
+                <WorkRow
+                  key={item.id}
+                  work={item}
+                  todayIso={todayIso}
+                  linking={action?.kind === 'link' && action.id === item.id}
+                  onOpen={openWork}
+                  onAction={startAction}
+                  onLinkClose={endAction}
+                  onMenuChange={changeMenu}
+                />
               ))}
-            </ul>
-          )}
-        </PageContainer>
-      </PageBody>
-      {removing && <RemoveWorkDialog work={removing} onClose={() => setRemoveId(null)} />}
-    </div>
+            </div>
+            {visible.length === 0 && (
+              <NoMatches
+                text={term ? `Kein Werk passt zu «${term}».` : 'Zu diesen Filtern passt nichts.'}
+                onReset={() => clearNarrowing('literature')}
+              />
+            )}
+            {term && (
+              <SearchInTexts
+                text={`«${term}» in den Texten der Bibliothek suchen`}
+                onClick={searchInTexts}
+              />
+            )}
+          </>
+        )}
+      </OverviewPage>
+
+      {removing && <RemoveWorkDialog work={removing} onClose={() => setAction(null)} />}
+    </>
   )
 }
 
-function AddWorkButton({
-  compact = false,
-  busy,
-  onClick
-}: {
-  /** In der Seitenzeile 32 px hoch. */
-  compact?: boolean
-  busy: boolean
-  onClick: () => void
-}): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={busy}
-      aria-busy={busy}
-      className={`flex items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 ${compact ? 'h-8' : 'py-2'} text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60`}
-    >
-      <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
-      {busy ? 'Wird hinzugefügt …' : 'Werk hinzufügen'}
-    </button>
-  )
+/** «in 2 Dossiers»; ohne Patientendossier zählen die Einträge. */
+function linkFact(work: LiteratureListItem): string {
+  if (work.dossierIds.length > 0) {
+    return `in ${pluralize(work.dossierIds.length, 'Dossier', 'Dossiers')}`
+  }
+  if (work.entries.length > 0) {
+    return `in ${pluralize(work.entries.length, 'Eintrag', 'Einträgen')}`
+  }
+  return 'Nicht verknüpft'
 }
+
+/**
+ * Werk in der Übersicht; auch unfertige lassen sich öffnen. Liest den
+ * Fortschritt selbst, damit ein Push nur diese Zeile neu rendert.
+ */
+const WorkRow = memo(function WorkRow({
+  work,
+  todayIso,
+  linking,
+  onOpen,
+  onAction,
+  onLinkClose,
+  onMenuChange
+}: {
+  work: LiteratureListItem
+  todayIso: string
+  /** Die Auswahl der Verknüpfungen ist an dieser Zeile offen. */
+  linking: boolean
+  onOpen: (workId: string) => void
+  onAction: (workId: string, action: WorkAction['kind']) => void
+  onLinkClose: (workId: string) => void
+  onMenuChange: (workId: string, open: boolean) => void
+}): React.JSX.Element {
+  const toast = useToast()
+  const status = workStatus(work, useWorkProgress(work.id))
+  const percent = status.value === undefined ? null : Math.round(status.value * 100)
+
+  const retry = async (): Promise<void> => {
+    try {
+      await window.api.literature.retry(work.id)
+    } catch (error) {
+      console.error('[Fachliteratur] Erneuter Versuch fehlgeschlagen:', error)
+      toast.error('Die Verarbeitung konnte nicht neu gestartet werden.')
+    }
+  }
+
+  // Fertige Werke nennen nur, was noch aussteht
+  const ready = status.tone === 'ok'
+  const text = ready
+    ? work.search === 'pending'
+      ? 'Wird für die Suche aufbereitet'
+      : null
+    : status.text
+  const color =
+    status.tone === 'progress'
+      ? 'text-primary'
+      : status.tone === 'error'
+        ? 'text-error-text'
+        : undefined
+
+  return (
+    <OverviewRow
+      icon={BookOpen}
+      iconLabel={LITERATURE_TITLE}
+      title={work.title}
+      onOpen={() => onOpen(work.id)}
+      facts={[
+        [work.author, work.year].filter(Boolean).join(', ') || 'Ohne Autor:in und Jahr',
+        work.format.toUpperCase(),
+        linkFact(work)
+      ]}
+      stand={
+        text && (
+          <span className={color}>
+            {status.tone === 'warning' && (
+              <AlertTriangle
+                className="mr-1 inline h-3.5 w-3.5 align-text-bottom text-warning"
+                strokeWidth={1.75}
+                aria-hidden
+              />
+            )}
+            {text}
+            {status.tone === 'error' && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="relative text-primary hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  onClick={() => void retry()}
+                >
+                  {PIPELINE_UI_STRINGS.retryButton}
+                </button>
+              </>
+            )}
+          </span>
+        )
+      }
+      details={
+        percent !== null && (
+          <div className="mt-1 max-w-[320px]">
+            <ProgressBar label={status.text} percent={percent} />
+          </div>
+        )
+      }
+      time={
+        <EntryTime
+          createdAt={work.createdAt}
+          text={lastEntryLabel(localTodayIso(new Date(work.createdAt)), todayIso)}
+        />
+      }
+      actions={[
+        { label: 'Verknüpfen', icon: Link2, onSelect: () => onAction(work.id, 'link') },
+        {
+          label: 'Entfernen',
+          icon: Trash2,
+          danger: true,
+          onSelect: () => onAction(work.id, 'remove')
+        }
+      ]}
+      popover={
+        linking && (
+          <RowPopover onClose={() => onLinkClose(work.id)}>
+            {(close) => <WorkLinksPopover work={work} onClose={close} />}
+          </RowPopover>
+        )
+      }
+      onMenuOpenChange={(open) => onMenuChange(work.id, open)}
+      data-anchor-id={work.id}
+    />
+  )
+})

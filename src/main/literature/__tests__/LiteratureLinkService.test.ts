@@ -174,6 +174,26 @@ describe('LiteratureLinkService (#279)', () => {
     expect(assignments.timeline(d)[0].literature.map((w) => w.id)).toEqual(['both', 'via'])
   })
 
+  it('names on the list every dossier of a work, direct or through an entry, each once', () => {
+    addWork('both')
+    addWork('none')
+    const a = addDossier('Berger')
+    const b = addDossier('Zuber')
+    const s = addSession('Erstgespräch')
+    assignments.assign(s, a)
+    assignments.assign(s, b)
+    links.link('both', dossier(a))
+    links.link('both', session(s))
+
+    const ids = (id: string): string[] => service.list().find((item) => item.id === id)!.dossierIds
+    expect(ids('both')).toEqual([a, b].sort())
+    expect(ids('none')).toEqual([])
+    expect(service.get('both')!.dossierIds).toEqual([a, b].sort())
+
+    new SessionRepository(getDatabase()).markDeleting(s)
+    expect(ids('both')).toEqual([a])
+  })
+
   it('hides a link as soon as its entry is marked for deletion', () => {
     addWork('w1')
     const d = addDossier('Berger')

@@ -1,7 +1,7 @@
 import { memo, useCallback, useState } from 'react'
 import { useViewMode } from '../../viewMode/useViewMode'
 import { startOfDay } from '../../hooks/useStartOfToday'
-import { formatCardTimestamp, formatDatedTimestamp } from '../../utils/sessionDates'
+import { formatDatedTimestamp } from '../../utils/sessionDates'
 import { DossierBadges } from '../dossier/DossierBadges'
 import { DeleteNoteDialog } from './DeleteNoteDialog'
 import { WordCounts } from '../session/SessionStatusBlock'
@@ -10,8 +10,7 @@ import type { NoteListItem } from '../../../../shared/types/Note'
 
 interface NoteCardProps {
   note: NoteListItem
-  variant: 'list' | 'timeline'
-  /** Verlauf: das Dossier der Seite — erscheint nicht als «Auch in». */
+  /** Das Dossier der Seite — erscheint nicht als «Auch in». */
   currentDossierId?: string
   onOpen: (noteId: string) => void
   /** Beginn des aktuellen Tags (ms), siehe SessionCard. */
@@ -19,10 +18,9 @@ interface NoteCardProps {
   onSelectionOpenChange?: (noteId: string, open: boolean) => void
 }
 
-/** Notiz in «Einträge» und im Verlauf eines Patientendossiers (#265 AK 2). */
+/** Notiz im Verlauf eines Patientendossiers (#265 AK 2). */
 export const NoteCard = memo(function NoteCard({
   note,
-  variant,
   currentDossierId,
   onOpen,
   today,
@@ -38,8 +36,6 @@ export const NoteCard = memo(function NoteCard({
     [noteId, onSelectionOpenChange]
   )
 
-  const format = variant === 'list' ? formatCardTimestamp : formatDatedTimestamp
-
   return (
     <>
       <EntryCard
@@ -47,7 +43,7 @@ export const NoteCard = memo(function NoteCard({
         kindLabel="Notiz"
         title={heading}
         createdAt={note.createdAt}
-        timeText={format(note.createdAt, today ?? startOfDay())}
+        timeText={formatDatedTimestamp(note.createdAt, today ?? startOfDay())}
         onOpen={() => onOpen(note.id)}
         onDelete={() => setDeleting(true)}
         deleteLabel="Notiz löschen"
@@ -63,7 +59,7 @@ export const NoteCard = memo(function NoteCard({
             sessionId={note.id}
             sessionLabel={heading}
             dossiers={note.dossiers}
-            variant={variant}
+            variant="timeline"
             currentDossierId={currentDossierId}
             onOpenChange={reportOpen}
           />

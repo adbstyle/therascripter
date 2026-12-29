@@ -7,6 +7,15 @@ import { setImportFailures } from '../../stores/literatureImport'
 import { createMockApi, emitApiEvent } from '../../test/mockApi'
 import type { MockApiOverrides } from '../../test/mockApi'
 import { makeLinkedEntry, makeWork } from '../../test/literatureFixtures'
+import {
+  _resetOverviewsForTests,
+  literatureViewStore,
+  requestReveal,
+  revealStore,
+  updateView
+} from '../../stores/overviews'
+import { _resetSearchSessionForTests, getSearchEntry } from '../../stores/searchSession'
+import { _resetDossierNamesForTests } from '../../stores/dossierNames'
 import { makeDossierRef } from '../../test/dossierFixtures'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import * as format from '../../utils/literatureFormat'
@@ -46,12 +55,44 @@ const addButton = (): HTMLElement => screen.getAllByRole('button', { name: 'Werk
 
 function drop(names: string[]): void {
   vi.mocked(window.api.import.getPathForFile).mockImplementation((file) => `/x/${file.name}`)
-  fireEvent.drop(screen.getByTestId('literature-drop'), {
+  fireEvent.drop(screen.getByRole('heading', { level: 1 }), {
     dataTransfer: { files: names.map((name) => new File([''], name)) }
   })
 }
 
+beforeEach(() => {
+  _resetOverviewsForTests()
+  _resetSearchSessionForTests()
+  _resetDossierNamesForTests()
+})
+
 afterEach(() => act(() => setImportFailures([])))
+
+const titles = (): string[] =>
+  screen.queryAllByRole('article').map((el) => el.querySelector('p')!.textContent!)
+const field = (): HTMLElement =>
+  screen.getByRole('textbox', { name: 'Titel oder Autor:in filtern' })
+
+async function menu(
+  user: ReturnType<typeof userEvent.setup>,
+  title: string,
+  action: string
+): Promise<void> {
+  await user.click(screen.getByRole('button', { name: `Aktionen für «${title}»` }))
+  await user.click(screen.getByRole('menuitem', { name: action }))
+}
+
+async function filterBy(
+  user: ReturnType<typeof userEvent.setup>,
+  group: RegExp,
+  option: string
+): Promise<void> {
+  if (!screen.queryByRole('menu', { name: 'Filtern und sortieren' })) {
+    await user.click(screen.getByRole('button', { name: 'Filtern und sortieren' }))
+  }
+  await user.click(screen.getByRole('menuitem', { name: group }))
+  await user.click(within(screen.getAllByRole('menu').at(-1)!).getByText(option))
+}
 
 describe('LiteraturePage', () => {
   it('erklärt die leere Übersicht und bietet keine Suche an', async () => {
@@ -61,21 +102,23 @@ describe('LiteraturePage', () => {
     expect(screen.getByText(/als PDF oder EPUB ab/)).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Werk hinzufügen' })).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Bibliothek durchsuchen' })).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
   })
 
-  it('zeigt die Werke in gelieferter Reihenfolge mit Autor und Jahr und öffnet eines', async () => {
+  it('nennt Titel, Autor:in, Jahr, Format und Ablage und öffnet ein Werk (AK 11)', async () => {
     setup({}, [
       makeWork({ id: 'w2', title: 'Neu', author: 'Muster', year: 2020 }),
-      makeWork({ id: 'w1', title: 'Alt', author: '', year: null })
+      makeWork({ id: 'w1', title: 'Alt', author: '', year: null, format: 'epub' })
     ])
 
-    const list = await screen.findByRole('list', { name: 'Werke' })
-    const cards = within(list).getAllByRole('article')
+    const cards = await screen.findAllByRole('article')
     expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual([
       'Fachliteratur: Neu',
       'Fachliteratur: Alt'
     ])
-    expect(within(cards[0]).getByText('Muster · 2020')).toBeInTheDocument()
+    expect(cards[0]).toHaveTextContent('Muster, 2020 · PDF · Nicht verknüpft')
+    expect(cards[1]).toHaveTextContent('Ohne Autor:in und Jahr · EPUB')
+    expect(cards[0].querySelector('time')).toHaveAttribute('datetime', '2026-11-01T10:00:00.000Z')
 
     await userEvent.click(screen.getByRole('button', { name: 'Alt öffnen' }))
     expect(route()).toEqual({ kind: 'literatureWork', workId: 'w1' })
@@ -119,23 +162,171 @@ describe('LiteraturePage', () => {
     expect(vi.mocked(format.workStatus).mock.calls.map(([item]) => item.id)).toEqual(['w2'])
   })
 
-  it('zeigt höchstens drei Verknüpfungen, Dossiers zuerst, ohne Klarnamen in Titeln', async () => {
+  it('nennt Verknüpfungen als Anzahl, Dossiers vor Einträgen, ohne Klartext', async () => {
+    const entry = makeLinkedEntry({ title: '[PERSON 1] Start', titlePlain: 'Klarname Start' })
     setup({}, [
-      makeWork({
-        dossiers: [makeDossierRef({ id: 'd1' }), makeDossierRef({ id: 'd2' })],
-        entries: [
-          makeLinkedEntry({ id: 'e1', title: '[PERSON 1] Start', titlePlain: 'Klarname Start' }),
-          makeLinkedEntry({ id: 'e2' })
-        ]
-      })
+      makeWork({ id: 'a', title: 'A', entries: [entry], dossierIds: ['d1', 'd2'] }),
+      makeWork({ id: 'b', title: 'B', entries: [entry] }),
+      makeWork({ id: 'c', title: 'C', dossierIds: ['d1'], dossiers: [makeDossierRef()] })
     ])
 
-    const links = await screen.findByRole('group', { name: 'Verknüpfungen' })
-    expect(within(links).getAllByRole('button')).toHaveLength(4)
+    const [a, b, c] = await screen.findAllByRole('article')
+    expect(a).toHaveTextContent('in 2 Dossiers')
+    expect(b).toHaveTextContent('in 1 Eintrag')
+    expect(c).toHaveTextContent('in 1 Dossier')
     expect(document.body.innerHTML).not.toContain('Klarname')
+  })
 
-    await userEvent.click(within(links).getByRole('button', { name: '1 weitere Verknüpfung' }))
-    expect(route()).toEqual({ kind: 'literatureWork', workId: 'w1', tab: 'links' })
+  const library = [
+    makeWork({
+      id: 'w1',
+      title: 'Schlaf',
+      author: 'Zuber',
+      createdAt: '2026-11-03T10:00:00.000Z',
+      dossierIds: ['d1'],
+      dossiers: [makeDossierRef()]
+    }),
+    makeWork({
+      id: 'w2',
+      title: 'Ängste',
+      author: '',
+      createdAt: '2026-11-02T10:00:00.000Z',
+      readability: 'partial',
+      textlessCount: 2
+    }),
+    makeWork({
+      id: 'w3',
+      title: 'Trauer',
+      author: 'Amrein',
+      createdAt: '2026-11-01T10:00:00.000Z',
+      processing: { state: 'failed', reason: 'damaged' }
+    })
+  ]
+
+  async function renderLibrary(): Promise<ReturnType<typeof userEvent.setup>> {
+    const user = userEvent.setup()
+    window.api = createMockApi({
+      literature: { list: vi.fn().mockResolvedValue(library) },
+      dossiers: {
+        list: vi
+          .fn()
+          .mockResolvedValue([{ ...makeDossierRef(), entryCount: 0, lastEntryDay: null }])
+      }
+    })
+    renderWithProviders(
+      <>
+        <LiteraturePage />
+        <Probe />
+      </>,
+      { route: { kind: 'literature' } }
+    )
+    await screen.findAllByRole('article')
+    return user
+  }
+
+  it('findet über Titel und Autor:in und nennt die Anzahl (AK 1/7)', async () => {
+    const user = await renderLibrary()
+    await user.type(field(), 'aeng')
+    await waitFor(() => expect(titles()).toEqual(['Ängste']))
+    expect(screen.getByText('1 von 3 Werken')).toBeInTheDocument()
+    await user.clear(field())
+    await user.type(field(), 'amr trau')
+    await waitFor(() => expect(titles()).toEqual(['Trauer']))
+  })
+
+  it('grenzt auf Verknüpfung, Dossier und Stand ein (AK 2 bis 5)', async () => {
+    const user = await renderLibrary()
+    await user.click(screen.getByRole('button', { name: 'Verknüpft' }))
+    expect(titles()).toEqual(['Schlaf'])
+    await user.click(screen.getByRole('button', { name: 'Nicht verknüpft' }))
+    expect(titles()).toEqual(['Ängste', 'Trauer'])
+    await user.click(screen.getByRole('button', { name: 'Alle' }))
+    await filterBy(user, /Patientendossier/, 'Ohne Dossier')
+    expect(titles()).toEqual(['Ängste', 'Trauer'])
+    await filterBy(user, /Patientendossier/, 'Hofer, Lukas')
+    expect(titles()).toHaveLength(3)
+    await filterBy(user, /Stand/, 'Fehler')
+    await filterBy(user, /Stand/, 'Teilweise lesbar')
+    expect(titles()).toEqual(['Ängste', 'Trauer'])
+    expect(screen.getByRole('button', { name: 'Filtern und sortieren' })).toHaveTextContent(
+      '2 Filter'
+    )
+  })
+
+  it('hebt die Filter auf und behält Suchbegriff und Auswahl (AK 8)', async () => {
+    const user = await renderLibrary()
+    await user.click(screen.getByRole('button', { name: 'Nicht verknüpft' }))
+    await user.type(field(), 'trauer')
+    await filterBy(user, /Stand/, 'Fertig')
+    expect(await screen.findByText('Kein Werk passt zu «trauer».')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Alle Filter löschen' }))
+    expect(titles()).toEqual(['Trauer'])
+    expect(literatureViewStore.get()).toMatchObject({ query: 'trauer', tab: 'unlinked' })
+    await user.clear(field())
+    await filterBy(user, /Stand/, 'Wartet')
+    expect(screen.getByText('Zu diesen Filtern passt nichts.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Suche und Filter zurücksetzen' }))
+    expect(titles()).toHaveLength(3)
+  })
+
+  it('sortiert nach Ablage, Titel und Autor:in, ohne Autor:in zuletzt (AK 6, PC 2)', async () => {
+    const user = await renderLibrary()
+    expect(titles()).toEqual(['Schlaf', 'Ängste', 'Trauer'])
+    await filterBy(user, /Sortieren/, 'Titel')
+    expect(titles()).toEqual(['Ängste', 'Schlaf', 'Trauer'])
+    await filterBy(user, /Sortieren/, 'Autor:in')
+    expect(titles()).toEqual(['Trauer', 'Schlaf', 'Ängste'])
+  })
+
+  it('führt den Begriff nur im Speicher in die Suche der Bibliothek (AK 9)', async () => {
+    const user = await renderLibrary()
+    await user.type(field(), 'schlaf')
+    await user.click(
+      await screen.findByRole('button', { name: '«schlaf» in den Texten der Bibliothek suchen' })
+    )
+    expect(route()).toEqual({ kind: 'literatureSearch' })
+    expect(getSearchEntry('library').query).toBe('schlaf')
+  })
+
+  it('verknüpft aus der Zeile und hält das Werk, solange die Auswahl offen ist', async () => {
+    const user = await renderLibrary()
+    await user.click(screen.getByRole('button', { name: 'Nicht verknüpft' }))
+    await menu(user, 'Trauer', 'Verknüpfen')
+    const popover = await screen.findByRole('dialog', { name: '«Trauer» verknüpfen' })
+    vi.mocked(window.api.literature.list).mockResolvedValue([
+      library[0],
+      library[1],
+      { ...library[2], dossiers: [makeDossierRef()], dossierIds: ['d1'] }
+    ])
+    await user.click(await within(popover).findByRole('checkbox', { name: /Hofer, Lukas/ }))
+    expect(window.api.literature.link).toHaveBeenCalledWith('w3', { kind: 'dossier', id: 'd1' })
+    act(() => emitApiEvent(window.api, 'literature.onChanged', { deletedIds: [] }))
+    await waitFor(() => expect(titles()).toContain('Trauer'))
+    await user.click(within(popover).getByRole('button', { name: 'Fertig' }))
+    await waitFor(() => expect(titles()).toEqual(['Ängste']))
+  })
+
+  it('hebt die ganze Eingrenzung auf, wenn sie ein abgelegtes Werk verbirgt (PC 3)', async () => {
+    updateView(literatureViewStore, { query: 'schlaf', tab: 'linked', sort: 'title' })
+    requestReveal('literature', 'w3')
+    await renderLibrary()
+    await waitFor(() => expect(titles()).toHaveLength(3))
+    expect(literatureViewStore.get()).toMatchObject({ query: '', tab: 'all', sort: 'title' })
+    expect(revealStore.get().literature).toBeNull()
+  })
+
+  it('merkt alle hinzugefügten Werke zum Anzeigen vor', async () => {
+    const importWorks = vi.fn().mockResolvedValue({
+      imported: [
+        { id: 'n1', title: 'A' },
+        { id: 'n2', title: 'B' }
+      ],
+      failed: []
+    })
+    setup({ import: importWorks }, [makeWork()])
+    await screen.findByRole('article')
+    drop(['a.pdf', 'b.pdf'])
+    await waitFor(() => expect(revealStore.get().literature).toEqual(['n1', 'n2']))
   })
 
   it('nimmt abgelegte Dateien jeder Art an und nennt den Grund pro Datei', async () => {
@@ -147,7 +338,7 @@ describe('LiteraturePage', () => {
       ]
     })
     setup({ import: importWorks }, [makeWork()])
-    await screen.findByRole('list', { name: 'Werke' })
+    await screen.findByRole('article')
 
     drop(['neu.pdf', 'a.docx', 'b.pdf'])
 
@@ -229,7 +420,8 @@ describe('LiteraturePage', () => {
     const user = userEvent.setup()
     setup({}, [makeWork({ id: 'w1', title: 'Alt' })])
 
-    await user.click(await screen.findByRole('button', { name: '«Alt» entfernen' }))
+    await screen.findByRole('article')
+    await menu(user, 'Alt', 'Entfernen')
     await user.click(
       within(screen.getByRole('dialog', { name: 'Werk entfernen?' })).getByRole('button', {
         name: 'Entfernen'
