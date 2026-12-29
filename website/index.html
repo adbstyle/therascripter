@@ -191,7 +191,7 @@
             <source srcset="assets/aufnahme-dark.gif" media="(prefers-color-scheme: dark)" />
             <img
               src="assets/aufnahme-light.gif"
-              alt="Animation in TheraScript: Ein Klick auf «Aufnahme starten» legt eine laufende Aufnahme mit Timer, Pegelanzeige und Einwilligungshinweis an. Nach «Aufnahme stoppen» durchläuft die Sitzung die Schritte Sprecher unterscheiden, Gespräch transkribieren und Persönliche Angaben pseudonymisieren. Das geöffnete Transkript trennt Person A und Person B, ersetzt Namen und Ort durch Platzhalter und zeigt oben die Zusammenfassung."
+              alt="Animation in TheraScript: Im Menü «+» legt ein Klick auf «Aufnahme starten» eine laufende Aufnahme mit Timer, Pegelanzeige und Einwilligungshinweis an. Nach «Aufnahme stoppen» durchläuft die Sitzung die Schritte Sprecher unterscheiden, Gespräch transkribieren und Persönliche Angaben pseudonymisieren. Das geöffnete Transkript trennt Person A und Person B, ersetzt Namen und Ort durch Platzhalter und zeigt oben die Zusammenfassung."
               width="1600"
               height="1056"
               loading="lazy"
@@ -210,7 +210,8 @@
                 TheraScript automatisch durch Platzhalter, ebenso geschriebene Daten wie 12.03.2026.
                 Diagnosen und eigene Begriffe nehmen Sie direkt aus dem Text heraus in die Sperrliste
                 auf. Sie werden dann in dieser und allen künftigen Sitzungen ersetzt. Die Übersicht
-                rechts listet alle Pseudonymisierungen der Sitzung auf. Mit dem Umschalter
+                rechts listet alle Pseudonymisierungen der Sitzung auf, ein Klick führt zur Stelle im
+                Text. Mit dem Umschalter
                 «Pseudonymisiert | Klartext» oben in der linken Seitenleiste lesen Sie Sitzungen,
                 Titel und Zusammenfassungen wahlweise mit Platzhaltern oder mit den Klarnamen. Ein
                 Klick kopiert den Text in der gewählten Ansicht, über den Pfeil daneben kopieren Sie
@@ -259,7 +260,7 @@
             <source srcset="assets/bedeutung-dark.webp" media="(prefers-color-scheme: dark)" />
             <img
               src="assets/bedeutung-light.webp"
-              alt="Suchfenster in TheraScript mit der Anfrage «Prüfungsangst»: Der Treffer ist eine Sitzung über Sorgen um Prüfungen und Schlafprobleme. In der Zusammenfassung ist das gesuchte Wort hervorgehoben, darunter ist eine Gesprächsstelle zu den Prüfungen unterstrichen, die das Wort selbst nicht enthält."
+              alt="Suchfenster in TheraScript mit der Anfrage «Prüfungsangst»: Der Treffer ist eine Sitzung über Sorgen um Prüfungen und Schlafprobleme. Die Zusammenfassung und eine Gesprächsstelle zu den Prüfungen sind unterstrichen, obwohl beide das gesuchte Wort nicht enthalten."
               width="1600"
               height="1056"
               loading="lazy"
@@ -323,7 +324,7 @@
                 <source srcset="assets/pdf-dark.gif" media="(prefers-color-scheme: dark)" />
                 <img
                   src="assets/pdf-light.gif"
-                  alt="Animation in TheraScript: Ein gescannter Arztbericht wird als PDF auf die Übersicht «Einträge» gezogen. Seine Karte zeigt den Fortschritt bis «Persönliche Angaben pseudonymisieren», danach erhält der Bericht einen Titel und eine Zusammenfassung. Geöffnet zeigt der Bericht Namen, Adressen, Telefon- und AHV-Nummer als Platzhalter."
+                  alt="Animation in TheraScript: Ein gescannter Arztbericht wird als PDF auf die Übersicht «Einträge» gezogen. Seine Zeile zeigt den Fortschritt bis «Persönliche Angaben pseudonymisieren», danach erhält der Bericht einen Titel. Geöffnet zeigt er eine Zusammenfassung und Namen, Adressen, Telefon- und AHV-Nummer als Platzhalter."
                   width="1600"
                   height="1056"
                   loading="lazy"
@@ -367,14 +368,15 @@
                   Sätzen zusammen – lokal und auf Grundlage des pseudonymisierten Texts. Dafür laden Sie
                   in den Einstellungen unter «Modelle» einmalig ein zusätzliches Sprachmodell herunter.
                   Aufnahmen, PDF-Dokumente und Notizen sehen Sie gemeinsam in der Übersicht «Einträge»,
-                  nach Tagen geordnet.
+                  nach Tagen geordnet. Dort suchen Sie nach Titel oder Patientendossier, filtern zum
+                  Beispiel nach Zeitraum und ändern die Reihenfolge.
                 </p>
               </details>
               <picture>
                 <source srcset="assets/sitzungen-dark.webp" media="(prefers-color-scheme: dark)" />
                 <img
                   src="assets/sitzungen-light.webp"
-                  alt="Übersicht «Einträge» in TheraScript mit einer Notiz, Aufnahmen und einem PDF-Bericht, nach Tagen gruppiert. Jede Karte zeigt Titel, Zusammenfassung, die Zahl der Wörter und Pseudonymisierungen sowie das zugeordnete Patientendossier."
+                  alt="Übersicht «Einträge» in TheraScript mit Notizen, Aufnahmen und PDF-Dokumenten, zeitlich gruppiert. Darüber stehen die Auswahl nach Art, ein Suchfeld, der Filter und ein «+» zum Erfassen. Jede Zeile zeigt Titel, zugeordnetes Patientendossier und die Zahl der Wörter und Pseudonymisierungen."
                   width="1600"
                   height="1056"
                   loading="lazy"
@@ -399,7 +401,7 @@
                 <source srcset="assets/literatur-dark.webp" media="(prefers-color-scheme: dark)" />
                 <img
                   src="assets/literatur-light.webp"
-                  alt="Die Fachliteratur in TheraScript mit drei erfundenen Demo-Werken. Jede Karte zeigt Titel, Verfasser, Jahr, die Zahl der Wörter und das zugeordnete Patientendossier."
+                  alt="Die Fachliteratur in TheraScript mit drei erfundenen Demo-Werken. Jede Zeile zeigt Titel, Verfasser, Jahr, Dateiformat und ob das Werk verknüpft ist."
                   width="1600"
                   height="1056"
                   loading="lazy"
@@ -927,8 +929,8 @@
                 <p>
                   <strong>Zurück und Vorwärts:</strong>
                   Mit den Pfeilen oben links oder mit ⌘[ und ⌘] gehen Sie Schritt für Schritt
-                  zurück und vor. TheraScript stellt die Scrollposition wieder her und hebt die Karte
-                  hervor, von der Sie kamen.
+                  zurück und vor. TheraScript stellt die Scrollposition wieder her und hebt den Eintrag
+                  hervor, von dem Sie kamen.
 
                 </p>
                 <p>
