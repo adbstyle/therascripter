@@ -2,23 +2,23 @@
 
 ## Overview
 
-Therascript can anonymize existing PDF documents (e.g. reports, referrals, discharge letters). Users import PDFs via drag-and-drop onto the session dashboard or through a file picker button. The original file is never modified -- a copy is stored in `~/.therascript/pdf/` and processed through a three-stage pipeline: text extraction, optional OCR for scanned pages, and NER-based anonymization.
+Therascript can anonymize existing PDF documents (e.g. reports, referrals, discharge letters). Users import PDFs via drag-and-drop onto «Einträge» or through a file picker. The original file is never modified -- a copy is stored in `~/.therascript/pdf/` and processed through a three-stage pipeline: text extraction, optional OCR for scanned pages, and NER-based anonymization.
 
 ## Import Methods
 
 ### Drag-and-Drop
 
-The `SessionDashboard` component registers drag-and-drop handlers on its root container. When the user drags files over the dashboard, a visual overlay appears ("PDF hier ablegen" with a dashed border and highlighted background). On drop, the component filters for `.pdf` files, resolves native file paths via `webUtils.getPathForFile()`, and calls `importPdfs(pdfPaths)` from `useWorkspaceActions()`. Non-PDF files in the drop are silently ignored.
+«Einträge» accepts files dropped anywhere on the page (`OverviewPage` with `drop`) and shows «PDF hier ablegen» while dragging. On drop, `SessionsPage` filters for `.pdf` files, resolves native file paths via `window.api.import.getPathForFile()` and calls `importPdfs(pdfPaths)` from `useWorkspaceActions()`. Other files are silently ignored.
 
 ### File Picker Button
 
-The «PDF importieren» icon button in the page bar of «Einträge» and the import icon next to «Einträge» in the sidebar both call `importPdfs()` from `useWorkspaceActions()` (`src/renderer/src/contexts/WorkspaceActionsContext.tsx`, Epic #192). Without paths it calls `window.api.import.showPDFDialog()`, which opens a native macOS file dialog (`dialog.showOpenDialog`) configured for multi-selection with a `.pdf` file filter. The dialog title reads "PDF-Dokumente zum Anonymisieren auswahlen". If the user cancels, an empty array is returned and no session is created.
+«PDF importieren» in the «+» menu of «Einträge» (also in its empty state) and the import icon next to «Einträge» in the sidebar both call `importPdfs()` from `useWorkspaceActions()` (`src/renderer/src/contexts/WorkspaceActionsContext.tsx`, Epic #192). Without paths it calls `window.api.import.showPDFDialog()`, which opens a native macOS file dialog (`dialog.showOpenDialog`) configured for multi-selection with a `.pdf` file filter. The dialog title reads "PDF-Dokumente zum Anonymisieren auswahlen". If the user cancels, an empty array is returned and no session is created.
 
 **Import from a patient dossier (#206):** «PDF importieren» in the head of a dossier page and PDFs dropped onto its timeline call `importPdfs(paths?, { dossierId, dossierName })`. The main process assigns every PDF to the dossier right after creating its session and **before** `enqueuePipeline` — no processing step ever runs on an unassigned PDF from a dossier (PC 2). If the assignment fails (dossier deleted meanwhile, database error), the PDF is imported anyway; `import:pdf` returns it in `unassigned` and the renderer shows a 10-second error toast naming every such PDF by title and the dossier «Nachname, Vorname» (AK 2). Importing outside a dossier never asks for one (OOS 1).
 
-**After the import** the app shows the result the way a recording start does: `importPdfs` navigates to «Einträge» with the newest imported PDF as `targetAnchorId`, so its card is in view (below the sticky «Heute» heading) and highlighted. An import from a patient dossier stays on the dossier page; only if none of its PDFs could be assigned does it jump to «Einträge». While a modal dialog is open nothing moves; the settings window counts as one. There is no separate progress bar or snackbar: the card shows the processing state.
+**After the import** the app shows the result the way a recording start does: `importPdfs` navigates to «Einträge» with the newest imported PDF as `targetAnchorId`, so its row is in view and highlighted; filters that would hide it are cleared. An import from a patient dossier stays on the dossier page; only if none of its PDFs could be assigned does it jump to «Einträge». While a modal dialog is open nothing moves; the settings window counts as one. There is no separate progress bar or snackbar: the row shows the processing state.
 
-All entry points share one `isImporting` flag that prevents concurrent imports. The flag is cleared in a `finally` block so it resets even if the import fails. The list shows the new sessions because the main process fires `sessions:changed` on session creation — no manual refresh.
+All entry points share one `isImporting` flag that prevents concurrent imports. The flag is cleared in a `finally` block so it resets even if the import fails. «Einträge» shows the new sessions because the main process fires `sessions:changed` on session creation — no manual refresh.
 
 ## File Handling and Session Creation
 
@@ -113,7 +113,7 @@ Each pipeline stage reports progress to the UI through the same mechanism used b
 
 1. The executor calls `onProgress(value)` with a float between 0 and 1.
 2. `TaskQueueService` persists the progress in the database and sends a `task:progress` IPC event to the renderer with `{ sessionId, taskType, progress }`.
-3. The renderer receives progress updates via the `useTaskProgress` hook, which updates the `SessionCard` display.
+3. The renderer receives progress updates via the `useTaskProgress` hook, which `useSessionStatus` turns into the status of the row and the timeline card.
 
 Progress distribution by stage:
 
@@ -139,5 +139,5 @@ The `extraction` and `ocr` task completions both map to session status `anonymiz
 | `src/main/services/PDFExtractionExecutor.ts` | Stage 1: pdfjs-dist text extraction |
 | `src/main/ml/VisionOCRService.ts` | Stage 2: Apple Vision OCR for scanned pages |
 | `src/main/services/TaskQueueService.ts` | Pipeline definition and task orchestration |
-| `src/renderer/src/components/SessionDashboard.tsx` | Drag-and-drop UI |
+| `src/renderer/src/views/SessionsPage.tsx` | Drag-and-drop and «+» menu |
 | `src/renderer/src/contexts/WorkspaceActionsContext.tsx` | `importPdfs` for button, sidebar icon and drag-and-drop |

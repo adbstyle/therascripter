@@ -1,45 +1,101 @@
-import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { BookUser, Plus, Search } from 'lucide-react'
-import { PageBar } from '../components/shell/PageBar'
-import { PageBody, PageContainer } from '../components/shell/PageContainer'
-import { DossierListRow } from '../components/dossier/DossierListRow'
+import { BookUser, Trash2 } from 'lucide-react'
+import { DeleteDossierDialog } from '../components/dossier/DeleteDossierDialog'
+import { AddButton } from '../components/overview/AddButton'
+import { FilterMenu } from '../components/overview/FilterMenu'
+import { OverviewBar } from '../components/overview/OverviewBar'
+import { OverviewPage } from '../components/overview/OverviewPage'
+import { OverviewRow } from '../components/overview/OverviewRow'
+import {
+  EmptyOverview,
+  LoadError,
+  Loading,
+  NoMatches,
+  ResultCount,
+  SearchInTexts
+} from '../components/overview/OverviewStates'
 import { useNavigation } from '../navigation/navigation'
 import { useWorkspaceActions } from '../contexts/workspaceActions'
 import { useLiveQuery } from '../hooks/useLiveQuery'
+import { useOverviewReveal } from '../hooks/useOverviewReveal'
 import { useStartOfToday } from '../hooks/useStartOfToday'
-import { filterDossiers, prepareDossierFilter } from '../utils/dossierFilter'
-import { localTodayIso } from '../../../shared/utils/calendar-date'
+import { useToast } from '../hooks/useToast'
+import { discardDossierDraft } from '../stores/dossierDrafts'
+import { openSearchModalWith } from '../stores/searchSession'
+import {
+  clearedDossiersView,
+  clearNarrowing,
+  dossiersViewStore,
+  updateView,
+  useOverviewStore,
+  type DossiersView
+} from '../stores/overviews'
+import {
+  isDossiersNarrowed,
+  matchesDossier,
+  prepareOverviewDossiers,
+  sortDossiers
+} from '../utils/overviewDossiers'
+import { queryWords } from '../utils/wordMatch'
+import { dossierListName, entryCountLabel, lastEntryLabel } from '../utils/dossierFormat'
+import { shareById } from '../utils/shareById'
+import { formatSwissDate, localTodayIso } from '../../../shared/utils/calendar-date'
 import type { DossierListItem } from '../../../shared/types/Dossier'
 
 const EMPTY: DossierListItem[] = []
 
+const TABS: { value: DossiersView['tab']; label: string }[] = [
+  { value: 'all', label: 'Alle' },
+  { value: 'empty', label: 'Ohne Einträge' }
+]
+const SORTS: { value: DossiersView['sort']; label: string }[] = [
+  { value: 'recent', label: 'Jüngster Eintrag' },
+  { value: 'name', label: 'Nachname A–Z' },
+  { value: 'count', label: 'Meiste Einträge' }
+]
+
 /**
- * Übersicht «Alle Patientendossiers» (#204 AK 12–15): eine durchgehende Liste,
- * alphabetisch nach Nachnamen (sortiert liefert sie der Main-Prozess), mit
- * Filter nach Vor- und Nachnamen. Lädt bei `dossiers:changed` und
- * `sessions:changed` nach (Namen, Anzahl und letzter Eintrag ändern sich).
+ * Übersicht «Patientendossiers» (Epic «Übersichten»): nach Name oder
+ * Dossier-ID finden, auf solche ohne Einträge eingrenzen und sortieren. Lädt
+ * bei `dossiers:changed` und `sessions:changed` nach. Bewusst ohne Diagnosen —
+ * die Liste ist auch bei geteiltem Bildschirm unbedenklich.
  */
 export default function DossiersPage(): React.JSX.Element {
   const { navigate } = useNavigation()
   const { openNewDossier } = useWorkspaceActions()
-  const { data: dossiers, loading } = useLiveQuery(
-    () => window.api.dossiers.list(),
+  const toast = useToast()
+  const [shared] = useState(() => ({ current: EMPTY }))
+  const { data, loading, error, refresh } = useLiveQuery(
+    async () => (shared.current = shareById(shared.current, await window.api.dossiers.list())),
     [
       (cb) => window.api.dossiers.onChanged(() => cb()),
       (cb) => window.api.sessions.onChanged(() => cb())
     ],
     EMPTY
   )
-  const [query, setQuery] = useState('')
-  // Tippen bleibt flüssig, auch wenn das Filtern von 500 Zeilen einen Moment braucht (AK 15)
-  const deferredQuery = useDeferredValue(query)
-  const prepared = useMemo(() => prepareDossierFilter(dossiers), [dossiers])
-  const visible = useMemo(() => filterDossiers(prepared, deferredQuery), [prepared, deferredQuery])
   const startOfToday = useStartOfToday()
   const todayIso = useMemo(() => localTodayIso(new Date(startOfToday)), [startOfToday])
-  const listRef = useRef<HTMLUListElement>(null)
-  const filterRef = useRef<HTMLInputElement>(null)
+
+  const view = useOverviewStore(dossiersViewStore)
+  const prepared = useMemo(() => prepareOverviewDossiers(data), [data])
+  const sorted = useMemo(() => sortDossiers(prepared, view.sort), [prepared, view.sort])
+  const hidden = useOverviewReveal('dossiers', prepared, (dossier) =>
+    matchesDossier(dossier, view, queryWords(view.query))
+  )
+  // Tippen bleibt flüssig; ein geleertes Feld gilt sofort
+  const deferredQuery = useDeferredValue(view.query)
+  const query = view.query === '' ? '' : deferredQuery
+  const applied = useMemo(
+    () => (hidden ? clearedDossiersView(view) : { ...view, query }),
+    [hidden, view, query]
+  )
+  const visible = useMemo(() => {
+    const words = queryWords(applied.query)
+    return sorted.filter((dossier) => matchesDossier(dossier, applied, words))
+  }, [sorted, applied])
+
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
   // Die Herkunftszeile merkt sich der Verlaufseintrag dieser Seite (‹ hebt sie hervor)
   const openDossier = useCallback(
@@ -47,128 +103,178 @@ export default function DossiersPage(): React.JSX.Element {
     [navigate]
   )
 
-  // Pfeiltasten bewegen den Fokus durch die Zeilen; vom Filter aus ↓ in die erste Zeile
-  const moveFocus = useCallback((from: HTMLElement | null, delta: 1 | -1) => {
-    const rows = Array.from(
-      listRef.current?.querySelectorAll<HTMLButtonElement>('[data-dossier-row]') ?? []
-    )
-    if (rows.length === 0) return
-    const index = from ? rows.indexOf(from as HTMLButtonElement) : -1
-    const next = index + delta
-    if (next < 0) filterRef.current?.focus()
-    else rows[Math.min(next, rows.length - 1)].focus()
-  }, [])
+  // Pfeiltasten bewegen den Fokus durch die Zeilen; vom Suchfeld aus ↓ in die erste Zeile
+  const listRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const rows = (): HTMLElement[] =>
+    Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-row-open]') ?? [])
+  function onListKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const all = rows()
+    const index = all.indexOf(event.target as HTMLElement)
+    if (index < 0) return
+    event.preventDefault()
+    const next = index + (event.key === 'ArrowDown' ? 1 : -1)
+    if (next < 0) searchRef.current?.focus()
+    else all[Math.min(next, all.length - 1)].focus()
+  }
 
-  const onRowKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault()
-        moveFocus(event.currentTarget, event.key === 'ArrowDown' ? 1 : -1)
-      }
-    },
-    [moveFocus]
-  )
-
-  const hasDossiers = dossiers.length > 0
+  const total = data.length
+  const failed = error != null && total === 0
+  const narrowed = isDossiersNarrowed(applied)
+  const patch = (next: Partial<DossiersView>): void => updateView(dossiersViewStore, next)
+  const term = applied.query.trim()
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <PageBar
+    <>
+      <OverviewPage
         title="Patientendossiers"
-        titleExtra={
-          hasDossiers && (
-            <span className="text-xs text-text-secondary">
-              {dossiers.length}
-              <span className="sr-only"> insgesamt</span>
-            </span>
-          )
+        total={loading || failed ? undefined : total}
+        ready={!loading}
+        bar={
+          <OverviewBar
+            controls={
+              !loading && total > 0
+                ? {
+                    tabs: TABS,
+                    tabsLabel: 'Auswahl',
+                    tab: applied.tab,
+                    onTab: (tab) => patch({ tab }),
+                    query: hidden ? '' : view.query,
+                    onQuery: (next) => patch({ query: next }),
+                    searchLabel: 'Name oder ID filtern',
+                    inputRef: searchRef,
+                    onArrowDown: () => rows()[0]?.focus(),
+                    filter: (
+                      <FilterMenu
+                        sort={{
+                          value: view.sort,
+                          options: SORTS,
+                          onChange: (sort) => patch({ sort: sort as DossiersView['sort'] })
+                        }}
+                      />
+                    )
+                  }
+                : undefined
+            }
+            add={
+              <AddButton
+                label="Neues Patientendossier"
+                actions={[
+                  { label: 'Neues Patientendossier', icon: BookUser, onSelect: openNewDossier }
+                ]}
+              />
+            }
+          />
         }
-        actions={
-          <button
-            type="button"
-            onClick={openNewDossier}
-            className="flex h-8 items-center gap-1.5 rounded-lg bg-primary-solid px-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden />
-            Neues Patientendossier
-          </button>
-        }
-      />
-      <PageBody restoreWhen={!loading}>
-        <PageContainer>
-          {!loading && !hasDossiers && <EmptyOverview onCreate={openNewDossier} />}
-
-          {hasDossiers && (
-            <>
-              <label className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface-0 px-3 py-2 focus-within:ring-2 focus-within:ring-primary">
-                <Search
-                  className="h-4 w-4 shrink-0 text-text-secondary"
-                  strokeWidth={1.75}
-                  aria-hidden
-                />
-                <span className="sr-only">Nach Namen filtern</span>
-                <input
-                  ref={filterRef}
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault()
-                      moveFocus(null, 1)
-                    }
-                  }}
-                  placeholder="Nach Vor- oder Nachnamen filtern"
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none"
-                />
-              </label>
-
-              {visible.length === 0 ? (
-                <p role="status" className="px-2 py-6 text-sm text-text-secondary">
-                  Kein Patientendossier passt zu «{deferredQuery.trim()}».
-                </p>
-              ) : (
-                <ul ref={listRef} aria-label="Patientendossiers" className="flex flex-col">
-                  {visible.map((dossier) => (
-                    <DossierListRow
-                      key={dossier.id}
-                      dossier={dossier}
-                      todayIso={todayIso}
-                      onOpen={openDossier}
-                      onKeyDown={onRowKeyDown}
-                    />
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </PageContainer>
-      </PageBody>
-    </div>
-  )
-}
-
-/** Leere Übersicht mit Anleitung (#204 AK 13). */
-function EmptyOverview({ onCreate }: { onCreate: () => void }): React.JSX.Element {
-  return (
-    <div className="flex max-w-[340px] flex-col items-start gap-2.5 rounded-xl border border-dashed border-border-strong p-6">
-      <BookUser className="h-7 w-7 text-text-secondary" strokeWidth={1.5} aria-hidden />
-      <h2 className="text-base font-semibold leading-6 text-text-primary">
-        Noch keine Patientendossiers
-      </h2>
-      <p className="text-sm leading-5 text-text-secondary">
-        Ein Patientendossier bündelt alle Sitzungen und PDF-Dokumente einer Person. Legen Sie es mit
-        Vor- und Nachnamen an; weitere Angaben sind freiwillig.
-      </p>
-      <button
-        type="button"
-        onClick={onCreate}
-        className="rounded-lg bg-primary-solid px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
-        Neues Patientendossier
-      </button>
-    </div>
+        {loading ? (
+          <Loading />
+        ) : failed ? (
+          <LoadError
+            title="Patientendossiers konnten nicht geladen werden"
+            onRetry={() => void refresh()}
+          />
+        ) : total === 0 ? (
+          <EmptyOverview
+            icon={BookUser}
+            title="Noch keine Patientendossiers"
+            text="Ein Patientendossier bündelt alle Sitzungen und PDF-Dokumente einer Person. Legen Sie es mit Vor- und Nachnamen an; weitere Angaben sind freiwillig."
+            actions={[
+              { label: 'Neues Patientendossier', icon: BookUser, onSelect: openNewDossier }
+            ]}
+          />
+        ) : (
+          <>
+            <ResultCount
+              text={
+                narrowed
+                  ? `${visible.length} von ${total} ${total === 1 ? 'Patientendossier' : 'Patientendossiers'}`
+                  : ''
+              }
+            />
+            <div ref={listRef} className="flex flex-col" onKeyDown={onListKeyDown}>
+              {visible.map((dossier) => (
+                <DossierRow
+                  key={dossier.id}
+                  dossier={dossier.item}
+                  todayIso={todayIso}
+                  onOpen={openDossier}
+                  onDelete={setDeleteId}
+                />
+              ))}
+            </div>
+            {visible.length === 0 && (
+              <NoMatches
+                text={
+                  term
+                    ? `Kein Patientendossier passt zu «${term}».`
+                    : 'Jedes Patientendossier hat Einträge.'
+                }
+                onReset={() => clearNarrowing('dossiers')}
+              />
+            )}
+            {term && (
+              <SearchInTexts
+                text={`«${term}» in allen Texten suchen`}
+                onClick={() => openSearchModalWith(term)}
+              />
+            )}
+          </>
+        )}
+      </OverviewPage>
+
+      {deleteId && (
+        <DeleteDossierDialog
+          dossierId={deleteId}
+          onClose={() => setDeleteId(null)}
+          onDeleted={() => {
+            discardDossierDraft(deleteId)
+            setDeleteId(null)
+            toast.success('Patientendossier gelöscht')
+          }}
+        />
+      )}
+    </>
   )
 }
+
+/** «Geburtsdatum · Dossier-ID» unterscheiden gleichnamige Personen. */
+const DossierRow = memo(function DossierRow({
+  dossier,
+  todayIso,
+  onOpen,
+  onDelete
+}: {
+  dossier: DossierListItem
+  todayIso: string
+  onOpen: (dossierId: string) => void
+  onDelete: (dossierId: string) => void
+}): React.JSX.Element {
+  return (
+    <OverviewRow
+      icon={BookUser}
+      iconLabel="Patientendossier"
+      title={dossierListName(dossier)}
+      onOpen={() => onOpen(dossier.id)}
+      facts={[
+        dossier.birthDate ? formatSwissDate(dossier.birthDate) : null,
+        dossier.publicId,
+        entryCountLabel(dossier.entryCount)
+      ]}
+      time={
+        <span className="shrink-0 text-xs tabular-nums text-text-tertiary">
+          {dossier.lastEntryDay ? (
+            lastEntryLabel(dossier.lastEntryDay, todayIso)
+          ) : (
+            <span aria-label="Kein Eintrag">—</span>
+          )}
+        </span>
+      }
+      actions={[
+        { label: 'Löschen', icon: Trash2, danger: true, onSelect: () => onDelete(dossier.id) }
+      ]}
+      data-anchor-id={dossier.id}
+    />
+  )
+})

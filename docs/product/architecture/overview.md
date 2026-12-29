@@ -169,10 +169,11 @@ type Route =
 |---|---|
 | `modelsReady === null` | Title bar (`minimal`) and an empty area |
 | `modelsReady === false` | Title bar (`minimal`) + `FirstLaunchScreen` — no sidebar, no navigation |
-| otherwise | `AppShell`: `Sidebar` with `TitleBar` as its head (sidebar button, ‹ ›, view toggle) + content column (`PageScroll` → `RouteView`) from the top of the window; with the sidebar collapsed, `TitleBar` lies over the start of the page's header line. Every page has one `PageBar` (44 px, on the line of the window buttons) with the shell notices below it. In macOS full screen the window buttons are hidden: main pushes `nav:fullScreen`, and `TitleBar` drops their placeholder so its buttons move left |
-| route `sessions` | `SessionsPage` (`PageBar` with «PDF importieren» / «Aufnahme starten», `ConsentBanner`, `SessionDashboard`) |
+| otherwise | `AppShell`: `Sidebar` with `TitleBar` as its head (sidebar button, ‹ ›, view toggle) + content column (`PageScroll` → `RouteView`) from the top of the window; with the sidebar collapsed, `TitleBar` lies over the start of the page's header line. Every page has one header line (44 px, on the line of the window buttons: `PageBar`, on the overviews the title row of `OverviewPage`) with the shell notices below it. In macOS full screen the window buttons are hidden: main pushes `nav:fullScreen`, and `TitleBar` drops their placeholder so its buttons move left |
+| route `sessions` | `SessionsPage` «Einträge» (overview: tabs, filter, order, «+» with recording, PDF import and note; `ConsentBanner` and live card above the list; [session-management.md](../features/session-management.md#overviews)) |
 | route `session` | `ReviewEditor` (own header, scrolls internally; no close button — Esc, ‹ or ⌘[ go back) |
-| route `dossiers` | `DossiersPage` (`PageBar` with count and «Neues Patientendossier», name filter, list sorted by last name; empty state with instructions) |
+| route `dossiers` | `DossiersPage` (overview of the patient dossiers; [patient-dossiers.md](../features/patient-dossiers.md) «User interface») |
+| route `literature` | `LiteraturePage` (overview of the works; [literature.md](../features/literature.md)) |
 | route `dossierSearch` | `DossierSearchPage` (search limited to the dossier, scope always named; [search.md](../features/search.md) «Search in a patient dossier») |
 | always in the shell | `SettingsHost` → `SettingsWindow` (window over the page, not a route; ⌘, and tray via `nav:openSettings`; [settings.md](../features/settings.md)) |
 | always in the shell | `SearchHost` → `SearchModal` (⌘K / «Suchen» in the sidebar / back to an entry with `reopenOverlay`) |

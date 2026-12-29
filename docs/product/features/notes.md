@@ -14,7 +14,7 @@ The title is edited like that of a recording or document (`EditableSessionTitle`
 
 - `notes.title` (migration 029) is NULL until the user sets one. Until then the field shows the first line, which follows the text; leaving it unchanged sets nothing. Clearing the title returns to the first line.
 - Views work as for session titles: the Klartext view is read-only, and a token in the title shows its name only while the note's `entity_map` still matches `title_entity_snapshot`.
-- With a title, cards show the excerpt from the start of the text.
+- With a title, timeline cards show the excerpt from the start of the text.
 - Search finds the title by its words, not by meaning (a `note_chunks` row with `para_from` NULL).
 - A title changes neither `rev`, `stand`, `unchecked`, `updated_at` nor pseudonymization.
 - **The AI application never gets a title and cannot set one.**
@@ -37,7 +37,7 @@ The title is edited like that of a recording or document (`EditableSessionTitle`
 |------|-------|
 | New note | «Neue Notiz» in «Einträge», in the header of a dossier page and in the sidebar |
 | Lists | «Einträge» and the dossier timeline, by date. On the same day: sessions, notes, PDF documents (`shared/utils/mergeNotes.ts`) |
-| Card in «Einträge» | The shared entry card ([session-management.md](session-management.md#entry-card)), also in the dossier timeline: notebook-with-pen icon, first line, time, up to two lines of excerpt, «N Wörter · N Pseudonymisierungen» (counted in the main process as for sessions, a placeholder is one word), dossiers |
+| Row and card | In «Einträge» a row: notebook-with-pen icon, heading, dossiers, «N Wörter · N Pseudonymisierungen» (counted in the main process as for sessions, a placeholder is one word), time. In the dossier timeline the entry card ([session-management.md](session-management.md#rows-and-cards)), which adds up to two lines of excerpt |
 | Edit | Route `note` (`views/NotePage.tsx`): autosave, header shared with sessions and documents (below), Esc closes an overlaid «Übersicht» first, then goes back |
 | Recently opened | The title; without one, pseudonymized view: «Notiz vom TT.MM.JJJJ» while unchecked, else the first line; Klartext view: the first line |
 | Search | Hits in ⌘K and in the dossier search, see [search.md](search.md) «Notes» |

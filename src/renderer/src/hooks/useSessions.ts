@@ -1,7 +1,8 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import type { Session } from '../../../shared/types'
 import type { SessionListItem } from '../../../shared/types/Dossier'
 import { useLiveQuery, type LiveQueryEvent } from './useLiveQuery'
+import { shareById } from '../utils/shareById'
 
 interface UseSessionsResult {
   sessions: SessionListItem[]
@@ -12,7 +13,7 @@ interface UseSessionsResult {
   renameSession: (sessionId: string, title: string) => Promise<Session | null>
 }
 
-const fetchSessions = (): Promise<SessionListItem[]> => window.api.sessions.list()
+const EMPTY: SessionListItem[] = []
 
 // Der Main-Prozess meldet jede Änderung an einer Sitzung (angelegt, Status,
 // Titel, Zusammenfassung, gelöscht) gebündelt über `sessions:changed`
@@ -25,7 +26,13 @@ const SESSION_EVENTS: LiveQueryEvent[] = [
 ]
 
 export function useSessions(): UseSessionsResult {
-  const query = useLiveQuery(fetchSessions, SESSION_EVENTS, [] as SessionListItem[])
+  // Unveränderte Einträge behalten ihre Identität, ihre Zeilen rendern nicht neu
+  const shared = useRef(EMPTY)
+  const query = useLiveQuery(
+    async () => (shared.current = shareById(shared.current, await window.api.sessions.list())),
+    SESSION_EVENTS,
+    EMPTY
+  )
   const { setData } = query
 
   const deleteSession = useCallback(

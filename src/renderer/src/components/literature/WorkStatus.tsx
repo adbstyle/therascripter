@@ -3,7 +3,6 @@ import { AlertTriangle, Check, CircleAlert, Clock, Loader2 } from 'lucide-react'
 import { useToast } from '../../hooks/useToast'
 import { useWorkProgress } from '../../hooks/useLiteratureProgress'
 import { workStatus, type WorkStatus as Status } from '../../utils/literatureFormat'
-import { ENTRY_INDENT } from '../entry/EntryCard'
 import { PIPELINE_UI_STRINGS } from '../../../../shared/constants/pipelineWording'
 import type { LiteratureListItem } from '../../../../shared/types/Literature'
 
@@ -22,10 +21,9 @@ const TONES: Record<Status['tone'], { icon: LucideIcon; color: string }> = {
  */
 export function WorkStatus({
   item,
-  className = ENTRY_INDENT
+  className = ''
 }: {
   item: LiteratureListItem
-  /** Ausserhalb einer Karte ohne deren Einzug. */
   className?: string
 }): React.JSX.Element {
   const toast = useToast()
@@ -43,7 +41,7 @@ export function WorkStatus({
   }
 
   return (
-    <div className={`pointer-events-none relative z-[1] mt-1.5 ${className}`}>
+    <div className={`mt-1.5 ${className}`}>
       <p className={`flex min-w-0 items-start gap-1.5 text-xs ${color}`}>
         <Icon className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
         <span className="min-w-0">{status.text}</span>
@@ -67,7 +65,7 @@ export function WorkStatus({
         <button
           type="button"
           onClick={() => void retry()}
-          className="pointer-events-auto relative z-10 mt-1.5 text-xs text-primary hover:text-primary-hover"
+          className="mt-1.5 text-xs text-primary hover:text-primary-hover"
         >
           {PIPELINE_UI_STRINGS.retryButton}
         </button>

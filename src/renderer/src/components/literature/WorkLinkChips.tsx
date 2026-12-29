@@ -13,18 +13,15 @@ const CHIP =
 const CHIP_BUTTON = `${CHIP} pointer-events-auto transition-colors hover:border-border-strong hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`
 
 /**
- * Verknüpfte Patientendossiers, dann Einträge eines Werks: auf der Karte der
- * Übersicht und im Kopf der Leseseite.
+ * Verknüpfte Patientendossiers, dann Einträge eines Werks im Kopf der
+ * Leseseite; die Plaketten fliessen in der Zeile des Aufrufers.
  */
 export function WorkLinkChips({
   work,
-  onMore,
-  inline = false
+  onMore
 }: {
   work: LiteratureListItem
   onMore: () => void
-  /** Plaketten fliessen in der Zeile des Aufrufers (Kopf der Leseseite). */
-  inline?: boolean
 }): React.JSX.Element {
   const { navigate } = useNavigation()
   const viewMode = useViewMode()
@@ -50,15 +47,7 @@ export function WorkLinkChips({
   const hidden = chips.length - MAX_CHIPS
 
   return (
-    <div
-      role="group"
-      aria-label="Verknüpfungen"
-      className={
-        inline
-          ? 'contents'
-          : 'pointer-events-none relative flex min-w-0 flex-wrap items-center gap-1.5'
-      }
-    >
+    <div role="group" aria-label="Verknüpfungen" className="contents">
       {chips.slice(0, MAX_CHIPS).map((chip) =>
         chip.open ? (
           <button

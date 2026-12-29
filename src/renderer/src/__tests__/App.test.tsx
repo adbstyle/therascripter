@@ -69,15 +69,20 @@ describe('App', () => {
 })
 
 describe('App — Kopf von «Einträge»', () => {
-  it('zeigt Notiz, PDF-Import und Aufnahme nur als Symbol mit Tooltip', async () => {
+  it('zeigt «Neu erfassen» als Symbol mit Tooltip und bietet Aufnahme, PDF und Notiz an', async () => {
+    const user = userEvent.setup()
     renderApp()
 
     const main = await screen.findByRole('main')
-    for (const name of ['Neue Notiz', 'PDF importieren', 'Aufnahme starten']) {
-      const button = within(main).getByRole('button', { name })
-      expect(button.textContent).toBe('')
-      expect(button.dataset.tooltip).toBe(name)
-    }
+    const add = await within(main).findByRole('button', { name: 'Neu erfassen' })
+    expect(add.textContent).toBe('')
+    expect(add.dataset.tooltip).toBe('Neu erfassen')
+    await user.click(add)
+    expect(
+      within(screen.getByRole('menu', { name: 'Neu erfassen' }))
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent)
+    ).toEqual(['Aufnahme starten', 'PDF importieren', 'Neue Notiz'])
   })
 })
 

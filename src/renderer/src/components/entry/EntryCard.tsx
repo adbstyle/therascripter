@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react'
-import { BookOpen, FileText, Mic, NotebookPen, Trash2 } from 'lucide-react'
+import { FileText, Mic, NotebookPen, Trash2 } from 'lucide-react'
 import { FULL_TIMESTAMP_FORMAT } from '../../utils/sessionDates'
 import { tooltip } from '../tooltip/tooltip'
 
 /**
- * Die eine Karte für Aufnahme, PDF-Dokument, Notiz und Werk — Liste
- * «Einträge», Verlauf im Patientendossier, Suche und Fachliteratur. Von oben:
+ * Die eine Karte für Aufnahme, PDF-Dokument und Notiz im Verlauf eines
+ * Patientendossiers (Suche und Live-Karte nutzen ihre Kopfzeile). Von oben:
  * Kopfzeile (Symbol, Titel, Zeit bzw. Papierkorb), Textzeile, Stand,
  * Fusszeile (Dossiers links, Dokumentdatum rechts). Alles unter dem Titel
  * steht bündig mit ihm (`ENTRY_INDENT`).
  */
 
-export type EntryKind = 'audio' | 'pdf' | 'note' | 'work'
+export type EntryKind = 'audio' | 'pdf' | 'note'
 
-const ICONS = { audio: Mic, pdf: FileText, note: NotebookPen, work: BookOpen } as const
+const ICONS = { audio: Mic, pdf: FileText, note: NotebookPen } as const
 
 /** Symbol (w-4) + Abstand (gap-3) */
 export const ENTRY_INDENT = 'pl-7'
@@ -59,7 +59,7 @@ export function EntryTime({
   className = ''
 }: {
   createdAt: string
-  /** Formatiert: `formatCardTimestamp` (Liste) bzw. `formatDatedTimestamp`. */
+  /** Formatiert, je nach Übersicht oder Verlauf. */
   text: string
   className?: string
 }): React.JSX.Element {
@@ -85,8 +85,6 @@ interface EntryCardProps {
   /** Ohne: kein Papierkorb. */
   onDelete?: () => void
   deleteLabel: string
-  /** Tooltip des Papierkorbs. */
-  deleteTitle?: string
   /** Zusammenfassung bzw. Textanfang; leer: die Zeile entfällt. */
   text?: string
   /** Stand (Wörter, Verarbeitung, Fehler), bereits eingerückt. */
@@ -108,7 +106,6 @@ export function EntryCard({
   onOpen,
   onDelete,
   deleteLabel,
-  deleteTitle = 'Löschen',
   text,
   status,
   dossiers,
@@ -146,7 +143,7 @@ export function EntryCard({
                 className="pointer-events-auto absolute -right-1.5 -top-1.5 z-10 rounded p-1.5 text-text-tertiary opacity-0 transition-opacity hover:bg-error-bg hover:text-error-text focus-visible:opacity-100 group-hover:opacity-100"
                 onClick={onDelete}
                 aria-label={deleteLabel}
-                {...tooltip(deleteTitle)}
+                {...tooltip('Löschen')}
               >
                 <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>

@@ -366,7 +366,6 @@ describe('Eintrag im Verlauf (#205 AK 10–15)', () => {
       <ToastProvider>
         <SessionCard
           session={entry}
-          variant="timeline"
           currentDossierId="d1"
           onDelete={vi.fn()}
           onClick={entry.status === 'review' ? onOpen : undefined}

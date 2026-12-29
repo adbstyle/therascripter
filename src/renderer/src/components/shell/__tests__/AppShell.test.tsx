@@ -415,7 +415,7 @@ describe('AppShell — Seitenleiste und Titelleiste', () => {
     expect(entry).toHaveAttribute('aria-current', 'page')
     expect(entry.parentElement).toHaveClass('bg-surface-2')
 
-    await user.click(await screen.findByRole('button', { name: /Hofer, Lukas/ }))
+    await user.click(await screen.findByRole('button', { name: 'Hofer, Lukas öffnen' }))
     expect(await screen.findByRole('heading', { name: 'Lukas Hofer' })).toBeInTheDocument()
     // Auf der Dossier-Seite bleibt der Bereich hervorgehoben, ist aber nicht «die» Seite
     expect(entry.parentElement).toHaveClass('bg-surface-2')
@@ -606,10 +606,9 @@ describe('AppShell — Verhalten wie vor dem Umbau', () => {
     renderShell()
     await screen.findByRole('heading', { name: 'Einträge' })
 
-    const [sidebarButton, headerButton] = screen.getAllByRole('button', {
-      name: 'PDF importieren'
-    })
-    await user.click(headerButton)
+    const sidebarButton = screen.getByRole('button', { name: 'PDF importieren' })
+    await user.click(screen.getByRole('button', { name: 'Neu erfassen' }))
+    await user.click(screen.getByRole('menuitem', { name: 'PDF importieren' }))
     await waitFor(() => expect(window.api.import.pdf).toHaveBeenCalledWith(['/tmp/a.pdf']))
 
     await user.click(sidebarButton)

@@ -56,7 +56,7 @@ describe('SessionCard — review state', () => {
   })
 
   it.each([
-    ['audio', 'Sprachaufnahme', 'lucide-mic'],
+    ['audio', 'Sitzung', 'lucide-mic'],
     ['pdf', 'PDF-Dokument', 'lucide-file-text']
   ] as const)('shows the %s icon in front of the title', (type, name, iconClass) => {
     render(<SessionCard session={makeSession({ type })} onDelete={vi.fn()} />)
@@ -360,7 +360,7 @@ describe('SessionCard — error state with 3-stage retry-limit UX', () => {
   })
 })
 
-// Issue #140: SessionDashboard reicht stabile Handler durch (memo) — die
+// Issue #140: Der Verlauf reicht stabile Handler durch (memo) — die
 // Karte muss deshalb selbst Session bzw. ID mitgeben.
 describe('SessionCard — Callbacks', () => {
   beforeEach(() => {
@@ -406,7 +406,7 @@ describe('SessionCard — memo und Zeitstempel', () => {
     vi.useRealTimers()
   })
 
-  // Issue #140: Rendert das Dashboard neu (Refresh-Trigger, Import, Aufnahme-
+  // Issue #140: Rendert der Verlauf neu (Refresh-Trigger, Import, Aufnahme-
   // Start), dürfen Karten mit unveränderten Props nicht mitrendern.
   it('rendert bei identischen Props nicht neu', () => {
     const session = makeSession()
@@ -418,23 +418,24 @@ describe('SessionCard — memo und Zeitstempel', () => {
     expect(vi.mocked(useTaskProgress).mock.calls.length).toBe(callsAfterMount)
   })
 
-  it('wechselt bei neuem Tag auf "Gestern", obwohl die Session gleich bleibt', () => {
-    const session = makeSession({ createdAt: new Date(2026, 3, 28, 14, 2).toISOString() })
+  // Verlauf: immer mit Tag; der Jahreswechsel kürzt die Angabe
+  it('formatiert nach dem Jahreswechsel neu, obwohl die Session gleich bleibt', () => {
+    const session = makeSession({ createdAt: new Date(2026, 11, 31, 14, 2).toISOString() })
     const onDelete = vi.fn()
     const { rerender } = render(
-      <SessionCard session={session} onDelete={onDelete} today={new Date(2026, 3, 28).getTime()} />
+      <SessionCard session={session} onDelete={onDelete} today={new Date(2026, 11, 31).getTime()} />
     )
-    expect(screen.getByText('14:02')).toBeInTheDocument()
+    expect(screen.getByText('31.12., 14:02')).toBeInTheDocument()
 
     rerender(
-      <SessionCard session={session} onDelete={onDelete} today={new Date(2026, 3, 29).getTime()} />
+      <SessionCard session={session} onDelete={onDelete} today={new Date(2027, 0, 1).getTime()} />
     )
-    expect(screen.getByText('Gestern, 14:02')).toBeInTheDocument()
+    expect(screen.getByText('31.12.26')).toBeInTheDocument()
   })
 
   it.each([
-    ['heute', new Date(2026, 3, 29, 14, 2), '14:02'],
-    ['gestern', new Date(2026, 3, 28, 14, 2), 'Gestern, 14:02'],
+    ['heute', new Date(2026, 3, 29, 14, 2), '29.04., 14:02'],
+    ['gestern', new Date(2026, 3, 28, 14, 2), '28.04., 14:02'],
     ['im laufenden Jahr', new Date(2026, 3, 27, 14, 2), '27.04., 14:02'],
     ['in einem früheren Jahr', new Date(2025, 3, 27, 14, 2), '27.04.25']
   ])('formatiert den Zeitstempel %s', (_label, createdAt, expected) => {

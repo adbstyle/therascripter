@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import SessionDashboard from '../../SessionDashboard'
+import SessionsPage from '../../../views/SessionsPage'
+import { _resetOverviewsForTests } from '../../../stores/overviews'
 import { DossierTimeline } from '../../dossier/DossierTimeline'
 import RecentList from '../../shell/RecentList'
 import Sidebar from '../../shell/Sidebar'
@@ -13,6 +14,7 @@ import { _resetViewModeStoreForTests, setViewMode } from '../../../viewMode/view
 
 beforeEach(() => {
   _resetViewModeStoreForTests()
+  _resetOverviewsForTests()
 })
 
 describe('Notizen in Listen (#265)', () => {
@@ -24,30 +26,32 @@ describe('Notizen in Listen (#265)', () => {
         list: vi.fn().mockResolvedValue([{ ...makeDossierRef(), entryCount: 0 }])
       }
     })
-    renderWithProviders(<SessionDashboard />)
+    renderWithProviders(<SessionsPage />)
     expect(await screen.findByText('Verlauf Januar')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Dossier zuordnen' }))
+    await user.click(screen.getByRole('button', { name: 'Aktionen für «Verlauf Januar»' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Dossier zuordnen' }))
     await user.click(await screen.findByRole('checkbox'))
     expect(window.api.notes.assign).toHaveBeenCalledWith('n1', makeDossierRef().id)
     expect(window.api.dossiers.assign).not.toHaveBeenCalled()
   })
 
-  it('zeigt Symbol, Wörter und Pseudonymisierungen auf der Karte der Liste', async () => {
+  it('zeigt Symbol, Wörter und Pseudonymisierungen in der Zeile der Liste', async () => {
     window.api = createMockApi({
       notes: {
         list: vi
           .fn()
           .mockResolvedValue([
             makeNoteListItem({ wordCount: 12, anonymizationCount: 1 }),
-            makeNoteListItem({ id: 'n2', heading: 'Ohne', wordCount: 3 })
+            makeNoteListItem({ id: 'n2', heading: 'Ohne', headingPseudo: 'Ohne', wordCount: 3 })
           ])
       }
     })
-    renderWithProviders(<SessionDashboard />)
-    expect(await screen.findByText('12 Wörter · 1 Pseudonymisierung')).toBeInTheDocument()
-    expect(screen.getByText('3 Wörter')).toBeInTheDocument()
+    renderWithProviders(<SessionsPage />)
+    await screen.findByText('Ohne')
+    const [first, second] = screen.getAllByRole('article')
+    expect(first).toHaveTextContent('12 Wörter · 1 Pseudonymisierung')
+    expect(second).toHaveTextContent('3 Wörter')
     expect(screen.getAllByRole('img', { name: 'Notiz' })[0]).toHaveClass('lucide-notebook-pen')
-    expect(screen.getAllByRole('button', { name: 'Notiz löschen' })).toHaveLength(2)
   })
 
   it('lässt Sitzungen stehen, wenn die Notizen nicht laden', async () => {
@@ -55,7 +59,7 @@ describe('Notizen in Listen (#265)', () => {
       sessions: { list: vi.fn().mockResolvedValue([makeSession({ title: 'Erstgespräch' })]) },
       notes: { list: vi.fn().mockRejectedValue(new Error('weg')) }
     })
-    renderWithProviders(<SessionDashboard />)
+    renderWithProviders(<SessionsPage />)
     expect(await screen.findByText('Erstgespräch')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Die Notizen konnten nicht geladen werden.')
   })
@@ -119,7 +123,7 @@ describe('Notizen in Listen (#265)', () => {
     })
     renderWithProviders(
       <>
-        <SessionDashboard />
+        <SessionsPage />
         <RecentList />
       </>
     )

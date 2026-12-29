@@ -4,13 +4,17 @@ Professional articles and books the user stores in a library of their own (Epic 
 
 ## Adding works
 
-On the page «Fachliteratur»: «Werk hinzufügen» (also in the sidebar) or dropping files onto the page. Each file is handled on its own, a rejected file does not stop the others and is listed with its reason. The format is detected from the content, not the extension. Rejected are, among others, password-protected, damaged, empty and copy-protected files, files over 500 MB and e-books that are a folder rather than a file. Duplicates are allowed.
+On the page «Fachliteratur»: «+» «Werk hinzufügen» (also in the sidebar) or dropping files onto the page. Each file is handled on its own, a rejected file does not stop the others and is listed with its reason. The format is detected from the content, not the extension. Rejected are, among others, password-protected, damaged, empty and copy-protected files, files over 500 MB and e-books that are a folder rather than a file. Duplicates are allowed.
 
 The app copies the file to `~/.therascript/literature/<work-id>/` under its own name, read-only; the file the user chose stays untouched. Title, author and year come from the metadata of the file; without a title the file name is used.
 
+## Overview
+
+The page «Fachliteratur» is an overview ([session-management.md](session-management.md#overviews)). Tabs «Alle» / «Verknüpft» (with a patient dossier or an entry) / «Nicht verknüpft»; filters Patientendossier (incl. «Ohne Dossier», from `dossierIds` of the list items, view `literature_in_dossiers`) and Stand (Fertig, Wartet, In Verarbeitung, Eingeschränkt lesbar, Nicht lesbar, Fehler); order Neuste zuerst, Titel, Autor:in (works without author last); search in title and author. A row shows «Autor, Jahr», format, «in N Dossiers» / «in N Einträgen» / «Nicht verknüpft», the state while not ready or not fully readable, and the day it was added; its menu offers «Verknüpfen» and «Entfernen». With a term entered, a button below the list opens the library search with it (route `literatureSearch`; the term is passed in memory only).
+
 ## Processing
 
-The text is built part by part in a lane of its own (`LiteratureProcessor`), beside the task queue. It gives way to recordings and to every processing of sessions, never counts as work for updates, and continues after a restart where it stopped. The card and the page of the work show the state and the progress; what failed can be retried. A work that is only partly readable says so. The original can always be opened.
+The text is built part by part in a lane of its own (`LiteratureProcessor`), beside the task queue. It gives way to recordings and to every processing of sessions, never counts as work for updates, and continues after a restart where it stopped. The row on the overview and the page of the work show the state and the progress; what failed can be retried. A work that is only partly readable says so. The original can always be opened.
 
 ## Text recognition
 
@@ -52,7 +56,7 @@ A work can be linked to patient dossiers, sessions and PDF documents, in every p
 
 In the UI (`components/literature/`):
 
-- **Cards** of sessions and PDF documents show linked works as chips (two, then «+n», which expands in place so that entries that cannot be opened yet still show every work).
+- **Timeline cards** of sessions and PDF documents show linked works as chips (two, then «+n», which expands in place so that entries that cannot be opened yet still show every work); «Einträge» shows their number.
 - **Side panel** (#290): the tab «Literatur» of a session or PDF document (`EntryLiterature`) and of a dossier (`components/dossier/DossierLiterature.tsx`, one list with the origin «Über …» for works linked through entries; only direct links can be unlinked there). The work page has the tab «Verknüpfungen» (`WorkLinksPanel`) and, in its header, chips and «Verknüpfen».
 - **Pickers** (`LinkLiteraturePopover`, `WorkLinksPopover` on `components/common/CheckboxPopover.tsx`) offer every processing state. Entry titles follow the chosen view and the filter searches only what is shown. While an AI application is connected, both say that it also receives a linked work.
 - The delete dialogs of sessions, PDF documents and dossiers name «Verknüpfte Fachliteratur» under what stays.

@@ -41,14 +41,15 @@ export function useTaskProgress(
   plannedSteps: TaskType[] | null = null
 ): UseTaskProgressResult {
   const [tasks, setTasks] = useState<Task[]>([])
-  const [loading, setLoading] = useState(true)
+  // Ohne Sitzung gibt es nichts zu laden und nichts neu zu rendern
+  const [loading, setLoading] = useState(sessionId !== null)
   const [current, setCurrent] = useState<CurrentStepState | null>(null)
   const [queuePosition, setQueuePosition] = useState<number | null>(null)
   const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const refresh = useCallback(async () => {
     if (!sessionId) {
-      setTasks([])
+      setTasks((previous) => (previous.length === 0 ? previous : []))
       setLoading(false)
       return
     }

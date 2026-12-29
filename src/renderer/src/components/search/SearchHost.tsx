@@ -8,6 +8,7 @@ import {
   purgeDeletedWorks,
   searchModalOpen
 } from '../../stores/searchSession'
+import { consumeReveal, purgeDeletedDossiersFromOverviews } from '../../stores/overviews'
 import { SearchModal } from './SearchModal'
 
 /**
@@ -40,20 +41,37 @@ export function SearchHost(): React.JSX.Element | null {
   }, [reopenOverlay, entryId, consumeOverlay])
 
   useEffect(
-    () => window.api.sessions.onChanged(({ deletedIds }) => purgeDeletedDocuments(deletedIds)),
+    () =>
+      window.api.sessions.onChanged(({ deletedIds }) => {
+        purgeDeletedDocuments(deletedIds)
+        consumeReveal('entries', deletedIds)
+      }),
     []
   )
   useEffect(
-    () => window.api.notes.onChanged(({ deletedIds }) => purgeDeletedDocuments(deletedIds)),
+    () =>
+      window.api.notes.onChanged(({ deletedIds }) => {
+        purgeDeletedDocuments(deletedIds)
+        consumeReveal('entries', deletedIds)
+      }),
     []
   )
   useEffect(
-    () => window.api.dossiers.onChanged(({ deletedIds }) => purgeDeletedDossiers(deletedIds)),
+    () =>
+      window.api.dossiers.onChanged(({ deletedIds }) => {
+        purgeDeletedDossiers(deletedIds)
+        purgeDeletedDossiersFromOverviews(deletedIds)
+        consumeReveal('dossiers', deletedIds)
+      }),
     []
   )
 
   useEffect(
-    () => window.api.literature.onChanged(({ deletedIds }) => purgeDeletedWorks(deletedIds)),
+    () =>
+      window.api.literature.onChanged(({ deletedIds }) => {
+        purgeDeletedWorks(deletedIds)
+        consumeReveal('literature', deletedIds)
+      }),
     []
   )
 

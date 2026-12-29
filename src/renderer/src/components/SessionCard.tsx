@@ -6,23 +6,18 @@ import { LiteratureChips } from './literature/LiteratureChips'
 import { useViewMode } from '../viewMode/useViewMode'
 import { sessionSummaryIn, sessionTitleIn } from '../viewMode/sessionText'
 import { startOfDay } from '../hooks/useStartOfToday'
-import { formatCardTimestamp, formatDatedTimestamp } from '../utils/sessionDates'
+import { formatDatedTimestamp } from '../utils/sessionDates'
 import { SessionStatusBlock } from './session/SessionStatusBlock'
 import { DossierBadges } from './dossier/DossierBadges'
 import { DocumentDateButton } from './session/DocumentDateButton'
 import { ENTRY_INDENT, EntryCard } from './entry/EntryCard'
 
-// Callbacks bekommen die Session bzw. ihre ID, damit Liste und Verlauf stabile
+// Callbacks bekommen die Session bzw. ihre ID, damit der Verlauf stabile
 // Handler statt Closures pro Karte durchreichen können — sonst griffe memo nie.
 interface SessionCardProps {
-  /**
-   * Mit `dossiers` (Liste und Verlauf, #205) zeigt die Karte die Plaketten der
-   * Patientendossiers.
-   */
+  /** Mit `dossiers` (#205) zeigt die Karte die anderen Patientendossiers. */
   session: Session & { dossiers?: DossierRef[]; literature?: LiteratureRef[] }
-  /** `timeline`: Zeit immer mit Tag, nur die anderen Dossiers als «Auch in». */
-  variant?: 'list' | 'timeline'
-  /** Verlauf: das Dossier der Seite — erscheint nicht als «Auch in». */
+  /** Das Dossier der Seite — erscheint nicht als «Auch in». */
   currentDossierId?: string
   onDelete: (session: Session) => void
   onClick?: (sessionId: string) => void
@@ -35,10 +30,9 @@ interface SessionCardProps {
   onSelectionOpenChange?: (sessionId: string, open: boolean) => void
 }
 
-/** Aufnahme bzw. PDF-Dokument in der Liste und im Verlauf (`EntryCard`). */
+/** Aufnahme bzw. PDF-Dokument im Verlauf eines Patientendossiers (`EntryCard`). */
 export const SessionCard = memo(function SessionCard({
   session,
-  variant = 'list',
   currentDossierId,
   onDelete,
   onClick,
@@ -55,14 +49,12 @@ export const SessionCard = memo(function SessionCard({
   const viewMode = useViewMode()
   const title = sessionTitleIn(session, viewMode)
   const displayTitle = title.trim().length > 0 ? title : 'Unbenannter Eintrag'
-  const format = variant === 'list' ? formatCardTimestamp : formatDatedTimestamp
-  const audioLabel = variant === 'list' ? 'Sprachaufnahme' : 'Sitzung'
   const badges = session.dossiers !== undefined && (
     <DossierBadges
       sessionId={session.id}
       sessionLabel={displayTitle}
       dossiers={session.dossiers}
-      variant={variant}
+      variant="timeline"
       currentDossierId={currentDossierId}
       onOpenChange={reportOpen}
     />
@@ -72,13 +64,13 @@ export const SessionCard = memo(function SessionCard({
   return (
     <EntryCard
       kind={session.type}
-      kindLabel={session.type === 'audio' ? audioLabel : 'PDF-Dokument'}
+      kindLabel={session.type === 'audio' ? 'Sitzung' : 'PDF-Dokument'}
       title={displayTitle}
       createdAt={session.createdAt}
-      timeText={format(session.createdAt, today ?? startOfDay())}
+      timeText={formatDatedTimestamp(session.createdAt, today ?? startOfDay())}
       onOpen={onClick ? () => onClick(session.id) : undefined}
-      // Kein Löschen für eine laufende Aufnahme — normalerweise rendert die
-      // Liste dafür die RecordingSessionCard, aber im kurzen Fenster zwischen
+      // Kein Löschen für eine laufende Aufnahme — normalerweise rendert der
+      // Verlauf dafür die RecordingSessionCard, aber im kurzen Fenster zwischen
       // Session-Erstellung (main) und isRecording=true (renderer) kann diese
       // Karte den 'recording'-Status zeigen.
       onDelete={session.status !== 'recording' ? () => onDelete(session) : undefined}

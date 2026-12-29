@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
-import { useClickOutside } from '../../hooks/useClickOutside'
 
 /**
  * Verhalten eines Menüknopfs: `rootRef` und `onKeyDown` an den Rahmen um Knopf
@@ -18,8 +17,15 @@ export function useMenu(): {
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
-  const close = useCallback(() => setOpen(false), [])
-  useClickOutside(rootRef, close)
+  // Nur offen lauschen: eine Übersicht hat tausende Menüknöpfe
+  useEffect(() => {
+    if (!open) return
+    function onMouseDown(event: MouseEvent): void {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onMouseDown)
+    return () => document.removeEventListener('mousedown', onMouseDown)
+  }, [open])
 
   useEffect(() => {
     if (open) rootRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()

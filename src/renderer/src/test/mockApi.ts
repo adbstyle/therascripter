@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import { PANEL_WIDTHS } from '../../../shared/constants/panel-widths'
 import type { IpcApi } from '../../../shared/types/IpcApi'
 import type { AppUpdateState } from '../../../shared/types/AppUpdate'
-import type { Session } from '../../../shared/types'
+import type { SessionListItem } from '../../../shared/types/Dossier'
 import type {
   AiConnection,
   AiConnectionRequest,
@@ -324,7 +324,7 @@ export function emitApiEvent(api: IpcApi, event: string, ...args: unknown[]): vo
 }
 
 /** Vollständige Sitzung mit neutralen Werten für Listen-Tests. */
-export function makeSession(overrides: Partial<Session> = {}): Session {
+export function makeSession(overrides: Partial<SessionListItem> = {}): SessionListItem {
   const now = new Date().toISOString()
   return {
     id: 'session-1',
@@ -349,6 +349,8 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
     summaryModelId: null,
     summarizedAt: null,
     plannedSteps: null,
+    dossiers: [],
+    literature: [],
     retryCount: 0,
     pdfHasScannedPages: null,
     processedWithModels: null,
