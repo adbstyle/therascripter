@@ -3,7 +3,7 @@
  * Die Pseudonymisierungen erscheinen erst ab 1 (0 ist kein Hinweis).
  */
 export function wordFacts(wordCount: number, anonymizationCount: number): string[] {
-  const facts = [`${wordCount.toLocaleString('de-CH')} Wörter`]
+  const facts = [`${wordCount.toLocaleString('de-CH')} ${wordCount === 1 ? 'Wort' : 'Wörter'}`]
   if (anonymizationCount > 0) {
     facts.push(
       `${anonymizationCount.toLocaleString('de-CH')} ${

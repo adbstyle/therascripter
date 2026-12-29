@@ -67,7 +67,7 @@ const STANDS: { value: LiteratureStand; label: string }[] = [
   { value: 'done', label: 'Fertig' },
   { value: 'queued', label: 'Wartet' },
   { value: 'processing', label: 'In Verarbeitung' },
-  { value: 'partial', label: 'Eingeschränkt lesbar' },
+  { value: 'partial', label: 'Teilweise lesbar' },
   { value: 'unreadable', label: 'Nicht lesbar' },
   { value: 'error', label: 'Fehler' }
 ]

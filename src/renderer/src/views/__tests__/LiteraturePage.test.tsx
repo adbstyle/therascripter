@@ -246,7 +246,7 @@ describe('LiteraturePage', () => {
     await filterBy(user, /Patientendossier/, 'Hofer, Lukas')
     expect(titles()).toHaveLength(3)
     await filterBy(user, /Stand/, 'Fehler')
-    await filterBy(user, /Stand/, 'Eingeschränkt lesbar')
+    await filterBy(user, /Stand/, 'Teilweise lesbar')
     expect(titles()).toEqual(['Ängste', 'Trauer'])
     expect(screen.getByRole('button', { name: 'Filtern und sortieren' })).toHaveTextContent(
       '2 Filter'

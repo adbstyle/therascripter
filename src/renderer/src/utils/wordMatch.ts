@@ -8,9 +8,14 @@ export function searchKey(parts: readonly string[]): string {
   return parts.map(normalizeDossierKey).join('\n')
 }
 
-/** Wörter einer Anfrage, gleich normalisiert wie die Schlüssel. */
+/**
+ * Wörter einer Anfrage, gleich normalisiert wie die Schlüssel. Komma und
+ * Strichpunkt trennen wie ein Leerzeichen: «Hofer, Lukas» steht so in der Liste.
+ */
 export function queryWords(query: string): string[] {
-  return normalizeDossierKey(query).split(/\s+/).filter(Boolean)
+  return normalizeDossierKey(query)
+    .split(/[\s,;]+/)
+    .filter(Boolean)
 }
 
 /** Jedes Wort muss irgendwo im Schlüssel vorkommen, in beliebiger Reihenfolge. */

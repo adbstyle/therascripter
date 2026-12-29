@@ -13,6 +13,20 @@ describe('wordMatch', () => {
     expect(found(['Mueller'], 'müll')).toBe(true)
   })
 
+  it('findet einen Namen so, wie er in der Liste steht', () => {
+    expect(found(['Lukas', 'Hofer'], 'Hofer, Lukas')).toBe(true)
+    expect(found(['Lukas', 'Hofer'], 'hofer,')).toBe(true)
+    expect(found(['Lukas', 'Hofer'], 'Hofer;Lukas')).toBe(true)
+    expect(found(['Schlaf, Arbeit'], 'schlaf, arbeit')).toBe(true)
+  })
+
+  it('behält die übrigen Satzzeichen', () => {
+    expect(found(['Gespräch mit [PERSON 1]'], '[PERSON 1]')).toBe(true)
+    expect(found(['Gespräch mit [PERSON 10]'], '[PERSON 1]')).toBe(false)
+    expect(found(['14. Sitzung'], '14.')).toBe(true)
+    expect(found(['A1B2-C3'], 'a1b2-c3')).toBe(true)
+  })
+
   it('verlangt jedes Wort', () => {
     expect(found(['Erstgespräch', 'Hofer'], 'hofer zweit')).toBe(false)
   })
