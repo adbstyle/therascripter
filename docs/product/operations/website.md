@@ -58,7 +58,7 @@ Patientendaten gehören nie in ein Bild, auch nicht zu Testzwecken.
 | `notiz-{light,dark}.webp` | Pseudonymisierte Notiz mit Übersicht | `capture.mjs stills` |
 | `literatur-{light,dark}.webp` | Seite «Fachliteratur» mit Werken und Verknüpfungen | `capture.mjs stills` |
 | `ki-{light,dark}.webp` | Einstellungen → KI-Verbindungen: Rechte pro Patientendossier | `capture.mjs stills` |
-| `sitzungen-{light,dark}.webp` | Übersicht «Einträge» mit Dossier-Plaketten | `capture.mjs stills` |
+| `sitzungen-{light,dark}.webp` | Übersicht «Einträge» mit Filterleiste und Zeilen | `capture.mjs stills` |
 | `dossiers-{light,dark}.webp` | Übersicht «Patientendossiers»; derzeit nicht eingebunden | `capture.mjs stills` |
 | `dossier-{light,dark}.webp` | Patientendossier mit Zeitleiste und Stammdaten | `capture.mjs stills` |
 | `suche-{light,dark}.webp` | Suchfenster: Dossier-Treffer und Fundstellen zu «Brunner»; derzeit nicht eingebunden | `capture.mjs stills` |

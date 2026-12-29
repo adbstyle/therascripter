@@ -34,6 +34,26 @@ export const HIGHLIGHT_HISTORY_LENGTH = 5
 
 export const RELEASE_HIGHLIGHTS: ReleaseHighlights[] = [
   {
+    version: '0.20.0',
+    entries: [
+      {
+        kind: 'feature',
+        title: 'Übersichten durchsuchen und filtern',
+        text: 'Unter «Einträge», «Patientendossiers» und «Fachliteratur» suchen, filtern und sortieren Sie direkt in der Liste, Einträge zum Beispiel nach Patientendossier, Zeitraum oder Stand.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Mehr auf einen Blick',
+        text: 'Die Übersichten zeigen kompakte Zeilen statt Karten. Neues erfassen Sie über das blaue «+», Aktionen wie Zuordnen oder Löschen finden Sie im Menü «…» jeder Zeile. Die Zusammenfassung lesen Sie im geöffneten Eintrag.'
+      },
+      {
+        kind: 'feature',
+        title: 'Von der Pseudonymisierung zur Textstelle',
+        text: 'Klicken Sie in der Übersicht rechts auf eine Pseudonymisierung, springt TheraScript zur Stelle im Text. Mit den Pfeilen gehen Sie von einer Stelle zur nächsten.'
+      }
+    ]
+  },
+  {
     version: '0.19.0',
     entries: [
       {

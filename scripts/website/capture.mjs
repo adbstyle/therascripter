@@ -281,10 +281,10 @@ async function toLiterature() {
   await sidebarGo('Fachliteratur')
 }
 async function openDossier(nameInList) {
-  await clickText(nameInList, { selector: '[data-dossier-row] span' })
+  await clickText(nameInList, { selector: 'main [data-anchor-id] [data-row-open]' })
   await sleep(1200)
 }
-/** Karte über ihre Kopfzeile anklicken: darunter liegt der Knopf «… öffnen». */
+/** Zeile oder Karte über ihre Titelzeile anklicken, dort liegt der Knopf «… öffnen». */
 async function openCard(attribute, id) {
   const p = await evalInApp(`(() => {
     const el = document.querySelector('main [${attribute}="${id}"] p')
@@ -650,7 +650,7 @@ async function pdfAnimation(pdfPath) {
     const rec = startScreencast(`pdf-${theme}`)
     try {
       await sleep(1200)
-      // Nach dem Ablegen bleibt «Einträge» offen und hebt die neue Karte hervor; sie durchläuft
+      // Nach dem Ablegen bleibt «Einträge» offen und hebt die neue Zeile hervor; sie durchläuft
       // sichtbar Text auslesen, Schrift erkennen, Pseudonymisieren.
       const target = await evalInApp(`(() => {
       const b = document.querySelector('main').getBoundingClientRect()
@@ -681,7 +681,9 @@ async function recordingAnimation() {
     const rec = startScreencast(`aufnahme-${theme}`)
     try {
       await sleep(1200)
-      await clickText('Aufnahme starten', { selector: 'main button' })
+      await clickText('Neu erfassen', { selector: 'main button' })
+      await sleep(600)
+      await clickText('Aufnahme starten', { selector: 'main [role="menuitem"]' })
       const fastFrom = Date.now() / 1000 + 1.5
       // Unter dem Zeiger liegt sonst der nachgerückte Knopf und zeigt seinen Tooltip
       await moveTo(mouse.x - 200, mouse.y + 250)
